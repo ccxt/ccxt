@@ -234,9 +234,9 @@ impl std::ops::DerefMut for Paradex {
 impl Paradex {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBidsAsks".to_string(), Value::Bool(true));
         m.insert("watchFundingRate".to_string(), Value::Bool(true));
@@ -266,7 +266,7 @@ impl Paradex {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("logo".to_string(), Value::Str("https://x.com/tradeparadex/photo".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -285,7 +285,7 @@ impl Paradex {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("sbe".to_string(), Value::Bool(true));
         m.insert("sbeSchemaVersion".to_string(), Value::Str("3".into()));
         m.insert("decompressBinary".to_string(), Value::Bool(false));
@@ -346,7 +346,7 @@ impl Paradex {
  */
     pub fn subscribe_request(&mut self, channel: &str) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
         m.insert("id".to_string(), Value::Int(self.request_id()));
         m.insert("method".to_string(), Value::Str("subscribe".into()));
@@ -369,7 +369,7 @@ impl Paradex {
  */
     pub fn unsubscribe_request(&mut self, channel: &str) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
         m.insert("id".to_string(), Value::Int(self.request_id()));
         m.insert("method".to_string(), Value::Str("unsubscribe".into()));
@@ -646,7 +646,7 @@ if _try_result.is_err() {
             }
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("topic".to_string(), Value::from(topic));
                 m.insert("subscribeHashes".to_string(), Value::from(vec![Value::from(channel)]));
                 m.insert("subMessageHashes".to_string(), Value::from(hashes));
@@ -736,7 +736,7 @@ if _try_result.is_err() {
             let token: Option<String> = self.parent.authenticate_rest(&[]).await.as_str().map(str::to_owned);
             let requestId: i64 = self.request_id();
             let request: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                     m.insert("id".to_string(), Value::from(requestId));
                     m.insert("method".to_string(), Value::Str("auth".into()));
@@ -1115,7 +1115,7 @@ if _try_result.is_err() {
         let contracts: Option<String> = self.safe_string_k_opt(&liquidation, "size", &[]);
         let price: Option<String> = self.safe_string_k_opt(&liquidation, "price", &[]);
         return self.safe_liquidation(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), Value::from(liquidation));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("contracts".to_string(), self.parse_number(Value::from(contracts.as_deref()), &[]));
@@ -1784,7 +1784,7 @@ if _try_result.is_err() {
         if (symbolsLength == 0) || ((client.has_subscription(scopedHash.as_str())) && !othersRemain) {
             // a scoped subscription without markets stays open with an empty filter, it is unsubscribed instead
             let channelSubscription: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("topic".to_string(), Value::Str("ticker".into()));
                     m.insert("subscribeHashes".to_string(), Value::from(vec![Value::from(channel.as_str()), Value::from(scopedHash)]));
                     m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(channel.as_str())]));
@@ -1796,7 +1796,7 @@ if _try_result.is_err() {
             return self.send_unsubscribe(url.as_deref().unwrap_or_default(), Value::Str(format!("{}{}", "unsubscribe:", channel).into()), &unsubscribe, &channelSubscription, &[&Value::from(&params)]).await;
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("id".to_string(), Value::Int(self.request_id()));
                 m.insert("method".to_string(), Value::Str("modify_subscription".into()));
@@ -1809,7 +1809,7 @@ if _try_result.is_err() {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("topic".to_string(), Value::Str("ticker".into()));
                 m.insert("subscribeHashes".to_string(), Value::Arr(subscribeHashes));
                 m.insert("subMessageHashes".to_string(), Value::Arr(subMessageHashes));
@@ -1884,7 +1884,7 @@ if _try_result.is_err() {
         let mut request: Option<crate::value::Dict> = None;
         if (client.has_subscription(scopedHash.as_str())) {
             request = Some(std::sync::Arc::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                     m.insert("id".to_string(), Value::Int(self.request_id()));
                     m.insert("method".to_string(), Value::Str("modify_subscription".into()));
@@ -2118,7 +2118,7 @@ if _try_result.is_err() {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&data, "last_updated_at", &[]).as_i64();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2810,7 +2810,7 @@ if _try_result.is_err() {
             interval = Some(format!("{}{}", fundingPeriod.as_deref().unwrap_or("null"), "h"));
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(contract));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("markPrice".to_string(), Value::Null);
@@ -3090,7 +3090,7 @@ if _try_result.is_err() {
             m
         });
         let tradeTypes: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("1".to_string(), Value::Str("FILL".into()));
                 m.insert("2".to_string(), Value::Str("LIQUIDATION".into()));
                 m.insert("3".to_string(), Value::Str("UNWIND_TRANSFER".into()));
@@ -3100,7 +3100,7 @@ if _try_result.is_err() {
             m
         });
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("id".to_string(), self.safe_string(&strings, Value::Int(1), &[]));
         m.insert("market".to_string(), self.safe_string(&strings, Value::Int(0), &[]));
         m.insert("side".to_string(), self.sbe_read_enum(Value::from(frameHex), Value::Int(32), &sides).map(Value::from).unwrap_or(Value::Null));
@@ -3131,7 +3131,7 @@ if _try_result.is_err() {
             return Value::Null;
         }
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("market".to_string(), self.safe_string(&strings, Value::Int(0), &[]));
         m.insert("seq_no".to_string(), self.sbe_read_int64(Value::from(frameHex), Value::Int(16)).map(Value::from).unwrap_or(Value::Null));
         m.insert("bid".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(24)).map(Value::from).unwrap_or(Value::Null));
@@ -3202,7 +3202,7 @@ if _try_result.is_err() {
         }
         let isSnapshot: bool = pkgType == Some(0);
         let mut result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("seq_no".to_string(), self.sbe_read_int64(Value::from(frameHex), Value::Int(16)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("market".to_string(), self.safe_string(&strings, Value::Int(0), &[]));
                 m.insert("last_updated_at".to_string(), self.sbe_read_timestamp(Value::from(frameHex), Value::Int(8)));
@@ -3254,7 +3254,7 @@ if _try_result.is_err() {
             settlementTwapEstimate = self.sbe_read_decimal(Value::from(frameHex), Value::Int(248));
         }
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("symbol".to_string(), Value::from(marketId));
         m.insert("mark_price".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(24)).map(Value::from).unwrap_or(Value::Null));
         m.insert("last_traded_price".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(40)).map(Value::from).unwrap_or(Value::Null));
@@ -3290,7 +3290,7 @@ if _try_result.is_err() {
             return Value::Null;
         }
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("market".to_string(), self.safe_string(&strings, Value::Int(0), &[]));
         m.insert("funding_index".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(32)).map(Value::from).unwrap_or(Value::Null));
         m.insert("funding_premium".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(48)).map(Value::from).unwrap_or(Value::Null));
@@ -3323,7 +3323,7 @@ if _try_result.is_err() {
             return Value::Null;
         }
         let statuses: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("1".to_string(), Value::Str("NEW".into()));
                 m.insert("2".to_string(), Value::Str("UNTRIGGERED".into()));
                 m.insert("3".to_string(), Value::Str("OPEN".into()));
@@ -3337,7 +3337,7 @@ if _try_result.is_err() {
             m
         });
         let orderTypes: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("1".to_string(), Value::Str("LIMIT".into()));
                 m.insert("2".to_string(), Value::Str("MARKET".into()));
                 m.insert("3".to_string(), Value::Str("STOP_LIMIT".into()));
@@ -3349,7 +3349,7 @@ if _try_result.is_err() {
             m
         });
         let timeInForces: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("1".to_string(), Value::Str("GTC".into()));
                 m.insert("2".to_string(), Value::Str("IOC".into()));
                 m.insert("3".to_string(), Value::Str("POST_ONLY".into()));
@@ -3357,7 +3357,7 @@ if _try_result.is_err() {
             m
         });
         let stpModes: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("0".to_string(), Value::Str("NONE".into()));
                 m.insert("1".to_string(), Value::Str("EXPIRE_MAKER".into()));
                 m.insert("2".to_string(), Value::Str("EXPIRE_TAKER".into()));
@@ -3366,7 +3366,7 @@ if _try_result.is_err() {
         });
         let flags: crate::value::List = self.sbe_read_flags(Value::from(frameHex), Value::Int(133), Value::from(vec![Value::Str("REDUCE_ONLY".into()), Value::Str("STOP_CONDITION_BELOW_TRIGGER".into()), Value::Str("STOP_CONDITION_ABOVE_TRIGGER".into()), Value::Str("INTERACTIVE".into()), Value::Str("TARGET_STRATEGY_VWAP".into()), Value::Str("MMP".into())]));
         let mut order: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(21);
                 m.insert("account".to_string(), self.sbe_read_address(Value::from(frameHex), Value::Int(84)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("avg_fill_price".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(60)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("client_id".to_string(), self.safe_string(&strings, Value::Int(1), &[]));
@@ -3440,7 +3440,7 @@ if _try_result.is_err() {
             return Value::Null;
         }
         let fillTypes: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("1".to_string(), Value::Str("FILL".into()));
                 m.insert("2".to_string(), Value::Str("LIQUIDATION".into()));
                 m.insert("3".to_string(), Value::Str("UNWIND_TRANSFER".into()));
@@ -3462,7 +3462,7 @@ if _try_result.is_err() {
             m
         });
         let mut fill: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(16);
                 m.insert("account".to_string(), self.sbe_read_address(Value::from(frameHex), Value::Int(67)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("client_id".to_string(), self.safe_string(&strings, Value::Int(2), &[]));
                 m.insert("created_at".to_string(), self.sbe_read_timestamp(Value::from(frameHex), Value::Int(59)));
@@ -3530,7 +3530,7 @@ if _try_result.is_err() {
             size = crate::precise::Precise::stringNeg(&size).as_str().map(str::to_owned);
         }
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("account".to_string(), Value::from(account.as_deref()));
         m.insert("average_entry_price".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(33)).map(Value::from).unwrap_or(Value::Null));
         m.insert("average_entry_price_usd".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(121)).map(Value::from).unwrap_or(Value::Null));
@@ -3581,7 +3581,7 @@ if _try_result.is_err() {
             m
         });
         let mut account: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("account".to_string(), self.sbe_read_address(Value::from(frameHex), Value::Int(80)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("account_value".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(56)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("free_collateral".to_string(), self.sbe_read_decimal(Value::from(frameHex), Value::Int(32)).map(Value::from).unwrap_or(Value::Null));
@@ -3737,7 +3737,7 @@ if _try_result.is_err() {
             let parts: crate::value::List = crate::value::List::new(if let Some(__s) = channel.as_deref() { __s.split(".").map(Value::from).collect() } else { Vec::new() });
             let name: Option<String> = self.safe_string_opt(&parts, Value::Int(0), &[]);
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(9);
                     m.insert("trades".to_string(), Value::Str("handle_trade".into()));
                     m.insert("order_book".to_string(), Value::Str("handle_order_book".into()));
                     m.insert("bbo".to_string(), Value::Str("handle_bid_ask".into()));

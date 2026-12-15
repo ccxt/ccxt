@@ -197,9 +197,9 @@ impl std::ops::DerefMut for Hyperliquid {
 impl Hyperliquid {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(30);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelOrderWs".to_string(), Value::Bool(true));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(true));
@@ -815,7 +815,7 @@ impl Hyperliquid {
         let bid: crate::value::Dict = levels.get(0).cloned().unwrap_or_default();
         let ask: crate::value::Dict = levels.get(1).cloned().unwrap_or_default();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), self.safe_string_k(&marketResolved, "symbol", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1666,7 +1666,7 @@ impl Hyperliquid {
         }
         let fee: Option<String> = self.safe_string_k_opt(trade, "fee", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2888,7 +2888,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let topic: String = (match __pro_message.get("channel").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(14);
                 m.insert("pong".to_string(), Value::Str("handle_pong".into()));
                 m.insert("trades".to_string(), Value::Str("handle_trades".into()));
                 m.insert("l2Book".to_string(), Value::Str("handle_order_book".into()));

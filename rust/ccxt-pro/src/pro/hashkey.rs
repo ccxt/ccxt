@@ -138,9 +138,9 @@ impl std::ops::DerefMut for Hashkey {
 impl Hashkey {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -693,7 +693,7 @@ impl Hashkey {
             type_var = Value::Null;
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("id".to_string(), self.safe_string_k(order, "i", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "c", &[]));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -852,7 +852,7 @@ impl Hashkey {
             }
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string2(trade, Value::Str("v".into()), Value::Str("T".into()), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -964,7 +964,7 @@ impl Hashkey {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&position, "E", &[]).as_i64();
         return self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("id".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));

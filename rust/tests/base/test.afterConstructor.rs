@@ -97,7 +97,7 @@ fn helperTestInitSandbox() {
 fn helperTestInitMarket() {
     // ############# markets ############# //
     let sampleMarket: indexmap::IndexMap<String, Value> = ({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(8);
             m.insert("id".to_string(), Value::Str("BtcUsd".into()));
             m.insert("symbol".to_string(), Value::Str("BTC/USD".into()));
             m.insert("base".to_string(), Value::Str("BTC".into()));
@@ -156,7 +156,7 @@ fn helperTestProperties() {
     assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())).as_str() == Some("")));
     assert!((exchange.prop(&Value::Str("token".into())) == Value::Null) || (exchange.prop(&Value::Str("token".into())).as_str() == Some("")));
     let requiredCredentials: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(10);
             m.insert("apiKey".to_string(), Value::Bool(true));
             m.insert("secret".to_string(), Value::Bool(true));
             m.insert("uid".to_string(), Value::Bool(false));
@@ -236,7 +236,7 @@ fn helperTestProperties() {
     // testSharedMethods.assertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (testSharedMethods.exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
     assert!((Value::Int((Value::Array((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpExceptions".into()))).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect())).len() as i64).as_f64() == Value::Int(httpExceptionKeys.len() as i64).as_f64()));
     let limits: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(4);
             m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -270,7 +270,7 @@ fn helperTestProperties() {
     assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rollingWindowSize".into())).as_f64() == Some(60000.0)));
     assert!((exchange.prop(&Value::Str("countries".into())) == Value::Null));
     let urls: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(8);
             m.insert("logo".to_string(), Value::Null);
             m.insert("api".to_string(), Value::Null);
             m.insert("test".to_string(), Value::Null);
@@ -304,7 +304,7 @@ fn helperTestProperties() {
     let fees: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Null);
         m.insert("percentage".to_string(), Value::Null);
         m.insert("taker".to_string(), Value::Null);
@@ -312,7 +312,7 @@ fn helperTestProperties() {
     m
 }));
             m.insert("funding".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Null);
         m.insert("percentage".to_string(), Value::Null);
         m.insert("withdraw".to_string(), Value::Map({
@@ -332,7 +332,7 @@ fn helperTestProperties() {
         m
     }).clone(), Value::Str("fees".into()), exchange.prop(&Value::Str("fees".into())).clone(), fees]);
     let status: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("status".to_string(), Value::Str("ok".into()));
             m.insert("updated".to_string(), Value::Null);
             m.insert("eta".to_string(), Value::Null);

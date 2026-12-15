@@ -56,7 +56,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         let symbol: String = self.safe_string_k(&marketResolved, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let pct: Option<f64> = self.safe_number_k(ticker, "change_perc", &[]).as_f64();
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -133,7 +133,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
             }));
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(ts));
         m.insert("datetime".to_string(), self.iso8601(ts));
@@ -191,7 +191,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         let status: Option<String> = self.parse_order_status(self.safe_string_lower_k(order, "status", &[]).as_str());
         let sym: String = self.safe_string_k(&marketResolved, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), oid.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), Value::Null);
@@ -239,7 +239,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         let priceStep: String = self.safe_string_k(&asset, "price_step", &[Value::Str("0.01".into())]).as_str().unwrap_or("0.01").to_string();
         let qtyStep: String = self.safe_string_k(&asset, "quantity_step", &[Value::Str("0.001".into())]).as_str().unwrap_or("0.001").to_string();
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(30);
         m.insert("id".to_string(), ms.map(Value::from).unwrap_or(Value::Null));
         m.insert("lowercaseId".to_string(), Value::Null);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -355,7 +355,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         }
         let initialMargin: Option<String> = self.safe_string_k_opt(position, "initial_margin", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), self.safe_string_k(position, "id", &[]));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -430,7 +430,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
                 }
                 if (methodUpper.as_deref() == Some("DELETE")) && self.is_empty(Value::from(&query)).as_bool() == Some(true) {
                     return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url.as_str()));
         m.insert("method".to_string(), Value::from(&methodUpper));
         m.insert("body".to_string(), Value::Null);
@@ -440,7 +440,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
                 }
                 let bodyStr: Option<String> = json_stringify(&Value::from(&query)).as_str().map(str::to_owned);
                 return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url.as_str()));
         m.insert("method".to_string(), Value::from(&methodUpper));
         m.insert("body".to_string(), bodyStr.map(Value::from).unwrap_or(Value::Null));
@@ -453,7 +453,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
             url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(Value::Dict(query), &[])));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), Value::from(&methodUpper));
         m.insert("body".to_string(), Value::Null);
@@ -530,7 +530,7 @@ impl std::ops::DerefMut for Mudrex {
 impl Mudrex {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("id".to_string(), Value::Str("mudrex".into()));
         m.insert("name".to_string(), Value::Str("Mudrex".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("IN".into())]));
@@ -541,7 +541,7 @@ impl Mudrex {
         m.insert("dex".to_string(), Value::Bool(false));
         m.insert("hostname".to_string(), Value::Str("trade.mudrex.com".into()));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(42);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -587,7 +587,7 @@ impl Mudrex {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("3m".to_string(), Value::Str("3t".into()));
         m.insert("5m".to_string(), Value::Str("5t".into()));
@@ -604,7 +604,7 @@ impl Mudrex {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/72368864-84ed-43eb-8c75-d4fb77023b42".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -647,9 +647,9 @@ impl Mudrex {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("futures".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -718,7 +718,7 @@ impl Mudrex {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("wallet/futures/transfer".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(5));
@@ -802,7 +802,7 @@ impl Mudrex {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("taker".to_string(), self.parse_number(Value::Str("0.00059".into()), &[]));
@@ -825,7 +825,7 @@ impl Mudrex {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("Invalid trade currency".to_string(), Value::Str("BadRequest".into()));
         m.insert("Params error".to_string(), Value::Str("BadRequest".into()));
         m.insert("invalid trigger type".to_string(), Value::Str("BadRequest".into()));
@@ -1273,7 +1273,7 @@ impl Mudrex {
         let response: crate::value::Dict = self.private_get_futures_asset_id_leverage(&[&__ws_arg_8]).await.unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::Dict(response));
         m.insert("symbol".to_string(), symbol);
         m.insert("marginMode".to_string(), self.safe_string_lower_k(&data, "margin_type", &[]));
@@ -1314,7 +1314,7 @@ impl Mudrex {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let marginType: String = self.safe_string_k(&params, "marginType", &[Value::Str("ISOLATED".into())]).as_str().unwrap_or("ISOLATED").to_string();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("asset_id".to_string(), Value::from((market).id.as_deref()));
                 m.insert("is_symbol".to_string(), Value::Int(1));
                 m.insert("margin_type".to_string(), Value::from(marginType));
@@ -1404,7 +1404,7 @@ impl Mudrex {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " createOrder() requires a price argument for market orders")));
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("asset_id".to_string(), Value::from((market).id.as_deref()));
                 m.insert("is_symbol".to_string(), Value::Int(1));
                 m.insert("leverage".to_string(), Value::from(self.number_to_string(Value::from(lev))));
@@ -1501,7 +1501,7 @@ impl Mudrex {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("open".to_string(), Value::Str("open".into()));
                 m.insert("created".to_string(), Value::Str("open".into()));
                 m.insert("new".to_string(), Value::Str("open".into()));
@@ -2164,7 +2164,7 @@ impl Mudrex {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let mp: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("spot".to_string(), Value::Str("SPOT".into()));
                 m.insert("SPOT".to_string(), Value::Str("SPOT".into()));
                 m.insert("futures".to_string(), Value::Str("FUTURES".into()));
@@ -2201,7 +2201,7 @@ impl Mudrex {
         }
         let data: crate::value::Dict = self.safe_dict_k_or(&response, "data", Value::from(&response));
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), response.map_or(Value::Null, Value::Dict));
         m.insert("id".to_string(), self.safe_string_k(&data, "id", &[]));
         m.insert("timestamp".to_string(), Value::Null);

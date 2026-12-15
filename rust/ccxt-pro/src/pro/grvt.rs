@@ -140,9 +140,9 @@ impl std::ops::DerefMut for Grvt {
 impl Grvt {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
         m.insert("watchTickers".to_string(), Value::Bool(true));
@@ -234,7 +234,7 @@ impl Grvt {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("v1.ticker.s".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("v1.ticker.d".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("v1.mini.d".to_string(), Value::Str("handle_ticker".into()));
@@ -262,7 +262,7 @@ impl Grvt {
     async fn subscribe_multiple_as<T: crate::pro::ws_client::Settled>(&mut self, messageHashes: &[crate::Value], mut request: Value, rawHashes: &[crate::Value], optional_args: &[&Value]) -> T {
         let publicOrPrivate: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("method".to_string(), Value::Str("subscribe".into()));
                 m.insert("params".to_string(), request);

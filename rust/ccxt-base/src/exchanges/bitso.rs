@@ -76,7 +76,7 @@ impl crate::exchange::DerivedExchange for Bitso {
         let quoteVolume: Option<String> = crate::precise::Precise::stringMul(&baseVolume, &vwap).as_str().map(str::to_owned);
         let last: Option<String> = self.safe_string_k_opt(ticker, "last", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -195,7 +195,7 @@ impl crate::exchange::DerivedExchange for Bitso {
         let orderId: Option<String> = self.safe_string_k_opt(&trade, "oid", &[]);
         let id: Option<String> = self.safe_string_k_opt(&trade, "tid", &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), trade);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -227,7 +227,7 @@ impl crate::exchange::DerivedExchange for Bitso {
         let remaining: Option<String> = self.safe_string_k_opt(order, "unfilled_amount", &[]);
         let clientOrderId: Option<String> = self.safe_string_k_opt(order, "client_id", &[]);
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
@@ -377,7 +377,7 @@ impl crate::exchange::DerivedExchange for Bitso {
         }
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(item, "created_at", &[]));
         return Some(self.safe_ledger_entry(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), self.safe_string_k(item, "eid", &[]));
         m.insert("direction".to_string(), direction.map(Value::from).unwrap_or(Value::Null));
@@ -403,7 +403,7 @@ impl crate::exchange::DerivedExchange for Bitso {
         let currencyId: Option<String> = self.safe_string_k_opt(&rawCurrency, "code", &[]);
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("info".to_string(), Value::Null);
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
@@ -493,7 +493,7 @@ impl crate::exchange::DerivedExchange for Bitso {
         let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), self.safe_string_k(&currencyResolved, "code", &[]).as_str());
         let networkCodeUpper: Option<String> = (if (networkCode.is_some()) { networkCode.as_deref().map(str::to_uppercase) } else { None });
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("id".to_string(), self.safe_string2(transaction, Value::Str("wid".into()), Value::Str("fid".into()), &[]));
         m.insert("txid".to_string(), self.safe_string_k(&details, "tx_hash", &[]));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
@@ -564,7 +564,7 @@ impl crate::exchange::DerivedExchange for Bitso {
             }));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
@@ -642,14 +642,14 @@ impl std::ops::DerefMut for Bitso {
 impl Bitso {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("id".to_string(), Value::Str("bitso".into()));
         m.insert("name".to_string(), Value::Str("Bitso".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("MX".into())]));
         m.insert("rateLimit".to_string(), Value::Int(2000));
         m.insert("version".to_string(), Value::Str("v3".into()));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(107);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -760,7 +760,7 @@ impl Bitso {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/3d0c1e5e-8aaa-419f-968a-2b7409381ce4".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -782,7 +782,7 @@ impl Bitso {
         m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("networks".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("TRC20".to_string(), Value::Str("trx".into()));
         m.insert("ERC20".to_string(), Value::Str("erc20".into()));
         m.insert("BEP20".to_string(), Value::Str("bsc".into()));
@@ -792,7 +792,7 @@ impl Bitso {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("1m".to_string(), Value::Str("60".into()));
         m.insert("5m".to_string(), Value::Str("300".into()));
         m.insert("15m".to_string(), Value::Str("900".into()));
@@ -809,7 +809,7 @@ impl Bitso {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("available_books".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -845,9 +845,9 @@ impl Bitso {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("account_status".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -951,7 +951,7 @@ impl Bitso {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("bitcoin_withdrawal".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1049,10 +1049,10 @@ impl Bitso {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -1061,7 +1061,7 @@ impl Bitso {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1079,7 +1079,7 @@ impl Bitso {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1088,7 +1088,7 @@ impl Bitso {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1096,7 +1096,7 @@ impl Bitso {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -1199,7 +1199,7 @@ impl Bitso {
 
     pub fn parse_ledger_entry_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("funding".to_string(), Value::Str("transaction".into()));
                 m.insert("withdrawal".to_string(), Value::Str("transaction".into()));
                 m.insert("trade".to_string(), Value::Str("trade".into()));
@@ -1288,7 +1288,7 @@ impl Bitso {
             let maker: Option<f64> = self.parse_number(crate::precise::Precise::stringDiv(&makerString, &Value::Str("100".into())), &[]).as_f64();
             let feeTiers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&fees, "structure"));
             let mut fee: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("taker".to_string(), Value::from(taker));
                     m.insert("maker".to_string(), Value::from(maker));
                     m.insert("percentage".to_string(), Value::Bool(true));
@@ -1322,7 +1322,7 @@ impl Bitso {
             fee.insert("tiers".into(), Value::Map(tiers));
             let baseCurrency: crate::value::Dict = (if let Some(Value::Dict(__m)) = currencies.get(base.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let __ws_arg_1 = self.extend(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(29);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()));
         m.insert("base".to_string(), Value::from(base.as_deref()));
@@ -1355,7 +1355,7 @@ impl Bitso {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -1735,7 +1735,7 @@ impl Bitso {
             let marketId: Option<String> = self.safe_string_k_opt(&fee, "book", &[]);
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[Value::Str("_".into())]).as_str().map(str::to_owned);
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::from(&fee));
         m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
         m.insert("maker".to_string(), self.safe_number_k(&fee, "maker_fee_decimal", &[]));
@@ -1842,7 +1842,7 @@ impl Bitso {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let precisionSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("book".to_string(), Value::from((market).id.as_deref()));
                 m.insert("side".to_string(), side);
                 m.insert("type".to_string(), Value::from(type_var));
@@ -2027,7 +2027,7 @@ impl Bitso {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("partial-fill".to_string(), Value::Str("open".into()));
                 m.insert("partially filled".to_string(), Value::Str("open".into()));
                 m.insert("queued".to_string(), Value::Str("open".into()));
@@ -2339,7 +2339,7 @@ impl Bitso {
         }
         self.check_address(&[&Value::from(address.as_deref())]);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::Dict(response));
         m.insert("currency".to_string(), code);
         m.insert("network".to_string(), Value::Null);
@@ -2616,7 +2616,7 @@ impl Bitso {
             if (codes == Value::Null) || ((code.is_some()) && self.in_array(&code, &codes)) {
                 if (code.is_some()) {
                     result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("deposit".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("fee".to_string(), self.safe_number_k(&entry, "fee", &[]));
@@ -2734,7 +2734,7 @@ impl Bitso {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("BTC".to_string(), Value::Str("Bitcoin".into()));
                 m.insert("ETH".to_string(), Value::Str("Ether".into()));
                 m.insert("XRP".to_string(), Value::Str("Ripple".into()));
@@ -2796,7 +2796,7 @@ impl Bitso {
 
     pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("pending".to_string(), Value::Str("pending".into()));
                 m.insert("in_progress".to_string(), Value::Str("pending".into()));
                 m.insert("complete".to_string(), Value::Str("ok".into()));

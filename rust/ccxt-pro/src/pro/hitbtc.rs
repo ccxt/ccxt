@@ -174,9 +174,9 @@ impl Hitbtc {
 
     pub fn describe_data(&self) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
         m.insert("watchTickers".to_string(), Value::Bool(true));
@@ -221,7 +221,7 @@ impl Hitbtc {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("watchTicker".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -246,7 +246,7 @@ impl Hitbtc {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("1m".to_string(), Value::Str("M1".into()));
         m.insert("3m".to_string(), Value::Str("M3".into()));
         m.insert("5m".to_string(), Value::Str("M5".into()));
@@ -294,7 +294,7 @@ impl Hitbtc {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("method".to_string(), Value::Str("login".into()));
                     m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("type".to_string(), Value::Str("HS256".into()));
         m.insert("api_key".to_string(), Value::from(&self.apiKey));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -394,7 +394,7 @@ impl Hitbtc {
         }
         let requestId: i64 = self.incrementing_nonce();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("method".to_string(), Value::Str("unsubscribe".into()));
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("ch".to_string(), Value::from(name));
@@ -406,7 +406,7 @@ impl Hitbtc {
             m
         });
         let unsubscription: crate::value::Dict = self.extend_t(subscription, &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("subMessageHashes".to_string(), Value::from(subMessageHashes));
@@ -863,7 +863,7 @@ impl Hitbtc {
         let symbol: Option<String> = self.safe_symbol(None, market, &[]).as_str().map(str::to_owned);
         let last: Option<String> = self.safe_string_k_opt(&ticker, "c", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1003,7 +1003,7 @@ impl Hitbtc {
             bidAskSymbol = self.safe_string_k_opt(&market, "symbol", &[]);
         }
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), bidAskSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1206,7 +1206,7 @@ impl Hitbtc {
         //
         let timestamp: Option<i64> = self.safe_integer_k(trade, "t", &[]).as_i64();
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(trade, "i", &[]));
         m.insert("order".to_string(), Value::Null);
@@ -1428,7 +1428,7 @@ impl Hitbtc {
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
         let name: Option<String> = self.get_supported_mapping(marketType.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("spot_subscribe".into()));
         m.insert("margin".to_string(), Value::Str("margin_subscribe".into()));
         m.insert("swap".to_string(), Value::Str("futures_subscribe".into()));
@@ -1581,7 +1581,7 @@ impl Hitbtc {
         let timestamp: Option<i64> = self.safe_integer_k(trade, "created_at", &[]).as_i64();
         let marketId: Option<String> = self.safe_string_k_opt(trade, "symbol", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(trade, "trade_id", &[]));
         m.insert("order".to_string(), self.safe_string_k(trade, "id", &[]));
@@ -1653,7 +1653,7 @@ impl Hitbtc {
             parsedStatus = self.parent.parse_order_status(rawStatus.as_deref());
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "client_order_id", &[]));
@@ -2073,7 +2073,7 @@ impl Hitbtc {
                 }
             }
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(13);
                     m.insert("candles".to_string(), Value::Str("handle_ohlcv".into()));
                     m.insert("ticker".to_string(), Value::Str("handle_ticker".into()));
                     m.insert("trades".to_string(), Value::Str("handle_trades".into()));

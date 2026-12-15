@@ -233,9 +233,9 @@ impl std::ops::DerefMut for Kucoin {
 impl Kucoin {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(30);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("createOrderWs".to_string(), Value::Bool(false));
         m.insert("editOrderWs".to_string(), Value::Bool(false));
@@ -284,7 +284,7 @@ impl Kucoin {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("utaToken".to_string(), Value::Null);
         m.insert("utaTokenLastUpdate".to_string(), Value::Int(0));
         m.insert("utaTokenRefreshInterval".to_string(), (match (&((match (&((match (&(Value::Int(1000)), &(Value::Int(60))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
@@ -297,7 +297,7 @@ impl Kucoin {
     m
 }));
         m.insert("watchOrderBook".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("snapshotDelay".to_string(), Value::Int(5));
         m.insert("snapshotMaxRetries".to_string(), Value::Int(3));
         m.insert("utaDepth".to_string(), Value::Str("increment".into()));
@@ -434,7 +434,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let subscription = get_arg(optional_args, 1, Value::Null);
         let requestId: String = format!("{}", self.request_id());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("type".to_string(), Value::Str("subscribe".into()));
                 m.insert("topic".to_string(), Value::from(subscriptionHash));
@@ -470,7 +470,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             action = (if unsubscribe { "unsubscribe".to_string() } else { std::mem::take(&mut action) });
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("action".to_string(), Value::from(action));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -597,7 +597,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subscription = get_arg(optional_args, 1, Value::Null);
         let requestId: String = format!("{}", self.request_id());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("type".to_string(), Value::Str("subscribe".into()));
                 m.insert("topic".to_string(), Value::from(topic));
@@ -629,7 +629,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut subscription = get_arg(optional_args, 1, Value::Null);
         let requestId: String = format!("{}", self.request_id());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("type".to_string(), Value::Str("unsubscribe".into()));
                 m.insert("topic".to_string(), Value::from(topic));
@@ -884,7 +884,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             action = (if unsubscribe { "unsubscribe".to_string() } else { std::mem::take(&mut action) });
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("action".to_string(), Value::from(action));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -1123,7 +1123,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             timestamp = self.safe_integer_product_k(&ticker, "M", Value::Float(0.000001), &[]).as_i64();
         }
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1226,7 +1226,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let joined: String = marketIds.as_deref().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default();
         let requestId: String = format!("{}", self.request_id());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("type".to_string(), Value::Str("subscribe".into()));
                 m.insert("topic".to_string(), Value::Str(format!("{}{}", Value::from(channelName), joined).into()));
@@ -1289,7 +1289,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let bid: crate::value::List = self.safe_list_k_t(&data, "bids");
             let timestamp: Option<i64> = self.safe_integer_k(&data, "timestamp", &[]).as_i64();
             return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1308,7 +1308,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
             let timestamp: Option<i64> = self.safe_integer_product_k(&data, "ts", Value::Float(0.000001), &[]).as_i64();
             return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1424,7 +1424,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let period: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&Value::from(timeframe)]);
         let symbolAndTimeframe: crate::value::List = std::sync::Arc::new(vec![Value::from(symbolValue.as_str()), Value::from(timeframe)]);
         let mut subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("symbols".to_string(), Value::from(vec![Value::from(symbolValue.as_str())]));
                 m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(&symbolAndTimeframe)]));
                 m.insert("topic".to_string(), Value::Str("ohlcv".into()));
@@ -1737,7 +1737,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         std::sync::Arc::make_mut(&mut messageHashes).push(Value::from(topic.as_str()));
         subscriptionHashes.push(Value::from(topic.as_str()));
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("messageHashes".to_string(), Value::from(&messageHashes));
                 m.insert("subMessageHashes".to_string(), Value::from(subscriptionHashes));
                 m.insert("topic".to_string(), Value::Str("trades".into()));
@@ -1782,7 +1782,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
             let channel: String = "trade".to_string();
             let subscription: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("messageHashes".to_string(), Value::from(vec![Value::from(messageHash.as_str())]));
                     m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subMessageHash)]));
                     m.insert("topic".to_string(), Value::Str("trades".into()));
@@ -1906,7 +1906,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(&trade, "ti", &[]));
         m.insert("order".to_string(), self.safe_string_k(&trade, "oi", &[]));
@@ -2042,7 +2042,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
             let channel: String = "obu".to_string();
             let subscription: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("messageHashes".to_string(), Value::from(vec![Value::from(messageHash.as_str())]));
                     m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subMessageHash)]));
                     m.insert("topic".to_string(), Value::Str("orderbook".into()));
@@ -2222,7 +2222,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         std::sync::Arc::make_mut(&mut messageHashes).push(Value::from(topic.as_str()));
         subscriptionHashes.push(Value::from(topic.as_str()));
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("messageHashes".to_string(), Value::from(&messageHashes));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
@@ -2707,7 +2707,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("open".to_string(), Value::Str("open".into()));
                 m.insert("filled".to_string(), Value::Str("closed".into()));
                 m.insert("match".to_string(), Value::Str("open".into()));
@@ -2799,7 +2799,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             status = Some("canceled".to_string());
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("id".to_string(), self.safe_string_k(order, "orderId", &[]));
@@ -2886,7 +2886,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(&order, "oi", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&order, "ci", &[]));
@@ -3301,7 +3301,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let feeRate: Option<String> = self.safe_string_k_opt(trade, "feeRate", &[]);
         let feeCost: Option<String> = self.safe_string_k_opt(trade, "fee", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -3398,7 +3398,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }  else {
             let requestId: String = format!("{}", self.request_id());
             let request: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("id".to_string(), Value::from(requestId.as_str()));
                     m.insert("type".to_string(), Value::Str("subscribe".into()));
                     m.insert("topic".to_string(), Value::from(subscriptionHash.as_deref()));
@@ -4029,7 +4029,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             side = "long".to_string();
         }
         return self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), self.safe_string_k(&position, "pi", &[]));
         m.insert("symbol".to_string(), Value::from(symbol));
@@ -4122,7 +4122,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subMessageHash: String = format!("{}{}", "fundingRate:", symbolValue.as_deref().unwrap_or("null"));
         let unSubMessageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("symbols".to_string(), Value::from(vec![Value::from(symbolValue.as_deref())]));
                 m.insert("topic".to_string(), Value::Str("fundingRate".into()));
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
@@ -4178,7 +4178,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let marketId: Option<String> = self.safe_string_k_opt(&data, "s", &[]);
         let granularity: Option<String> = self.safe_string_k_opt(&data, "gl", &[]);
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(data));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("contract".into())]));
         m.insert("markPrice".to_string(), Value::Null);
@@ -4262,7 +4262,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subMessageHash: String = format!("{}{}", "uta:ticker:", symbolValue.as_deref().unwrap_or("null"));
         let unSubMessageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("symbols".to_string(), Value::from(vec![Value::from(symbolValue.as_deref())]));
                 m.insert("topic".to_string(), Value::Str("ticker".into()));
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
@@ -4301,7 +4301,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let subject: Option<String> = self.safe_string2_opt(message, Value::Str("subject".into()), Value::Str("T".into()), &[]);
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(57);
                 m.insert("level1".to_string(), Value::Str("handle_bid_ask".into()));
                 m.insert("level2".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("trade.l2update".to_string(), Value::Str("handle_order_book".into()));
@@ -4423,7 +4423,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         let type_var: Option<String> = self.safe_string2_opt(&message, Value::Str("type".into()), Value::Str("message".into()), &[]);
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("welcome".to_string(), Value::Str("handle_system_status".into()));
                 m.insert("ack".to_string(), Value::Str("handle_subscription_status".into()));
                 m.insert("message".to_string(), Value::Str("handle_subject".into()));

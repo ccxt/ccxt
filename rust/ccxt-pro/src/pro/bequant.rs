@@ -86,13 +86,13 @@ impl Bequant {
         let parentWsDescribe: crate::value::Dict = self.parent.describe_data();
         let extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&parentWsDescribe]);
         return self.deep_extend_t(extended, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), Value::Str("bequant".into()));
         m.insert("name".to_string(), Value::Str("Bequant".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("MT".into())]));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/55248342-a75dfe00-525a-11e9-8aa2-05e9dca943c6.jpg".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();

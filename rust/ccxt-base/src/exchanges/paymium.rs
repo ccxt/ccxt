@@ -80,7 +80,7 @@ impl crate::exchange::DerivedExchange for Paymium {
         let quoteVolume: Option<String> = crate::precise::Precise::stringMul(&baseVolume, &vwap).as_str().map(str::to_owned);
         let last: Option<String> = self.safe_string_k_opt(ticker, "price", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -117,7 +117,7 @@ impl crate::exchange::DerivedExchange for Paymium {
         let amountField: String = format!("{}{}", Value::Str("traded_".into()), Value::from(baseId.to_lowercase()));
         let amount: Option<String> = self.safe_string_opt(&trade, &amountField, &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), trade);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("order".to_string(), Value::Null);
@@ -175,7 +175,7 @@ impl crate::exchange::DerivedExchange for Paymium {
         let address: Option<String> = self.safe_string_k_opt(depositAddress, "address", &[]);
         let currencyId: Option<String> = self.safe_string_k_opt(depositAddress, "currency", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(depositAddress));
         m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), currency).map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::Null);
@@ -226,7 +226,7 @@ impl crate::exchange::DerivedExchange for Paymium {
         let firstOperation: crate::value::Dict = accountOperations.get(0).cloned().unwrap_or_default();
         let status: Option<String> = self.safe_string_k_opt(transfer, "state", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(transfer));
         m.insert("id".to_string(), self.safe_string_k(transfer, "uuid", &[]));
         m.insert("timestamp".to_string(), Value::from(timetstamp));
@@ -291,7 +291,7 @@ impl crate::exchange::DerivedExchange for Paymium {
             }
             signedHeaders.insert("Api-Signature".into(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[])));
             return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url.as_str()));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), signedBody.map(Value::from).unwrap_or(Value::Null));
@@ -300,7 +300,7 @@ impl crate::exchange::DerivedExchange for Paymium {
 }));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), Value::Null);
@@ -362,14 +362,14 @@ impl std::ops::DerefMut for Paymium {
 impl Paymium {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("id".to_string(), Value::Str("paymium".into()));
         m.insert("name".to_string(), Value::Str("Paymium".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("FR".into()), Value::Str("EU".into())]));
         m.insert("rateLimit".to_string(), Value::Int(2000));
         m.insert("version".to_string(), Value::Str("v1".into()));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("CORS".to_string(), Value::Bool(true));
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Null);
@@ -400,7 +400,7 @@ impl Paymium {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/51840849/87153930-f0f02200-c2c0-11ea-9c0a-40337375ae89.jpg".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -418,7 +418,7 @@ impl Paymium {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("countries".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -461,7 +461,7 @@ impl Paymium {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("user".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -505,7 +505,7 @@ impl Paymium {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("user/addresses".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -569,7 +569,7 @@ impl Paymium {
         m.insert("markets".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("BTC/EUR".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("eur".into()));
         m.insert("symbol".to_string(), Value::Str("BTC/EUR".into()));
         m.insert("base".to_string(), Value::Str("BTC".into()));
@@ -596,10 +596,10 @@ impl Paymium {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(false));
         m.insert("triggerDirection".to_string(), Value::Bool(false));
@@ -608,7 +608,7 @@ impl Paymium {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(false));
         m.insert("FOK".to_string(), Value::Bool(false));
         m.insert("PO".to_string(), Value::Bool(false));
@@ -906,7 +906,7 @@ impl Paymium {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("type".to_string(), Value::Str(format!("{}{}", self.capitalize(Value::from(type_var)), Value::Str("Order".into())).into()));
                 m.insert("currency".to_string(), Value::from((market).id.as_deref()));
                 m.insert("direction".to_string(), side);

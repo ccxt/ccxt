@@ -104,7 +104,7 @@ pub fn testSafeTicker() {
     assert!(preciseEqualStr(exchange.clone_self(), result7, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
     // CASE 8 - full ticker
     let ticker8: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(19);
             m.insert("open".to_string(), Value::Int(5));
             m.insert("close".to_string(), Value::Int(6));
             m.insert("last".to_string(), Value::Int(6));
@@ -151,7 +151,7 @@ pub fn testSafeTicker() {
     assert!((result8.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null) != Value::Null));
     // CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
     let ticker9: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("open".to_string(), Value::Int(6));
             m.insert("close".to_string(), Value::Int(6));
             m.insert("last".to_string(), Value::Int(6));

@@ -159,9 +159,9 @@ impl std::ops::DerefMut for Pacifica {
 impl Pacifica {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelOrderWs".to_string(), Value::Bool(true));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(true));
@@ -374,7 +374,7 @@ impl Pacifica {
         let orderId: Option<String> = self.safe_string_k_opt(&order, "i", &[]);
         let clientOrderId: Option<String> = self.safe_string_k_opt(&order, "I", &[]);
         return Value::Dict(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -461,7 +461,7 @@ impl Pacifica {
         let orderId: Option<String> = self.safe_string_k_opt(&order, "i", &[]);
         let clientOrderId: Option<String> = self.safe_string_k_opt(&order, "I", &[]);
         return Value::Dict(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -565,7 +565,7 @@ impl Pacifica {
                 status = Some("canceled".to_string());
             }
             ordersToReturn.push(Value::Dict(self.safe_order(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -654,7 +654,7 @@ impl Pacifica {
         let orderId: Option<String> = self.safe_string_k_opt(&order, "i", &[]);
         let clientOrderId: Option<String> = self.safe_string_k_opt(&order, "I", &[]);
         return Value::Dict(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -1478,7 +1478,7 @@ impl Pacifica {
             takerOrMaker = None;
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2034,7 +2034,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let postType: Option<String> = (match __pro_message.get("type").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
         let topic: String = (match __pro_message.get("channel").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("pong".to_string(), Value::Str("handle_pong".into()));
                 m.insert("trades".to_string(), Value::Str("handle_trades".into()));
                 m.insert("book".to_string(), Value::Str("handle_order_book".into()));

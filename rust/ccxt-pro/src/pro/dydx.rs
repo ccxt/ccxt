@@ -113,9 +113,9 @@ impl std::ops::DerefMut for Dydx {
 impl Dydx {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(false));
         m.insert("watchTicker".to_string(), Value::Bool(false));
@@ -296,7 +296,7 @@ impl Dydx {
         //
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(trade, "createdAt", &[]));
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string_k(trade, "id", &[]));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));

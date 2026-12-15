@@ -128,9 +128,9 @@ impl std::ops::DerefMut for Bithumb {
 impl Bithumb {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchOrders".to_string(), Value::Bool(true));
@@ -146,7 +146,7 @@ impl Bithumb {
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("public".to_string(), Value::Str("wss://pubwss.bithumb.com/pub/ws".into()));
         m.insert("publicV2".to_string(), Value::Str("wss://ws-api.bithumb.com/websocket/v1".into()));
         m.insert("privateV2".to_string(), Value::Str("wss://ws-api.bithumb.com/websocket/v2/private".into()));
@@ -532,7 +532,7 @@ impl Bithumb {
         }
         let marketId: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Str("_".into())]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -961,7 +961,7 @@ impl Bithumb {
         }
         let sideId: Option<String> = self.safe_string_k_opt(trade, "buySellGb", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1356,7 +1356,7 @@ impl Bithumb {
             }));
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string2(order, Value::Str("uuid".into()), Value::Str("order_id".into()), &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
@@ -1415,7 +1415,7 @@ impl Bithumb {
         let topic: Option<String> = (match __pro_message.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (topic.is_some()) {
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(7);
                     m.insert("ticker".to_string(), Value::Str("handle_ticker".into()));
                     m.insert("orderbookdepth".to_string(), Value::Str("handle_order_book".into()));
                     m.insert("orderbook".to_string(), Value::Str("handle_order_book".into()));

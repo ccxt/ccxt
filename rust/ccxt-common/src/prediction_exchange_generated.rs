@@ -27,7 +27,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(52);
         m.insert("prediction".to_string(), Value::Bool(true));
         m.insert("approve".to_string(), Value::Bool(false));
         m.insert("redeem".to_string(), Value::Bool(false));
@@ -631,7 +631,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         }
         // stub for an unknown handle; it only carries the identity keys, not the market fields
         let outcomeObjValue: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("outcome".to_string(), Value::from(outcomeIdOrSymbol));
                 m.insert("outcomeId".to_string(), Value::from(outcomeIdOrSymbol));
                 m.insert("market".to_string(), Value::Null);
@@ -661,7 +661,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
 
     fn shorten_slug(&self, mut slug: Value) -> String {
         let replacements: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(25);
                 m.insert("federal-reserve".to_string(), Value::Str("fed".into()));
                 m.insert("interest-rates".to_string(), Value::Str("rates".into()));
                 m.insert("interest-rate".to_string(), Value::Str("rate".into()));
@@ -2107,7 +2107,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             datetime = self.iso8601(timestamp).as_str().map(str::to_owned);
         }
         let result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(26);
                 m.insert("id".to_string(), self.safe_string_k(&outcomeOrder, "id", &[]));
                 m.insert("clientOrderId".to_string(), self.safe_string_k(&outcomeOrder, "clientOrderId", &[]));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2156,7 +2156,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             datetime = self.iso8601(timestamp).as_str().map(str::to_owned);
         }
         let result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(17);
                 m.insert("id".to_string(), self.safe_string_k(&trade, "id", &[]));
                 m.insert("order".to_string(), self.safe_string_k(&trade, "order", &[]));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2207,7 +2207,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             datetime = self.iso8601(timestamp).as_str().map(str::to_owned);
         }
         let result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(23);
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
                 m.insert("high".to_string(), self.safe_number_k(&ticker, "high", &[]));
@@ -2247,7 +2247,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             datetime = self.iso8601(timestamp).as_str().map(str::to_owned);
         }
         let result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(24);
                 m.insert("id".to_string(), self.safe_string_k(&position, "id", &[]));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
@@ -2645,7 +2645,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     fn eth_rpc(&mut self, mut rpcUrl: Value, mut method: Value, mut rpcParams: Value) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("id".to_string(), Value::Int(1));
                 m.insert("method".to_string(), method.clone());
@@ -2671,7 +2671,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let nonce: Value = self.eth_rpc(rpcUrl.clone(), Value::Str("eth_getTransactionCount".into()), Value::from(vec![fromAddress, Value::Str("pending".into())])).await;
         let gasPrice: Value = self.eth_rpc(rpcUrl.clone(), Value::Str("eth_gasPrice".into()), Value::from(vec![])).await;
         let tx: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("chainId".to_string(), chainId);
                 m.insert("nonce".to_string(), nonce);
                 m.insert("maxPriorityFeePerGas".to_string(), gasPrice.clone());

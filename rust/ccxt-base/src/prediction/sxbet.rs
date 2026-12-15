@@ -107,7 +107,7 @@ impl crate::exchange::DerivedExchange for Sxbet {
         }
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(order, "createdAt", &[]));
         return Some(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clientOrderId", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -175,7 +175,7 @@ impl crate::exchange::DerivedExchange for Sxbet {
             average = self.parse_number(crate::precise::Precise::stringDiv(&crate::precise::Precise::stringAdd(&Value::from(self.number_to_string(Value::from(bid))), &Value::from(self.number_to_string(Value::from(ask)))), &Value::Str("2".into())), &[]).as_f64();
         }
         return Some(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
         m.insert("outcomeId".to_string(), outcomeId.map(Value::from).unwrap_or(Value::Null));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
@@ -262,7 +262,7 @@ impl crate::exchange::DerivedExchange for Sxbet {
             }
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyValue.map(Value::from).unwrap_or(Value::Null));
@@ -366,7 +366,7 @@ impl std::ops::DerefMut for Sxbet {
 impl Sxbet {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Str("sxbet".into()));
         m.insert("name".to_string(), Value::Str("SX Bet".into()));
         m.insert("countries".to_string(), Value::from(vec![]));
@@ -374,7 +374,7 @@ impl Sxbet {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(33);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -411,7 +411,7 @@ impl Sxbet {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/6d1d1e37-2b9c-4011-93c6-c9c25cd2c2f7".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -436,7 +436,7 @@ impl Sxbet {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("metadata/obv3".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -476,7 +476,7 @@ impl Sxbet {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("user/realtime-token-v3/api-key".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -546,7 +546,7 @@ impl Sxbet {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("orders-v3".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -568,7 +568,7 @@ impl Sxbet {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::Bool(true));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("walletAddress".to_string(), Value::Bool(true));
@@ -578,7 +578,7 @@ impl Sxbet {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), Value::Int(0));
@@ -590,7 +590,7 @@ impl Sxbet {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("INSUFFICIENT_BALANCE".to_string(), Value::Str("InsufficientFunds".into()));
         m.insert("INVALID_MARKET".to_string(), Value::Str("BadRequest".into()));
         m.insert("ORDERS_ALREADY_EXIST".to_string(), Value::Str("DuplicateOrderId".into()));
@@ -627,7 +627,7 @@ impl Sxbet {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("marketsPageSize".to_string(), Value::Int(100));
         m.insert("maxMarketsPages".to_string(), Value::Int(50));
         m.insert("eventScopeParams".to_string(), Value::from(vec![Value::Str("leagueId".into()), Value::Str("sportId".into())]));
@@ -850,7 +850,7 @@ impl Sxbet {
                 outcomeSuffix = "-2".to_string();
             }
             outcomes.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(9);
                     m.insert("id".to_string(), Value::Str(format!("{}{}", marketHash, outcomeSuffix).into()));
                     m.insert("outcomeId".to_string(), Value::Str(format!("{}{}", marketHash, outcomeSuffix).into()));
                     m.insert("outcome".to_string(), outcomeHandle.map(Value::from).unwrap_or(Value::Null));
@@ -865,7 +865,7 @@ impl Sxbet {
         }
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(38);
         m.insert("id".to_string(), Value::from(marketHash.as_str()));
         m.insert("market".to_string(), marketSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("base".to_string(), Value::Str("USDC".into()));
@@ -906,7 +906,7 @@ impl Sxbet {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Int(1));
@@ -1228,7 +1228,7 @@ impl Sxbet {
             eventSlug = Some(self.shorten_slug(Value::from(fixtureId)));
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("id".to_string(), Value::from(fixtureId));
         m.insert("slug".to_string(), Value::from(fixtureId));
         m.insert("event".to_string(), eventSlug.map(Value::from).unwrap_or(Value::Null));
@@ -1470,7 +1470,7 @@ impl Sxbet {
         let deadline: Option<i64> = self.safe_integer_k(&paramsSpender, "deadline", &[Value::Int(((self.seconds()) + defaultDeadlineSeconds))]).as_i64();
         let value: Option<String> = self.decimal_to_precision(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(Value::from(amount))), &Value::Str("1000000".into())), Value::Int(crate::runtime::ROUND), Value::Int(0), &[Value::Int(crate::runtime::DECIMAL_PLACES)]).as_str().map(str::to_owned);
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), tokenName.map(Value::from).unwrap_or(Value::Null));
                 m.insert("version".to_string(), Value::Str("1".into()));
                 m.insert("chainId".to_string(), Value::from(chainId));
@@ -1508,7 +1508,7 @@ impl Sxbet {
             m
         });
         let messageData: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("owner".to_string(), Value::from(&owner));
                 m.insert("spender".to_string(), Value::from(&spender));
                 m.insert("value".to_string(), Value::from(value.as_deref()));
@@ -1520,7 +1520,7 @@ impl Sxbet {
         let digest: Option<String> = self.hash_eip712_digest(Some(&encoded.0));
         let signature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("owner".to_string(), Value::from(&owner));
                 m.insert("spender".to_string(), spender.map(Value::from).unwrap_or(Value::Null));
                 m.insert("tokenAddress".to_string(), tokenAddress.map(Value::from).unwrap_or(Value::Null));
@@ -1680,7 +1680,7 @@ impl Sxbet {
             m
         });
         let messageData: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("marketHash".to_string(), Value::from(marketHash.as_str()));
                 m.insert("baseToken".to_string(), Value::from(baseToken.as_deref()));
                 m.insert("totalBetSize".to_string(), Value::from(totalBetSize.as_deref()));
@@ -1695,7 +1695,7 @@ impl Sxbet {
         let digest: Option<String> = self.hash_eip712_digest(Some(&encoded.0));
         let orderSignature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let mut orderItem: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(10);
                 m.insert("marketHash".to_string(), Value::from(marketHash));
                 m.insert("maker".to_string(), Value::from(&maker));
                 m.insert("totalBetSize".to_string(), totalBetSize.map(Value::from).unwrap_or(Value::Null));
@@ -1776,7 +1776,7 @@ impl Sxbet {
         }
         let now: i64 = self.milliseconds();
         return Value::Dict(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("id".to_string(), self.safe_string2(&first, Value::Str("orderId".into()), Value::Str("orderHash".into()), &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&first, "clientOrderId", &[clientOrderId.map(Value::from).unwrap_or(Value::Null)]));
         m.insert("info".to_string(), Value::Dict(response));
@@ -2355,7 +2355,7 @@ impl Sxbet {
             takerOrMaker = (if (isMaker == Some(true)) { Some("maker".to_string()) } else { Some("taker".to_string()) });
         }
         return self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), self.safe_string_k(fill, "id", &[]));
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2556,7 +2556,7 @@ impl Sxbet {
         let pnl: Option<String> = self.safe_string_k_opt(&raw, "pnl", &[]);
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&raw, "betTime", &[]));
         return Value::Dict(self.safe_prediction_position(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
         m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
@@ -2700,7 +2700,7 @@ impl Sxbet {
             settlePrice = (if (won == Some(true)) { Some(1) } else { Some(0) });
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(&trade, "tradeId", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -3028,7 +3028,7 @@ impl Sxbet {
         }
         let timestamp: i64 = self.milliseconds();
         return self.safe_prediction_order_book(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[outcome]));
         m.insert("bids".to_string(), Value::Arr(sortedBids));
         m.insert("asks".to_string(), Value::Arr(sortedAsks));
@@ -3452,7 +3452,7 @@ impl Sxbet {
                 CacheStore::put(&mut self.orderbooks, &sym, &orderbook);
             }
             let bookSnapshot: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("bids".to_string(), self.safe_list_k(&sides, "bids", &[Value::from(vec![])]));
                     m.insert("asks".to_string(), self.safe_list_k(&sides, "asks", &[Value::from(vec![])]));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -3685,7 +3685,7 @@ impl Sxbet {
         let amount: Option<f64> = self.parse_number(crate::precise::Precise::stringDivPrec(&stake, &usdcDecimals, &Value::Int(6)), &[]).as_f64();
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(trade, "betTime", &[]));
         return self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), self.safe_string_k(trade, "tradeId", &[]));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));

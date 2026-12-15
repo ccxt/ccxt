@@ -112,7 +112,7 @@ impl crate::exchange::DerivedExchange for Binance {
             }));
         }
         return Some(self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -175,7 +175,7 @@ impl crate::exchange::DerivedExchange for Binance {
         let side: Option<String> = self.safe_string_lower_k_opt(order, "side", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(order, "createTime", &[]).as_i64();
         return Some(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), self.safe_string_k(order, "orderId", &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(order));
@@ -219,7 +219,7 @@ impl crate::exchange::DerivedExchange for Binance {
         let timestamp: Option<i64> = self.safe_integer_k(position, "createdTime", &[]).as_i64();
         let totalCost: Option<f64> = self.parse_number(self.safe_string_k(position, "totalCost", &[]), &[]).as_f64();
         return Some(self.safe_prediction_position(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("id".to_string(), self.safe_integer_k(position, "positionId", &[]));
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObjResolved, "outcome", &[]));
         m.insert("outcomeId".to_string(), self.safe_string2(crate::Value::from(outcomeObjResolved.as_ref()), Value::Str("outcomeId".into()), Value::Str("id".into()), &[]));
@@ -278,7 +278,7 @@ impl crate::exchange::DerivedExchange for Binance {
             }
         }
         return Some(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
         m.insert("outcomeId".to_string(), self.safe_string2(crate::Value::from(outcomeObj.as_ref()), Value::Str("outcomeId".into()), Value::Str("id".into()), &[]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
@@ -352,7 +352,7 @@ impl crate::exchange::DerivedExchange for Binance {
             headersValue.insert("Content-Type".into(), Value::Str("application/x-www-form-urlencoded".into()));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyValue.map(Value::from).unwrap_or(Value::Null));
@@ -433,7 +433,7 @@ impl std::ops::DerefMut for Binance {
 impl Binance {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Str("binance".into()));
         m.insert("name".to_string(), Value::Str("Binance".into()));
         m.insert("countries".to_string(), Value::from(vec![]));
@@ -442,7 +442,7 @@ impl Binance {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -469,7 +469,7 @@ impl Binance {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/e9419b93-ccb0-46aa-9bff-c883f096274b".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -487,7 +487,7 @@ impl Binance {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("category/list".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(200));
@@ -609,7 +609,7 @@ impl Binance {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), Value::Int(0));
@@ -621,7 +621,7 @@ impl Binance {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("-1003".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("-1021".to_string(), Value::Str("InvalidNonce".into()));
         m.insert("-1022".to_string(), Value::Str("AuthenticationError".into()));
@@ -642,7 +642,7 @@ impl Binance {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("defaultVendor".to_string(), Value::Str("PREDICT_FUN".into()));
         m.insert("fetchOutcomeSearchLimit".to_string(), Value::Int(10));
         m.insert("maxFetchEventsResults".to_string(), Value::Int(25));
@@ -1210,7 +1210,7 @@ impl Binance {
             resolved = Some((status.as_deref() == Some("RESOLVED")) || (status.as_deref() == Some("SETTLED")));
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("id".to_string(), topicId.map(Value::from).unwrap_or(Value::Null));
         m.insert("slug".to_string(), Value::from(slug.as_deref()));
         m.insert("event".to_string(), (if (slug.is_some()) { Value::from(self.shorten_slug(slug.map(Value::from).unwrap_or(Value::Null))) } else { Value::Null }));
@@ -1313,7 +1313,7 @@ impl Binance {
             let mut winner: Option<bool> = winnerRaw;
             let settleFraction: Option<i64> = settleFractionRaw;
             outcomes.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(11);
                     m.insert("id".to_string(), Value::from(tokenId.as_deref()));
                     m.insert("outcomeId".to_string(), Value::from(tokenId.as_deref()));
                     m.insert("outcome".to_string(), Value::from(outcomeHandle));
@@ -1325,7 +1325,7 @@ impl Binance {
                     m.insert("settleFraction".to_string(), Value::from(settleFraction));
                     m.insert("precision".to_string(), Value::Map(precision.clone()));
                     m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("tokenId".to_string(), Value::from(tokenId.as_deref()));
         m.insert("marketId".to_string(), Value::from(marketId.as_deref()));
         m.insert("marketTopicId".to_string(), Value::from(topicId.as_deref()));
@@ -1350,7 +1350,7 @@ impl Binance {
         }
         let resolvedOutcome: Option<String> = resolvedOutcomeRaw;
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(39);
         m.insert("id".to_string(), Value::from(marketId.as_deref()));
         m.insert("market".to_string(), marketSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("base".to_string(), Value::from(collateral.as_str()));
@@ -1387,7 +1387,7 @@ impl Binance {
         m.insert("feeSide".to_string(), Value::Str("get".into()));
         m.insert("precision".to_string(), Value::Map(precision));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Int(1));
@@ -1416,7 +1416,7 @@ impl Binance {
 }));
         m.insert("outcomes".to_string(), Value::from(outcomes));
         m.insert("info".to_string(), self.extend(rawMarket, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marketTopicId".to_string(), topicId.map(Value::from).unwrap_or(Value::Null));
         m.insert("vendor".to_string(), vendor.map(Value::from).unwrap_or(Value::Null));
         m.insert("slug".to_string(), topicSlug.map(Value::from).unwrap_or(Value::Null));
@@ -2358,7 +2358,7 @@ impl Binance {
         let quoteId: Option<String> = self.safe_string_k_opt(&quote, "quoteId", &[]);
         let __ws_arg_18 = self.safe_string_k(&wallet, "walletId", &[]);
         let orderRequest: crate::value::Dict = self.extend_t(Value::Map(commonRequest), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("walletId".to_string(), __ws_arg_18);
                 m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
@@ -2368,7 +2368,7 @@ impl Binance {
         let __ws_arg_19 = self.extend(orderRequest, &[&paramsOmitted]);
         let response: crate::value::Dict = self.sapi_private_post_trade_place_order_bundle(&[&__ws_arg_19]).await.unwrap_or_default();
         return Value::Dict(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("id".to_string(), self.safe_string_k(&response, "orderId", &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(&response));
@@ -2537,7 +2537,7 @@ impl Binance {
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < canceledOrdersLength } {
             let status: Value = canceledOrders.get(i as usize).cloned().unwrap_or(Value::Null);
             let order: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(10);
                     m.insert("id".to_string(), status.clone());
                     m.insert("clientOrderId".to_string(), Value::Null);
                     m.insert("info".to_string(), status);

@@ -212,9 +212,9 @@ impl Bybit {
 
     pub fn describe_data(&self) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(39);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("createOrderWs".to_string(), Value::Bool(true));
         m.insert("editOrderWs".to_string(), Value::Bool(true));
@@ -263,7 +263,7 @@ impl Bybit {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("wss://stream.{hostname}/v5/public/spot".into()));
         m.insert("inverse".to_string(), Value::Str("wss://stream.{hostname}/v5/public/inverse".into()));
         m.insert("option".to_string(), Value::Str("wss://stream.{hostname}/v5/public/option".into()));
@@ -271,7 +271,7 @@ impl Bybit {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unified".to_string(), Value::Str("wss://stream.{hostname}/v5/private".into()));
@@ -292,7 +292,7 @@ impl Bybit {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/spot".into()));
         m.insert("inverse".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/inverse".into()));
         m.insert("linear".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/linear".into()));
@@ -300,7 +300,7 @@ impl Bybit {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unified".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/private".into()));
@@ -321,7 +321,7 @@ impl Bybit {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("wss://stream.{hostname}/v5/public/spot".into()));
         m.insert("inverse".to_string(), Value::Str("wss://stream.{hostname}/v5/public/inverse".into()));
         m.insert("option".to_string(), Value::Str("wss://stream.{hostname}/v5/public/option".into()));
@@ -329,7 +329,7 @@ impl Bybit {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unified".to_string(), Value::Str("wss://stream-demo.{hostname}/v5/private".into()));
@@ -348,7 +348,7 @@ impl Bybit {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("watchTicker".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("name".to_string(), Value::Str("tickers".into()));
@@ -368,7 +368,7 @@ impl Bybit {
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("3m".to_string(), Value::Str("3m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
@@ -389,7 +389,7 @@ impl Bybit {
         m.insert("contract".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("1m".to_string(), Value::Str("1".into()));
         m.insert("3m".to_string(), Value::Str("3".into()));
         m.insert("5m".to_string(), Value::Str("5".into()));
@@ -544,7 +544,7 @@ impl Bybit {
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
         let requestId: String = format!("{}", self.request_id());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("op".to_string(), Value::Str("order.create".into()));
                 m.insert("reqId".to_string(), Value::from(requestId.as_str()));
                 m.insert("args".to_string(), Value::from(vec![Value::Dict(orderRequest)]));
@@ -605,7 +605,7 @@ impl Bybit {
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
         let requestId: String = format!("{}", self.request_id());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("op".to_string(), Value::Str("order.amend".into()));
                 m.insert("reqId".to_string(), Value::from(requestId.as_str()));
                 m.insert("args".to_string(), Value::from(vec![Value::Dict(orderRequest)]));
@@ -658,7 +658,7 @@ impl Bybit {
             { let __d = &mut orderRequest; std::sync::Arc::make_mut(__d).shift_remove("orderFilter"); };
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("op".to_string(), Value::Str("order.cancel".into()));
                 m.insert("reqId".to_string(), Value::from(requestId.as_str()));
                 m.insert("args".to_string(), Value::from(vec![Value::from(&orderRequest)]));
@@ -1107,7 +1107,7 @@ impl Bybit {
         let bestBid: crate::value::List = self.safe_list_t(&bids, Value::Int(0));
         let bestAsk: crate::value::List = self.safe_list_t(&asks, Value::Int(0));
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1934,7 +1934,7 @@ impl Bybit {
         let amount: Option<String> = self.safe_string2_opt(trade, Value::Str("q".into()), Value::Str("v".into()), &[]);
         let orderId: Option<String> = self.safe_string_k_opt(trade, "o", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2605,7 +2605,7 @@ impl Bybit {
             side = Some("buy".to_string());
         }
         return self.safe_liquidation(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), Value::from(liquidation));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("contracts".to_string(), self.safe_number2(liquidation, Value::Str("size".into()), Value::Str("v".into()), &[]));
@@ -3330,7 +3330,7 @@ impl Bybit {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(reqId));
                 m.insert("topic".to_string(), Value::from(topic));
                 m.insert("messageHashes".to_string(), messageHashes.clone());
@@ -3523,7 +3523,7 @@ impl Bybit {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(23);
                 m.insert("orderbook".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("kline".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("order".to_string(), Value::Str("handle_order".into()));

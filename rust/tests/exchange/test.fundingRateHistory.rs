@@ -10,7 +10,7 @@ use super::*;
 
 pub fn testFundingRateHistory(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m

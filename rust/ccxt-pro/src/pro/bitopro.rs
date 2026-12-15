@@ -113,9 +113,9 @@ impl std::ops::DerefMut for Bitopro {
 impl Bitopro {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -518,7 +518,7 @@ impl Bitopro {
             }
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("order".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
@@ -650,7 +650,7 @@ impl Bitopro {
         })]).as_map().cloned().unwrap_or_default();
         let originalHeaders: indexmap::IndexMap<String, Value> = self.safe_dict_k(&wsInnerOptions, "headers", &[]).as_map().cloned().unwrap_or_default();
         let headers: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("X-BITOPRO-API".to_string(), Value::Str("ccxt".into()));
                 m.insert("X-BITOPRO-APIKEY".to_string(), Value::from(&self.apiKey));
                 m.insert("X-BITOPRO-PAYLOAD".to_string(), Value::from(payload));
@@ -758,7 +758,7 @@ impl Bitopro {
     pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("TRADE".to_string(), Value::Str("handle_trade".into()));
                 m.insert("TICKER".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("ORDER_BOOK".to_string(), Value::Str("handle_order_book".into()));

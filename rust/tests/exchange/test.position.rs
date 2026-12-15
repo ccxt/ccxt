@@ -14,7 +14,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
     // leverage / margin / mark-price / liquidation / pnl fields that don't apply
     if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(17);
                 m.insert("symbol".to_string(), Value::Bool(true));
                 m.insert("timestamp".to_string(), Value::Bool(true));
                 m.insert("datetime".to_string(), Value::Bool(true));
@@ -36,7 +36,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
         }), &[skippedProperties.clone()]);
     }
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(22);
             m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m

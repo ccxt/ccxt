@@ -113,9 +113,9 @@ impl std::ops::DerefMut for Coinone {
 impl Coinone {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchOrderBook".to_string(), Value::Bool(true));
         m.insert("watchOrders".to_string(), Value::Bool(false));
@@ -136,7 +136,7 @@ impl Coinone {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("expiresIn".to_string(), Value::Str("".into()));
         m.insert("userId".to_string(), Value::Str("".into()));
         m.insert("wsSessionToken".to_string(), Value::Str("".into()));
@@ -393,7 +393,7 @@ impl Coinone {
             symbol = Some(self.symbol(Some(marketSymbol.as_str())));
         }
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -530,7 +530,7 @@ impl Coinone {
         let priceString: Option<String> = self.safe_string_k_opt(trade, "price", &[]);
         let amountString: Option<String> = self.safe_string_k_opt(trade, "qty", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string_k(trade, "id", &[]));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));

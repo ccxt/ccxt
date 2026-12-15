@@ -96,7 +96,7 @@ impl std::ops::DerefMut for Kucoinfutures {
 impl Kucoinfutures {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), Value::Str("kucoinfutures".into()));
         m.insert("name".to_string(), Value::Str("KuCoin Futures".into()));
         m.insert("urls".to_string(), Value::Map({
@@ -107,7 +107,7 @@ impl Kucoinfutures {
     m
 }));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));

@@ -140,9 +140,9 @@ impl std::ops::DerefMut for Bitstamp {
 impl Bitstamp {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(false));
         m.insert("watchFundingRate".to_string(), Value::Bool(true));
@@ -171,7 +171,7 @@ impl Bitstamp {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("expiresIn".to_string(), Value::Str("".into()));
         m.insert("userId".to_string(), Value::Str("".into()));
         m.insert("wsSessionToken".to_string(), Value::Str("".into()));
@@ -523,7 +523,7 @@ impl Bitstamp {
             side = "buy".to_string();
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -684,7 +684,7 @@ impl Bitstamp {
         let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let channel: String = "private-my_orders".to_string();
         let mut subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
                 m.insert("limit".to_string(), Value::from(limit));
                 m.insert("type".to_string(), Value::from(channel.as_str()));
@@ -769,7 +769,7 @@ impl Bitstamp {
         let channel: String = "private-my_trades".to_string();
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", channel, "_").into()), Value::from((market).id.as_deref().unwrap_or("")));
         let mut subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
                 m.insert("limit".to_string(), Value::from(limit));
                 m.insert("type".to_string(), Value::from(channel));
@@ -889,7 +889,7 @@ impl Bitstamp {
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string2(&trade, Value::Str("id_str".into()), Value::Str("id".into()), &[]));
         m.insert("order".to_string(), self.safe_string_k(&trade, "order_id", &[]));
@@ -1026,7 +1026,7 @@ impl Bitstamp {
         let marketResolved: crate::types::Market = self.safe_market(None, market, &[]);
         let symbol: String = self.safe_string_k(&marketResolved, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -1206,7 +1206,7 @@ impl Bitstamp {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("live_trades".to_string(), Value::Str("handle_trade".into()));
                 m.insert("diff_order_book".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("funding_rate".to_string(), Value::Str("handle_funding_rate".into()));

@@ -189,9 +189,9 @@ impl std::ops::DerefMut for Weex {
 impl Weex {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchBidsAsks".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -234,7 +234,7 @@ impl Weex {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("options".to_string(), Value::Map({
@@ -396,7 +396,7 @@ impl Weex {
         m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("headers".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("User-Agent".to_string(), Value::from(userAgent.as_str()));
         m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
         m.insert("ACCESS-SIGN".to_string(), Value::from(signature));
@@ -599,7 +599,7 @@ impl Weex {
         }
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("messageHashes".to_string(), Value::from(unSubHashes.clone()));
@@ -678,7 +678,7 @@ impl Weex {
             symbol = self.safe_string_k_opt(&market, "symbol", &[]);
         }
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -869,7 +869,7 @@ impl Weex {
         }
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("messageHashes".to_string(), Value::from(unSubHashes.clone()));
@@ -961,7 +961,7 @@ impl Weex {
             takerOrMaker = Some("taker".to_string()); // a public trade is reported from the aggressor's side, same as parseTrade
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(trade, "t", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1181,7 +1181,7 @@ impl Weex {
         }
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("symbolsAndTimeframes".to_string(), symbolsAndTimeframes);
                 m.insert("messageHashes".to_string(), Value::from(unSubHashes.clone()));
@@ -1430,7 +1430,7 @@ impl Weex {
         }
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("messageHashes".to_string(), Value::from(unSubHashes.clone()));
@@ -1611,7 +1611,7 @@ impl Weex {
         }
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("messageHashes".to_string(), Value::from(unSubHashes.clone()));
@@ -1657,7 +1657,7 @@ impl Weex {
             symbol = self.safe_string_k_opt(&market, "symbol", &[]);
         }
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1765,7 +1765,7 @@ impl Weex {
         let unSubHash: String = format!("{}{}", "unsubscribe::", subHash);
         let channel: String = "fill".to_string();
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("messageHashes".to_string(), Value::from(vec![Value::from(unSubHash.as_str())]));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subHash)]));
@@ -1912,7 +1912,7 @@ impl Weex {
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(&trade, "id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2024,7 +2024,7 @@ impl Weex {
         let unSubHash: String = format!("{}{}", "unsubscribe::", subHash);
         let channel: String = "orders".to_string();
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("messageHashes".to_string(), Value::from(vec![Value::from(unSubHash.as_str())]));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subHash)]));
@@ -2251,7 +2251,7 @@ impl Weex {
             stopLossPrice = triggerPrice.as_deref();
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), self.safe_string_k(order, "id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clientOrderId", &[]));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -2583,7 +2583,7 @@ impl Weex {
         let unSubHash: String = format!("{}{}", "unsubscribe::", subHash);
         let channel: String = "positions".to_string();
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("messageHashes".to_string(), Value::from(vec![Value::from(unSubHash.as_str())]));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subHash)]));

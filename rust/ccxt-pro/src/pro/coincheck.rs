@@ -100,9 +100,9 @@ impl std::ops::DerefMut for Coincheck {
 impl Coincheck {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchOrderBook".to_string(), Value::Bool(true));
         m.insert("watchOrders".to_string(), Value::Bool(false));
@@ -123,7 +123,7 @@ impl Coincheck {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("expiresIn".to_string(), Value::Str("".into()));
         m.insert("userId".to_string(), Value::Str("".into()));
         m.insert("wsSessionToken".to_string(), Value::Str("".into()));
@@ -324,7 +324,7 @@ impl Coincheck {
         let priceString: Option<String> = self.safe_string_opt(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(3), &[]);
         let amountString: Option<String> = self.safe_string_opt(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(4), &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(1), &[]));
         m.insert("info".to_string(), trade.map_or(Value::Null, Value::from));
         m.insert("timestamp".to_string(), Value::from(timestamp));

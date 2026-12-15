@@ -148,7 +148,7 @@ impl Coinbase {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelAllOrdersWs".to_string(), Value::Bool(false));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(false));
@@ -186,7 +186,7 @@ impl Coinbase {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("ordersLimit".to_string(), Value::Int(1000));
         m.insert("myTradesLimit".to_string(), Value::Int(1000));
@@ -297,7 +297,7 @@ impl Coinbase {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("messageHashes".to_string(), Value::from(vec![Value::from(unWatchMessageHash.as_str())]));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(watchMessageHash)]));
                 m.insert("topic".to_string(), Value::from(topic));
@@ -431,7 +431,7 @@ impl Coinbase {
             message = self.extend_t(message, &[Value::Dict(__ws_arg_3)]);
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("messageHashes".to_string(), Value::from(&unWatchMessageHashes));
                 m.insert("subMessageHashes".to_string(), Value::from(watchMessageHashes));
                 m.insert("topic".to_string(), Value::from(topic));
@@ -761,7 +761,7 @@ impl Coinbase {
         let timestamp: Option<String> = None;
         let last: Option<f64> = self.safe_number_k(&ticker, "price", &[]).as_f64();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(ticker));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Str("-".into())]));
         m.insert("timestamp".to_string(), Value::from(timestamp.as_deref()));
@@ -1342,7 +1342,7 @@ impl Coinbase {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let stopPrice: Option<String> = self.safe_string_k_opt(order, "stop_price", &[]);
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), self.safe_string_k(&marketResolved, "symbol", &[]));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -1532,7 +1532,7 @@ impl Coinbase {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         let channel: Option<String> = (match __pro_message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let methods: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("subscriptions".to_string(), Value::Str("handle_subscription_status".into()));
                 m.insert("ticker".to_string(), Value::Str("handle_tickers".into()));
                 m.insert("ticker_batch".to_string(), Value::Str("handle_tickers".into()));

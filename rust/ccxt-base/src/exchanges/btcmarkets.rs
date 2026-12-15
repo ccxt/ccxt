@@ -81,7 +81,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
         let change: Option<String> = self.safe_string_k_opt(ticker, "price24h", &[]);
         let percentage: Option<String> = self.safe_string_k_opt(ticker, "pricePct24h", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -166,7 +166,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
         }
         let takerOrMaker: Option<String> = self.safe_string_lower_k_opt(&trade, "liquidityType", &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), trade);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -226,7 +226,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
         let timeInForce: Option<String> = self.safe_string_k_opt(order, "timeInForce", &[]);
         let mut postOnly: Option<bool> = self.safe_bool_k_opt(order, "postOnly", &[]);
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
@@ -277,7 +277,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
             minPrice = pricePrecision;
         }
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(29);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -310,7 +310,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -425,7 +425,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
             amount = crate::precise::Precise::stringSub(&amount, &fee).as_str().map(str::to_owned);
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("id".to_string(), self.safe_string_k(transaction, "id", &[]));
         m.insert("txid".to_string(), txid.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -487,7 +487,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
             }
             let signature: String = self.hmac(self.encode(Value::from(auth)), &secret, "sha512", &[Value::Str("base64".into())]);
             requestHeaders = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(6);
                     m.insert("Accept".to_string(), Value::Str("application/json".into()));
                     m.insert("Accept-Charset".to_string(), Value::Str("UTF-8".into()));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
@@ -509,7 +509,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
         let mut headersResult: Option<crate::value::Dict> = requestHeaders;
         let bodyResult: Option<String> = requestBody;
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyResult.map(Value::from).unwrap_or(Value::Null));
@@ -585,14 +585,14 @@ impl std::ops::DerefMut for Btcmarkets {
 impl Btcmarkets {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Str("btcmarkets".into()));
         m.insert("name".to_string(), Value::Str("BTC Markets".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("AU".into())]));
         m.insert("rateLimit".to_string(), Value::Int(1000));
         m.insert("version".to_string(), Value::Str("v3".into()));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(98);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -694,7 +694,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/8c8d6907-3873-4cc4-ad20-e22fba28247e".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -711,7 +711,7 @@ impl Btcmarkets {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("markets".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -757,9 +757,9 @@ impl Btcmarkets {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("orders".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -858,7 +858,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("orders".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -923,10 +923,10 @@ impl Btcmarkets {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -935,7 +935,7 @@ impl Btcmarkets {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -953,7 +953,7 @@ impl Btcmarkets {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(100000));
@@ -962,7 +962,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -970,7 +970,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -979,7 +979,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(100000));
@@ -990,7 +990,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(100000));
@@ -1026,7 +1026,7 @@ impl Btcmarkets {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("InsufficientFund".to_string(), Value::Str("InsufficientFunds".into()));
         m.insert("InvalidPrice".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("InvalidAmount".to_string(), Value::Str("InvalidOrder".into()));
@@ -1044,7 +1044,7 @@ impl Btcmarkets {
     m
 }));
         m.insert("fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("tierBased".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), self.parse_number(Value::Str("-0.0005".into()), &[]));
@@ -1185,7 +1185,7 @@ impl Btcmarkets {
 
     pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("Accepted".to_string(), Value::Str("pending".into()));
                 m.insert("Pending Authorization".to_string(), Value::Str("pending".into()));
                 m.insert("Complete".to_string(), Value::Str("ok".into()));
@@ -1541,7 +1541,7 @@ impl Btcmarkets {
         });
         let lowercaseType: String = type_var.to_string().to_lowercase();
         let orderTypes: crate::value::Dict = self.safe_dict_k_or(&self.options, "orderTypes", Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("limit".to_string(), Value::Str("Limit".into()));
         m.insert("market".to_string(), Value::Str("Market".into()));
         m.insert("stop".to_string(), Value::Str("Stop".into()));
@@ -1729,7 +1729,7 @@ impl Btcmarkets {
             feeCost = Some("0".to_string());
         }
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("type".to_string(), takerOrMaker);
         m.insert("currency".to_string(), currency.map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), rate);
@@ -1742,7 +1742,7 @@ impl Btcmarkets {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("Accepted".to_string(), Value::Str("open".into()));
                 m.insert("Placed".to_string(), Value::Str("open".into()));
                 m.insert("Partially Matched".to_string(), Value::Str("open".into()));

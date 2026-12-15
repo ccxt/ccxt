@@ -62,7 +62,7 @@ impl crate::exchange::DerivedExchange for Toobit {
             takerOrMaker = "maker".to_string();
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(trade, "T", &[]));
         m.insert("timestamp".to_string(), Value::from(ts.as_deref()));
@@ -186,9 +186,9 @@ impl std::ops::DerefMut for Toobit {
 impl Toobit {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -222,7 +222,7 @@ impl Toobit {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("3m".to_string(), Value::Str("3m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
@@ -304,7 +304,7 @@ impl Toobit {
         let __pro_message: &indexmap::IndexMap<String, Value> = item.as_map().unwrap_or(&__pro_message_empty);
         // private streams
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("trade".to_string(), Value::Str("handle_trades".into()));
                 m.insert("kline".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("realtimes".to_string(), Value::Str("handle_tickers".into()));
@@ -378,7 +378,7 @@ impl Toobit {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("trade".to_string(), Value::Str("handle_trades".into()));
                 m.insert("kline".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("realtimes".to_string(), Value::Str("handle_tickers".into()));
@@ -1375,7 +1375,7 @@ impl Toobit {
             }));
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "i", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "c", &[]));
@@ -1643,7 +1643,7 @@ impl Toobit {
         let marketId: Option<String> = self.safe_string_k_opt(&position, "s", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&position, "E", &[]).as_i64();
         return self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), None, &[]));

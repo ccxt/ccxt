@@ -18,7 +18,7 @@ pub fn testOrderBook(mut exchange: Value, mut skippedProperties: Value, mut meth
         }), &[skippedProperties.clone()]);
     }
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![exchange.parse_number(Value::Str("1.24".into()), &[]), exchange.parse_number(Value::Str("0.453".into()), &[])]), Value::from(vec![exchange.parse_number(Value::Str("1.25".into()), &[]), exchange.parse_number(Value::Str("0.157".into()), &[])])]));
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![exchange.parse_number(Value::Str("1.23".into()), &[]), exchange.parse_number(Value::Str("0.123".into()), &[])]), Value::from(vec![exchange.parse_number(Value::Str("1.22".into()), &[]), exchange.parse_number(Value::Str("0.543".into()), &[])])]));

@@ -139,7 +139,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         let newLine: Value = Value::Str("\n".into());
         dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", newLine, "").into()), newLine).into()), "").into()), "[INFO] TESTING ").into()), self.ext.clone(), Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("exchange".to_string(), exchangeId.clone());
                 m.insert("symbol".to_string(), symbolArgv.clone());
                 m.insert("method".to_string(), methodArgv.clone());
@@ -148,7 +148,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             m
         }), newLine.clone()]);
         let exchangeArgs: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("verbose".to_string(), self.verbose.clone());
                 m.insert("debug".to_string(), self.debug.clone());
                 m.insert("enableRateLimit".to_string(), Value::Bool(true));
@@ -431,7 +431,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         // get "object-specific" skips
         let objectSkips: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("orderBook".to_string(), Value::from(vec![Value::Str("fetchOrderBook".into()), Value::Str("fetchOrderBooks".into()), Value::Str("fetchL2OrderBook".into()), Value::Str("watchOrderBook".into()), Value::Str("watchOrderBookForSymbols".into())]));
                 m.insert("ticker".to_string(), Value::from(vec![Value::Str("fetchTicker".into()), Value::Str("fetchTickers".into()), Value::Str("watchTicker".into()), Value::Str("watchTickers".into())]));
                 m.insert("trade".to_string(), Value::from(vec![Value::Str("fetchTrades".into()), Value::Str("watchTrades".into()), Value::Str("watchTradesForSymbols".into())]));
@@ -591,7 +591,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     pub async fn run_public_tests(&mut self, mut exchange: Value, mut symbols: Value) -> Value {
         let primarySymbol: Value = exchange.safe_string(&symbols, Value::Int(0), &[]);
         let mut tests: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(13);
                 m.insert("features".to_string(), Value::from(vec![]));
                 m.insert("afterConstruct".to_string(), Value::from(vec![]));
                 m.insert("fetchCurrencies".to_string(), Value::from(vec![]));
@@ -609,7 +609,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         });
         if self.wsTests.as_bool() == Some(true) {
             tests = Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(9);
                     m.insert("watchOHLCV".to_string(), Value::from(vec![primarySymbol.clone()]));
                     m.insert("watchOHLCVForSymbols".to_string(), Value::from(vec![primarySymbol.clone()]));
                     m.insert("watchTicker".to_string(), Value::from(vec![primarySymbol.clone()]));
@@ -1248,7 +1248,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         dump(&[Value::Str("[INFO:MAIN] Selected prediction OUTCOME:".into()), outcomeSymbol.clone(), Value::Str("| EVENT:".into()), exchange.json(eventId)]);
         let mut publicTests: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("fetchStatus".to_string(), Value::from(vec![]));
                 m.insert("fetchTime".to_string(), Value::from(vec![]));
                 m.insert("fetchTradingFee".to_string(), Value::from(vec![outcomeSymbol.clone()]));
@@ -1274,7 +1274,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         if (self.privateTest.as_bool() == Some(true) || self.privateTestOnly.as_bool() == Some(true)) && !(self.wsTests.as_bool() == Some(true)) {
             let privateTests: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(7);
                     m.insert("fetchBalance".to_string(), Value::from(vec![]));
                     m.insert("fetchPositions".to_string(), Value::from(vec![outcomeSymbol.clone()]));
                     m.insert("fetchMyTrades".to_string(), Value::from(vec![outcomeSymbol.clone()]));
@@ -1465,7 +1465,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         //     await test ('InsufficientFunds', exchange, symbol, balance); // danger zone - won't execute with non-empty balance
         // }
         let mut tests: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(28);
                 m.insert("signIn".to_string(), Value::from(vec![]));
                 m.insert("fetchBalance".to_string(), Value::from(vec![]));
                 m.insert("fetchAccounts".to_string(), Value::from(vec![]));
@@ -1501,7 +1501,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         if self.wsTests.as_bool() == Some(true) {
             tests = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("watchBalance".to_string(), Value::from(vec![code]));
                     m.insert("watchMyTrades".to_string(), Value::from(vec![symbol.clone()]));
                     m.insert("watchOrders".to_string(), Value::from(vec![symbol.clone()]));
@@ -2740,7 +2740,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             }
         }
         let mut options: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(17);
                 m.insert("markets".to_string(), markets);
                 m.insert("currencies".to_string(), currencies.clone());
                 m.insert("enableRateLimit".to_string(), Value::Bool(false));
@@ -2768,7 +2768,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
     m
 })]));
                 m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("enableUnifiedAccount".to_string(), Value::Bool(true));
         m.insert("enableUnifiedMargin".to_string(), Value::Bool(false));
         m.insert("accessToken".to_string(), Value::Str("token".into()));
@@ -3445,7 +3445,7 @@ if _try_result.is_err() {
         });
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let orders: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
         m.insert("type".to_string(), Value::Str("limit".into()));
         m.insert("side".to_string(), Value::Str("sell".into()));
@@ -3453,7 +3453,7 @@ if _try_result.is_err() {
         m.insert("price".to_string(), Value::Int(100000));
     m
 }), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
         m.insert("type".to_string(), Value::Str("market".into()));
         m.insert("side".to_string(), Value::Str("buy".into()));
@@ -3482,7 +3482,7 @@ if _try_result.is_err() {
         let mut linearConditionalBatchNotSupported: Value = Value::Bool(false);
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let linearConditionalOrders: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
         m.insert("type".to_string(), Value::Str("limit".into()));
         m.insert("side".to_string(), Value::Str("buy".into()));
@@ -3509,7 +3509,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         let mut inverseConditionalBatchNotSupported: Value = Value::Bool(false);
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let inverseConditionalOrders: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("BTC/USD:BTC".into()));
         m.insert("type".to_string(), Value::Str("limit".into()));
         m.insert("side".to_string(), Value::Str("buy".into()));
@@ -3585,7 +3585,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("dapiPrivatePostOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("ETHUSD_PERP".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3608,7 +3608,7 @@ if _try_result.is_err() {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("dapiPrivatePostBatchOrders".into()), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("batchOrders".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("ETHUSD_PERP".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3638,7 +3638,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("fapiPrivatePostAlgoOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), Value::Str("ETHUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("type".to_string(), Value::Str("STOP".into()));
@@ -3663,7 +3663,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostUmOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("ETHUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3685,7 +3685,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostCmOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("ETHUSD_PERP".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3707,7 +3707,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostMarginOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("BUY".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3729,7 +3729,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("sapiPostMarginOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("BUY".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3752,7 +3752,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostUmAlgoOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), Value::Str("ETHUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("algoType".to_string(), Value::Str("CONDITIONAL".into()));
@@ -3777,7 +3777,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostCmConditionalOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("symbol".to_string(), Value::Str("ETHUSD_PERP".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("strategyType".to_string(), Value::Str("STOP".into()));
@@ -3800,7 +3800,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostUmConditionalOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("symbol".to_string(), Value::Str("ETHUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("strategyType".to_string(), Value::Str("STOP".into()));
@@ -3824,7 +3824,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("eapiPrivatePostOrder".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("ETH-231229-800-C".into()));
         m.insert("side".to_string(), Value::Str("BUY".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3847,7 +3847,7 @@ if _try_result.is_err() {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("eapiPrivatePostBatchOrders".into()), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("batchOrders".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("ETH-231229-800-C".into()));
         m.insert("side".to_string(), Value::Str("BUY".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -3876,7 +3876,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("sapiPostEquityOrderPlace".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), Value::Str("AAPLUSDC".into()));
         m.insert("side".to_string(), Value::Str("BUY".into()));
         m.insert("orderType".to_string(), Value::Str("LIMIT".into()));
@@ -3899,7 +3899,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderListOco".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("quantity".to_string(), Value::Str("0.001".into()));
@@ -3926,7 +3926,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderListOtoco".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("workingType".to_string(), Value::Str("LIMIT".into()));
         m.insert("workingSide".to_string(), Value::Str("BUY".into()));
@@ -3956,7 +3956,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("sapiPostMarginOrderOco".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("quantity".to_string(), Value::Str("0.001".into()));
@@ -3978,7 +3978,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("papiPostMarginOrderOco".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("quantity".to_string(), Value::Str("0.001".into()));
@@ -4002,7 +4002,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderOco".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("SELL".into()));
         m.insert("quantity".to_string(), Value::Str("0.001".into()));
@@ -4026,7 +4026,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderListOto".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("workingType".to_string(), Value::Str("LIMIT".into()));
         m.insert("workingSide".to_string(), Value::Str("BUY".into()));
@@ -4053,7 +4053,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderListOpo".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("workingType".to_string(), Value::Str("LIMIT".into()));
         m.insert("workingSide".to_string(), Value::Str("BUY".into()));
@@ -4080,7 +4080,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderListOpoco".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("workingType".to_string(), Value::Str("LIMIT".into()));
         m.insert("workingSide".to_string(), Value::Str("BUY".into()));
@@ -4113,7 +4113,7 @@ if _try_result.is_err() {
             });
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("privatePostOrderCancelReplace".into()), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), Value::Str("BTCUSDT".into()));
         m.insert("side".to_string(), Value::Str("BUY".into()));
         m.insert("type".to_string(), Value::Str("LIMIT".into()));
@@ -4910,7 +4910,7 @@ if _try_result.is_err() {
         if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str("c33b1eb4b53108bf52e10f636d8c1236c04c33a712357ba3543ab45f48a5cb0b".into())); }
         if let Value::Dict(__h0) = &mut exchange { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("authToken".to_string(), Value::Str("token".into())); } }
         if let Value::Dict(__h0) = &mut exchange { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("systemConfig".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("starknet_gateway_url".to_string(), Value::Str("https://potc-testnet-sepolia.starknet.io".into()));
         m.insert("starknet_fullnode_rpc_url".to_string(), Value::Str("https://pathfinder.api.testnet.paradex.trade/rpc/v0_7".into()));
         m.insert("starknet_chain_id".to_string(), Value::Str("PRIVATE_SN_POTC_SEPOLIA".into()));
@@ -4921,7 +4921,7 @@ if _try_result.is_err() {
         m.insert("paraclear_account_hash".to_string(), Value::Str("0x41cb0280ebadaa75f996d8d92c6f265f6d040bb3ba442e5f86a554f1765244e".into()));
         m.insert("oracle_address".to_string(), Value::Str("0x2c6a867917ef858d6b193a0ff9e62b46d0dc760366920d631715d58baeaca1f".into()));
         m.insert("bridged_tokens".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("name".to_string(), Value::Str("TEST USDC".into()));
         m.insert("symbol".to_string(), Value::Str("USDC".into()));
         m.insert("decimals".to_string(), Value::Int(6));

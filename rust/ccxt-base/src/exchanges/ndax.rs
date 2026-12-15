@@ -115,7 +115,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         let baseVolume: Option<String> = self.safe_string2_opt(ticker, Value::Str("Rolling24HrVolume".into()), Value::Str("base_volume".into()), &[]);
         let quoteVolume: Option<String> = self.safe_string2_opt(ticker, Value::Str("Rolling24HrNotional".into()), Value::Str("quote_volume".into()), &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -303,7 +303,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         }
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), trade);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -393,7 +393,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         let timestamp: Option<i64> = self.safe_integer_k(order, "ReceiveTime", &[]).as_i64();
         let marketId: Option<String> = self.safe_string_k_opt(order, "Instrument", &[]);
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), self.safe_string2(order, Value::Str("ReplacementOrderId".into()), Value::Str("OrderId".into()), &[]));
         m.insert("clientOrderId".to_string(), self.safe_string2(order, Value::Str("ReplacementClOrdId".into()), Value::Str("ClientOrderId".into()), &[]));
         m.insert("info".to_string(), Value::from(order));
@@ -435,7 +435,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         let isDisable: bool = self.safe_bool_k_opt(&market, "IsDisable", &[Value::Bool(false)]).unwrap_or(false);
         let sessionRunning: bool = sessionStatus.as_deref() == Some("Running");
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()));
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -466,7 +466,7 @@ impl crate::exchange::DerivedExchange for Ndax {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -518,7 +518,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         let mut nonce: Option<i64> = self.safe_integer(self.safe_list(orderbook, Value::Int(0), &[]), Value::Int(0), &[]).as_i64();
         let mut latestTimestamp: Option<i64> = self.safe_integer(Value::from(vec![timestamp]), Value::Int(0), &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("symbol".to_string(), symbol);
                 m.insert("bids".to_string(), Value::from(vec![]));
                 m.insert("asks".to_string(), Value::from(vec![]));
@@ -588,7 +588,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         }
         self.check_address(&[&Value::from(address.as_deref())]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(depositAddress));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::Null);
@@ -638,7 +638,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         }
         let timestamp: Option<i64> = self.safe_integer_k(item, "TimeStamp", &[]).as_i64();
         return Some(self.safe_ledger_entry(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), self.safe_string_k(item, "TransactionId", &[]));
         m.insert("direction".to_string(), direction.map(Value::from).unwrap_or(Value::Null));
@@ -673,7 +673,7 @@ impl crate::exchange::DerivedExchange for Ndax {
             type_var = "other".to_string();
         }
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "ProductFullName", &[]));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
@@ -796,7 +796,7 @@ impl crate::exchange::DerivedExchange for Ndax {
             });
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("txid".to_string(), self.safe_string2(&templateForm, Value::Str("TxId".into()), Value::Str("TXId".into()), &[]));
@@ -873,7 +873,7 @@ impl crate::exchange::DerivedExchange for Ndax {
                 let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
                 if isPost {
                     headersSigned = Some(crate::value::Dict::new({
-                        let mut m = indexmap::IndexMap::new();
+                        let mut m = indexmap::IndexMap::with_capacity(5);
                             m.insert("Nonce".to_string(), Value::from(nonce.as_str()));
                             m.insert("APIKey".to_string(), Value::from(&self.apiKey));
                             m.insert("Signature".to_string(), Value::from(signature.as_str()));
@@ -883,7 +883,7 @@ impl crate::exchange::DerivedExchange for Ndax {
                     }));
                 }  else {
                     headersSigned = Some(crate::value::Dict::new({
-                        let mut m = indexmap::IndexMap::new();
+                        let mut m = indexmap::IndexMap::with_capacity(4);
                             m.insert("Nonce".to_string(), Value::from(nonce));
                             m.insert("APIKey".to_string(), Value::from(&self.apiKey));
                             m.insert("Signature".to_string(), Value::from(signature));
@@ -916,7 +916,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         let mut headersResolved: Option<crate::value::Dict> = headersSigned;
         let bodyResolved: Option<String> = bodySigned;
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyResolved.map(Value::from).unwrap_or(Value::Null));
@@ -1000,14 +1000,14 @@ impl std::ops::DerefMut for Ndax {
 impl Ndax {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("id".to_string(), Value::Str("ndax".into()));
         m.insert("name".to_string(), Value::Str("NDAX".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("CA".into())]));
         m.insert("rateLimit".to_string(), Value::Int(1000));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(107);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -1118,7 +1118,7 @@ impl Ndax {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("1m".to_string(), Value::Str("60".into()));
         m.insert("5m".to_string(), Value::Str("300".into()));
         m.insert("15m".to_string(), Value::Str("900".into()));
@@ -1135,7 +1135,7 @@ impl Ndax {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/108623144-67a3ef00-744e-11eb-8140-75c6b851e945.jpg".into()));
         m.insert("test".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1160,7 +1160,7 @@ impl Ndax {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(33);
         m.insert("Activate2FA".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1333,7 +1333,7 @@ impl Ndax {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(43);
         m.insert("GetUserAccountInfos".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1552,7 +1552,7 @@ impl Ndax {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("AddUserAffiliateTag".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1702,10 +1702,10 @@ impl Ndax {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(true));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerDirection".to_string(), Value::Bool(false));
@@ -1720,7 +1720,7 @@ impl Ndax {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1738,7 +1738,7 @@ impl Ndax {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(100000));
@@ -1747,7 +1747,7 @@ impl Ndax {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1755,7 +1755,7 @@ impl Ndax {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -1764,7 +1764,7 @@ impl Ndax {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Null);
@@ -1799,7 +1799,7 @@ impl Ndax {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), self.parse_number(Value::Str("0.002".into()), &[]));
@@ -1809,7 +1809,7 @@ impl Ndax {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("apiKey".to_string(), Value::Bool(true));
         m.insert("secret".to_string(), Value::Bool(true));
         m.insert("uid".to_string(), Value::Bool(true));
@@ -1839,7 +1839,7 @@ impl Ndax {
     let mut m = indexmap::IndexMap::new();
         m.insert("omsId".to_string(), Value::Int(1));
         m.insert("orderTypes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("Market".to_string(), Value::Int(1));
         m.insert("Limit".to_string(), Value::Int(2));
         m.insert("StopMarket".to_string(), Value::Int(3));
@@ -1888,7 +1888,7 @@ impl Ndax {
         //
         let message: Option<String> = self.safe_string_k_opt(&response, "msg", &[]);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), (if (message.as_deref() == Some("PONG")) { Value::Str("ok".into()) } else { Value::Str("error".into()) }));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -2272,7 +2272,7 @@ impl Ndax {
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (response.len() as i64) } {
             let accountId: Option<String> = self.safe_string_opt(&response, Value::Int(i), &[]);
             result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("id".to_string(), Value::from(accountId.as_deref()));
                     m.insert("type".to_string(), Value::Null);
                     m.insert("currency".to_string(), Value::Null);
@@ -2354,7 +2354,7 @@ impl Ndax {
 
     pub fn parse_ledger_entry_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(13);
                 m.insert("Trade".to_string(), Value::Str("trade".into()));
                 m.insert("Deposit".to_string(), Value::Str("transaction".into()));
                 m.insert("Withdraw".to_string(), Value::Str("transaction".into()));
@@ -2443,7 +2443,7 @@ impl Ndax {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("Accepted".to_string(), Value::Str("open".into()));
                 m.insert("Rejected".to_string(), Value::Str("rejected".into()));
                 m.insert("Working".to_string(), Value::Str("open".into()));
@@ -2510,7 +2510,7 @@ impl Ndax {
         let orderSide: i64 = (if (side.as_str() == Some("buy")) { 0 } else { 1 });
         let amountString: Option<String> = self.amount_to_precision(symbol.as_str(), amount);
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("InstrumentId".to_string(), Value::from(self.parse_to_int(Value::from((market).id.as_deref()))));
                 m.insert("omsId".to_string(), Value::from(omsId));
                 m.insert("AccountId".to_string(), Value::from(accountId));
@@ -2575,7 +2575,7 @@ impl Ndax {
         let orderSide: i64 = (if (side.as_str() == Some("buy")) { 0 } else { 1 });
         let amountString: Option<String> = self.amount_to_precision(symbol.as_str(), amount);
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("OrderIdToReplace".to_string(), Value::from(self.parse_to_int(id)));
                 m.insert("InstrumentId".to_string(), Value::from(self.parse_to_int(Value::from((market).id.as_deref()))));
                 m.insert("omsId".to_string(), Value::from(omsId));
@@ -3029,7 +3029,7 @@ impl Ndax {
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["accountId", "AccountId"], &[]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("omsId".to_string(), Value::from(omsId));
                 m.insert("AccountId".to_string(), Value::from(accountId));
                 m.insert("ProductId".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
@@ -3198,7 +3198,7 @@ impl Ndax {
         let statusesByType: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("New".to_string(), Value::Str("pending".into()));
         m.insert("AdminProcessing".to_string(), Value::Str("pending".into()));
         m.insert("Accepted".to_string(), Value::Str("pending".into()));
@@ -3217,7 +3217,7 @@ impl Ndax {
     m
 }));
                 m.insert("withdrawal".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("New".to_string(), Value::Str("pending".into()));
         m.insert("AdminProcessing".to_string(), Value::Str("pending".into()));
         m.insert("Accepted".to_string(), Value::Str("pending".into()));
@@ -3321,7 +3321,7 @@ impl Ndax {
         }
         let templateName: Option<String> = self.safe_string_k_opt(&firstTemplateType, "TemplateName", &[]);
         let withdrawTemplateRequest: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("omsId".to_string(), Value::from(omsId));
                 m.insert("AccountId".to_string(), Value::from(accountId));
                 m.insert("ProductId".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
@@ -3353,7 +3353,7 @@ impl Ndax {
             }
         }
         let withdrawPayload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("omsId".to_string(), Value::from(omsId));
                 m.insert("AccountId".to_string(), Value::from(accountId));
                 m.insert("ProductId".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));

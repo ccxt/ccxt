@@ -50,10 +50,10 @@ pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> 
 }
 pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut featureObj: Value) {
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(9);
             m.insert("sandbox".to_string(), Value::Bool(false));
             m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(false));
         m.insert("triggerPriceType".to_string(), Value::Map({
@@ -78,7 +78,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
     m
 }));
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("GTC".to_string(), Value::Bool(false));
         m.insert("IOC".to_string(), Value::Bool(false));
         m.insert("FOK".to_string(), Value::Bool(false));
@@ -96,7 +96,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
     m
 }));
             m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("daysBack".to_string(), Value::Int(0));
         m.insert("limit".to_string(), Value::Int(0));
@@ -105,7 +105,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
     m
 }));
             m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -113,7 +113,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
     m
 }));
             m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(0));
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -122,7 +122,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
     m
 }));
             m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(0));
         m.insert("daysBack".to_string(), Value::Int(0));
@@ -133,7 +133,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
     m
 }));
             m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(0));
         m.insert("daysBack".to_string(), Value::Int(0));

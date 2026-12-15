@@ -201,7 +201,7 @@ impl crate::exchange::DerivedExchange for Limitless {
             let winner: Option<bool> = winnerRaw;
             let settleFraction: Option<i64> = settleFractionRaw;
             outcomes.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(9);
                     m.insert("outcome".to_string(), outcomeHandle.map(Value::from).unwrap_or(Value::Null));
                     m.insert("outcomeId".to_string(), Value::from(tokenId.as_deref()));
                     m.insert("market".to_string(), Value::from(marketSymbol.as_deref()));
@@ -211,7 +211,7 @@ impl crate::exchange::DerivedExchange for Limitless {
                     m.insert("settleFraction".to_string(), Value::from(settleFraction));
                     m.insert("precision".to_string(), Value::Map(precision.clone()));
                     m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("slug".to_string(), Value::from(slug.as_deref()));
         m.insert("address".to_string(), Value::from(address.as_deref()));
         m.insert("conditionId".to_string(), Value::from(conditionId.as_deref()));
@@ -228,7 +228,7 @@ impl crate::exchange::DerivedExchange for Limitless {
         // effectively-final copy for the market object literal below (reassigned in the loop)
         let marketResolvedOutcome: Option<String> = resolvedOutcome;
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(39);
         m.insert("id".to_string(), Value::from(slug.as_deref()));
         m.insert("market".to_string(), marketSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("marketType".to_string(), (if (outcomesLength > 2) { Value::Str("categorical".into()) } else { Value::Str("binary".into()) }));
@@ -265,7 +265,7 @@ impl crate::exchange::DerivedExchange for Limitless {
         m.insert("feeSide".to_string(), Value::Str("get".into()));
         m.insert("precision".to_string(), Value::Map(precision));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Int(1));
@@ -309,7 +309,7 @@ impl crate::exchange::DerivedExchange for Limitless {
     fn parse_account(&self, account: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
         let accountId: Option<String> = self.safe_string_k_opt(account, "id", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("id".to_string(), accountId.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), Value::Null);
         m.insert("code".to_string(), Value::Null);
@@ -339,7 +339,7 @@ impl crate::exchange::DerivedExchange for Limitless {
             }
             let feedOutcome: Option<String> = self.safe_outcome_symbol(Value::Null, &[crate::Value::from(market)]).as_str().map(str::to_owned);
             return Some(self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), self.safe_string_k(trade, "txHash", &[]));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(ts));
@@ -429,7 +429,7 @@ impl crate::exchange::DerivedExchange for Limitless {
         let outcome: Value = self.get_outcome_by_slug_and_label(slug.as_deref(), Some(label.as_str()), market);
         let tradeOutcome: Option<String> = self.safe_string_k_opt(&outcome, "outcome", &[]);
         return Some(self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -615,7 +615,7 @@ impl crate::exchange::DerivedExchange for Limitless {
             }));
         }
         return Some(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(order));
@@ -663,7 +663,7 @@ impl crate::exchange::DerivedExchange for Limitless {
         let collateral: Option<String> = self.apply_scale(self.safe_string_k(position, "cost", &[]).as_str(), &[]).as_str().map(str::to_owned);
         let entryPrice: Option<String> = self.apply_scale(self.safe_string_k(position, "fillPrice", &[]).as_str(), &[]).as_str().map(str::to_owned);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("id".to_string(), Value::Null);
         m.insert("outcome".to_string(), outcomeSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.safe_string_k(&market, "outcomeId", &[]));
@@ -835,7 +835,7 @@ impl crate::exchange::DerivedExchange for Limitless {
         }
         let outcomeSymbol: Option<String> = self.safe_outcome_symbol(Value::Null, &[crate::Value::from(market)]).as_str().map(str::to_owned);
         return Some(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("outcome".to_string(), outcomeSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.safe_string_k(&market, "outcomeId", &[]));
         m.insert("label".to_string(), self.safe_string_k(&market, "label", &[]));
@@ -920,7 +920,7 @@ impl crate::exchange::DerivedExchange for Limitless {
         }
         url = format!("{}{}", baseUrl.as_deref().unwrap_or("null"), url);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyValue.map(Value::from).unwrap_or(Value::Null));
@@ -1007,7 +1007,7 @@ impl std::ops::DerefMut for Limitless {
 impl Limitless {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Str("limitless".into()));
         m.insert("name".to_string(), Value::Str("Limitless".into()));
         m.insert("countries".to_string(), Value::from(vec![]));
@@ -1015,7 +1015,7 @@ impl Limitless {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(31);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -1050,7 +1050,7 @@ impl Limitless {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("1h".to_string(), Value::Str("1h".into()));
         m.insert("6h".to_string(), Value::Str("6h".into()));
         m.insert("1d".to_string(), Value::Str("1d".into()));
@@ -1059,7 +1059,7 @@ impl Limitless {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/bb10c8b4-7b97-49f5-927c-057709dbaf7e".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1077,7 +1077,7 @@ impl Limitless {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("markets/active".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1205,7 +1205,7 @@ impl Limitless {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("auth/api-keys".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1284,7 +1284,7 @@ impl Limitless {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("auth/logout".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1358,7 +1358,7 @@ impl Limitless {
     m
 }));
         m.insert("delete".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("auth/api-keys".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1402,7 +1402,7 @@ impl Limitless {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), Value::Float(0.02));
@@ -1412,7 +1412,7 @@ impl Limitless {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("defaultFetchMarketsPages".to_string(), Value::Int(5));
         m.insert("marketsPageSize".to_string(), Value::Int(25));
         m.insert("usdcDecimals".to_string(), Value::Int(6));
@@ -1432,7 +1432,7 @@ impl Limitless {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("Order not found".to_string(), Value::Str("OrderNotFound".into()));
         m.insert("Orders not found".to_string(), Value::Str("OrderNotFound".into()));
         m.insert("already canceled".to_string(), Value::Str("OrderNotFound".into()));
@@ -1601,7 +1601,7 @@ impl Limitless {
             markets.push(Value::from(&m));
             if (eventKey != "") {
                 let mut eventGroup: crate::value::Dict = self.safe_dict_or(&eventGroups, &Value::from(eventKey.as_str()), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("groupId".to_string(), Value::from(groupId.as_deref()));
         m.insert("title".to_string(), self.safe_string2(&raw, Value::Str("groupTitle".into()), Value::Str("title".into()), &[groupId.map(Value::from).unwrap_or(Value::Null)]));
         m.insert("raw".to_string(), raw);
@@ -2002,7 +2002,7 @@ impl Limitless {
         let __ws_arg_15 = self.parse8601(self.safe_string_k(event, "updatedAt", &[]));
         let __ws_arg_16 = self.safe_string_k(event, "resolutionSource", &[]);
         return self.extend_t(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), Value::from(groupId.as_deref()));
         m.insert("slug".to_string(), Value::from(groupId.as_deref()));
         m.insert("event".to_string(), eventSlug.map(Value::from).unwrap_or(Value::Null));
@@ -2431,7 +2431,7 @@ impl Limitless {
         }
         }
         let orderbook: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("outcome".to_string(), self.safe_outcome_symbol(outcome, &[crate::Value::from(outcomeObj.as_ref())]));
                 m.insert("bids".to_string(), self.sort_by(Value::from(bids), Value::Int(0), &[Value::Bool(true)]));
                 m.insert("asks".to_string(), self.sort_by(Value::from(asks), Value::Int(0), &[]));
@@ -2959,7 +2959,7 @@ impl Limitless {
  */
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("LIVE".to_string(), Value::Str("open".into()));
                 m.insert("MATCHED".to_string(), Value::Str("closed".into()));
                 m.insert("PENDING".to_string(), Value::Str("pending".into()));
@@ -2998,7 +2998,7 @@ impl Limitless {
  */
     pub fn parse_order_side(&self, side: Option<&str>) -> Option<String> {
         let sides: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("BUY".to_string(), Value::Str("buy".into()));
                 m.insert("SELL".to_string(), Value::Str("sell".into()));
                 m.insert("0".to_string(), Value::Str("buy".into()));
@@ -3143,7 +3143,7 @@ if _try_result.is_err() {
         let mut signatureType: Value = (if isSmartWallet { Value::Int(2) } else { Value::Int(0) });
         { let __destr_tmp = self.handle_option_and_params(&paramsValue, Value::Str("createOrder".into()), Value::Str("signatureType".into()), &[signatureType.clone()]); signatureType = __destr_tmp.0; paramsValue = __destr_tmp.1; }
         let mut signRequest: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("salt".to_string(), Value::from(nonce));
                 m.insert("maker".to_string(), maker);
                 m.insert("signer".to_string(), signer);
@@ -3218,7 +3218,7 @@ if _try_result.is_err() {
         }
         let slug: Option<String> = self.safe_string_k_opt(crate::value::KeyRead::key_read(&&outcomeObj, "info"), "slug", &[]);
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("ownerId".to_string(), self.safe_integer_k(&account, "id", &[]));
                 m.insert("order".to_string(), Value::Map(signRequest));
                 m.insert("marketSlug".to_string(), slug.map(Value::from).unwrap_or(Value::Null));
@@ -3251,7 +3251,7 @@ if _try_result.is_err() {
         let venue: crate::value::Dict = self.safe_dict_k_t(&info, "venue");
         let exchange: Option<String> = self.safe_string_k_opt(&venue, "exchange", &[]);
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("chainId".to_string(), Value::Int(8453));
                 m.insert("name".to_string(), Value::Str("Limitless CTF Exchange".into()));
                 m.insert("verifyingContract".to_string(), exchange.map(Value::from).unwrap_or(Value::Null));
@@ -4069,7 +4069,7 @@ if _try_result.is_err() {
             if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((m.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), m.clone()); }
             if (eventKey != "") {
                 let mut eventGroup: crate::value::Dict = self.safe_dict_or(&eventGroups, Value::from(eventKey.as_str()), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("groupId".to_string(), Value::from(groupId.as_deref()));
         m.insert("title".to_string(), self.safe_string2(&raw, Value::Str("groupTitle".into()), Value::Str("title".into()), &[groupId.map(Value::from).unwrap_or(Value::Null)]));
         m.insert("raw".to_string(), raw);

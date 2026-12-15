@@ -80,13 +80,13 @@ impl std::ops::DerefMut for Bequant {
 impl Bequant {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("id".to_string(), Value::Str("bequant".into()));
         m.insert("name".to_string(), Value::Str("Bequant".into()));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("MT".into())]));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Null);
@@ -96,7 +96,7 @@ impl Bequant {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/01e199a6-5c65-4b03-83ab-7f9827c140f9".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();

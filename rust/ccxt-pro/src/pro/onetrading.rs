@@ -140,9 +140,9 @@ impl std::ops::DerefMut for Onetrading {
 impl Onetrading {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
@@ -168,7 +168,7 @@ impl Onetrading {
     let mut m = indexmap::IndexMap::new();
         m.insert("bp_remaining_quota".to_string(), Value::Int(200));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("1m".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unit".to_string(), Value::Str("MINUTES".into()));
@@ -471,7 +471,7 @@ impl Onetrading {
         //
         let marketId: Option<String> = self.safe_string_k_opt(&ticker, "instrument", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("timestamp".to_string(), timestamp);
         m.insert("datetime".to_string(), datetime);
@@ -912,7 +912,7 @@ impl Onetrading {
         let marketId: Option<String> = self.safe_string_k_opt(&order, "instrument_code", &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[Value::Str("_".into())]).as_str().map(str::to_owned);
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), self.safe_string_k(&order, "order_id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&order, "client_id", &[]));
         m.insert("info".to_string(), Value::Null);
@@ -943,7 +943,7 @@ impl Onetrading {
 
     pub fn parse_trading_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("CANCELLED".to_string(), Value::Str("canceled".into()));
                 m.insert("SELF_TRADE".to_string(), Value::Str("rejected".into()));
                 m.insert("FILLED_FULLY".to_string(), Value::Str("closed".into()));
@@ -1301,7 +1301,7 @@ impl Onetrading {
                 status = Value::Str("canceled".into());
             }
             let orderObject: crate::value::Dict = std::sync::Arc::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
                     m.insert("status".to_string(), status);
@@ -1602,7 +1602,7 @@ impl Onetrading {
         }
         let type_var: Option<String> = (match __pro_message.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let handlers: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(24);
                 m.insert("ORDER_BOOK_UPDATE".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("ORDER_BOOK_SNAPSHOT".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("ACTIVE_ORDERS_SNAPSHOT".to_string(), Value::Str("handle_orders".into()));

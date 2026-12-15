@@ -10,7 +10,7 @@ use super::*;
 
 pub fn testTransfer(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value) {
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(9);
             m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m

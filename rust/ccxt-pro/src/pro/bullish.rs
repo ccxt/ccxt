@@ -145,9 +145,9 @@ impl std::ops::DerefMut for Bullish {
 impl Bullish {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
         m.insert("watchTickers".to_string(), Value::Bool(false));
@@ -222,7 +222,7 @@ impl Bullish {
         // https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--keep-websocket-open
         let id: String = format!("{}", self.request_id());
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
         m.insert("type".to_string(), Value::Str("command".into()));
         m.insert("method".to_string(), Value::Str("keepalivePing".into()));
@@ -264,7 +264,7 @@ impl Bullish {
 }));
         let id: String = format!("{}", self.request_id());
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("type".to_string(), Value::Str("command".into()));
                 m.insert("method".to_string(), Value::Str("subscribe".into()));
@@ -310,7 +310,7 @@ impl Bullish {
         }
         let requestId: String = format!("{}", self.request_id());
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("type".to_string(), Value::Str("command".into()));
                 m.insert("method".to_string(), Value::Str("unsubscribe".into()));
@@ -322,7 +322,7 @@ impl Bullish {
         let symbols: crate::value::List = std::sync::Arc::new(vec![Value::from(symbol)]);
         // the acknowledgement is matched by the request id, so the pending unsubscription is stored under it
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("topic".to_string(), Value::from(topic));
@@ -386,7 +386,7 @@ impl Bullish {
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), Value::Map(wsDict)); }
         let id: String = format!("{}", self.request_id());
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("type".to_string(), Value::Str("command".into()));
                 m.insert("method".to_string(), Value::Str("subscribe".into()));
@@ -445,7 +445,7 @@ impl Bullish {
         }
         let requestId: String = format!("{}", self.request_id());
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("type".to_string(), Value::Str("command".into()));
                 m.insert("method".to_string(), Value::Str("unsubscribe".into()));
@@ -456,7 +456,7 @@ impl Bullish {
         let unsubHash: String = format!("{}{}", "unsubscribe::", Value::from(subscribeHash));
         // the acknowledgement is matched by the request id, so the pending unsubscription is stored under it
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("id".to_string(), Value::from(requestId.as_str()));
                 m.insert("topic".to_string(), Value::from(topic));

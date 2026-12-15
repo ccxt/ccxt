@@ -218,9 +218,9 @@ impl Gate {
 
     pub fn describe_data(&self) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(51);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelAllOrdersWs".to_string(), Value::Bool(true));
         m.insert("cancelOrderWs".to_string(), Value::Bool(true));
@@ -277,7 +277,7 @@ impl Gate {
         m.insert("urls".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("ws".to_string(), Value::Str("wss://ws.gate.io/v4".into()));
         m.insert("spot".to_string(), Value::Str("wss://api.gateio.ws/ws/v4/".into()));
         m.insert("swap".to_string(), Value::Map({
@@ -325,7 +325,7 @@ impl Gate {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("options".to_string(), Value::Map({
@@ -384,7 +384,7 @@ impl Gate {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("1".to_string(), Value::Str("BadRequest".into()));
         m.insert("2".to_string(), Value::Str("BadRequest".into()));
         m.insert("4".to_string(), Value::Str("AuthenticationError".into()));
@@ -1877,7 +1877,7 @@ impl Gate {
         let url: Option<String> = self.get_url_by_market(&market).as_str().map(str::to_owned);
         let requestId: i64 = self.request_id();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("time".to_string(), Value::Int(self.seconds()));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -1895,7 +1895,7 @@ impl Gate {
         // the previous no-op cleanup instead of an undefined cache key
         let cacheTimeframe: Option<String> = self.find_timeframe(interval.map(Value::from).unwrap_or(Value::Null), &[]);
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("topic".to_string(), Value::Str("ohlcv".into()));
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
@@ -2039,7 +2039,7 @@ impl Gate {
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
         let messageType: Option<String> = self.get_supported_mapping(Value::from(&type_var), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("spot".to_string(), Value::Str("spot".into()));
         m.insert("margin".to_string(), Value::Str("spot".into()));
         m.insert("future".to_string(), Value::Str("futures".into()));
@@ -2161,7 +2161,7 @@ impl Gate {
         let url: Option<String> = self.get_url_by_market_type(type_var.as_deref(), &[&Value::Bool(isInverse)]).as_str().map(str::to_owned);
         let requiresUid: bool = type_var.as_deref() != Some("spot");
         let channelType: Option<String> = self.get_supported_mapping(Value::from(type_var.as_deref()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("spot".to_string(), Value::Str("spot".into()));
         m.insert("margin".to_string(), Value::Str("spot".into()));
         m.insert("future".to_string(), Value::Str("futures".into()));
@@ -2542,7 +2542,7 @@ impl Gate {
         let mut query: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_market_type_and_params(Value::Str("watchOrders".into()), market.as_ref(), &[&params]); type_var = __destr_tmp.0.as_str().map(str::to_owned); query = __destr_tmp.1; }
         let typeId: Option<String> = self.get_supported_mapping(Value::from(type_var.as_deref()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("spot".to_string(), Value::Str("spot".into()));
         m.insert("margin".to_string(), Value::Str("spot".into()));
         m.insert("future".to_string(), Value::Str("futures".into()));
@@ -2917,7 +2917,7 @@ impl Gate {
         let left: Option<String> = self.safe_string_k_opt(&liquidation, "left", &[]);
         let amount: Option<String> = crate::precise::Precise::stringAbs(&crate::precise::Precise::stringSub(&originalSize, &left)).as_str().map(str::to_owned);
         return self.safe_liquidation(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(liquidation));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[]));
         m.insert("contracts".to_string(), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -3059,7 +3059,7 @@ impl Gate {
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         let mut channel: Option<String> = (match __pro_message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("balance".to_string(), Value::Str("handle_balance_subscription".into()));
                 m.insert("spot.order_book_update".to_string(), Value::Str("handle_order_book_subscription".into()));
                 m.insert("futures.order_book_update".to_string(), Value::Str("handle_order_book_subscription".into()));
@@ -3249,7 +3249,7 @@ impl Gate {
         let channelParts: crate::value::List = crate::value::List::new(channel.split(".").map(Value::from).collect());
         let channelType: Option<String> = self.safe_string_opt(&channelParts, Value::Int(1), &[]);
         let v4Methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(12);
                 m.insert("usertrades".to_string(), Value::Str("handle_my_trades".into()));
                 m.insert("candlesticks".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("orders".to_string(), Value::Str("handle_order".into()));
@@ -3358,7 +3358,7 @@ impl Gate {
         let requestId: i64 = self.request_id();
         let time: i64 = self.seconds();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -3387,7 +3387,7 @@ impl Gate {
         let requestId: i64 = self.request_id();
         let time: i64 = self.seconds();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -3409,7 +3409,7 @@ impl Gate {
         let requestId: i64 = self.request_id();
         let time: i64 = self.seconds();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -3418,7 +3418,7 @@ impl Gate {
             m
         });
         let sub: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("topic".to_string(), Value::from(topic));
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
@@ -3470,7 +3470,7 @@ impl Gate {
         let signatureString: String = signatureParts.iter().map(Value::to_string).collect::<Vec<String>>().join("\n"); // eslint-disable-line quotes
         let signature: String = self.hmac(self.encode(Value::from(signatureString)), self.encode(&self.secret), "sha512", &[Value::Str("hex".into())]);
         let mut payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("req_id".to_string(), Value::from(requestIdResolved.as_deref()));
                 m.insert("timestamp".to_string(), Value::Str(format!("{}", time).into()));
                 m.insert("api_key".to_string(), Value::from(&self.apiKey));
@@ -3486,7 +3486,7 @@ impl Gate {
 }));
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestIdResolved.as_deref()));
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));
@@ -3524,7 +3524,7 @@ impl Gate {
         });
         let requestId: i64 = self.request_id();
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));

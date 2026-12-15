@@ -68,7 +68,7 @@ impl crate::exchange::DerivedExchange for Alpaca {
         let marketId: Option<String> = self.safe_string_k_opt(ticker, "S", &[]);
         let datetime: Option<String> = self.safe_string_k_opt(ticker, "t", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
@@ -143,7 +143,7 @@ impl crate::exchange::DerivedExchange for Alpaca {
             type_var = Some("limit".to_string());
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string_k(trade, "i", &[]));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
@@ -238,9 +238,9 @@ impl std::ops::DerefMut for Alpaca {
 impl Alpaca {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("createOrderWithTakeProfitAndStopLossWs".to_string(), Value::Bool(false));
         m.insert("createReduceOnlyOrderWs".to_string(), Value::Bool(false));
@@ -955,7 +955,7 @@ impl Alpaca {
                 return;
             }
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("error".to_string(), Value::Str("handle_error_message".into()));
                     m.insert("b".to_string(), Value::Str("handle_ohlcv".into()));
                     m.insert("q".to_string(), Value::Str("handle_ticker".into()));

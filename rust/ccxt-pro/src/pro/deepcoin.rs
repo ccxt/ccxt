@@ -162,9 +162,9 @@ impl std::ops::DerefMut for Deepcoin {
 impl Deepcoin {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(31);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
         m.insert("watchMarkPrice".to_string(), Value::Bool(false));
@@ -218,7 +218,7 @@ impl Deepcoin {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("lastRequestId".to_string(), Value::Null);
         m.insert("listenKey".to_string(), Value::Null);
         m.insert("listenKeyExpiryTimestamp".to_string(), Value::Null);
@@ -228,7 +228,7 @@ impl Deepcoin {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
         m.insert("15m".to_string(), Value::Str("15m".into()));
@@ -291,7 +291,7 @@ impl Deepcoin {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sendTopicAction".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("Action".to_string(), Value::from(action));
         m.insert("FilterValue".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", "DeepCoin_", marketId).into()), suffix).into()));
         m.insert("LocalNo".to_string(), requestId);
@@ -348,7 +348,7 @@ impl Deepcoin {
         let request: crate::value::Dict = self.create_public_request(market, Value::from(subId), topicID, &[&suffix, &Value::Bool(true)]); // unsubscribe message uses the same id as the original subscribe message
         let unsubHash: String = format!("{}{}", "unsubscribe::", Value::from(messageHash));
         let subscriptionExtended: crate::value::Dict = self.extend_t(subscription, &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("subHash".to_string(), Value::from(messageHash));
                 m.insert("unsubHash".to_string(), Value::from(unsubHash.as_str()));
                 m.insert("symbols".to_string(), Value::from(vec![crate::value::KeyRead::key_read(&market, "symbol")]));
@@ -592,7 +592,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             quoteVolume = temp;
         }
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -781,7 +781,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1408,7 +1408,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let timestamp: Option<i64> = self.safe_timestamp_k(order, "IT", &[]).as_i64();
         let direction: Option<String> = self.safe_string_k_opt(order, "D", &[]);
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), self.safe_string_k(order, "OS", &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1569,7 +1569,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let direction: Option<String> = self.safe_string_k_opt(&position, "p", &[]);
         let marginMode: Option<String> = self.safe_string_k_opt(&position, "i", &[]);
         return self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("id".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));

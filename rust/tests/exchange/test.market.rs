@@ -13,7 +13,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
         return;
     }
     let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(29);
             m.insert("id".to_string(), Value::Str("btcusd".into()));
             m.insert("symbol".to_string(), Value::Str("BTC/USD".into()));
             m.insert("base".to_string(), Value::Str("BTC".into()));

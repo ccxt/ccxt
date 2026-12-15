@@ -14,7 +14,7 @@ pub fn testDeepExtend() {
         m
     }));
     let obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(7);
             m.insert("a".to_string(), Value::Int(1));
             m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]));
             m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -26,7 +26,7 @@ pub fn testDeepExtend() {
             m.insert("d".to_string(), Value::Null);
             m.insert("e".to_string(), Value::Str("not_undefined".into()));
             m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("a".to_string(), Value::Int(1));
         m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
         m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -44,7 +44,7 @@ pub fn testDeepExtend() {
         m
     });
     let obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(7);
             m.insert("a".to_string(), Value::Int(2));
             m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
             m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -56,7 +56,7 @@ pub fn testDeepExtend() {
             m.insert("d".to_string(), Value::Str("not_undefined".into()));
             m.insert("e".to_string(), Value::Null);
             m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("a".to_string(), Value::Int(2));
         m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
         m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -76,7 +76,7 @@ pub fn testDeepExtend() {
     // deepExtend
     let deepExtended: Value = exchange.deep_extend(obj1, &[obj2]);
     let compareTo: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(8);
             m.insert("a".to_string(), Value::Int(2));
             m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
             m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -88,7 +88,7 @@ pub fn testDeepExtend() {
             m.insert("d".to_string(), Value::Str("not_undefined".into()));
             m.insert("e".to_string(), Value::Null);
             m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("a".to_string(), Value::Int(2));
         m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
         m.insert("c".to_string(), Value::from(vec![Value::Map({

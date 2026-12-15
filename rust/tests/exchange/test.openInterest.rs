@@ -10,7 +10,7 @@ use super::*;
 
 pub fn testOpenInterest(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("openInterestAmount".to_string(), exchange.parse_number(Value::Str("3544581864.598".into()), &[]));
             m.insert("openInterestValue".to_string(), exchange.parse_number(Value::Str("3544581864.598".into()), &[]));

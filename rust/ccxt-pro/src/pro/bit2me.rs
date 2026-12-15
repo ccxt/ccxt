@@ -136,9 +136,9 @@ impl std::ops::DerefMut for Bit2me {
 impl Bit2me {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelAllOrdersWs".to_string(), Value::Bool(true));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(true));
@@ -419,7 +419,7 @@ impl Bit2me {
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(trade, "id", &[]));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&resolvedMarket, "symbol"));
@@ -553,7 +553,7 @@ impl Bit2me {
             }));
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clientOrderId", &[]));
@@ -850,7 +850,7 @@ impl Bit2me {
         let marketId: Option<String> = self.safe_string_k_opt(&message, "symbol", &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let order: crate::value::Dict = self.safe_order(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("info".to_string(), Value::from(message));
                 m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&market, "symbol"));
@@ -1006,7 +1006,7 @@ impl Bit2me {
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (ids.len() as i64) } {
             orders.push(Value::Dict(self.safe_order(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("info".to_string(), Value::from(message));
                     m.insert("id".to_string(), self.safe_string(&ids, Value::Int(i), &[]));
                     m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
@@ -1142,7 +1142,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let marketId: Option<String> = self.safe_string_k_opt(&message, "symbol", &[]);
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
             let hashes: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("order-book".to_string(), Value::Str(format!("{}{}", "orderbook:", symbol.as_deref().unwrap_or("null")).into()));
                     m.insert("public-trades".to_string(), Value::Str(format!("{}{}", "trades:", symbol.as_deref().unwrap_or("null")).into()));
                     m.insert("my-orders".to_string(), Value::Str("orders".into()));
@@ -1192,7 +1192,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("order-book".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("public-trades".to_string(), Value::Str("handle_trades".into()));
                 m.insert("my-orders".to_string(), Value::Str("handle_order".into()));

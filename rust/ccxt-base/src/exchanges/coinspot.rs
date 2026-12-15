@@ -67,7 +67,7 @@ impl crate::exchange::DerivedExchange for Coinspot {
         let symbol: Option<String> = self.safe_symbol(None, market, &[]).as_str().map(str::to_owned);
         let last: Option<String> = self.safe_string_k_opt(ticker, "last", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -150,7 +150,7 @@ impl crate::exchange::DerivedExchange for Coinspot {
             }));
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), trade);
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -266,7 +266,7 @@ impl crate::exchange::DerivedExchange for Coinspot {
             }));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
@@ -323,14 +323,14 @@ impl std::ops::DerefMut for Coinspot {
 impl Coinspot {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("id".to_string(), Value::Str("coinspot".into()));
         m.insert("name".to_string(), Value::Str("CoinSpot".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("AU".into())]));
         m.insert("rateLimit".to_string(), Value::Int(1000));
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(87);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -421,7 +421,7 @@ impl Coinspot {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/28208429-3cacdf9a-6896-11e7-854e-4c79a772a30f.jpg".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -452,7 +452,7 @@ impl Coinspot {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("orders".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -577,7 +577,7 @@ impl Coinspot {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("latest".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -650,7 +650,7 @@ impl Coinspot {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(36);
         m.insert("status".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -840,9 +840,9 @@ impl Coinspot {
     m
 }));
         m.insert("markets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("BTC/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("btc".into()));
         m.insert("symbol".to_string(), Value::Str("BTC/AUD".into()));
         m.insert("base".to_string(), Value::Str("BTC".into()));
@@ -854,7 +854,7 @@ impl Coinspot {
     m
 })])));
         m.insert("BTC/USDT".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("btc".into()));
         m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("base".to_string(), Value::Str("BTC".into()));
@@ -866,7 +866,7 @@ impl Coinspot {
     m
 })])));
         m.insert("USDT/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("usdt".into()));
         m.insert("symbol".to_string(), Value::Str("USDT/AUD".into()));
         m.insert("base".to_string(), Value::Str("USDT".into()));
@@ -878,7 +878,7 @@ impl Coinspot {
     m
 })])));
         m.insert("ETH/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("eth".into()));
         m.insert("symbol".to_string(), Value::Str("ETH/AUD".into()));
         m.insert("base".to_string(), Value::Str("ETH".into()));
@@ -890,7 +890,7 @@ impl Coinspot {
     m
 })])));
         m.insert("ADA/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("ada".into()));
         m.insert("symbol".to_string(), Value::Str("ADA/AUD".into()));
         m.insert("base".to_string(), Value::Str("ADA".into()));
@@ -902,7 +902,7 @@ impl Coinspot {
     m
 })])));
         m.insert("SOL/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("sol".into()));
         m.insert("symbol".to_string(), Value::Str("SOL/AUD".into()));
         m.insert("base".to_string(), Value::Str("SOL".into()));
@@ -914,7 +914,7 @@ impl Coinspot {
     m
 })])));
         m.insert("XRP/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("xrp".into()));
         m.insert("symbol".to_string(), Value::Str("XRP/AUD".into()));
         m.insert("base".to_string(), Value::Str("XRP".into()));
@@ -926,7 +926,7 @@ impl Coinspot {
     m
 })])));
         m.insert("DOGE/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("doge".into()));
         m.insert("symbol".to_string(), Value::Str("DOGE/AUD".into()));
         m.insert("base".to_string(), Value::Str("DOGE".into()));
@@ -938,7 +938,7 @@ impl Coinspot {
     m
 })])));
         m.insert("LTC/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("ltc".into()));
         m.insert("symbol".to_string(), Value::Str("LTC/AUD".into()));
         m.insert("base".to_string(), Value::Str("LTC".into()));
@@ -950,7 +950,7 @@ impl Coinspot {
     m
 })])));
         m.insert("XLM/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("xlm".into()));
         m.insert("symbol".to_string(), Value::Str("XLM/AUD".into()));
         m.insert("base".to_string(), Value::Str("XLM".into()));
@@ -962,7 +962,7 @@ impl Coinspot {
     m
 })])));
         m.insert("TRX/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("trx".into()));
         m.insert("symbol".to_string(), Value::Str("TRX/AUD".into()));
         m.insert("base".to_string(), Value::Str("TRX".into()));
@@ -974,7 +974,7 @@ impl Coinspot {
     m
 })])));
         m.insert("EOS/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("eos".into()));
         m.insert("symbol".to_string(), Value::Str("EOS/AUD".into()));
         m.insert("base".to_string(), Value::Str("EOS".into()));
@@ -986,7 +986,7 @@ impl Coinspot {
     m
 })])));
         m.insert("A/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("eos".into()));
         m.insert("symbol".to_string(), Value::Str("A/AUD".into()));
         m.insert("base".to_string(), Value::Str("A".into()));
@@ -998,7 +998,7 @@ impl Coinspot {
     m
 })])));
         m.insert("NEO/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("neo".into()));
         m.insert("symbol".to_string(), Value::Str("NEO/AUD".into()));
         m.insert("base".to_string(), Value::Str("NEO".into()));
@@ -1010,7 +1010,7 @@ impl Coinspot {
     m
 })])));
         m.insert("POWR/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("powr".into()));
         m.insert("symbol".to_string(), Value::Str("POWR/AUD".into()));
         m.insert("base".to_string(), Value::Str("POWR".into()));
@@ -1022,7 +1022,7 @@ impl Coinspot {
     m
 })])));
         m.insert("GAS/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("gas".into()));
         m.insert("symbol".to_string(), Value::Str("GAS/AUD".into()));
         m.insert("base".to_string(), Value::Str("GAS".into()));
@@ -1034,7 +1034,7 @@ impl Coinspot {
     m
 })])));
         m.insert("RHOC/AUD".to_string(), Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), Value::Str("rhoc".into()));
         m.insert("symbol".to_string(), Value::Str("RHOC/AUD".into()));
         m.insert("base".to_string(), Value::Str("RHOC".into()));
@@ -1060,10 +1060,10 @@ impl Coinspot {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(false));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -1072,7 +1072,7 @@ impl Coinspot {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(false));
         m.insert("FOK".to_string(), Value::Bool(false));
         m.insert("PO".to_string(), Value::Bool(false));
@@ -1090,7 +1090,7 @@ impl Coinspot {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Int(100000));

@@ -141,9 +141,9 @@ impl std::ops::DerefMut for Bitrue {
 impl Bitrue {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
@@ -225,7 +225,7 @@ impl Bitrue {
     m
 }));
         m.insert("futuresTimeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("1m".to_string(), Value::Str("1min".into()));
         m.insert("5m".to_string(), Value::Str("5min".into()));
         m.insert("15m".to_string(), Value::Str("15min".into()));
@@ -505,7 +505,7 @@ impl Bitrue {
         let statusId: Option<String> = self.safe_string_k_opt(order, "X", &[]);
         let feeCurrencyId: Option<String> = self.safe_string_k_opt(order, "N", &[]);
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "i", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "c", &[]));
@@ -941,7 +941,7 @@ if _try_result.is_err() {
         let rawVol: Option<f64> = self.safe_number_k(trade, "vol", &[]).as_f64();
         let baseAmount: Value = self.convert_from_raw_quantity(symbol.as_str(), Value::from(rawVol));
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1286,7 +1286,7 @@ if _try_result.is_err() {
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("0".to_string(), Value::Str("open".into()));
                 m.insert("1".to_string(), Value::Str("open".into()));
                 m.insert("2".to_string(), Value::Str("closed".into()));

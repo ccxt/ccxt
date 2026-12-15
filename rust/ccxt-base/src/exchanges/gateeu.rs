@@ -80,7 +80,7 @@ impl std::ops::DerefMut for Gateeu {
 impl Gateeu {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("id".to_string(), Value::Str("gateeu".into()));
         m.insert("name".to_string(), Value::Str("Gate EU".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("EU".into())]));
@@ -93,7 +93,7 @@ impl Gateeu {
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("wallet".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
         m.insert("margin".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
         m.insert("spot".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
@@ -102,7 +102,7 @@ impl Gateeu {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("withdrawals".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
         m.insert("wallet".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
         m.insert("margin".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
@@ -121,7 +121,7 @@ impl Gateeu {
     m
 }));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("CORS".to_string(), Value::Bool(true));
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(true));

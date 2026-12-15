@@ -52,7 +52,7 @@ pub trait ExchangeBase:
 
     fn describe(&self) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("id".to_string(), self.id.clone());
         m.insert("name".to_string(), self.name.clone());
         m.insert("countries".to_string(), self.countries.clone());
@@ -65,7 +65,7 @@ pub trait ExchangeBase:
         m.insert("alias".to_string(), self.alias.clone());
         m.insert("dex".to_string(), Value::Bool(false));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(240);
         m.insert("publicAPI".to_string(), Value::Bool(true));
         m.insert("privateAPI".to_string(), Value::Bool(true));
         m.insert("CORS".to_string(), Value::Null);
@@ -309,7 +309,7 @@ pub trait ExchangeBase:
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("logo".to_string(), Value::Null);
         m.insert("api".to_string(), Value::Null);
         m.insert("test".to_string(), Value::Null);
@@ -322,7 +322,7 @@ pub trait ExchangeBase:
 }));
         m.insert("api".to_string(), Value::Null);
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("apiKey".to_string(), Value::Bool(true));
         m.insert("secret".to_string(), Value::Bool(true));
         m.insert("uid".to_string(), Value::Bool(false));
@@ -344,7 +344,7 @@ pub trait ExchangeBase:
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Null);
         m.insert("percentage".to_string(), Value::Null);
         m.insert("taker".to_string(), Value::Null);
@@ -352,7 +352,7 @@ pub trait ExchangeBase:
     m
 }));
         m.insert("funding".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Null);
         m.insert("percentage".to_string(), Value::Null);
         m.insert("withdraw".to_string(), Value::Map({
@@ -368,7 +368,7 @@ pub trait ExchangeBase:
     m
 }));
         m.insert("status".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), Value::Str("ok".into()));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -378,7 +378,7 @@ pub trait ExchangeBase:
 }));
         m.insert("exceptions".to_string(), Value::Null);
         m.insert("httpExceptions".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("422".to_string(), Value::Str("ExchangeError".into()));
         m.insert("418".to_string(), Value::Str("DDoSProtection".into()));
         m.insert("429".to_string(), Value::Str("RateLimitExceeded".into()));
@@ -415,7 +415,7 @@ pub trait ExchangeBase:
         m.insert("precisionMode".to_string(), Value::Int(crate::runtime::TICK_SIZE));
         m.insert("paddingMode".to_string(), Value::Int(crate::runtime::NO_PADDING));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -1130,7 +1130,7 @@ pub trait ExchangeBase:
     m
 }));
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::Null);
         m.insert("method".to_string(), Value::Null);
         m.insert("headers".to_string(), Value::Null);
@@ -2334,7 +2334,7 @@ pub trait ExchangeBase:
 
     fn has_autocorrect(&mut self) {
         let fallbacks: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("fetchL2OrderBook".to_string(), Value::Str("fetchOrderBook".into()));
                 m.insert("createLimitOrder".to_string(), Value::Str("createOrder".into()));
                 m.insert("createMarketOrder".to_string(), Value::Str("createOrder".into()));
@@ -2369,7 +2369,7 @@ pub trait ExchangeBase:
         let useLeaky: bool = (self.rollingWindowSize.as_f64() == Some(0.0)) || (self.rateLimiterAlgorithm.as_str() == Some("leakyBucket"));
         let algorithm: String = (if useLeaky { "leakyBucket".to_string() } else { "rollingWindow".to_string() });
         let defaultBucket: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("delay".to_string(), Value::Float(0.001));
                 m.insert("capacity".to_string(), Value::Int(1));
                 m.insert("cost".to_string(), Value::Int(1));
@@ -2676,7 +2676,7 @@ pub trait ExchangeBase:
         let timestamp: Option<i64> = self.safe_integer_k(&entry, "timestamp", &[]).as_i64();
         let info: crate::value::Dict = self.safe_dict_k_t(&entry, "info");
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("id".to_string(), self.safe_string_k(&entry, "id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2783,7 +2783,7 @@ pub trait ExchangeBase:
             }
         }
         return self.extend_t(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), Value::Null);
         m.insert("numericId".to_string(), Value::Null);
@@ -2828,7 +2828,7 @@ pub trait ExchangeBase:
     fn safe_market_structure(&self, optional_args: &[Value]) -> crate::value::Dict {
         let market = get_arg(optional_args, 0, Value::Null);
         let cleanStructure: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(33);
                 m.insert("id".to_string(), Value::Null);
                 m.insert("lowercaseId".to_string(), Value::Null);
                 m.insert("symbol".to_string(), Value::Null);
@@ -2858,7 +2858,7 @@ pub trait ExchangeBase:
                 m.insert("strike".to_string(), Value::Null);
                 m.insert("optionType".to_string(), Value::Null);
                 m.insert("precision".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("amount".to_string(), Value::Null);
         m.insert("price".to_string(), Value::Null);
         m.insert("cost".to_string(), Value::Null);
@@ -2867,7 +2867,7 @@ pub trait ExchangeBase:
     m
 }));
                 m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -3016,7 +3016,7 @@ pub trait ExchangeBase:
                 let marketPrecision: crate::value::Dict = self.safe_dict_k_t(&market, "precision");
                 if (market.contains_key("base")) {
                     let currency: crate::value::Dict = self.safe_currency_structure(Value::Map({
-                        let mut m = indexmap::IndexMap::new();
+                        let mut m = indexmap::IndexMap::with_capacity(4);
                             m.insert("id".to_string(), self.safe_string2(&market, Value::Str("baseId".into()), Value::Str("base".into()), &[]));
                             m.insert("numericId".to_string(), self.safe_integer_k(&market, "baseNumericId", &[]));
                             m.insert("code".to_string(), self.safe_string_k(&market, "base", &[]));
@@ -3027,7 +3027,7 @@ pub trait ExchangeBase:
                 }
                 if (market.contains_key("quote")) {
                     let currency: crate::value::Dict = self.safe_currency_structure(Value::Map({
-                        let mut m = indexmap::IndexMap::new();
+                        let mut m = indexmap::IndexMap::with_capacity(4);
                             m.insert("id".to_string(), self.safe_string2(&market, Value::Str("quoteId".into()), Value::Str("quote".into()), &[]));
                             m.insert("numericId".to_string(), self.safe_integer_k(&market, "quoteNumericId", &[]));
                             m.insert("code".to_string(), self.safe_string_k(&market, "quote", &[]));
@@ -3480,7 +3480,7 @@ pub trait ExchangeBase:
         let takeProfitPrice: Option<f64> = self.parse_number(self.safe_string_k(&orderDict, "takeProfitPrice", &[]), &[]).as_f64();
         let stopLossPrice: Option<f64> = self.parse_number(self.safe_string_k(&orderDict, "stopLossPrice", &[]), &[]).as_f64();
         return self.extend_t(orderDict.clone(), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), self.safe_string_k(&orderDict, "id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&orderDict, "clientOrderId", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -3618,7 +3618,7 @@ pub trait ExchangeBase:
         let rate: Option<String> = (if (feeRate != Value::Null) { self.number_to_string(feeRate) } else { self.safe_string_opt(&market, &takerOrMakerResolved, &[]) });
         cost = crate::precise::Precise::stringMul(&cost, &rate).as_str().map(str::to_owned);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("type".to_string(), takerOrMakerResolved);
         m.insert("currency".to_string(), market.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null));
         m.insert("rate".to_string(), self.parse_number(rate.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -3724,10 +3724,20 @@ pub trait ExchangeBase:
 }
 
     fn parsed_fee_and_fees(&self, mut container: Value) -> Value {
-        let mut parsedFees: Vec<Value> = vec![];
+        let mut parsedFees: crate::value::List = std::sync::Arc::new(vec![]);
         let mut fee: Value = self.safe_dict_k(&container, "fee", &[]);
         let feeDefined: bool = fee != Value::Null;
         let feesDefined: bool = self.safe_list_k(&container, "fees", &[]) != Value::Null;
+        if !feeDefined && !feesDefined {
+            // the common case for public trades: the fee is empty and `fees` is an empty array
+            let emptyFee: indexmap::IndexMap<String, Value> = ({
+                let mut m = indexmap::IndexMap::new();
+                    m.insert("cost".to_string(), Value::Null);
+                    m.insert("currency".to_string(), Value::Null);
+                m
+            });
+            return Value::from(vec![Value::Map(emptyFee), Value::from(&parsedFees)]);
+        }
         // parsing only if at least one of them is defined
         if feeDefined || feesDefined {
             let mut feeList: Vec<Value> = Vec::new();
@@ -3746,7 +3756,7 @@ pub trait ExchangeBase:
                                 let mut i: i64 = 0;
                 let mut __for_first_100: bool = true;
                 while { if !__for_first_100 { i += 1; } __for_first_100 = false; i < (reducedFees.len() as i64) } {
-                parsedFees.push(self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null)));
+                std::sync::Arc::make_mut(&mut parsedFees).push(self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null)));
                 if (reducedLength == 1) {
                     fee = self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null));
                 }
@@ -3768,7 +3778,7 @@ pub trait ExchangeBase:
         return Value::from(vec![self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[fee]), Value::Array(parsedFees)]);
+}), &[fee]), Value::from(&parsedFees)]);
 
     Value::Null
 }
@@ -4048,7 +4058,7 @@ pub trait ExchangeBase:
         // they should be done in the derived classes
         let closeParsed: Option<f64> = self.parse_number(Value::from(self.omit_zero(close.map(Value::from).unwrap_or(Value::Null))), &[]).as_f64();
         return self.extend_t(&ticker, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("bid".to_string(), self.parse_number(Value::from(self.omit_zero(self.safe_string_k(&ticker, "bid", &[]))), &[]));
         m.insert("bidVolume".to_string(), self.safe_number_k(&ticker, "bidVolume", &[]));
         m.insert("ask".to_string(), self.parse_number(Value::from(self.omit_zero(self.safe_string_k(&ticker, "ask", &[]))), &[]));
@@ -4691,7 +4701,7 @@ pub trait ExchangeBase:
             isEnabled = depositEnabled;
         }
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), network.get("info").cloned().unwrap_or(Value::Null));
         m.insert("id".to_string(), (match network.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         m.insert("name".to_string(), (match network.get("name") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
@@ -9041,7 +9051,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn deposit_withdraw_fee(&self, mut info: Value) -> Value {
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("info".to_string(), info);
         m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -9800,7 +9810,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             symbol = self.safe_string_k_opt(&market, "symbol", &[]);
         }
         return self.extend_t(interest.clone(), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("baseVolume".to_string(), self.safe_number_k(&interest, "baseVolume", &[]));
         m.insert("quoteVolume".to_string(), self.safe_number_k(&interest, "quoteVolume", &[]));
@@ -10178,7 +10188,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         // parse 03JAN24 to 240103.
         let monthMappping: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(12);
                 m.insert("JAN".to_string(), Value::Str("01".into()));
                 m.insert("FEB".to_string(), Value::Str("02".into()));
                 m.insert("MAR".to_string(), Value::Str("03".into()));

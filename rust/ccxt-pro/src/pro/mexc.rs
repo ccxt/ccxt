@@ -176,9 +176,9 @@ impl std::ops::DerefMut for Mexc {
 impl Mexc {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelAllOrdersWs".to_string(), Value::Bool(false));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(false));
@@ -224,11 +224,11 @@ impl Mexc {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("listenKeyRefreshRate".to_string(), Value::Int(1200000));
         m.insert("decompressBinary".to_string(), Value::Bool(false));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("1m".to_string(), Value::Str("Min1".into()));
         m.insert("5m".to_string(), Value::Str("Min5".into()));
         m.insert("15m".to_string(), Value::Str("Min15".into()));
@@ -595,7 +595,7 @@ impl Mexc {
         let timestamp: Option<i64> = self.safe_integer_k(ticker, "t", &[]).as_i64();
         let price: Option<String> = self.safe_string_k_opt(ticker, "p", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(ticker));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -747,7 +747,7 @@ impl Mexc {
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         let timestamp: Option<i64> = self.safe_integer2(&ticker, Value::Str("t".into()), Value::Str("sendTime".into()), &[]).as_i64();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1645,7 +1645,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let feeAmount: Option<String> = self.safe_string2_opt(trade, Value::Str("n".into()), Value::Str("feeAmount".into()), &[]);
         let feeCurrencyId: Option<String> = self.safe_string2_opt(trade, Value::Str("N".into()), Value::Str("feeCurrency".into()), &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), tradeId.map(Value::from).unwrap_or(Value::Null));
         m.insert("order".to_string(), self.safe_string2(trade, Value::Str("i".into()), Value::Str("orderId".into()), &[]));
@@ -1919,7 +1919,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }));
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), self.safe_string_k(order, "id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clientId", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1949,7 +1949,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn parse_ws_order_status(&self, status: Option<&str>, market: Option<&crate::types::Market>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(10);
                 m.insert("0".to_string(), Value::Str("open".into()));
                 m.insert("1".to_string(), Value::Str("open".into()));
                 m.insert("2".to_string(), Value::Str("closed".into()));
@@ -1967,7 +1967,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn parse_ws_order_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("1".to_string(), Value::Str("limit".into()));
                 m.insert("2".to_string(), Value::Str("limit".into()));
                 m.insert("3".to_string(), Value::Null);
@@ -1983,7 +1983,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn parse_ws_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
         let timeInForceIds: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("1".to_string(), Value::Str("GTC".into()));
                 m.insert("2".to_string(), Value::Str("PO".into()));
                 m.insert("3".to_string(), Value::Str("IOC".into()));
@@ -2805,7 +2805,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             channel = self.safe_string_opt(&parts, Value::Int(1), &[&Value::Str("".into())]);
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(19);
                 m.insert("public.deals.v3.api".to_string(), Value::Str("handle_trades".into()));
                 m.insert("push.deal".to_string(), Value::Str("handle_trades".into()));
                 m.insert("public.kline.v3.api".to_string(), Value::Str("handle_ohlcv".into()));
