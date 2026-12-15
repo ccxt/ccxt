@@ -7,16 +7,16 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bigone import ImplicitAPI
 import asyncio
 from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -29,13 +29,13 @@ class bigone(Exchange, ImplicitAPI):
             'name': 'BigONE',
             'countries': ['CN'],
             'version': 'v3',
-            'rateLimit': 20,  # 500 requests per 10 seconds
+            'rateLimit': 20,
             'has': {
                 'CORS': None,
                 'spot': True,
                 'margin': False,
                 'swap': True,
-                'future': None,  # has but unimplemented
+                'future': None,
                 'option': False,
                 'borrowCrossMargin': False,
                 'borrowIsolatedMargin': False,
@@ -113,7 +113,7 @@ class bigone(Exchange, ImplicitAPI):
                 '1w': 'week1',
                 '1M': 'month1',
             },
-            'hostname': 'big.one',  # or 'bigone.com'
+            'hostname': 'big.one',
             'urls': {
                 'logo': 'https://github.com/user-attachments/assets/4e5cfd53-98cc-4b90-92cd-0d7b512653d1',
                 'api': {
@@ -131,71 +131,153 @@ class bigone(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'ping': {'cost': 1},
-                        'asset_pairs': {'cost': 1},
-                        'asset_pairs/{asset_pair_name}/depth': {'cost': 1},
-                        'asset_pairs/{asset_pair_name}/trades': {'cost': 1},
-                        'asset_pairs/{asset_pair_name}/ticker': {'cost': 1},
-                        'asset_pairs/{asset_pair_name}/candles': {'cost': 1},
-                        'asset_pairs/tickers': {'cost': 1},
+                        'ping': {
+                            'cost': 1,
+                        },
+                        'asset_pairs': {
+                            'cost': 1,
+                        },
+                        'asset_pairs/{asset_pair_name}/depth': {
+                            'cost': 1,
+                        },
+                        'asset_pairs/{asset_pair_name}/trades': {
+                            'cost': 1,
+                        },
+                        'asset_pairs/{asset_pair_name}/ticker': {
+                            'cost': 1,
+                        },
+                        'asset_pairs/{asset_pair_name}/candles': {
+                            'cost': 1,
+                        },
+                        'asset_pairs/tickers': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'accounts': {'cost': 1},
-                        'fund/accounts': {'cost': 1},
-                        'assets/{asset_symbol}/address': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'orders/{id}': {'cost': 1},
-                        'orders/multi': {'cost': 1},
-                        'trades': {'cost': 1},
-                        'withdrawals': {'cost': 1},
-                        'deposits': {'cost': 1},
+                        'accounts': {
+                            'cost': 1,
+                        },
+                        'fund/accounts': {
+                            'cost': 1,
+                        },
+                        'assets/{asset_symbol}/address': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{id}': {
+                            'cost': 1,
+                        },
+                        'orders/multi': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'withdrawals': {
+                            'cost': 1,
+                        },
+                        'deposits': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'orders': {'cost': 1},
-                        'orders/{id}/cancel': {'cost': 1},
-                        'orders/cancel': {'cost': 1},
-                        'withdrawals': {'cost': 1},
-                        'transfer': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{id}/cancel': {
+                            'cost': 1,
+                        },
+                        'orders/cancel': {
+                            'cost': 1,
+                        },
+                        'withdrawals': {
+                            'cost': 1,
+                        },
+                        'transfer': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'contractPublic': {
                     'get': {
-                        'symbols': {'cost': 1},
-                        'instruments': {'cost': 1},
-                        'depth@{symbol}/snapshot': {'cost': 1},
-                        'instruments/difference': {'cost': 1},
-                        'instruments/prices': {'cost': 1},
+                        'symbols': {
+                            'cost': 1,
+                        },
+                        'instruments': {
+                            'cost': 1,
+                        },
+                        'depth@{symbol}/snapshot': {
+                            'cost': 1,
+                        },
+                        'instruments/difference': {
+                            'cost': 1,
+                        },
+                        'instruments/prices': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'contractPrivate': {
                     'get': {
-                        'accounts': {'cost': 1},
-                        'orders/{id}': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'orders/opening': {'cost': 1},
-                        'orders/count': {'cost': 1},
-                        'orders/opening/count': {'cost': 1},
-                        'trades': {'cost': 1},
-                        'trades/count': {'cost': 1},
+                        'accounts': {
+                            'cost': 1,
+                        },
+                        'orders/{id}': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/opening': {
+                            'cost': 1,
+                        },
+                        'orders/count': {
+                            'cost': 1,
+                        },
+                        'orders/opening/count': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'trades/count': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'orders': {'cost': 1},
-                        'orders/batch': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'positions/{symbol}/margin': {'cost': 1},
-                        'positions/{symbol}/risk-limit': {'cost': 1},
+                        'positions/{symbol}/margin': {
+                            'cost': 1,
+                        },
+                        'positions/{symbol}/risk-limit': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'orders/{id}': {'cost': 1},
-                        'orders/batch': {'cost': 1},
+                        'orders/{id}': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'webExchange': {
                     'get': {
-                        'v3/assets': {'cost': 1},
+                        'v3/assets': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -224,7 +306,7 @@ class bigone(Exchange, ImplicitAPI):
                 },
                 'exchangeMillisecondsCorrection': -100,
                 'fetchCurrencies': {
-                    'webApiEnable': True,  # fetches from WEB
+                    'webApiEnable': True,
                     'webApiRetries': 5,
                     'webApiMuteFailure': True,
                 },
@@ -298,36 +380,6 @@ class bigone(Exchange, ImplicitAPI):
                     'VSYS': 'VSystems',
                     'WAX': 'WAX',
                     'ZEC': 'Zcash',
-                    # todo: uncomment after consensus
-                    # 'BITSHARES_OLD': 'Bitshares',
-                    # 'BITSHARES_NEW': 'NewBitshares',
-                    # 'MOBILECOIN': 'Mobilecoin',
-                    # 'LBRY': 'Lbry',
-                    # 'ZEEPIN': 'Zeepin',
-                    # 'WAYFCOIN': 'Wayfcoin',
-                    # 'UCACOIN': 'Ucacoin',
-                    # 'VANILLACASH': 'Vcash',
-                    # 'LAMDEN': 'Lamden',
-                    # 'GXSHARES': 'Gxshares',
-                    # 'ICP': 'Dfinity',
-                    # 'CLOVER': 'Clover',
-                    # 'CLASSZZ': 'Classzz',
-                    # 'CLASSZZ_V2': 'ClasszzV2',
-                    # 'CHAINX_V2': 'ChainxV2',
-                    # 'BITCOINDIAMON': 'BitcoinDiamond',
-                    # 'BITCOINGOLD': 'BitcoinGold',
-                    # 'BUTTRUSTSYSTEM': 'BitTrustSystem',
-                    # 'BYTOM_V2': 'BytomV2',
-                    # 'LIBONOMY': 'Libonomy',
-                    # 'TERRACLASSIC': 'Terra',
-                    # 'TERRA': 'Terra2',
-                    # 'SUPERBITCOIN': 'SuperBitcoin',
-                    # 'SIACLASSIC': 'Sia',
-                    # 'SIACOIN': 'SiaCore',
-                    # 'PARALLELFINANCE': 'Parallel',
-                    # 'PLCULTIMA': 'Plcu',
-                    # 'PLCULTIMA2': 'Plcu2',
-                    # undetermined: XinFin, YAS, Ycash
                 },
             },
             'features': {
@@ -337,9 +389,9 @@ class bigone(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'triggerPrice': True,
                         'triggerPriceType': None,
-                        'triggerDirection': True,  # todo implement
-                        'stopLossPrice': False,  # todo by trigger
-                        'takeProfitPrice': False,  # todo by trigger
+                        'triggerDirection': True,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -355,7 +407,7 @@ class bigone(Exchange, ImplicitAPI):
                         'selfTradePrevention': False,
                         'iceberg': False,
                     },
-                    'createOrders': None,  # todo: implement
+                    'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 200,
@@ -437,32 +489,31 @@ class bigone(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    '10001': BadRequest,  # syntax error
-                    '10005': ExchangeError,  # internal error
-                    "Amount's scale must greater than AssetPair's base scale": InvalidOrder,
-                    "Price mulit with amount should larger than AssetPair's min_quote_value": InvalidOrder,
-                    '10007': BadRequest,  # parameter error, {"code":10007,"message":"Amount's scale must greater than AssetPair's base scale"}
-                    '10011': ExchangeError,  # system error
-                    '10013': BadSymbol,  # {"code":10013,"message":"Resource not found"}
-                    '10014': InsufficientFunds,  # {"code":10014,"message":"Insufficient funds"}
-                    '10403': PermissionDenied,  # permission denied
-                    '10429': RateLimitExceeded,  # too many requests
-                    '40004': AuthenticationError,  # {"code":40004,"message":"invalid jwt"}
-                    '40103': AuthenticationError,  # invalid otp code
-                    '40104': AuthenticationError,  # invalid asset pin code
-                    '40301': PermissionDenied,  # {"code":40301,"message":"Permission denied withdrawal create"}
-                    '40302': ExchangeError,  # already requested
-                    '40601': ExchangeError,  # resource is locked
-                    '40602': ExchangeError,  # resource is depleted
-                    '40603': InsufficientFunds,  # insufficient resource
-                    '40604': InvalidOrder,  # {"code":40604,"message":"Price exceed the maximum order price"}
-                    '40605': InvalidOrder,  # {"code":40605,"message":"Price less than the minimum order price"}
-                    '40120': InvalidOrder,  # Order is in trading
-                    '40121': InvalidOrder,  # Order is already cancelled or filled
-                    '60100': BadSymbol,  # {"code":60100,"message":"Asset pair is suspended"}
+                    '10001': BadRequest,
+                    '10005': ExchangeError,
+                    'Amount\'s scale must greater than AssetPair\'s base scale': InvalidOrder,
+                    'Price mulit with amount should larger than AssetPair\'s min_quote_value': InvalidOrder,
+                    '10007': BadRequest,
+                    '10011': ExchangeError,
+                    '10013': BadSymbol,
+                    '10014': InsufficientFunds,
+                    '10403': PermissionDenied,
+                    '10429': RateLimitExceeded,
+                    '40004': AuthenticationError,
+                    '40103': AuthenticationError,
+                    '40104': AuthenticationError,
+                    '40301': PermissionDenied,
+                    '40302': ExchangeError,
+                    '40601': ExchangeError,
+                    '40602': ExchangeError,
+                    '40603': InsufficientFunds,
+                    '40604': InvalidOrder,
+                    '40605': InvalidOrder,
+                    '40120': InvalidOrder,
+                    '40121': InvalidOrder,
+                    '60100': BadSymbol,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'commonCurrencies': {
                 'CRE': 'Cybereits',
@@ -740,9 +791,9 @@ class bigone(Exchange, ImplicitAPI):
             marketId = self.safe_string(market, 'symbol')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
-            if (base is None) or (quote is None):
-                continue
             settle = self.safe_currency_code(settleId)
+            if (base is None) or (quote is None) or (settle is None):
+                continue
             inverse = self.safe_bool(market, 'isInverse')
             result.append(self.safe_market_structure({
                 'id': marketId,
@@ -860,11 +911,11 @@ class bigone(Exchange, ImplicitAPI):
             'ask': self.safe_string(ask, 'price'),
             'askVolume': self.safe_string(ask, 'quantity'),
             'vwap': None,
-            'open': self.safe_string(ticker, 'open'),  # openValue is a broken number, we don't use it
+            'open': self.safe_string(ticker, 'open'),
             'close': close,
             'last': close,
             'previousClose': None,
-            'change': self.safe_string(ticker, 'daily_change'),  # last24hPriceChange is incorrect value, eg see PUMPUSDT contract
+            'change': self.safe_string(ticker, 'daily_change'),
             'percentage': None,
             'average': None,
             'baseVolume': self.safe_string_2(ticker, 'volume', 'volume24h'),
@@ -973,31 +1024,6 @@ class bigone(Exchange, ImplicitAPI):
         else:
             instruments = await self.contractPublicGetInstruments(paramsMarketType)
             data = self.to_array(instruments)
-            #
-            #    [
-            #        {
-            #            "usdtPrice": 1.00031998,
-            #            "symbol": "BTCUSD",
-            #            "btcPrice": 34700.4,
-            #            "ethPrice": 1787.83,
-            #            "nextFundingRate": 0.00010,
-            #            "fundingRate": 0.00010,
-            #            "latestPrice": 34708.5,
-            #            "last24hPriceChange": 0.0321,
-            #            "indexPrice": 34700.4,
-            #            "volume24h": 261319063,
-            #            "turnover24h": 8204.129380685496,
-            #            "nextFundingTime": 1698285600000,
-            #            "markPrice": 34702.4646738,
-            #            "last24hMaxPrice": 35127.5,
-            #            "volume24hInUsd": 0.0,
-            #            "openValue": 32.88054722085945,
-            #            "last24hMinPrice": 33552.0,
-            #            "openInterest": 1141372.0
-            #        }
-            #        ...
-            #    ]
-            #
         tickers = self.parse_tickers(data, symbolsNormalized)
         return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
 
@@ -1026,7 +1052,7 @@ class bigone(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
 
@@ -1038,8 +1064,7 @@ class bigone(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        response: dict
-        if self.safe_bool(market, 'contract', False):
+        if market['contract']:
             request = {
                 'symbol': market['id'],
             }
@@ -1096,7 +1121,7 @@ class bigone(Exchange, ImplicitAPI):
             orderbook = self.safe_dict(response, 'data', {})
             return self.parse_order_book(orderbook, market['symbol'], None, 'bids', 'asks', 'price', 'quantity')
 
-    def parse_contract_bids_asks(self, bidsAsks: dict):
+    def parse_contract_bids_asks(self, bidsAsks: dict) -> list:
         bidsAsksKeys = list(bidsAsks.keys())
         result = []
         for i in range(0, len(bidsAsksKeys)):
@@ -1175,11 +1200,10 @@ class bigone(Exchange, ImplicitAPI):
             # taker side is not related to buy/sell side
             # the following code is probably a mistake
             side = 'sell' if (takerSide == 'ASK') else 'buy'
-        else:
-            if side == 'BID':
-                side = 'buy'
-            elif side == 'ASK':
-                side = 'sell'
+        elif side == 'BID':
+            side = 'buy'
+        elif side == 'ASK':
+            side = 'sell'
         makerOrderId = self.safe_string(trade, 'maker_order_id')
         takerOrderId = self.safe_string(trade, 'taker_order_id')
         orderId = None
@@ -1212,13 +1236,12 @@ class bigone(Exchange, ImplicitAPI):
                 else:
                     makerCurrencyCode = self.safe_string(marketResolved, 'quote')
                     takerCurrencyCode = self.safe_string(marketResolved, 'base')
+            elif takerOrMaker == 'maker':
+                makerCurrencyCode = self.safe_string(marketResolved, 'quote')
+                takerCurrencyCode = self.safe_string(marketResolved, 'base')
             else:
-                if takerOrMaker == 'maker':
-                    makerCurrencyCode = self.safe_string(marketResolved, 'quote')
-                    takerCurrencyCode = self.safe_string(marketResolved, 'base')
-                else:
-                    makerCurrencyCode = self.safe_string(marketResolved, 'base')
-                    takerCurrencyCode = self.safe_string(marketResolved, 'quote')
+                makerCurrencyCode = self.safe_string(marketResolved, 'base')
+                takerCurrencyCode = self.safe_string(marketResolved, 'quote')
         elif side == 'SELF_TRADING':
             if takerSide == 'BID':
                 makerCurrencyCode = self.safe_string(marketResolved, 'quote')
@@ -1232,13 +1255,25 @@ class bigone(Exchange, ImplicitAPI):
             makerCode = makerCurrencyCode
             if takerFeeCost is not None:
                 result['fees'] = [
-                    {'cost': makerFeeCost, 'currency': makerCode},
-                    {'cost': takerFeeCost, 'currency': takerCurrencyCode},
+                    {
+                        'cost': makerFeeCost,
+                        'currency': makerCode,
+                    },
+                    {
+                        'cost': takerFeeCost,
+                        'currency': takerCurrencyCode,
+                    },
                 ]
             else:
-                result['fee'] = {'cost': makerFeeCost, 'currency': makerCode}
+                result['fee'] = {
+                    'cost': makerFeeCost,
+                    'currency': makerCode,
+                }
         elif takerFeeCost is not None:
-            result['fee'] = {'cost': takerFeeCost, 'currency': takerCurrencyCode}
+            result['fee'] = {
+                'cost': takerFeeCost,
+                'currency': takerCurrencyCode,
+            }
         else:
             result['fee'] = None
         return self.safe_trade(result, marketResolved)
@@ -1258,7 +1293,7 @@ class bigone(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'contract', False):
+        if market['contract']:
             raise NotSupported(self.id + ' fetchTrades () can only fetch trades for spot markets')
         request = {
             'asset_pair_name': market['id'],
@@ -1288,7 +1323,7 @@ class bigone(Exchange, ImplicitAPI):
         trades = self.safe_list(response, 'data', [])
         return self.parse_trades(trades, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "close": "0.021562",
@@ -1325,7 +1360,7 @@ class bigone(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'contract', False):
+        if market['contract']:
             raise NotSupported(self.id + ' fetchOHLCV () can only fetch ohlcvs for spot markets')
         until = self.safe_integer(params, 'until')
         untilIsDefined = (until is not None)
@@ -1343,7 +1378,7 @@ class bigone(Exchange, ImplicitAPI):
         if since is not None:
             # const start = this.parseToInt (since / 1000);
             duration = self.parse_timeframe(timeframe)
-            endByLimit = self.parse_to_int(self.sum(since, limitResolved * duration * 1000))
+            endByLimit = self.parse_to_int((since + (limitResolved * duration * 1000)))
             if until is not None:
                 request['time'] = self.iso8601(min(endByLimit, until + 1))
             else:
@@ -1410,11 +1445,10 @@ class bigone(Exchange, ImplicitAPI):
             await self.load_markets()
         type = self.safe_string(params, 'type', '')
         paramsOmitted = self.omit(params, 'type')
-        response: dict
         if type == 'funding' or type == 'fund':
-            response = await self.privateGetFundAccounts(paramsOmitted)
-        else:
-            response = await self.privateGetAccounts(paramsOmitted)
+            fundAccounts = await self.privateGetFundAccounts(paramsOmitted)
+            return self.parse_balance(fundAccounts)
+        response = await self.privateGetAccounts(paramsOmitted)
         #
         #     {
         #         "code":0,
@@ -1434,7 +1468,7 @@ class bigone(Exchange, ImplicitAPI):
             'LIMIT': 'limit',
             'MARKET': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1520,7 +1554,7 @@ class bigone(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return await self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1542,9 +1576,9 @@ class bigone(Exchange, ImplicitAPI):
         :param str [params.timeInForce]: "GTC", "IOC", or "PO"
         :param float [params.cost]: *spot market buy only* the quote quantity that can be used as an alternative for the amount
 
- EXCHANGE SPECIFIC PARAMETERS
-        :param str [params.operator]: *stop order only* GTE or LTE(default)
-        :param str [params.client_order_id]: must match ^[a-zA-Z0-9-_]{1,36}$ self regex. client_order_id is unique in 24 hours, If created 24 hours later and the order closed, it will be released and can be reused
+        EXCHANGE SPECIFIC PARAMETERS
+        :param str [params.operator]: *stop order only* GTE or LTE (default)
+        :param str [params.client_order_id]: must match ^[a-zA-Z0-9-_]{1,36}$ this regex. client_order_id is unique in 24 hours, If created 24 hours later and the order closed, it will be released and can be reused
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1562,13 +1596,9 @@ class bigone(Exchange, ImplicitAPI):
         postOnly, query = self.handle_post_only(uppercaseType == 'MARKET', exchangeSpecificParam is True, params)
         triggerPrice = self.safe_string_n(query, ['triggerPrice', 'stopPrice', 'stop_price'])
         request = {
-            'asset_pair_name': market['id'],  # asset pair name BTC-USDT, required
-            'side': requestSide,  # order side one of "ASK"/"BID", required
-            'amount': self.amount_to_precision(symbol, amount),  # order amount, string, required
-            # "price": this.priceToPrecision (symbol, price), // order price, string, required
-            # "operator": "GTE", // stop orders only, GTE greater than and equal, LTE less than and equal
-            # "immediate_or_cancel": false, // limit orders only, must be false when post_only is true
-            # "post_only": false, // limit orders only, must be false when immediate_or_cancel is true
+            'asset_pair_name': market['id'],
+            'side': requestSide,
+            'amount': self.amount_to_precision(symbol, amount),
         }
         if isLimit or (uppercaseType == 'STOP_LIMIT'):
             request['price'] = self.price_to_precision(symbol, price)
@@ -1579,25 +1609,24 @@ class bigone(Exchange, ImplicitAPI):
                 if postOnly:
                     request['post_only'] = True
             request['amount'] = self.amount_to_precision(symbol, amount)
-        else:
-            if isBuy:
-                createMarketBuyOrderRequiresPrice = None
-                createMarketBuyOrderRequiresPrice, query = self.handle_option_bool_and_params(query, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
-                cost = self.safe_number(query, 'cost')
-                query = self.omit(query, 'cost')
-                if createMarketBuyOrderRequiresPrice:
-                    if (price is None) and (cost is None):
-                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
-                    else:
-                        amountString = self.number_to_string(amount)
-                        priceString = self.number_to_string(price)
-                        quoteAmount = self.parse_to_numeric(Precise.string_mul(amountString, priceString))
-                        costRequest = cost if (cost is not None) else quoteAmount
-                        request['amount'] = self.cost_to_precision(symbol, costRequest)
+        elif isBuy:
+            createMarketBuyOrderRequiresPrice = None
+            createMarketBuyOrderRequiresPrice, query = self.handle_option_bool_and_params(query, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+            cost = self.safe_number(query, 'cost')
+            query = self.omit(query, 'cost')
+            if createMarketBuyOrderRequiresPrice:
+                if (price is None) and (cost is None):
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                 else:
-                    request['amount'] = self.cost_to_precision(symbol, amount)
+                    amountString = self.number_to_string(amount)
+                    priceString = self.number_to_string(price)
+                    quoteAmount = self.parse_to_numeric(Precise.string_mul(amountString, priceString))
+                    costRequest = cost if (cost is not None) else quoteAmount
+                    request['amount'] = self.cost_to_precision(symbol, costRequest)
             else:
-                request['amount'] = self.amount_to_precision(symbol, amount)
+                request['amount'] = self.cost_to_precision(symbol, amount)
+        else:
+            request['amount'] = self.amount_to_precision(symbol, amount)
         if triggerPrice is not None:
             request['stop_price'] = self.price_to_precision(symbol, triggerPrice)
             request['operator'] = 'GTE' if isBuy else 'LTE'
@@ -1635,13 +1664,15 @@ class bigone(Exchange, ImplicitAPI):
         https://open.big.one/docs/spot_orders.html#cancel-order
 
         :param str id: order id
-        :param str symbol: Not used by bigone cancelOrder()
+        :param str symbol: Not used by bigone cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        request = {'id': id}
+        request = {
+            'id': id,
+        }
         response = await self.privatePostOrdersIdCancel(self.extend(request, params))
         #    {
         #        "id": 10,
@@ -1664,7 +1695,7 @@ class bigone(Exchange, ImplicitAPI):
 
         https://open.big.one/docs/spot_orders.html#cancel-all-orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1720,7 +1751,9 @@ class bigone(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {'id': id}
+        request = {
+            'id': id,
+        }
         response = await self.privateGetOrdersId(self.extend(request, params))
         order = self.safe_dict(response, 'data', {})
         return self.parse_order(order)
@@ -1744,10 +1777,6 @@ class bigone(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'asset_pair_name': market['id'],
-            # 'page_token': 'dxzef', // request page after this page token
-            # 'side': 'ASK', // 'ASK' or 'BID', optional
-            # 'state': 'FILLED', // 'CANCELLED', 'FILLED', 'PENDING'
-            # 'limit' 20, // default 20, max 200
         }
         if limit is not None:
             request['limit'] = limit  # default 20, max 200
@@ -1794,7 +1823,6 @@ class bigone(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'asset_pair_name': market['id'],
-            # 'page_token': 'dxzef', // request page after this page token
         }
         if limit is not None:
             request['limit'] = limit  # default 20, max 200
@@ -1881,7 +1909,7 @@ class bigone(Exchange, ImplicitAPI):
     def nonce(self) -> int:
         exchangeMillisecondsCorrection = self.safe_integer(self.options, 'exchangeMillisecondsCorrection', 0)
         exchangeTimeCorrection = exchangeMillisecondsCorrection * 1000000
-        return self.sum(self.microseconds() * 1000, exchangeTimeCorrection)
+        return ((self.microseconds() * 1000) + exchangeTimeCorrection)
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
@@ -1889,7 +1917,7 @@ class bigone(Exchange, ImplicitAPI):
         query = self.omit(params, self.extract_params(path))
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = self.implode_hostname(apiUrl)
         url = baseUrl + '/' + self.implode_params(path, params)
         headersValue = {}
@@ -1903,7 +1931,6 @@ class bigone(Exchange, ImplicitAPI):
                 'type': 'OpenAPIV2',
                 'sub': self.apiKey,
                 'nonce': nonce,
-                # 'recv_window': '30', // default 30
             }
             token = self.jwt(request, self.encode(self.secret), 'sha256')
             headersValue['Authorization'] = 'Bearer ' + token
@@ -1915,11 +1942,16 @@ class bigone(Exchange, ImplicitAPI):
                 bodySigned = self.json(query)
         headersValue['User-Agent'] = 'ccxt/' + self.id + '-' + self.version
         bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersValue,
+        }
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
 
@@ -1973,9 +2005,9 @@ class bigone(Exchange, ImplicitAPI):
     def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             # what are other statuses here?
-            'WITHHOLD': 'ok',  # deposits
+            'WITHHOLD': 'ok',
             'UNCONFIRMED': 'pending',
-            'CONFIRMED': 'ok',  # withdrawals
+            'CONFIRMED': 'ok',
             'COMPLETED': 'ok',
             'PENDING': 'pending',
         }
@@ -2084,12 +2116,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'page_token': 'dxzef', // request page after this page token
-            # 'limit': 50, // optional, default 50
-            # 'kind': 'string', // optional - air_drop, big_holder_dividend, default, eosc_to_eos, internal, equally_airdrop, referral_mining, one_holder_dividend, single_customer, snapshotted_airdrop, trade_mining
-            # 'asset_symbol': 'BTC', // optional
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2135,12 +2162,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'page_token': 'dxzef', // request page after this page token
-            # 'limit': 50, // optional, default 50
-            # 'kind': 'string', // optional - air_drop, big_holder_dividend, default, eosc_to_eos, internal, equally_airdrop, referral_mining, one_holder_dividend, single_customer, snapshotted_airdrop, trade_mining
-            # 'asset_symbol': 'BTC', // optional
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2188,7 +2210,7 @@ class bigone(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
         guid = self.safe_string(params, 'guid', self.uuid())
@@ -2198,8 +2220,6 @@ class bigone(Exchange, ImplicitAPI):
             'from': fromId,
             'to': toId,
             'guid': guid,
-            # 'type': type, // NORMAL, MASTER_TO_SUB, SUB_TO_MASTER, SUB_INTERNAL, default is NORMAL
-            # 'sub_acccunt': '', // when type is NORMAL, it should be empty, and when type is others it is required
         }
         response = await self.privatePostTransfer(self.extend(request, params))
         #
@@ -2209,7 +2229,7 @@ class bigone(Exchange, ImplicitAPI):
         #     }
         #
         transfer = self.parse_transfer(response, currency)
-        transferOptions = self.safe_dict(self.options, 'transfer', {})
+        transferOptions = self.options['transfer']
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
         if fillResponseFromRequest:
             transfer['fromAccount'] = fromAccount
@@ -2271,7 +2291,7 @@ class bigone(Exchange, ImplicitAPI):
             request['memo'] = tagWithdrawTag
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
-            request['gateway_name'] = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            request['gateway_name'] = self.network_code_to_id(networkCode, currency['code'])
         # requires write permission on the wallet
         response = await self.privatePostWithdrawals(self.extend(request, paramsNetworkCode))
         #
@@ -2298,7 +2318,7 @@ class bigone(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_transaction(data, currency)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

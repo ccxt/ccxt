@@ -5,18 +5,16 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.derive import ImplicitAPI
-from ccxt.base.types import Account, Balances, BorrowInterest, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, Greeks, Int, Market, Num, Option, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Account, Balances, Bool, BorrowInterest, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRate, FundingRateHistory, Greeks, Int, Market, Num, OpenInterest, Option, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -245,136 +243,373 @@ class derive(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'get_all_currencies': {'cost': 1},
+                        'get_all_currencies': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'decode_action': {'cost': 1},
-                        'get_wallets_from_session_key': {'cost': 1},
-                        'get_all_currencies': {'cost': 1},
-                        'get_currency': {'cost': 1},
-                        'get_risk_universes': {'cost': 1},
-                        'get_instrument': {'cost': 1},
-                        'get_all_instruments': {'cost': 1},
-                        'get_all_live_instruments': {'cost': 1},
-                        'get_ticker': {'cost': 1},
-                        'get_tickers': {'cost': 1},
-                        'get_latest_signed_feeds': {'cost': 1},
-                        'get_option_settlement_prices': {'cost': 1},
-                        'get_index_chart_data': {'cost': 1},
-                        'get_tradingview_chart_data': {'cost': 1},
-                        'get_funding_rate_history': {'cost': 1},
-                        'get_trade_history': {'cost': 1},
-                        'get_liquidation_history': {'cost': 1},
-                        'get_interest_rate_history': {'cost': 1},
-                        'get_transaction': {'cost': 1},
-                        'get_onchain_action_history': {'cost': 1},
-                        'get_pending_deposits': {'cost': 1},
-                        'register_deposit_address': {'cost': 1},
-                        'get_margin': {'cost': 1},
-                        'margin_watch': {'cost': 1},
-                        'order_quote': {'cost': 1},
-                        'get_live_auctions': {'cost': 1},
-                        'start_auction': {'cost': 1},
-                        'get_vault': {'cost': 1},
-                        'get_vaults': {'cost': 1},
-                        'get_vault_action_history': {'cost': 1},
-                        'get_vault_performance_history': {'cost': 1},
-                        'set_socialization_feed_data': {'cost': 1},
-                        'withdraw_debug': {'cost': 1},
-                        'send_quote_debug': {'cost': 1},
-                        'execute_quote_debug': {'cost': 1},
-                        'get_all_referral_codes': {'cost': 1},
-                        'get_referral_performance': {'cost': 1},
-                        'get_time': {'cost': 1},
-                        'get_live_incidents': {'cost': 1},
-                        'get_maker_programs': {'cost': 1},
-                        'get_maker_program_scores': {'cost': 1},
+                        'decode_action': {
+                            'cost': 1,
+                        },
+                        'get_wallets_from_session_key': {
+                            'cost': 1,
+                        },
+                        'get_all_currencies': {
+                            'cost': 1,
+                        },
+                        'get_currency': {
+                            'cost': 1,
+                        },
+                        'get_risk_universes': {
+                            'cost': 1,
+                        },
+                        'get_instrument': {
+                            'cost': 1,
+                        },
+                        'get_all_instruments': {
+                            'cost': 1,
+                        },
+                        'get_all_live_instruments': {
+                            'cost': 1,
+                        },
+                        'get_ticker': {
+                            'cost': 1,
+                        },
+                        'get_tickers': {
+                            'cost': 1,
+                        },
+                        'get_latest_signed_feeds': {
+                            'cost': 1,
+                        },
+                        'get_option_settlement_prices': {
+                            'cost': 1,
+                        },
+                        'get_index_chart_data': {
+                            'cost': 1,
+                        },
+                        'get_tradingview_chart_data': {
+                            'cost': 1,
+                        },
+                        'get_funding_rate_history': {
+                            'cost': 1,
+                        },
+                        'get_trade_history': {
+                            'cost': 1,
+                        },
+                        'get_liquidation_history': {
+                            'cost': 1,
+                        },
+                        'get_interest_rate_history': {
+                            'cost': 1,
+                        },
+                        'get_transaction': {
+                            'cost': 1,
+                        },
+                        'get_onchain_action_history': {
+                            'cost': 1,
+                        },
+                        'get_pending_deposits': {
+                            'cost': 1,
+                        },
+                        'register_deposit_address': {
+                            'cost': 1,
+                        },
+                        'get_margin': {
+                            'cost': 1,
+                        },
+                        'margin_watch': {
+                            'cost': 1,
+                        },
+                        'order_quote': {
+                            'cost': 1,
+                        },
+                        'get_live_auctions': {
+                            'cost': 1,
+                        },
+                        'start_auction': {
+                            'cost': 1,
+                        },
+                        'get_vault': {
+                            'cost': 1,
+                        },
+                        'get_vaults': {
+                            'cost': 1,
+                        },
+                        'get_vault_action_history': {
+                            'cost': 1,
+                        },
+                        'get_vault_performance_history': {
+                            'cost': 1,
+                        },
+                        'set_socialization_feed_data': {
+                            'cost': 1,
+                        },
+                        'withdraw_debug': {
+                            'cost': 1,
+                        },
+                        'send_quote_debug': {
+                            'cost': 1,
+                        },
+                        'execute_quote_debug': {
+                            'cost': 1,
+                        },
+                        'get_all_referral_codes': {
+                            'cost': 1,
+                        },
+                        'get_referral_performance': {
+                            'cost': 1,
+                        },
+                        'get_time': {
+                            'cost': 1,
+                        },
+                        'get_live_incidents': {
+                            'cost': 1,
+                        },
+                        'get_maker_programs': {
+                            'cost': 1,
+                        },
+                        'get_maker_program_scores': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'get_account': {'cost': 1},
-                        'get_subaccount': {'cost': 1},
-                        'get_subaccounts': {'cost': 1},
-                        'delete_subaccount': {'cost': 1},
-                        'get_all_portfolios': {'cost': 1},
-                        'change_subaccount_label': {'cost': 1},
-                        'withdraw': {'cost': 1},
-                        'transfer_spot': {'cost': 1},
-                        'transfer_spot_external': {'cost': 1},
-                        'transfer_positions': {'cost': 1},
-                        'reject_deposit_request': {'cost': 1},
-                        'update_whitelisted_recipients': {'cost': 1},
-                        'order': {'cost': 1},
-                        'replace': {'cost': 1},
-                        'order_debug': {'cost': 1},
-                        'get_order': {'cost': 1},
-                        'get_open_orders': {'cost': 1},
-                        'get_trigger_orders': {'cost': 1},
-                        'get_algo_orders': {'cost': 1},
-                        'cancel': {'cost': 1},
-                        'cancel_by_label': {'cost': 1},
-                        'cancel_by_nonce': {'cost': 1},
-                        'cancel_by_instrument': {'cost': 1},
-                        'cancel_all': {'cost': 1},
-                        'cancel_trigger_order': {'cost': 1},
-                        'cancel_algo_order': {'cost': 1},
-                        'cancel_all_algo_orders': {'cost': 1},
-                        'cancel_all_trigger_orders': {'cost': 1},
-                        'get_order_history': {'cost': 1},
-                        'get_trade_history': {'cost': 1},
-                        'get_deposit_history': {'cost': 1},
-                        'get_withdrawal_history': {'cost': 1},
-                        'send_rfq': {'cost': 1},
-                        'cancel_rfq': {'cost': 1},
-                        'cancel_batch_rfqs': {'cost': 1},
-                        'get_rfqs': {'cost': 1},
-                        'poll_rfqs': {'cost': 1},
-                        'send_quote': {'cost': 1},
-                        'cancel_quote': {'cost': 1},
-                        'cancel_batch_quotes': {'cost': 1},
-                        'get_quotes': {'cost': 1},
-                        'poll_quotes': {'cost': 1},
-                        'execute_quote': {'cost': 1},
-                        'order_quote': {'cost': 1},
-                        'replace_quote': {'cost': 1},
-                        'rfq_get_best_quote': {'cost': 1},
-                        'get_margin': {'cost': 1},
-                        'get_collaterals': {'cost': 1},
-                        'get_positions': {'cost': 1},
-                        'get_option_settlement_history': {'cost': 1},
-                        'get_subaccount_value_history': {'cost': 1},
-                        'get_funding_history': {'cost': 1},
-                        'get_interest_history': {'cost': 1},
-                        'get_erc20_transfer_history': {'cost': 1},
-                        'get_liquidation_history': {'cost': 1},
-                        'liquidate': {'cost': 1},
-                        'session_keys': {'cost': 1},
-                        'set_session_key': {'cost': 1},
-                        'edit_session_key': {'cost': 1},
-                        'get_mmp_config': {'cost': 1},
-                        'set_mmp_config': {'cost': 1},
-                        'reset_mmp': {'cost': 1},
-                        'create_vault': {'cost': 1},
-                        'update_vault_info': {'cost': 1},
-                        'mint_vault_shares': {'cost': 1},
-                        'burn_vault_shares': {'cost': 1},
-                        'force_burn': {'cost': 1},
-                        'request_vault_deposit': {'cost': 1},
-                        'request_vault_withdraw': {'cost': 1},
-                        'cancel_all_vault_requests': {'cost': 1},
-                        'get_vault_shares': {'cost': 1},
-                        'get_curated_vaults': {'cost': 1},
-                        'get_shareholder_vaults': {'cost': 1},
-                        'get_live_mint_requests': {'cost': 1},
-                        'get_live_burn_requests': {'cost': 1},
-                        'get_live_vault_requests': {'cost': 1},
-                        'get_vault_request_history': {'cost': 1},
+                        'get_account': {
+                            'cost': 1,
+                        },
+                        'get_subaccount': {
+                            'cost': 1,
+                        },
+                        'get_subaccounts': {
+                            'cost': 1,
+                        },
+                        'delete_subaccount': {
+                            'cost': 1,
+                        },
+                        'get_all_portfolios': {
+                            'cost': 1,
+                        },
+                        'change_subaccount_label': {
+                            'cost': 1,
+                        },
+                        'withdraw': {
+                            'cost': 1,
+                        },
+                        'transfer_spot': {
+                            'cost': 1,
+                        },
+                        'transfer_spot_external': {
+                            'cost': 1,
+                        },
+                        'transfer_positions': {
+                            'cost': 1,
+                        },
+                        'reject_deposit_request': {
+                            'cost': 1,
+                        },
+                        'update_whitelisted_recipients': {
+                            'cost': 1,
+                        },
+                        'order': {
+                            'cost': 1,
+                        },
+                        'replace': {
+                            'cost': 1,
+                        },
+                        'order_debug': {
+                            'cost': 1,
+                        },
+                        'get_order': {
+                            'cost': 1,
+                        },
+                        'get_open_orders': {
+                            'cost': 1,
+                        },
+                        'get_trigger_orders': {
+                            'cost': 1,
+                        },
+                        'get_algo_orders': {
+                            'cost': 1,
+                        },
+                        'cancel': {
+                            'cost': 1,
+                        },
+                        'cancel_by_label': {
+                            'cost': 1,
+                        },
+                        'cancel_by_nonce': {
+                            'cost': 1,
+                        },
+                        'cancel_by_instrument': {
+                            'cost': 1,
+                        },
+                        'cancel_all': {
+                            'cost': 1,
+                        },
+                        'cancel_trigger_order': {
+                            'cost': 1,
+                        },
+                        'cancel_algo_order': {
+                            'cost': 1,
+                        },
+                        'cancel_all_algo_orders': {
+                            'cost': 1,
+                        },
+                        'cancel_all_trigger_orders': {
+                            'cost': 1,
+                        },
+                        'get_order_history': {
+                            'cost': 1,
+                        },
+                        'get_trade_history': {
+                            'cost': 1,
+                        },
+                        'get_deposit_history': {
+                            'cost': 1,
+                        },
+                        'get_withdrawal_history': {
+                            'cost': 1,
+                        },
+                        'send_rfq': {
+                            'cost': 1,
+                        },
+                        'cancel_rfq': {
+                            'cost': 1,
+                        },
+                        'cancel_batch_rfqs': {
+                            'cost': 1,
+                        },
+                        'get_rfqs': {
+                            'cost': 1,
+                        },
+                        'poll_rfqs': {
+                            'cost': 1,
+                        },
+                        'send_quote': {
+                            'cost': 1,
+                        },
+                        'cancel_quote': {
+                            'cost': 1,
+                        },
+                        'cancel_batch_quotes': {
+                            'cost': 1,
+                        },
+                        'get_quotes': {
+                            'cost': 1,
+                        },
+                        'poll_quotes': {
+                            'cost': 1,
+                        },
+                        'execute_quote': {
+                            'cost': 1,
+                        },
+                        'order_quote': {
+                            'cost': 1,
+                        },
+                        'replace_quote': {
+                            'cost': 1,
+                        },
+                        'rfq_get_best_quote': {
+                            'cost': 1,
+                        },
+                        'get_margin': {
+                            'cost': 1,
+                        },
+                        'get_collaterals': {
+                            'cost': 1,
+                        },
+                        'get_positions': {
+                            'cost': 1,
+                        },
+                        'get_option_settlement_history': {
+                            'cost': 1,
+                        },
+                        'get_subaccount_value_history': {
+                            'cost': 1,
+                        },
+                        'get_funding_history': {
+                            'cost': 1,
+                        },
+                        'get_interest_history': {
+                            'cost': 1,
+                        },
+                        'get_erc20_transfer_history': {
+                            'cost': 1,
+                        },
+                        'get_liquidation_history': {
+                            'cost': 1,
+                        },
+                        'liquidate': {
+                            'cost': 1,
+                        },
+                        'session_keys': {
+                            'cost': 1,
+                        },
+                        'set_session_key': {
+                            'cost': 1,
+                        },
+                        'edit_session_key': {
+                            'cost': 1,
+                        },
+                        'get_mmp_config': {
+                            'cost': 1,
+                        },
+                        'set_mmp_config': {
+                            'cost': 1,
+                        },
+                        'reset_mmp': {
+                            'cost': 1,
+                        },
+                        'create_vault': {
+                            'cost': 1,
+                        },
+                        'update_vault_info': {
+                            'cost': 1,
+                        },
+                        'mint_vault_shares': {
+                            'cost': 1,
+                        },
+                        'burn_vault_shares': {
+                            'cost': 1,
+                        },
+                        'force_burn': {
+                            'cost': 1,
+                        },
+                        'request_vault_deposit': {
+                            'cost': 1,
+                        },
+                        'request_vault_withdraw': {
+                            'cost': 1,
+                        },
+                        'cancel_all_vault_requests': {
+                            'cost': 1,
+                        },
+                        'get_vault_shares': {
+                            'cost': 1,
+                        },
+                        'get_curated_vaults': {
+                            'cost': 1,
+                        },
+                        'get_shareholder_vaults': {
+                            'cost': 1,
+                        },
+                        'get_live_mint_requests': {
+                            'cost': 1,
+                        },
+                        'get_live_burn_requests': {
+                            'cost': 1,
+                        },
+                        'get_live_vault_requests': {
+                            'cost': 1,
+                        },
+                        'get_vault_request_history': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
-            'fees': {
-            },
+            'fees': {},
             'requiredCredentials': {
                 'apiKey': False,
                 'secret': False,
@@ -383,141 +618,139 @@ class derive(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '-32000': RateLimitExceeded,  # Rate limit exceeded
-                    '-32100': RateLimitExceeded,  # Number of concurrent websocket clients limit exceeded
-                    '-32700': BadRequest,  # Parse error
-                    '-32600': BadRequest,  # Invalid Request
-                    '-32601': BadRequest,  # Method not found
-                    '-32602': InvalidOrder,  # {"id":"55e66a3d-6a4e-4a36-a23d-5cf8a91ef478","error":{"code":"","message":"Invalid params"}}
-                    '-32603': InvalidOrder,  # {"code":"-32603","message":"Internal error","data":"SubAccount matching query does not exist."}
-                    '9000': InvalidOrder,  # Order confirmation timeout
-                    '10000': BadRequest,  # Manager not found
-                    '10001': BadRequest,  # Asset is not an ERC20 token
-                    '10002': BadRequest,  # Sender and recipient wallet do not match
-                    '10003': BadRequest,  # Sender and recipient subaccount IDs are the same
-                    '10004': InvalidOrder,  # Multiple currencies not supported
-                    '10005': BadRequest,  # Maximum number of subaccounts per wallet reached
-                    '10006': BadRequest,  # Maximum number of session keys per wallet reached
-                    '10007': BadRequest,  # Maximum number of assets per subaccount reached
-                    '10008': BadRequest,  # Maximum number of expiries per subaccount reached
-                    '10009': BadRequest,  # Recipient subaccount ID of the transfer cannot be 0
-                    '10010': InvalidOrder,  # PMRM only supports USDC asset collateral. Cannot trade spot markets.
-                    '10011': InsufficientFunds,  # ERC20 allowance is insufficient
-                    '10012': InsufficientFunds,  # ERC20 balance is less than transfer amount
-                    '10013': ExchangeError,  # There is a pending deposit for this asset
-                    '10014': ExchangeError,  # There is a pending withdrawal for this asset
-                    '11000': InsufficientFunds,  # Insufficient funds
-                    '11002': InvalidOrder,  # Order rejected from queue
-                    '11003': InvalidOrder,  # Already cancelled
-                    '11004': InvalidOrder,  # Already filled
-                    '11005': InvalidOrder,  # Already expired
-                    '11006': OrderNotFound,  # {"code":"11006","message":"Does not exist","data":"Open order with id: 804018f3-b092-40a3-a933-b29574fa1ff8 does not exist."}
-                    '11007': InvalidOrder,  # Self-crossing disallowed
-                    '11008': InvalidOrder,  # Post-only reject
-                    '11009': InvalidOrder,  # Zero liquidity for market or IOC/FOK order
-                    '11010': InvalidOrder,  # Post-only invalid order type
-                    '11011': InvalidOrder,  # {"code":11011,"message":"Invalid signature expiry","data":"Order must expire in 300 sec or more"}
-                    '11012': InvalidOrder,  # {"code":"11012","message":"Invalid amount","data":"Amount must be a multiple of 0.01"}
-                    '11013': InvalidOrder,  # {"code":"11013","message":"Invalid limit price","data":{"limit":"10000","bandwidth":"92530"}}
-                    '11014': InvalidOrder,  # Fill-or-kill not filled
-                    '11015': InvalidOrder,  # MMP frozen
-                    '11016': InvalidOrder,  # Already consumed
-                    '11017': InvalidOrder,  # Non unique nonce
-                    '11018': InvalidOrder,  # Invalid nonce date
-                    '11019': InvalidOrder,  # Open orders limit exceeded
-                    '11020': InsufficientFunds,  # Negative ERC20 balance
-                    '11021': InvalidOrder,  # Instrument is not live
-                    '11022': InvalidOrder,  # Reject timestamp exceeded
-                    '11023': InvalidOrder,  # {"code":"11023","message":"Max fee order param is too low","data":"signed max_fee must be >= 194.420835871999983091712000000000000000"}
-                    '11024': InvalidOrder,  # {"code":11024,"message":"Reduce only not supported with this time in force"}
-                    '11025': InvalidOrder,  # Reduce only reject
-                    '11026': BadRequest,  # Transfer reject
-                    '11027': InvalidOrder,  # Subaccount undergoing liquidation
-                    '11028': InvalidOrder,  # Replaced order filled amount does not match expected state.
-                    '11029': InvalidOrder,  # {"code":11029,"message":"Trade or transfer rejected: open interest cap would be exceeded","data":"open-interest cap exceeded for SpotBorrow on 0x... in universe 1: pre 0, post 2000000000, cap 0"}
-                    '11050': InvalidOrder,  # Trigger order was cancelled between the time worker sent order and engine processed order
-                    '11051': InvalidOrder,  # {"code":"11051","message":"Trigger price must be higher than the current price for stop orders and vice versa for take orders","data":"Trigger price 9000.0 must be < or > current price 102671.2 depending on trigger type and direction."}
-                    '11052': InvalidOrder,  # Trigger order limit exceeded (separate limit from regular orders)
-                    '11053': InvalidOrder,  # Index and last-trade trigger price types not supported yet
-                    '11054': InvalidOrder,  # {"code":"11054","message":"Trigger orders cannot replace or be replaced"}
-                    '11055': InvalidOrder,  # Market order limit_price is unfillable at the given trigger price
-                    '11100': InvalidOrder,  # Leg instruments are not unique
-                    '11101': InvalidOrder,  # RFQ not found
-                    '11102': InvalidOrder,  # Quote not found
-                    '11103': InvalidOrder,  # Quote leg does not match RFQ leg
-                    '11104': InvalidOrder,  # Requested quote or RFQ is not open
-                    '11105': InvalidOrder,  # Requested quote ID references a different RFQ ID
-                    '11106': InvalidOrder,  # Invalid RFQ counterparty
-                    '11107': InvalidOrder,  # Quote maker total cost too high
-                    '11200': InvalidOrder,  # Auction not ongoing
-                    '11201': InvalidOrder,  # Open orders not allowed
-                    '11202': InvalidOrder,  # Price limit exceeded
-                    '11203': InvalidOrder,  # Last trade ID mismatch
-                    '12000': InvalidOrder,  # Asset not found
-                    '12001': InvalidOrder,  # Instrument not found
-                    '12002': BadRequest,  # Currency not found
-                    '12003': BadRequest,  # USDC does not have asset caps per manager
-                    '13000': BadRequest,  # Invalid channels
-                    '14000': BadRequest,  # {"code": 14000, "message": "Account not found"}
-                    '14001': InvalidOrder,  # {"code": 14001, "message": "Subaccount not found"}
-                    '14002': BadRequest,  # Subaccount was withdrawn
-                    '14008': BadRequest,  # Cannot reduce expiry using registerSessionKey RPC route
-                    '14009': BadRequest,  # Session key expiry must be > utc_now + 10 min
-                    '14010': BadRequest,  # Session key already registered for this account
-                    '14011': BadRequest,  # Session key already registered with another account
-                    '14012': BadRequest,  # Address must be checksummed
-                    '14013': BadRequest,  # String is not a valid ethereum address
-                    '14014': InvalidOrder,  # {"code":"14014","message":"Signature invalid for message or transaction","data":"Signature does not match data"}
-                    '14015': BadRequest,  # Transaction count for given wallet does not match provided nonce
-                    '14016': BadRequest,  # The provided signed raw transaction contains function name that does not match the expected function name
-                    '14017': BadRequest,  # The provided signed raw transaction contains contract address that does not match the expected contract address
-                    '14018': BadRequest,  # The provided signed raw transaction contains function params that do not match any expected function params
-                    '14019': BadRequest,  # The provided signed raw transaction contains function param values that do not match the expected values
-                    '14020': BadRequest,  # The X-DeriveWallet header does not match the requested subaccount_id or wallet
-                    '14021': BadRequest,  # The X-DeriveWallet header not provided
-                    '14022': AuthenticationError,  # Subscription to a private channel failed
-                    '14023': InvalidOrder,  # {"code":"14023","message":"Signer in on-chain related request is not wallet owner or registered session key","data":"Session key does not belong to wallet"}
-                    '14024': BadRequest,  # Chain ID must match the current roll up chain id
-                    '14025': BadRequest,  # The private request is missing a wallet or subaccount_id param
-                    '14026': BadRequest,  # Session key not found
-                    '14027': AuthenticationError,  # Unauthorized as RFQ maker
-                    '14028': BadRequest,  # Cross currency RFQ not supported
-                    '14029': AuthenticationError,  # Session key IP not whitelisted
-                    '14030': BadRequest,  # Session key expired
-                    '14031': AuthenticationError,  # Unauthorized key scope
-                    '14032': BadRequest,  # Scope should not be changed
-                    '16000': AuthenticationError,  # You are in a restricted region that violates our terms of service.
-                    '16001': AuthenticationError,  # Account is disabled due to compliance violations, please contact support to enable it.
-                    '16100': AuthenticationError,  # Sentinel authorization is invalid
-                    '17000': BadRequest,  # This accoount does not have a shareable invite code
-                    '17001': BadRequest,  # Invalid invite code
-                    '17002': BadRequest,  # Invite code already registered for this account
-                    '17003': BadRequest,  # Invite code has no remaining uses
-                    '17004': BadRequest,  # Requirement for successful invite registration not met
-                    '17005': BadRequest,  # Account must register with a valid invite code to be elligible for points
-                    '17006': BadRequest,  # Point program does not exist
-                    '17007': BadRequest,  # Invalid leaderboard page number
-                    '18000': BadRequest,  # Invalid block number
-                    '18001': BadRequest,  # Failed to estimate block number. Please try again later.
-                    '18002': BadRequest,  # The provided smart contract owner does not match the wallet in LightAccountFactory.getAddress()
-                    '18003': BadRequest,  # Vault ERC20 asset does not exist
-                    '18004': BadRequest,  # Vault ERC20 pool does not exist
-                    '18005': BadRequest,  # Must add asset to pool before getting balances
-                    '18006': BadRequest,  # Invalid Swell season. Swell seasons are in the form 'swell_season_X'.
-                    '18007': BadRequest,  # Vault not found
-                    '19000': BadRequest,  # Maker program not found
+                    '-32000': RateLimitExceeded,
+                    '-32100': RateLimitExceeded,
+                    '-32700': BadRequest,
+                    '-32600': BadRequest,
+                    '-32601': BadRequest,
+                    '-32602': InvalidOrder,
+                    '-32603': InvalidOrder,
+                    '9000': InvalidOrder,
+                    '10000': BadRequest,
+                    '10001': BadRequest,
+                    '10002': BadRequest,
+                    '10003': BadRequest,
+                    '10004': InvalidOrder,
+                    '10005': BadRequest,
+                    '10006': BadRequest,
+                    '10007': BadRequest,
+                    '10008': BadRequest,
+                    '10009': BadRequest,
+                    '10010': InvalidOrder,
+                    '10011': InsufficientFunds,
+                    '10012': InsufficientFunds,
+                    '10013': ExchangeError,
+                    '10014': ExchangeError,
+                    '11000': InsufficientFunds,
+                    '11002': InvalidOrder,
+                    '11003': InvalidOrder,
+                    '11004': InvalidOrder,
+                    '11005': InvalidOrder,
+                    '11006': OrderNotFound,
+                    '11007': InvalidOrder,
+                    '11008': InvalidOrder,
+                    '11009': InvalidOrder,
+                    '11010': InvalidOrder,
+                    '11011': InvalidOrder,
+                    '11012': InvalidOrder,
+                    '11013': InvalidOrder,
+                    '11014': InvalidOrder,
+                    '11015': InvalidOrder,
+                    '11016': InvalidOrder,
+                    '11017': InvalidOrder,
+                    '11018': InvalidOrder,
+                    '11019': InvalidOrder,
+                    '11020': InsufficientFunds,
+                    '11021': InvalidOrder,
+                    '11022': InvalidOrder,
+                    '11023': InvalidOrder,
+                    '11024': InvalidOrder,
+                    '11025': InvalidOrder,
+                    '11026': BadRequest,
+                    '11027': InvalidOrder,
+                    '11028': InvalidOrder,
+                    '11029': InvalidOrder,
+                    '11050': InvalidOrder,
+                    '11051': InvalidOrder,
+                    '11052': InvalidOrder,
+                    '11053': InvalidOrder,
+                    '11054': InvalidOrder,
+                    '11055': InvalidOrder,
+                    '11100': InvalidOrder,
+                    '11101': InvalidOrder,
+                    '11102': InvalidOrder,
+                    '11103': InvalidOrder,
+                    '11104': InvalidOrder,
+                    '11105': InvalidOrder,
+                    '11106': InvalidOrder,
+                    '11107': InvalidOrder,
+                    '11200': InvalidOrder,
+                    '11201': InvalidOrder,
+                    '11202': InvalidOrder,
+                    '11203': InvalidOrder,
+                    '12000': InvalidOrder,
+                    '12001': InvalidOrder,
+                    '12002': BadRequest,
+                    '12003': BadRequest,
+                    '13000': BadRequest,
+                    '14000': BadRequest,
+                    '14001': InvalidOrder,
+                    '14002': BadRequest,
+                    '14008': BadRequest,
+                    '14009': BadRequest,
+                    '14010': BadRequest,
+                    '14011': BadRequest,
+                    '14012': BadRequest,
+                    '14013': BadRequest,
+                    '14014': InvalidOrder,
+                    '14015': BadRequest,
+                    '14016': BadRequest,
+                    '14017': BadRequest,
+                    '14018': BadRequest,
+                    '14019': BadRequest,
+                    '14020': BadRequest,
+                    '14021': BadRequest,
+                    '14022': AuthenticationError,
+                    '14023': InvalidOrder,
+                    '14024': BadRequest,
+                    '14025': BadRequest,
+                    '14026': BadRequest,
+                    '14027': AuthenticationError,
+                    '14028': BadRequest,
+                    '14029': AuthenticationError,
+                    '14030': BadRequest,
+                    '14031': AuthenticationError,
+                    '14032': BadRequest,
+                    '16000': AuthenticationError,
+                    '16001': AuthenticationError,
+                    '16100': AuthenticationError,
+                    '17000': BadRequest,
+                    '17001': BadRequest,
+                    '17002': BadRequest,
+                    '17003': BadRequest,
+                    '17004': BadRequest,
+                    '17005': BadRequest,
+                    '17006': BadRequest,
+                    '17007': BadRequest,
+                    '18000': BadRequest,
+                    '18001': BadRequest,
+                    '18002': BadRequest,
+                    '18003': BadRequest,
+                    '18004': BadRequest,
+                    '18005': BadRequest,
+                    '18006': BadRequest,
+                    '18007': BadRequest,
+                    '19000': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'precisionMode': TICK_SIZE,
-            'commonCurrencies': {
-            },
+            'commonCurrencies': {},
             'options': {
-                'deriveWalletAddress': '',  # the owner wallet "0x"-prefixed hexstring; defaults to the walletAddress credential (v3 has no separate derive wallet), override only when signing with a session key for another owner wallet
+                'deriveWalletAddress': '',
                 'id': '0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749',
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'maxMarketPages': 25,
                 'maxMarketsPerPage': 1000,
             },
@@ -743,8 +976,8 @@ class derive(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        result = self.array_concat(spotMarkets, swapMarkets)
-        result = self.array_concat(result, optionMarkets)
+        result = (spotMarkets + swapMarkets)
+        result = (result + optionMarkets)
         return result
 
     def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
@@ -773,7 +1006,7 @@ class derive(Exchange, ImplicitAPI):
 
     def get_markets_paginated(self, request: dict, params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches every page of public/get_all_instruments for the given filter and parses the instruments; v3 paginates the endpoint, options alone exceed 5000 entries
         :param dict request: the base request with the instrument_type filter
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -791,7 +1024,7 @@ class derive(Exchange, ImplicitAPI):
             response = self.publicPostGetAllInstruments(requestExtended)
             result = self.safe_dict(response, 'result', {})
             data = self.safe_list(result, 'instruments', [])
-            allInstruments = self.array_concat(allInstruments, data)
+            allInstruments = (allInstruments + data)
             pagination = self.safe_dict(result, 'pagination', {})
             totalCount = self.safe_integer(pagination, 'count', 0)  # not named count: that collides with the php builtin the length mapping expands to
             collected = len(allInstruments)
@@ -845,7 +1078,7 @@ class derive(Exchange, ImplicitAPI):
             expiry = self.safe_timestamp(optionDetails, 'expiry')
             strike = self.safe_number(optionDetails, 'strike')  # strikes can be fractional, e.g. XRP-20261225-0_5-P is a 0.5 strike
             optionLetter = self.safe_string(optionDetails, 'option_type')
-            if settle is not None:
+            if (settle is not None) and (expiry is not None) and (strike is not None) and (optionLetter is not None):
                 symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry) + '-' + self.number_to_string(strike) + '-' + optionLetter
             if optionLetter == 'P':
                 optionType = 'put'
@@ -967,7 +1200,7 @@ class derive(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         request = {
             'instrument_name': market['id'],
@@ -1035,7 +1268,7 @@ class derive(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'option', False):
+        if not market['option']:
             raise BadRequest(self.id + ' fetchGreeks() supports option markets only')
         request = {
             'instrument_name': market['id'],
@@ -1122,7 +1355,7 @@ class derive(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'option', False):
+        if not market['option']:
             raise BadRequest(self.id + ' fetchOption() supports option markets only')
         request = {
             'instrument_name': market['id'],
@@ -1360,10 +1593,10 @@ class derive(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch; limits above ~500 cannot be filled in a single request because the venue caps pages at 1000 raw rows(two per match), use params.paginate instead
+        :param int [limit]: the maximum amount of trades to fetch; limits above ~500 cannot be filled in a single request because the venue caps pages at 1000 raw rows (two per match), use params.paginate instead
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1517,8 +1750,8 @@ class derive(Exchange, ImplicitAPI):
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
-        https://docs.derive.xyz/api-reference/market-data/publicget_tradingview_chart_data      # trade candles
-        https://docs.derive.xyz/api-reference/market-data/publicget_index_chart_data           # params.price = 'index'
+        https://docs.derive.xyz/api-reference/market-data/publicget_tradingview_chart_data      // trade candles
+        https://docs.derive.xyz/api-reference/market-data/publicget_index_chart_data           // params.price = 'index'
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
@@ -1527,7 +1760,7 @@ class derive(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :param str [params.price]: "index" to fetch candles of the index price instead of trades, their volume is None
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1561,16 +1794,15 @@ class derive(Exchange, ImplicitAPI):
             start = sinceSeconds
             # the window is anchored at since: otherwise the venue clamp would silently drop the head of a wider range and deterministic pagination would collect the same tail on every page
             if sinceSeconds < windowStart:
-                end = self.sum(sinceSeconds, span)
+                end = (sinceSeconds + span)
         request = {
             'period': period,
             'start_timestamp': start,
             'end_timestamp': end,
         }
-        response = None
         if priceType == 'index':
             request['currency'] = market['baseId']
-            response = self.publicPostGetIndexChartData(self.extend(request, paramsOmitted))
+            indexResponse = self.publicPostGetIndexChartData(self.extend(request, paramsOmitted))
             #
             #     {
             #         "id": "310e67cd-b53c-4bb7-9ec5-886515e8fa4f",
@@ -1587,6 +1819,8 @@ class derive(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            indexCandles = self.safe_list(indexResponse, 'result', [])
+            return self.parse_ohlcvs(indexCandles, market, timeframe, since, limit)
         else:
             request['instrument_name'] = market['id']
             response = self.publicPostGetTradingviewChartData(self.extend(request, paramsOmitted))
@@ -1607,17 +1841,17 @@ class derive(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-        result = self.safe_list(response, 'result', [])
-        return self.parse_ohlcvs(result, market, timeframe, since, limit)
+            result = self.safe_list(response, 'result', [])
+            return self.parse_ohlcvs(result, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_timestamp(ohlcv, 'timestamp'),
             self.safe_number(ohlcv, 'open_price'),
             self.safe_number(ohlcv, 'high_price'),
             self.safe_number(ohlcv, 'low_price'),
             self.safe_number(ohlcv, 'close_price'),
-            self.safe_number(ohlcv, 'volume_contracts'),  # index candles carry no volume
+            self.safe_number(ohlcv, 'volume_contracts'),
         ]
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -1764,7 +1998,7 @@ class derive(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -1842,7 +2076,14 @@ class derive(Exchange, ImplicitAPI):
 
     def hash_order_message(self, order: list) -> str:
         accountHash = self.hash(self.eth_abi_encode([
-            'bytes32', 'uint256', 'uint256', 'address', 'bytes32', 'uint256', 'address', 'address',
+            'bytes32',
+            'uint256',
+            'uint256',
+            'address',
+            'bytes32',
+            'uint256',
+            'address',
+            'address',
         ], order), 'keccak', 'binary')
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         # EIP712Domain (name "Matching", version "1.0", verifyingContract 0xeB8d770ec18DB98Db922E9D83260A585b9F0DeAD) precomputed for chainId 1 (mainnet) and 11155111 (sepolia testnet)
@@ -1851,7 +2092,7 @@ class derive(Exchange, ImplicitAPI):
             DOMAIN_SEPARATOR = '24d674cd5f2b9d564691c51e9d88f649b99246a2244dd74ce27b96578d773e85'
         binaryDomainSeparator = self.base16_to_binary(DOMAIN_SEPARATOR)
         prefix = self.base16_to_binary('1901')
-        return self.hash(self.binary_concat(prefix, binaryDomainSeparator, accountHash), 'keccak', 'hex')
+        return self.hash((prefix + binaryDomainSeparator + accountHash), 'keccak', 'hex')
 
     def sign_order(self, order: list, privateKey: str) -> str:
         hashOrder = self.hash_order_message(order)
@@ -1859,8 +2100,8 @@ class derive(Exchange, ImplicitAPI):
 
     def nonce_string(self) -> str:
         """
- @ignore
-        returns a unique nanosecond-scale action nonce as a decimal string; v3 requires UTC timestamps in nanoseconds(~19 digits), which overflow double precision, so the millisecond timestamp from incrementingNonce is concatenated with a random 6-digit suffix(the venue accepts string nonces)
+        @ignore
+        returns a unique nanosecond-scale action nonce as a decimal string; v3 requires UTC timestamps in nanoseconds (~19 digits), which overflow double precision, so the millisecond timestamp from incrementingNonce is concatenated with a random 6-digit suffix (the venue accepts string nonces)
         :returns str: a nanosecond-scale nonce as a decimal string
         """
         # incrementingNonce guarantees unique milliseconds within one instance; the result matches the official derive-ts client nonce format (error 11017 = duplicate nonce)
@@ -1874,18 +2115,18 @@ class derive(Exchange, ImplicitAPI):
 
     def hash_message(self, message: str) -> str:
         binaryMessage = self.encode(message)
-        binaryMessageLength = self.binary_length(binaryMessage)
+        binaryMessageLength = len(binaryMessage)
         x19 = self.base16_to_binary('19')
         newline = self.base16_to_binary('0a')
-        prefix = self.binary_concat(x19, self.encode('Ethereum Signed Message:'), newline, self.encode(self.number_to_string(binaryMessageLength)))
-        return '0x' + self.hash(self.binary_concat(prefix, binaryMessage), 'keccak', 'hex')
+        prefix = (x19 + self.encode('Ethereum Signed Message:') + newline + self.encode(self.number_to_string(binaryMessageLength)))
+        return '0x' + self.hash((prefix + binaryMessage), 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         self.check_required_credentials()
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float))))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
     def sign_message(self, message: str, privateKey: str) -> str:
@@ -1894,7 +2135,7 @@ class derive(Exchange, ImplicitAPI):
     def parse_units(self, num: str, dec: str = '1000000000000000000') -> Str:
         return Precise.string_mul(num, dec)
 
-    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
+    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
 
@@ -1907,10 +2148,10 @@ class derive(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.subaccount_id]: *required* the subaccount id
-        :param float [params.triggerPrice]: the price a standalone trigger(stop) order is triggered at
+        :param float [params.triggerPrice]: the price a standalone trigger (stop) order is triggered at
         :param float [params.stopLossPrice]: the price a standalone stop loss order is triggered at
         :param float [params.takeProfitPrice]: the price a standalone take profit order is triggered at
-        :param str [params.trigger_price_type]: the price type the trigger watches, only 'mark' is supported by the venue(default)
+        :param str [params.trigger_price_type]: the price type the trigger watches, only 'mark' is supported by the venue (default)
         :param bool [params.postOnly]: True makes the order post only
         :param bool [params.reduceOnly]: True reduces the position only, not available with post only
         :param float [params.max_fee]: *required* the maximum fee you are willing to pay for the order
@@ -1927,7 +2168,7 @@ class derive(Exchange, ImplicitAPI):
         timeInForce = self.safe_string_lower_2(paramsDeriveSubaccountId, 'timeInForce', 'time_in_force')
         postOnly = self.safe_bool(paramsDeriveSubaccountId, 'postOnly')
         orderType = type.lower()
-        orderSide = side.lower()
+        orderSide = (side).lower()
         orderSideIsBuy = (orderSide == 'buy')  # extracted to a named local: the Rust transpiler can't lower a bare `===` bool inside a list literal (ethAbiEncode args)
         nonce = self.nonce_string()
         # Order signature expiry must be between 2592000 and 7776000 sec from now
@@ -1943,10 +2184,16 @@ class derive(Exchange, ImplicitAPI):
         amountString = self.number_to_string(amount)
         marketInfo = self.safe_dict(market, 'info', {})
         tradeModuleDataHash = self.hash(self.eth_abi_encode([
-            'address', 'uint', 'int', 'int', 'uint', 'uint', 'bool',
+            'address',
+            'uint',
+            'int',
+            'int',
+            'uint',
+            'uint',
+            'bool',
         ], [
             marketInfo['base_asset_address'],
-            self.convert_to_big_int(marketInfo['base_asset_sub_id']),  # options carry a huge encoded sub_id that overflows double precision, so it must stay integral
+            self.convert_to_big_int(marketInfo['base_asset_sub_id']),
             self.convert_to_big_int((self.parse_units(priceString))),
             self.convert_to_big_int((self.parse_units((self.amount_to_precision(symbol, amountString))))),
             self.convert_to_big_int((self.parse_units(maxFeeString))),
@@ -2005,12 +2252,22 @@ class derive(Exchange, ImplicitAPI):
         if clientOrderId is not None:
             request['label'] = clientOrderId
         request['signature'] = signature
-        paramsOmitted = self.omit(paramsDeriveWalletAddress, ['reduceOnly', 'reduce_only', 'timeInForce', 'time_in_force', 'postOnly', 'test', 'clientOrderId', 'stopPrice', 'triggerPrice', 'trigger_price', 'stopLossPrice', 'takeProfitPrice', 'trigger_price_type'])
-        response: dict
-        if test:
-            response = self.privatePostOrderDebug(self.extend(request, paramsOmitted))
-        else:
-            response = self.privatePostOrder(self.extend(request, paramsOmitted))
+        paramsOmitted = self.omit(paramsDeriveWalletAddress, [
+            'reduceOnly',
+            'reduce_only',
+            'timeInForce',
+            'time_in_force',
+            'postOnly',
+            'test',
+            'clientOrderId',
+            'stopPrice',
+            'triggerPrice',
+            'trigger_price',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trigger_price_type',
+        ])
+        response = self.submit_order(test is True, self.extend(request, paramsOmitted))
         #
         #     {
         #         "id": "dd0fe5ec-043c-41ab-95e1-fc2421c6fc10",
@@ -2064,7 +2321,12 @@ class derive(Exchange, ImplicitAPI):
         order['type'] = type
         return order
 
-    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+    def submit_order(self, test: bool, request: dict) -> dict:
+        if test is True:
+            return self.privatePostOrderDebug(request)
+        return self.privatePostOrder(request)
+
+    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
         edit a trade order
 
@@ -2088,7 +2350,7 @@ class derive(Exchange, ImplicitAPI):
         timeInForce = self.safe_string_lower_2(paramsDeriveSubaccountId, 'timeInForce', 'time_in_force')
         postOnly = self.safe_bool(paramsDeriveSubaccountId, 'postOnly')
         orderType = type.lower()
-        orderSide = side.lower()
+        orderSide = (side).lower()
         orderSideIsBuy = (orderSide == 'buy')  # extracted to a named local: the Rust transpiler can't lower a bare `===` bool inside a list literal (ethAbiEncode args)
         nonce = self.nonce_string()
         signatureExpiry = self.safe_number(paramsDeriveSubaccountId, 'signature_expiry_sec', self.seconds() + 7776000)
@@ -2099,10 +2361,16 @@ class derive(Exchange, ImplicitAPI):
         amountString = self.number_to_string(amount)
         marketInfo = self.safe_dict(market, 'info', {})
         tradeModuleDataHash = self.hash(self.eth_abi_encode([
-            'address', 'uint', 'int', 'int', 'uint', 'uint', 'bool',
+            'address',
+            'uint',
+            'int',
+            'int',
+            'uint',
+            'uint',
+            'bool',
         ], [
             marketInfo['base_asset_address'],
-            self.convert_to_big_int(marketInfo['base_asset_sub_id']),  # options carry a huge encoded sub_id that overflows double precision, so it must stay integral
+            self.convert_to_big_int(marketInfo['base_asset_sub_id']),
             self.convert_to_big_int((self.parse_units(priceString))),
             self.convert_to_big_int((self.parse_units((self.amount_to_precision(symbol, amountString))))),
             self.convert_to_big_int((self.parse_units(maxFeeString))),
@@ -2237,7 +2505,6 @@ class derive(Exchange, ImplicitAPI):
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://docs.derive.xyz/api-reference/orderbook/privatecancel
 
         cancels an open order
@@ -2263,17 +2530,7 @@ class derive(Exchange, ImplicitAPI):
         clientOrderIdUnified = self.safe_string(paramsOmitted, 'clientOrderId')
         clientOrderIdExchangeSpecific = self.safe_string(paramsOmitted, 'label', clientOrderIdUnified)
         isByClientOrder = clientOrderIdExchangeSpecific is not None
-        response: dict
-        if isByClientOrder:
-            request['label'] = clientOrderIdExchangeSpecific
-            paramsLabel = self.omit(paramsOmitted, ['clientOrderId', 'label'])
-            response = self.privatePostCancelByLabel(self.extend(request, paramsLabel))
-        else:
-            request['order_id'] = id
-            if isTrigger:
-                response = self.privatePostCancelTriggerOrder(self.extend(request, paramsOmitted))
-            else:
-                response = self.privatePostCancel(self.extend(request, paramsOmitted))
+        response = self.request_order_cancellation(id, clientOrderIdExchangeSpecific, isTrigger is True, request, paramsOmitted)
         #
         #     {
         #         "id": "1765272a-2d4d-4761-8e05-64061d64dc9c",
@@ -2316,15 +2573,26 @@ class derive(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        extendParams = {'symbol': symbol}
+        extendParams = {
+            'symbol': symbol,
+        }
         order = self.safe_dict(response, 'result', {})
         if isByClientOrder:
             extendParams['client_order_id'] = clientOrderIdExchangeSpecific
         return self.extend(self.parse_order(order, market), extendParams)
 
+    def request_order_cancellation(self, id: str, label: Str, trigger: bool, request: dict, params: dict = {}) -> dict:
+        if label is not None:
+            request['label'] = label
+            paramsLabel = self.omit(params, ['clientOrderId', 'label'])
+            return self.privatePostCancelByLabel(self.extend(request, paramsLabel))
+        request['order_id'] = id
+        if trigger is True:
+            return self.privatePostCancelTriggerOrder(self.extend(request, params))
+        return self.privatePostCancel(self.extend(request, params))
+
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.derive.xyz/api-reference/orderbook/privatecancel_by_instrument
         https://docs.derive.xyz/api-reference/orderbook/privatecancel_all
 
@@ -2343,23 +2611,30 @@ class derive(Exchange, ImplicitAPI):
         request = {
             'subaccount_id': subaccountId,
         }
-        response: dict
         if market is not None:
             request['instrument_name'] = market['id']
-            response = self.privatePostCancelByInstrument(self.extend(request, paramsDeriveSubaccountId))
-        else:
-            response = self.privatePostCancelAll(self.extend(request, paramsDeriveSubaccountId))
+            canceled = self.privatePostCancelByInstrument(self.extend(request, paramsDeriveSubaccountId))
+            return [
+                self.safe_order({
+                    'info': canceled,
+                }),
+            ]
+        response = self.privatePostCancelAll(self.extend(request, paramsDeriveSubaccountId))
         #
         #     {
         #         "id": "dda90de6-30d5-4bb1-8c3b-cdaa23e9e718",
         #         "result": "ok"
         #     }
         #
-        return [self.safe_order({'info': response})]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-        fetches information on multiple canceled and closed orders made by the user; only orders in a terminal state(filled, cancelled, expired) are returned, use fetchOpenOrders for orders resting on the order book
+        fetches information on multiple canceled and closed orders made by the user; only orders in a terminal state (filled, cancelled, expired) are returned, use fetchOpenOrders for orders resting on the order book
 
         https://docs.derive.xyz/api-reference/history/privateget_order_history
 
@@ -2511,11 +2786,16 @@ class derive(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        response: dict
-        if isTrigger:
-            response = self.privatePostGetTriggerOrders(self.extend(request, paramsDeriveSubaccountId))
-        else:
-            response = self.privatePostGetOpenOrders(self.extend(request, paramsDeriveSubaccountId))
+        orders = self.request_open_orders(isTrigger is True, self.extend(request, paramsDeriveSubaccountId))
+        parsedOrders = self.parse_orders(orders, market)
+        return self.filter_by_symbol_since_limit(parsedOrders, symbol, since, limit)
+
+    def request_open_orders(self, trigger: bool, request: dict) -> list[dict]:
+        if trigger is True:
+            triggerResponse = self.privatePostGetTriggerOrders(request)
+            triggerResult = self.safe_dict(triggerResponse, 'result')
+            return self.safe_list(triggerResult, 'orders', [])
+        response = self.privatePostGetOpenOrders(request)
         #
         #     {
         #         "id": "aca80354-f6fe-4862-bbbd-7982f774914e",
@@ -2564,13 +2844,11 @@ class derive(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'result')
-        orders = self.safe_list(data, 'orders', [])
-        parsedOrders = self.parse_orders(orders, market)
-        return self.filter_by_symbol_since_limit(parsedOrders, symbol, since, limit)
+        return self.safe_list(data, 'orders', [])
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-        fetches information on multiple closed(fully filled) orders made by the user
+        fetches information on multiple closed (fully filled) orders made by the user
 
         https://docs.derive.xyz/api-reference/history/privateget_order_history
 
@@ -2596,7 +2874,7 @@ class derive(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2611,7 +2889,7 @@ class derive(Exchange, ImplicitAPI):
             'gtc': 'GTC',
             'post_only': 'PO',
         }
-        return self.safe_string(timeInForces, timeInForce)
+        return self.safe_string(timeInForces, (timeInForce))
 
     def parse_order_status(self, status: Str) -> Str:
         if status is not None:
@@ -2708,7 +2986,7 @@ class derive(Exchange, ImplicitAPI):
             'symbol': symbol,
             'type': orderType,
             'timeInForce': self.parse_time_in_force(timeInForce),
-            'postOnly': None,  # handled in safeOrder
+            'postOnly': None,
             'reduceOnly': self.safe_bool(order, 'reduce_only'),
             'side': side,
             'price': price,
@@ -2915,7 +3193,7 @@ class derive(Exchange, ImplicitAPI):
 
         https://docs.derive.xyz/api-reference/subaccounts/privateget_positions
 
-        :param str[] [symbols]: not used by fetchPositions()
+        :param str[] [symbols]: not used by fetchPositions ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.subaccount_id]: *required* the subaccount id
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
@@ -3050,7 +3328,7 @@ class derive(Exchange, ImplicitAPI):
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://docs.derive.xyz/api-reference/history/privateget_funding_history
 
@@ -3059,7 +3337,7 @@ class derive(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch funding history for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -3155,8 +3433,8 @@ class derive(Exchange, ImplicitAPI):
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
 
-        https://docs.derive.xyz/api-reference/subaccounts/privateget_all_portfolios     # whole wallet
-        https://docs.derive.xyz/api-reference/subaccounts/privateget_subaccount        # params.subaccount_id
+        https://docs.derive.xyz/api-reference/subaccounts/privateget_all_portfolios     // whole wallet
+        https://docs.derive.xyz/api-reference/subaccounts/privateget_subaccount        // params.subaccount_id
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.subaccount_id]: scope the balance to a single subaccount instead of the whole wallet
@@ -3430,7 +3708,7 @@ class derive(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result')
         return self.parse_balance_list(result)
 
-    def parse_balance_list(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list) -> Balances:
         result = {
             'info': response,
         }
@@ -3490,7 +3768,8 @@ class derive(Exchange, ImplicitAPI):
             raise BadRequest(self.id + ' transfer() ' + code + ' has no deposit-enabled spot asset')
         fromId = self.parse_to_int(fromAccount)
         # the destination is optional on the subaccount-creation path, an undefined must not reach the int conversion
-        toId = self.parse_to_int(0 if (toAccount is None) else toAccount)
+        toAccountValue = 0 if (toAccount is None) else toAccount
+        toId = self.parse_to_int(toAccountValue)
         amountString = self.number_to_string(amount)
         maxFeeUsd = self.safe_string(params, 'max_fee_usd', '0')
         newSubaccountManager = self.safe_integer(params, 'new_subaccount_manager', 0)
@@ -3503,13 +3782,11 @@ class derive(Exchange, ImplicitAPI):
         signatureExpiry = self.safe_integer(paramsOmitted, 'signature_expiry_sec', self.seconds() + 7776000)
         ACTION_TYPEHASH = self.base16_to_binary('4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17')
         TRANSFER_MODULE_ADDRESS = '0x01259207A40925b794C8ac320456F7F6c8FE2636'  # shared across mainnet and testnet in v3
-        transferModuleDataHash = self.hash(self.eth_abi_encode([
-            'uint', 'uint', 'address', 'uint', 'uint', 'uint',
-        ], [
+        transferModuleDataHash = self.hash(self.eth_abi_encode(['uint', 'uint', 'address', 'uint', 'uint', 'uint'], [
             toId,
-            newSubaccountManager,  # a non-zero manager id creates a new subaccount instead of crediting an existing one
+            newSubaccountManager,
             assetAddress,
-            0,  # erc20 spot assets always carry sub id 0
+            0,
             self.convert_to_big_int((self.parse_units(amountString))),
             self.convert_to_big_int((self.parse_units(maxFeeUsd))),
         ]), 'keccak', 'binary')
@@ -3699,7 +3976,7 @@ class derive(Exchange, ImplicitAPI):
         sorted = self.sort_by(rates, 'timestamp')
         return self.filter_by_currency_since_limit(sorted, code, since, limit)
 
-    def parse_borrow_rate(self, info: object, currency: Currency = None) -> dict:
+    def parse_borrow_rate(self, info: dict | list, currency: Currency = None) -> dict:
         timestamp = self.safe_integer(info, 'timestamp')
         borrowApy = self.safe_dict(info, 'borrow_apy', {})
         return {
@@ -3764,7 +4041,7 @@ class derive(Exchange, ImplicitAPI):
         return {
             'info': info,
             'symbol': None,
-            'currency': 'USDC',  # interest accrues on the settlement currency cash balance only
+            'currency': 'USDC',
             'interest': self.safe_number(info, 'interest'),
             'interestRate': None,
             'amountBorrowed': None,
@@ -3817,13 +4094,11 @@ class derive(Exchange, ImplicitAPI):
         signatureExpiry = self.safe_integer(paramsOmitted, 'signature_expiry_sec', self.seconds() + 7776000)
         ACTION_TYPEHASH = self.base16_to_binary('4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17')
         WITHDRAWAL_MODULE_ADDRESS = '0x9d0E8f5b25384C7310CB8C6aE32C8fbeb645d083'  # shared across mainnet and testnet in v3
-        withdrawalModuleDataHash = self.hash(self.eth_abi_encode([
-            'address', 'uint', 'address', 'uint', 'bool',
-        ], [
+        withdrawalModuleDataHash = self.hash(self.eth_abi_encode(['address', 'uint', 'address', 'uint', 'bool'], [
             assetAddress,
             self.convert_to_big_int((self.parse_units(maxFeeUsd))),
             address,
-            self.convert_to_big_int(amountScaled),
+            self.convert_to_big_int((amountScaled)),
             forceBatch,
         ]), 'keccak', 'binary')
         deriveWalletAddress, paramsDeriveWalletAddress = self.handle_derive_wallet_address('withdraw', paramsOmitted)
@@ -4007,6 +4282,7 @@ class derive(Exchange, ImplicitAPI):
             }
         # withdrawal rows carry the recipient address, deposit rows carry l1_sender/wallet instead
         addressTo = self.safe_string(transaction, 'recipient')
+        transactionType = 'withdrawal' if (addressTo is not None) else 'deposit'
         return {
             'info': transaction,
             'id': self.safe_string_2(transaction, 'operation_id', 'transaction_id'),
@@ -4019,7 +4295,7 @@ class derive(Exchange, ImplicitAPI):
             'tag': None,
             'tagFrom': None,
             'tagTo': None,
-            'type': 'withdrawal' if (addressTo is not None) else 'deposit',
+            'type': transactionType,
             'amount': self.safe_number(transaction, 'amount'),
             'currency': code,
             'status': self.parse_transaction_status(self.safe_string_2(transaction, 'batch_status', 'tx_status')),
@@ -4044,10 +4320,10 @@ class derive(Exchange, ImplicitAPI):
             'ProvingError': 'failed',
             'SettlingError': 'failed',
             'SettledError': 'failed',
-            'settled': 'ok',  # v2 legacy
-            'reverted': 'failed',  # v2 legacy
+            'settled': 'ok',
+            'reverted': 'failed',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def handle_derive_subaccount_id(self, methodName: str, params: dict) -> list:
         derivesubAccountId, paramsSubaccountId = self.handle_option_and_params(params, methodName, 'subaccount_id')
@@ -4077,7 +4353,7 @@ class derive(Exchange, ImplicitAPI):
             return [self.walletAddress, self.extend(paramsDeriveWalletAddress)]
         raise ArgumentsRequired(self.id + ' ' + methodName + '() requires the walletAddress credential, a deriveWalletAddress parameter inside \'params\', or exchange.options[\'deriveWalletAddress\'] = ADDRESS.')
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         error = self.safe_dict(response, 'error')
@@ -4097,7 +4373,7 @@ class derive(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + path
         if method == 'POST':
             postHeaders = {
@@ -4113,5 +4389,15 @@ class derive(Exchange, ImplicitAPI):
                 postHeaders['X-DeriveTimestamp'] = now
                 postHeaders['X-DeriveSignature'] = signature
             postBody = self.json(params)
-            return {'url': url, 'method': method, 'body': postBody, 'headers': postHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': postBody,
+                'headers': postHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }

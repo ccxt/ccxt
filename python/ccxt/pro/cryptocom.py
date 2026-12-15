@@ -4,15 +4,15 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NetworkError
 from ccxt.base.errors import ChecksumError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 
 
 class cryptocom(ccxt.async_support.cryptocom):
@@ -52,15 +52,14 @@ class cryptocom(ccxt.async_support.cryptocom):
             },
             'options': {
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or false
-                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot': True,
+                    'awaitPositionsSnapshot': True,
                 },
                 'watchOrderBook': {
                     'checksum': True,
                 },
             },
-            'streaming': {
-            },
+            'streaming': {},
         })
 
     async def pong(self, client: Client, message: dict):
@@ -70,14 +69,17 @@ class cryptocom(ccxt.async_support.cryptocom):
         #     "code": 0
         # }
         try:
-            await client.send({'id': self.safe_integer(message, 'id'), 'method': 'public/respond-heartbeat'})
+            await client.send({
+                'id': self.safe_integer(message, 'id'),
+                'method': 'public/respond-heartbeat',
+            })
         except Exception as e:
             error = NetworkError(self.id + ' pong failed with error ' + self.exception_message(e))
             client.reset(error)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
 
@@ -92,7 +94,7 @@ class cryptocom(ccxt.async_support.cryptocom):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
 
@@ -106,7 +108,7 @@ class cryptocom(ccxt.async_support.cryptocom):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
 
@@ -132,13 +134,17 @@ class cryptocom(ccxt.async_support.cryptocom):
         bookSubscriptionType2, paramsBookSubscriptionType2 = self.handle_option_string_and_params(paramsBookSubscriptionType, 'watchOrderBookForSymbols', 'bookSubscriptionType', bookSubscriptionType)
         bookParams = self.safe_dict(paramsBookSubscriptionType2, 'params', {})
         bookParams['bookSubscriptionType'] = bookSubscriptionType2
-        paramsWithBook = self.extend(paramsBookSubscriptionType2, {'params': bookParams})
+        paramsWithBook = self.extend(paramsBookSubscriptionType2, {
+            'params': bookParams,
+        })
         bookUpdateFrequency, paramsBookUpdateFrequency = self.handle_option_string_and_params(paramsWithBook, 'watchOrderBook', 'bookUpdateFrequency')
         bookUpdateFrequency2, paramsBookUpdateFrequency2 = self.handle_option_string_and_params(paramsBookUpdateFrequency, 'watchOrderBookForSymbols', 'bookUpdateFrequency', bookUpdateFrequency)
         frequencyParams = self.safe_dict(paramsBookUpdateFrequency2, 'params', {})
         if bookUpdateFrequency2 is not None:
             frequencyParams['bookSubscriptionType'] = bookUpdateFrequency2
-        paramsWithFrequency = self.extend(paramsBookUpdateFrequency2, {'params': frequencyParams})
+        paramsWithFrequency = self.extend(paramsBookUpdateFrequency2, {
+            'params': frequencyParams,
+        })
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
@@ -148,9 +154,9 @@ class cryptocom(ccxt.async_support.cryptocom):
         orderbook = await self.watch_public_multiple(messageHashes, topics, paramsWithFrequency)
         return orderbook.limit()
 
-    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}):
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#book-instrument_name
 
@@ -175,13 +181,17 @@ class cryptocom(ccxt.async_support.cryptocom):
         bookSubscriptionType2, paramsBookSubscriptionType2 = self.handle_option_string_and_params(paramsBookSubscriptionType, 'watchOrderBookForSymbols', 'bookSubscriptionType', bookSubscriptionType)
         bookParams = self.safe_dict(paramsBookSubscriptionType2, 'params', {})
         bookParams['bookSubscriptionType'] = bookSubscriptionType2
-        paramsWithBook = self.extend(paramsBookSubscriptionType2, {'params': bookParams})
+        paramsWithBook = self.extend(paramsBookSubscriptionType2, {
+            'params': bookParams,
+        })
         bookUpdateFrequency, paramsBookUpdateFrequency = self.handle_option_string_and_params(paramsWithBook, 'watchOrderBook', 'bookUpdateFrequency')
         bookUpdateFrequency2, paramsBookUpdateFrequency2 = self.handle_option_string_and_params(paramsBookUpdateFrequency, 'watchOrderBookForSymbols', 'bookUpdateFrequency', bookUpdateFrequency)
         frequencyParams = self.safe_dict(paramsBookUpdateFrequency2, 'params', {})
         if bookUpdateFrequency2 is not None:
             frequencyParams['bookSubscriptionType'] = bookUpdateFrequency2
-        paramsWithFrequency = self.extend(paramsBookUpdateFrequency2, {'params': frequencyParams})
+        paramsWithFrequency = self.extend(paramsBookUpdateFrequency2, {
+            'params': frequencyParams,
+        })
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
@@ -190,13 +200,13 @@ class cryptocom(ccxt.async_support.cryptocom):
             topics.append('book.' + self.safe_string(market, 'id', '') + '.' + str(limit))
         return await self.un_watch_public_multiple('orderbook', symbolsNormalized, messageHashes, subMessageHashes, topics, paramsWithFrequency)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         price = self.safe_float(delta, 0)
         amount = self.safe_float(delta, 1)
         count = self.safe_integer(delta, 2)
         bookside.storeArray([price, amount, count])
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, self.safe_list(deltas, i))
 
@@ -268,7 +278,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         channel = self.safe_string(message, 'channel')
         nonce = self.safe_integer_2(data, 'u', 's')
         books = data
-        if channel == 'book':  # snapshot
+        if channel == 'book':
             orderbook.reset({})
             orderbook['symbol'] = symbol
             orderbook['timestamp'] = timestamp
@@ -303,7 +313,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         """
         return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
-    async def un_watch_trades(self, symbol: str, params: dict = {}):
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         get the list of most recent trades for a particular symbol
 
@@ -396,18 +406,17 @@ class cryptocom(ccxt.async_support.cryptocom):
         symbolSpecificMessageHash = self.safe_string(message, 'subscription')
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         data = self.safe_list(message, 'data', [])
         dataLength = len(data)
         if dataLength == 0:
             return
         parsedTrades = self.parse_trades(data, market)
         for j in range(0, len(parsedTrades)):
-            stored.append(self.safe_dict(parsedTrades, j))
+            stored.append(parsedTrades[j])
         channelName = self.safe_string(message, 'channel', '')
         marketIdName = self.safe_string(message, 'instrument_name', '')
         channelReplaced = channelName.replace('.' + marketIdName, '')
@@ -432,7 +441,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
         messageHash = 'user.trade'
         if market is not None:
             messageHash = 'user.trade.' + self.safe_string(market, 'id', '')
@@ -563,7 +572,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         for i in range(0, len(data)):
             ticker = self.safe_dict(data, i, {})
             parsed = self.parse_ws_ticker(ticker, market)
-            symbol = self.safe_string(parsed, 'symbol')
+            symbol = parsed['symbol']
             if symbol is not None:
                 self.tickers[symbol] = parsed
             client.resolve(parsed, messageHash)
@@ -591,32 +600,42 @@ class cryptocom(ccxt.async_support.cryptocom):
         marketResolved = self.safe_market(marketId, market, '_')
         quote = self.safe_string(marketResolved, 'quote')
         last = self.safe_string(ticker, 'a')
+        symbol = marketResolved['symbol']
+        datetime = self.iso8601(timestamp)
+        high = self.safe_number(ticker, 'h')
+        low = self.safe_number(ticker, 'l')
+        bid = self.safe_number(ticker, 'b')
+        bidVolume = self.safe_number(ticker, 'bs')
+        ask = self.safe_number(ticker, 'k')
+        askVolume = self.safe_number(ticker, 'ks')
+        percentage = self.safe_string(ticker, 'c')
+        baseVolume = self.safe_string(ticker, 'v')
+        quoteVolume = self.safe_string(ticker, 'vv') if (quote == 'USD') else None
         return self.safe_ticker({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
-            'high': self.safe_number(ticker, 'h'),
-            'low': self.safe_number(ticker, 'l'),
-            'bid': self.safe_number(ticker, 'b'),
-            'bidVolume': self.safe_number(ticker, 'bs'),
-            'ask': self.safe_number(ticker, 'k'),
-            'askVolume': self.safe_number(ticker, 'ks'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
+            'bidVolume': bidVolume,
+            'ask': ask,
+            'askVolume': askVolume,
             'vwap': None,
             'open': None,
             'close': last,
             'last': last,
             'previousClose': None,
             'change': None,
-            'percentage': self.safe_string(ticker, 'c'),
+            'percentage': percentage,
             'average': None,
-            'baseVolume': self.safe_string(ticker, 'v'),
-            'quoteVolume': self.safe_string(ticker, 'vv') if (quote == 'USD') else None,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#ticker-instrument_name
 
         watches best bid & ask for symbols
@@ -718,7 +737,9 @@ class cryptocom(ccxt.async_support.cryptocom):
         subMessageHash = 'candlestick.' + interval + '.' + self.safe_string(market, 'id', '')
         messageHash = 'unsubscribe:ohlcv:' + market['symbol'] + ':' + timeframe
         subExtend = {
-            'symbolsAndTimeframes': [[market['symbol'], timeframe]],
+            'symbolsAndTimeframes': [
+                [market['symbol'], timeframe],
+            ],
         }
         return await self.un_watch_public_multiple('ohlcv', [market['symbol']], [messageHash], [subMessageHash], [subMessageHash], params, subExtend)
 
@@ -739,16 +760,17 @@ class cryptocom(ccxt.async_support.cryptocom):
         symbol = market['symbol']
         interval = self.safe_string(message, 'interval')
         timeframe = self.find_timeframe(interval)
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
+        if (symbol is None) or (timeframe is None):
+            return
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if symbol is not None and timeframe is not None:
-                self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
-            tick = self.safe_dict(data, i)
+            tick = self.safe_dict(data, i, {})
             parsed = self.parse_ohlcv(tick, market)
             stored.append(parsed)
         client.resolve(stored, messageHash)
@@ -771,7 +793,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
         messageHash = 'user.order'
         if market is not None:
             messageHash = 'user.order.' + self.safe_string(market, 'id', '')
@@ -871,7 +893,7 @@ class cryptocom(ccxt.async_support.cryptocom):
             return newPositions
         return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
 
-    def set_positions_cache(self, client: Client, type: object, symbols: Strings = None):
+    def set_positions_cache(self, client: Client, type: Strings, symbols: Strings = None):
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
         if fetchPositionsSnapshot is True:
             messageHash = 'fetchPositionsSnapshot'
@@ -1025,7 +1047,6 @@ class cryptocom(ccxt.async_support.cryptocom):
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order
 
         create a trade order
@@ -1057,8 +1078,8 @@ class cryptocom(ccxt.async_support.cryptocom):
         :param str symbol: unified market symbol of the order to edit
         :param str [type]: not used by cryptocom editOrder
         :param str [side]: not used by cryptocom editOrder
-        :param float amount:(mandatory) how much of the currency you want to trade in units of the base currency
-        :param float price:(mandatory) the price for the order, in units of the quote currency, ignored in market orders
+        :param float amount: (mandatory) how much of the currency you want to trade in units of the base currency
+        :param float price: (mandatory) the price for the order, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: the original client order id of the order to edit, required if id is not provided
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -1121,7 +1142,7 @@ class cryptocom(ccxt.async_support.cryptocom):
 
         :param str symbol: unified market symbol of the orders to cancel
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict} Returns exchange raw message {@link https://docs.ccxt.com/?id=order-structure:
+        :returns dict: Returns exchange raw message {@link https://docs.ccxt.com/?id=order-structure}
         """
         if self.markets is None:
             await self.load_markets()
@@ -1148,7 +1169,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         messageHash = self.safe_string(message, 'id')
         client.resolve(message, messageHash)
 
-    async def watch_public(self, messageHash: Str, params: dict = {}):
+    async def watch_public(self, messageHash: Str, params: dict = {}) -> object:
         url = self.urls['api']['ws']['public']
         id = self.incrementing_nonce()
         request = {
@@ -1161,7 +1182,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def watch_public_multiple(self, messageHashes: list[str], topics: list[str], params: dict = {}):
+    async def watch_public_multiple(self, messageHashes: list[str], topics: list[str], params: dict = {}) -> object:
         url = self.urls['api']['ws']['public']
         id = self.incrementing_nonce()
         request = {
@@ -1173,7 +1194,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         }
         return await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes)
 
-    async def un_watch_public_multiple(self, topic: str, symbols: list[str], messageHashes: list[str], subMessageHashes: list[str], topics: list[str], params: dict = {}, subExtend: dict = {}):
+    async def un_watch_public_multiple(self, topic: str, symbols: list[str], messageHashes: list[str], subMessageHashes: list[str], topics: list[str], params: dict = {}, subExtend: dict = {}) -> object:
         url = self.urls['api']['ws']['public']
         id = self.incrementing_nonce()
         request = {
@@ -1193,7 +1214,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         }
         return await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes, self.extend(subscription, subExtend))
 
-    async def watch_private_request(self, nonce: float, params: dict = {}):
+    async def watch_private_request(self, nonce: int, params: dict = {}) -> object:
         await self.authenticate()
         url = self.urls['api']['ws']['private']
         request = {
@@ -1203,7 +1224,7 @@ class cryptocom(ccxt.async_support.cryptocom):
         message = self.extend(request, params)
         return await self.watch(url, self.number_to_string(nonce), message, True)
 
-    async def watch_private_subscribe(self, messageHash: Str, params: dict = {}):
+    async def watch_private_subscribe(self, messageHash: Str, params: dict = {}) -> object:
         await self.authenticate()
         url = self.urls['api']['ws']['private']
         id = self.incrementing_nonce()
@@ -1267,8 +1288,8 @@ class cryptocom(ccxt.async_support.cryptocom):
         if (channel is not None) and channel.startswith('user.order'):
             # channel might be user.order.BTC_USDT
             self.handle_orders(client, result)
-        method = self.safe_value(methods, channel)
-        if method is not None:
+        if (channel is not None) and (channel in methods):
+            method = methods[channel]
             method(client, result)
 
     def handle_message(self, client: Client, message: dict):
@@ -1320,17 +1341,17 @@ class cryptocom(ccxt.async_support.cryptocom):
             'subscribe': self.handle_subscribe,
             'unsubscribe': self.handle_unsubscribe,
         }
-        callMethod = self.safe_value(methods, method)
-        if callMethod is not None:
+        if (method is not None) and (method in methods):
+            callMethod = methods[method]
             callMethod(client, message)
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> bool:
         self.check_required_credentials()
         url = self.urls['api']['ws']['private']
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
+        authenticated = self.safe_bool(client.subscriptions, messageHash)
         if authenticated is None:
             method = 'public/auth'
             nonceValue = self.incrementing_nonce()
@@ -1355,19 +1376,21 @@ class cryptocom(ccxt.async_support.cryptocom):
         #
         #  { id: 1648132625434, method: "public/auth", code: 0 }
         #
-        future = self.safe_value(client.futures, 'authenticated')
-        future.resolve(True)
+        messageHash = 'authenticated'
+        if messageHash in client.futures:
+            future = client.futures[messageHash]
+            future.resolve(True)
 
     def handle_unsubscribe(self, client: Client, message: dict):
         id = self.safe_string(message, 'id')
-        keys = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
         for i in range(0, len(keys)):
             messageHash = keys[i]
             if not (messageHash in client.subscriptions):
                 continue
-                # the previous iteration can have deleted the messageHash from the subscriptions
             if messageHash.startswith('unsubscribe'):
-                subscription = self.safe_value(client.subscriptions, messageHash)
+                subscription = self.safe_dict(client.subscriptions, messageHash)
                 subId = self.safe_string(subscription, 'id')
                 if id != subId:
                     continue

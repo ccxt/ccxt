@@ -39,7 +39,6 @@ async def test_fetch_ohlcv(exchange, skipped_properties, symbol):
             helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, chosen_timeframe_key, since_current, limit)
     return True
 
-
 def helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, timeframe, since, limit):
     method = 'fetchOHLCV'
     log_text = test_shared_methods.log_template(exchange, method, {})

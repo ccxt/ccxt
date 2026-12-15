@@ -23,8 +23,8 @@ def test_is_empty():
     assert exchange.is_empty({}), 'empty object should be empty'
     assert exchange.is_empty([]), 'empty array should be empty'
     assert not exchange.is_empty({
-    'foo': 1,
-}), 'non-empty object should not be empty'
+        'foo': 1,
+    }), 'non-empty object should not be empty'
     assert not exchange.is_empty([1, 2]), 'non-empty array should not be empty'
     # below are scalars, so they are not checked.
     # @ts-expect-error

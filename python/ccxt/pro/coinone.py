@@ -53,7 +53,7 @@ class coinone(ccxt.async_support.coinone):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.coinone.co.kr/reference/public-websocket-orderbook
 
@@ -114,23 +114,21 @@ class coinone(ccxt.async_support.coinone):
         marketSymbol = base + '/' + quote
         symbol = self.symbol(marketSymbol)
         timestamp = self.safe_integer(data, 'timestamp')
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
-            orderbook = self.order_book()
-        else:
-            orderbook.reset()
-        orderbook['symbol'] = symbol
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book()
+        orderbook = self.orderbooks[symbol]
+        orderbook.reset({
+            'symbol': symbol,
+            'timestamp': timestamp,
+        })
         asks = self.safe_list(data, 'asks', [])
         bids = self.safe_list(data, 'bids', [])
         self.handle_deltas(orderbook['asks'], asks)
         self.handle_deltas(orderbook['bids'], bids)
-        orderbook['timestamp'] = timestamp
-        orderbook['datetime'] = self.iso8601(timestamp)
         messageHash = 'orderbook:' + symbol
-        self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict):
         bidAsk = self.parse_order_book_bid_ask(delta, 'price', 'qty')
         bookside.storeArray(bidAsk)
 
@@ -309,11 +307,10 @@ class coinone(ccxt.async_support.coinone):
         data = self.safe_dict(message, 'data', {})
         trade = self.parse_ws_trade(data)
         symbol = self.safe_string(trade, 'symbol', '')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         stored.append(trade)
         messageHash = 'trade:' + symbol
         client.resolve(stored, messageHash)
@@ -383,22 +380,12 @@ class coinone(ccxt.async_support.coinone):
             return
         if type == 'DATA':
             topic = self.safe_string(message, 'channel', '')
-            methods = {
-                'ORDERBOOK': self.handle_order_book,
-                'TICKER': self.handle_ticker,
-                'TRADE': self.handle_trades,
-            }
-            exacMethod = self.safe_value(methods, topic)
-            if exacMethod is not None:
-                exacMethod(client, message)
-                return
-            keys = list(methods.keys())
-            for i in range(0, len(keys)):
-                key = keys[i]
-                if topic.find(key) >= 0:
-                    method = methods[key]
-                    method(client, message)
-                    return
+            if topic.find('ORDERBOOK') >= 0:
+                self.handle_order_book(client, message)
+            elif topic.find('TICKER') >= 0:
+                self.handle_ticker(client, message)
+            elif topic.find('TRADE') >= 0:
+                self.handle_trades(client, message)
 
     def ping(self, client: Client) -> dict:
         return {
