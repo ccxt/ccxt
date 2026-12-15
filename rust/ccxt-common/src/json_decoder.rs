@@ -11,7 +11,7 @@ use std::{
 pub(crate) fn decode(text: &str) -> serde_json::Result<Value> {
     let mut parser = serde_json::Deserializer::from_str(text);
     let mut decoder = Decoder {
-        permissions: Some(HashMap::new()),
+        arrays: Some(ArrayCache::default()),
         ..Default::default()
     };
     let value = decoder.deserialize(&mut parser)?;
@@ -44,6 +44,25 @@ type Layout = Arc<indexmap::IndexMap<String, Value>>;
 const POSITION_HINTS: usize = 16;
 const MAX_FIELDS: usize = 128;
 
+// Learn field names within one document. RawValue scans a value twice on a
+// miss. Hits earn more probes, while consistently unique fields drop out.
+#[derive(Default)]
+struct ArrayCache<'de> {
+    fields: Vec<(String, usize)>,
+    values: HashMap<&'de str, Value>,
+}
+
+const MAX_ARRAY_FIELDS: usize = 8;
+const INITIAL_PROBES: usize = 8;
+const MAX_CACHED_ARRAYS: usize = 256;
+
+fn large_array(value: &Value) -> bool {
+    let Value::Arr(items) = value else {
+        return false;
+    };
+    items.len() >= 16 || matches!(items.first(), Some(Value::Arr(inner)) if inner.len() >= 16)
+}
+
 #[derive(Default)]
 struct Decoder<'de> {
     next: Option<Layout>,
@@ -51,8 +70,7 @@ struct Decoder<'de> {
     hints: Vec<Vec<Option<Layout>>>,
     #[cfg(test)]
     layout_hits: usize,
-    // Borrow the original JSON as the key. Only the decoded lists survive the response.
-    permissions: Option<HashMap<&'de str, Value>>,
+    arrays: Option<ArrayCache<'de>>,
     lists: HashMap<u64, Arc<Vec<Value>>>,
 }
 
@@ -171,7 +189,6 @@ impl<'de> Visitor<'de> for &mut Decoder<'de> {
             out.push(item);
         }
         self.depth -= 1;
-        // Large permission lists repeat across thousands of Binance symbols.
         // Compare the actual strings on hits, including in case of hash collisions.
         if (16..=1024).contains(&out.len()) && out.iter().all(|v| matches!(v, Value::Str(_))) {
             let mut hash = std::collections::hash_map::DefaultHasher::new();
@@ -215,30 +232,57 @@ impl<'de> Decoder<'de> {
         Ok(Value::Map(out))
     }
 
+    #[inline]
     fn field<M: MapAccess<'de>>(&mut self, key: &str, map: &mut M) -> Result<Value, M::Error> {
-        if key == "permissionSets" {
-            if let Some(cache) = &mut self.permissions {
-                // Binance repeats entire nested lists. Check the raw bytes before
-                // allocating strings, then share the decoded value via copy-on-write.
-                let raw = map.next_value::<&serde_json::value::RawValue>()?.get();
-                let value = if let Some(value) = cache.get(raw) {
-                    value.clone()
-                } else {
-                    // Disable raw caching inside the sub-parser so nested keys
-                    // cannot recursively start new parsers.
-                    let mut parser = serde_json::Deserializer::from_str(raw);
-                    let value = Decoder::default()
-                        .deserialize(&mut parser)
-                        .map_err(serde::de::Error::custom)?;
-                    if cache.len() < 256 && matches!(value, Value::Arr(_)) {
-                        cache.insert(raw, value.clone());
-                    }
-                    value
-                };
-                return Ok(value);
+        let Some(cache) = &mut self.arrays else {
+            return map.next_value_seed(self);
+        };
+        if let Some((_, probes)) = cache.fields.iter_mut().find(|(name, _)| name == key) {
+            if *probes == 0 {
+                return map.next_value_seed(self);
+            }
+            return Self::probe_array(map, probes, &mut cache.values, &mut self.lists);
+        }
+        let value = map.next_value_seed(&mut *self)?;
+        if key.len() <= 64 && large_array(&value) {
+            // Nested objects may already have registered this key.
+            if let Some(cache) = &mut self.arrays {
+                if cache.fields.len() < MAX_ARRAY_FIELDS
+                    && !cache.fields.iter().any(|(name, _)| name == key)
+                {
+                    cache.fields.push((key.to_owned(), INITIAL_PROBES));
+                }
             }
         }
-        map.next_value_seed(self)
+        Ok(value)
+    }
+
+    fn probe_array<M: MapAccess<'de>>(
+        map: &mut M,
+        probes: &mut usize,
+        values: &mut HashMap<&'de str, Value>,
+        lists: &mut HashMap<u64, Arc<Vec<Value>>>,
+    ) -> Result<Value, M::Error> {
+        let raw = map.next_value::<&serde_json::value::RawValue>()?.get();
+        if let Some(value) = values.get(raw) {
+            *probes = (*probes + 1).min(64);
+            return Ok(value.clone());
+        }
+        *probes -= 1;
+        // Keep raw caching disabled inside the sub-parser, even for nested keys.
+        let mut parser = serde_json::Deserializer::from_str(raw);
+        let mut sub = Decoder {
+            lists: std::mem::take(lists),
+            ..Default::default()
+        };
+        let value = sub
+            .deserialize(&mut parser)
+            .map_err(serde::de::Error::custom)?;
+        *lists = sub.lists;
+        if values.len() < MAX_CACHED_ARRAYS && matches!(value, Value::Arr(_)) {
+            values.insert(raw, value.clone());
+        }
+        Ok(value)
     }
 }
 
@@ -272,31 +316,65 @@ mod tests {
     }
 
     #[test]
-    fn permission_sets_share_only_identical_raw_lists() {
-        let input = r#"[{"permissionSets":[["SPOT","A"]]}, {"permissionSets":[["SPOT","A"]]}, {"permissionSets":[["SPOT","B"]]}, {"permissionSets":null}]"#;
-        let result = decode(input).unwrap();
-        assert_eq!(
-            serde_json::Value::from(&result),
-            serde_json::from_str::<serde_json::Value>(input).unwrap()
-        );
-        let Value::Arr(rows) = result else { panic!() };
-        let permissions = |i: usize| {
-            let Value::Dict(row) = &rows[i] else { panic!() };
-            let Value::Arr(list) = &row["permissionSets"] else {
-                panic!()
+    fn learns_large_array_fields_and_shares_only_identical_bytes() {
+        for key in ["levels", "arbitrary"] {
+            let list = serde_json::json!([vec!["abcdefgh"; 32]]);
+            let input = format!(
+                r#"[{{"{key}":{list}}},{{"{key}":{list}}},{{"{key}":{list}}},{{"{key}":[ {list_inner} ]}},{{"{key}":null}}]"#,
+                list_inner = list[0]
+            );
+            let result = decode(&input).unwrap();
+            assert_eq!(
+                serde_json::Value::from(&result),
+                serde_json::from_str::<serde_json::Value>(&input).unwrap()
+            );
+            let Value::Arr(rows) = result else { panic!() };
+            let array = |i: usize| {
+                let Value::Dict(row) = &rows[i] else { panic!() };
+                let Value::Arr(list) = &row[key] else {
+                    panic!()
+                };
+                list.clone()
             };
-            list.clone()
-        };
-        assert!(Arc::ptr_eq(&permissions(0), &permissions(1)));
-        assert!(!Arc::ptr_eq(&permissions(0), &permissions(2)));
+            // First row teaches the field, second fills the raw cache.
+            assert!(Arc::ptr_eq(&array(1), &array(2)));
+            assert!(!Arc::ptr_eq(&array(2), &array(3)));
+            let mut edited = array(1);
+            Arc::make_mut(&mut edited).clear();
+            assert_eq!(array(2).len(), 1);
+        }
     }
 
     #[test]
-    fn permission_sets_validate_uncached_values() {
-        assert!(decode(r#"{"permissionSets":[["bad\q"]]}"#).is_err());
-        let input = r#"{"permissionSets":{"permissionSets":[18446744073709551615]}}"#;
-        let expected = Value::from(serde_json::from_str::<serde_json::Value>(input).unwrap());
-        assert_eq!(decode(input).unwrap(), expected);
+    fn learned_fields_validate_misses_and_handle_type_changes() {
+        let list = serde_json::json!(vec!["abcdefgh"; 32]);
+        let input = format!(r#"[{{"a":{list}}},{{"a":[["bad\q"]]}}]"#);
+        assert!(decode(&input).is_err());
+        let input = format!(r#"[{{"a":{list}}},{{"a":{{"a":[18446744073709551615]}}}}]"#);
+        let expected = Value::from(serde_json::from_str::<serde_json::Value>(&input).unwrap());
+        assert_eq!(decode(&input).unwrap(), expected);
+    }
+
+    #[test]
+    fn unique_arrays_exhaust_the_probe_budget() {
+        let rows: Vec<_> = (0..100)
+            .map(|i| serde_json::json!({"levels": vec![i; 32]}))
+            .collect();
+        let input = serde_json::to_string(&rows).unwrap();
+        let mut decoder = Decoder {
+            arrays: Some(ArrayCache::default()),
+            ..Default::default()
+        };
+        let result = (&mut decoder)
+            .deserialize(&mut serde_json::Deserializer::from_str(&input))
+            .unwrap();
+        assert_eq!(
+            serde_json::Value::from(&result),
+            serde_json::Value::Array(rows)
+        );
+        let cache = decoder.arrays.unwrap();
+        assert_eq!(cache.values.len(), INITIAL_PROBES);
+        assert_eq!(cache.fields[0].1, 0);
     }
 
     #[test]
