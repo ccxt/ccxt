@@ -19,6 +19,7 @@ var FunctionsMap = map[string]any{
 	"capitalize":                      TestCapitalize,
 	"checkAddress":                    TestCheckAddress,
 	"clone":                           TestClone,
+	"constants":                       TestConstants,
 	"datetime":                        TestDatetime,
 	"decimalToPrecision":              TestDecimalToPrecision,
 	"deepExtend":                      TestDeepExtend,

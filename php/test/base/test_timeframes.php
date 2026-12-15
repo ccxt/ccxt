@@ -48,7 +48,6 @@ function test_round_timeframe() {
     assert($exchange->round_timeframe('2w', $pre_epoch_date, ROUND_UP) === $exchange->parse8601('1960-06-20T00:00:00Z'));
 }
 
-
 function test_parse_timeframe() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -61,7 +60,6 @@ function test_parse_timeframe() {
     assert($exchange->parse_timeframe('1M') === 2592000); // todo: just approx
     assert($exchange->parse_timeframe('1y') === 31536000); // todo: just approx
 }
-
 
 function test_timeframes() {
     test_round_timeframe();

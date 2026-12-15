@@ -6,7 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestLeverageTier(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any) {
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"tier":                  exchange.ParseNumber("1"),
 		"minNotional":           exchange.ParseNumber("0"),
 		"maxNotional":           exchange.ParseNumber("5000"),
@@ -14,9 +14,8 @@ func TestLeverageTier(exchange ccxt.ICoreExchange, skippedProperties map[string]
 		"maxLeverage":           exchange.ParseNumber("25"),
 		"info":                  map[string]any{},
 	}
-	var emptyAllowedFor []any = []any{"maintenanceMarginRate"}
+	emptyAllowedFor := []string{"maintenanceMarginRate"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
-	//
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "tier", "0", true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "minNotional", "0", true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "maxNotional", "0", true)

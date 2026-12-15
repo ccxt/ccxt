@@ -374,11 +374,12 @@ class bitopro extends bitopro$1["default"] {
         const deposit = this.safeBool(rawCurrency, 'deposit');
         const withdraw = this.safeBool(rawCurrency, 'withdraw');
         const isFiat = this.inArray(code, fiatCurrencies);
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'id': currencyId,
             'code': code,
             'info': rawCurrency,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'name': undefined,
             'active': ((deposit === true) && (withdraw === true)),
             'deposit': deposit,
@@ -959,19 +960,20 @@ class bitopro extends bitopro$1["default"] {
         const candleLength = candles.length;
         let resultLength = 0;
         while ((resultLength < limit) && (i < candleLength)) {
-            const candleTimestamp = this.safeInteger(this.safeList(candles, i, []), 0);
+            const candle = this.safeList(candles, i, []);
+            const candleTimestamp = this.safeInteger(candle, 0);
             if (candleTimestamp === timestamp) {
-                result.push(this.safeList(candles, i, []));
+                result.push(candle);
                 i = i + 1;
             }
             else {
                 // set open, high, low to close
-                const closeValue = this.safeValue(copyFrom, 4);
+                const closeValue = this.safeNumber(copyFrom, 4);
                 result.push([timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber('0')]);
             }
             timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = result.length;
-            copyFrom = this.safeList(result, resultLength - 1);
+            copyFrom = this.safeList(result, resultLength - 1, []);
         }
         return result;
     }
@@ -1308,15 +1310,14 @@ class bitopro extends bitopro$1["default"] {
         const request = {
         // 'pair': market['id'], // optional
         };
-        let response = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
             request['pair'] = market['id'];
-            response = await this.privateDeleteOrdersPair(this.extend(request, params));
+            const pairResponse = await this.privateDeleteOrdersPair(this.extend(request, params));
+            const pairOrders = this.safeDict(pairResponse, 'data', {});
+            return this.parseCancelOrders(pairOrders);
         }
-        else {
-            response = await this.privateDeleteOrdersAll(this.extend(request, params));
-        }
+        const response = await this.privateDeleteOrdersAll(this.extend(request, params));
         const data = this.safeDict(response, 'data', {});
         //
         //     {
@@ -1805,11 +1806,12 @@ class bitopro extends bitopro$1["default"] {
             paramsOmitted = this.omit(paramsWithdrawTag, ['network']);
         }
         if (hasNetwork) {
-            const networks = this.safeDict(this.options, 'networks', {});
+            const networks = this.options['networks'];
             const requestedNetwork = this.safeStringUpper(paramsWithdrawTag, 'network');
             const networkId = (requestedNetwork === undefined) ? undefined : this.safeString(networks, this.safeString(this.networkAliases, requestedNetwork, requestedNetwork));
             if (networkId === undefined) {
-                throw new errors.ExchangeError(this.id + ' invalid network ' + requestedNetwork);
+                const networkText = (requestedNetwork !== undefined) ? requestedNetwork : '';
+                throw new errors.ExchangeError(this.id + ' invalid network ' + networkText);
             }
             request['protocol'] = networkId;
         }
@@ -1935,7 +1937,7 @@ class bitopro extends bitopro$1["default"] {
                 url += '?' + this.urlencode(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

@@ -313,17 +313,19 @@ class btcmarkets extends btcmarkets$1["default"] {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        let response = undefined;
+        const response = await this.fetchTransferHistory(method, this.extend(request, params));
+        return this.parseTransactions(response, currency, since, limit);
+    }
+    async fetchTransferHistory(method, request) {
         if (method === 'privateGetTransfers') {
-            response = await this.privateGetTransfers(this.extend(request, params));
+            return await this.privateGetTransfers(request);
         }
         else if (method === 'privateGetDeposits') {
-            response = await this.privateGetDeposits(this.extend(request, params));
+            return await this.privateGetDeposits(request);
         }
         else {
-            response = await this.privateGetWithdrawals(this.extend(request, params));
+            return await this.privateGetWithdrawals(request);
         }
-        return this.parseTransactions(response, currency, since, limit);
     }
     /**
      * @method
@@ -523,7 +525,7 @@ class btcmarkets extends btcmarkets$1["default"] {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        const fees = this.safeDict(this.safeDict(this.options, 'fees', {}), quote, this.fees);
+        const fees = this.safeDict(this.options['fees'], quote, this.fees);
         const pricePrecision = this.parseNumber(this.parsePrecision(this.safeString(market, 'priceDecimals')));
         const minAmount = this.safeNumber(market, 'minOrderAmount');
         const maxAmount = this.safeNumber(market, 'maxOrderAmount');
@@ -950,12 +952,13 @@ class btcmarkets extends btcmarkets$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const sideValue = (side === 'buy') ? 'Bid' : 'Ask';
         const request = {
             'marketId': market['id'],
             // 'price': this.priceToPrecision (symbol, price),
             'amount': this.amountToPrecision(symbol, amount),
             // 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side': (side === 'buy') ? 'Bid' : 'Ask',
+            'side': sideValue,
             // 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
             // 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
             // 'timeInForce': 'GTC', // GTC, FOK, IOC
@@ -1128,14 +1131,14 @@ class btcmarkets extends btcmarkets$1["default"] {
         let currency = undefined;
         let cost = undefined;
         if (market['quote'] === 'AUD') {
-            currency = this.safeString(market, 'quote');
+            currency = market['quote'];
             cost = this.costToPrecision(symbol, Precise["default"].stringMul(this.numberToString(amount), this.numberToString(price)));
         }
         else {
-            currency = this.safeString(market, 'base');
+            currency = market['base'];
             cost = this.amountToPrecision(symbol, amount);
         }
-        const rate = this.safeValue(market, takerOrMaker);
+        const rate = this.safeNumber(market, takerOrMaker);
         const rateCost = Precise["default"].stringMul(this.numberToString(rate), cost);
         let feeCost = this.feeToPrecision(symbol, rateCost);
         if (feeCost === undefined) {

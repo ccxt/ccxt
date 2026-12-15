@@ -8,26 +8,18 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testEncode() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let input: Value = Value::Str("encode-test".into());
-    let encoded: ccxt::value::Bytes = exchange.encode(input.clone());
-    let decoded: Option<String> = exchange.decode(&encoded).as_str().map(str::to_owned);
-    assert!(((decoded.as_deref() == input.as_str())));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut input = Value::Str("encode-test".into());
+    let mut encoded = Value::from(exchange.encode(input.clone()));
+    let mut decoded = exchange.decode(encoded.clone());
+    assert!((decoded == input));
 }
 pub fn testDecode() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let input: Value = Value::Str("decode-test".into());
-    let encoded: ccxt::value::Bytes = exchange.encode(input.clone());
-    let decoded: Option<String> = exchange.decode(&encoded).as_str().map(str::to_owned);
-    assert!(((decoded.as_deref() == input.as_str())));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut input = Value::Str("decode-test".into());
+    let mut encoded = Value::from(exchange.encode(input.clone()));
+    let mut decoded = exchange.decode(encoded.clone());
+    assert!((decoded == input));
 }
 pub fn testEncodeDecode() {
     testEncode();

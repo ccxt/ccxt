@@ -7,16 +7,16 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\interactivebrokers as Exchange;
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
-use ccxt\InvalidOrder;
-use ccxt\OrderNotFound;
-use ccxt\InvalidProxySettings;
+use ccxt\AuthenticationError;
 use ccxt\ExchangeClosedByUser;
-use ccxt\OperationFailed;
 use ccxt\NullResponse;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
+use ccxt\InvalidOrder;
+use ccxt\InvalidProxySettings;
+use ccxt\OperationFailed;
+use ccxt\OrderNotFound;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -29,9 +29,9 @@ class interactivebrokers extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'interactivebrokers',
             'name' => 'Interactive Brokers',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'version' => 'v1',
-            'rateLimit' => 120, // the client portal gateway allows ~10 requests per second
+            'rateLimit' => 120,
             'pro' => true,
             'has' => array(
                 'CORS' => null,
@@ -149,208 +149,594 @@ class interactivebrokers extends Exchange {
                 'webapi' => array(
                     'get' => array(
                         // 'iserver' endpoints do not work on free-trial accounts
-                        'v1/api/iserver/account/pnl/partitioned' => array( 'cost' => 1 ),
-                        'v1/api/acesws/:accountId/signatures-and-owners' => array( 'cost' => 1 ),
-                        'v1/api/iserver/accounts' => array( 'cost' => 1 ), // must be called before modifying an order or querying open orders
-                        'v1/api/iserver/account/search/:searchPattern' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/summary/balances' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/summary/margins' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/summary/market_value' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/summary' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/summary/available_funds' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/mta' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/alert/:alertId' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/alerts' => array( 'cost' => 1 ),
-                        'v1/api/iserver/currency/pairs' => array( 'cost' => 1 ),
-                        'v1/api/iserver/exchangerate' => array( 'cost' => 1 ),
-                        'v1/api/iserver/contract/:conid/info' => array( 'cost' => 1 ),
-                        'v1/api/iserver/secdef/info' => array( 'cost' => 1 ),
-                        'v1/api/trsrv/secdef' => array( 'cost' => 1 ),
-                        'v1/api/iserver/contract/:conid/info-and-rules' => array( 'cost' => 1 ),
-                        'v1/api/trsrv/all-conids' => array( 'cost' => 1 ),
-                        'v1/api/iserver/contract/:conid/algos' => array( 'cost' => 1 ),
-                        'v1/api/iserver/secdef/bond-filters' => array( 'cost' => 1 ),
-                        'v1/api/trsrv/futures' => array( 'cost' => 1 ),
-                        'v1/api/iserver/secdef/search' => array( 'cost' => 1 ),
-                        'v1/api/trsrv/stocks' => array( 'cost' => 1 ),
-                        'v1/api/iserver/secdef/strikes' => array( 'cost' => 1 ),
-                        'v1/api/trsrv/secdef/schedule' => array( 'cost' => 1 ),
-                        'v1/api/forecast/category/tree' => array( 'cost' => 1 ),
-                        'v1/api/forecast/contract/details' => array( 'cost' => 1 ),
-                        'v1/api/forecast/contract/rules' => array( 'cost' => 1 ),
-                        'v1/api/forecast/contract/schedules' => array( 'cost' => 1 ),
-                        'v1/api/forecast/contract/market' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/group' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/accounts' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/presets' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/models' => array( 'cost' => 1 ),
-                        'v1/api/fyi/deliveryoptions' => array( 'cost' => 1 ),
-                        'v1/api/fyi/disclaimer/:typecode' => array( 'cost' => 1 ),
-                        'v1/api/fyi/settings' => array( 'cost' => 1 ),
-                        'v1/api/fyi/unreadnumber' => array( 'cost' => 1 ),
-                        'v1/api/fyi/notifications' => array( 'cost' => 1 ),
-                        'v1/api/iserver/marketdata/unsubscribeall' => array( 'cost' => 1 ),
-                        'v1/api/iserver/marketdata/history' => array( 'cost' => 1 ),
-                        'v1/api/iserver/marketdata/snapshot' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/orders' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/order/status/:orderId' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/trades' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/allocation' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/meta' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/ledger' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/summary' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/position/:conid' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/positions/:pageId' => array( 'cost' => 1 ),
-                        'v1/api/portfolio2/:accountId/positions' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/positions/:conid' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/combo/positions' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/accounts' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/subaccounts' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/subaccounts2' => array( 'cost' => 1 ),
-                        'v1/api/sso/validate' => array( 'cost' => 1 ),
-                        'v1/api/iserver/scanner/params' => array( 'cost' => 1 ),
-                        'v1/api/iserver/watchlist' => array( 'cost' => 1 ),
-                        'v1/api/iserver/watchlists' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/details' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/status' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/login-messages' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/login-messages' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/tasks' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/status' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/kyc' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts' => array( 'cost' => 1 ),
-                        'gw/api/v1/client-instructions/:clientInstructionId' => array( 'cost' => 1 ),
-                        'gw/api/v1/instructions/:instructionId' => array( 'cost' => 1 ),
-                        'gw/api/v1/instruction-sets/:instructionSetId' => array( 'cost' => 1 ),
-                        'gw/api/v1/statements/available' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-documents/available' => array( 'cost' => 1 ),
-                        'gw/api/v1/trade-confirmations/available' => array( 'cost' => 1 ),
-                        'gw/api/v1/enumerations/complex-asset-transfer' => array( 'cost' => 1 ),
-                        'gw/api/v1/enumerations/:enumerationType' => array( 'cost' => 1 ),
-                        'gw/api/v1/forms' => array( 'cost' => 1 ),
-                        'gw/api/v1/participating-banks' => array( 'cost' => 1 ),
-                        'gw/api/v1/requests' => array( 'cost' => 1 ),
-                        'gw/api/v1/forms/required-forms' => array( 'cost' => 1 ),
-                        'gw/api/v1/requests/:requestId/status' => array( 'cost' => 1 ),
-                        'gw/api/v1/validations/usernames/:username' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/list' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/lists/ids' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/restriction' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/ids' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/user' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/account' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/restriction-scope' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-vouchers/:requestId/download' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-vouchers/dividends' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-vouchers/active-countries' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-vouchers/years' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-vouchers/:requestId/state' => array( 'cost' => 1 ),
-                        'gw/api/v1/echo/https' => array( 'cost' => 1 ),
+                        'v1/api/iserver/account/pnl/partitioned' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/acesws/:accountId/signatures-and-owners' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/search/:searchPattern' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/summary/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/summary/margins' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/summary/market_value' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/summary/available_funds' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/mta' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/alert/:alertId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/alerts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/currency/pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/exchangerate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/contract/:conid/info' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/secdef/info' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/trsrv/secdef' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/contract/:conid/info-and-rules' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/trsrv/all-conids' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/contract/:conid/algos' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/secdef/bond-filters' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/trsrv/futures' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/secdef/search' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/trsrv/stocks' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/secdef/strikes' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/trsrv/secdef/schedule' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/forecast/category/tree' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/forecast/contract/details' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/forecast/contract/rules' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/forecast/contract/schedules' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/forecast/contract/market' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/group' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/presets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/models' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/deliveryoptions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/disclaimer/:typecode' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/settings' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/unreadnumber' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/notifications' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/marketdata/unsubscribeall' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/marketdata/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/marketdata/snapshot' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/order/status/:orderId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/allocation' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/meta' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/ledger' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/position/:conid' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/positions/:pageId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio2/:accountId/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/positions/:conid' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/combo/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/subaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/subaccounts2' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/sso/validate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/scanner/params' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/watchlist' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/watchlists' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/details' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/status' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/login-messages' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/login-messages' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/tasks' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/status' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/kyc' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/client-instructions/:clientInstructionId' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/instructions/:instructionId' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/instruction-sets/:instructionSetId' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/statements/available' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-documents/available' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/trade-confirmations/available' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/enumerations/complex-asset-transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/enumerations/:enumerationType' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/forms' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/participating-banks' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/requests' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/forms/required-forms' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/requests/:requestId/status' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/validations/usernames/:username' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/list' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/lists/ids' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/restriction' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/ids' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/user' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/account' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/restriction-scope' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-vouchers/:requestId/download' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-vouchers/dividends' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-vouchers/active-countries' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-vouchers/years' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-vouchers/:requestId/state' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/echo/https' => array(
+                            'cost' => 1,
+                        ),
                         // from 1.0
-                        'v1/api/md/regsnapshot' => array( 'cost' => 1 ),
-                        'v1/api/contract/trading-schedule' => array( 'cost' => 1 ),
+                        'v1/api/md/regsnapshot' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/contract/trading-schedule' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'v1/api/oauth/request_token' => array( 'cost' => 1 ),
-                        'v1/api/oauth/access_token' => array( 'cost' => 1 ),
-                        'v1/api/oauth/live_session_token' => array( 'cost' => 1 ),
-                        'gw/api/v1/sso-browser-sessions' => array( 'cost' => 1 ),
-                        'gw/api/v1/sso-sessions' => array( 'cost' => 1 ),
-                        'oauth2/api/v1/token' => array( 'cost' => 1 ),
-                        'v1/api/iserver/dynaccount' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/alert/activate' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/alert' => array( 'cost' => 1 ),
-                        'v1/api/iserver/contract/rules' => array( 'cost' => 1 ),
-                        'v1/api/iserver/secdef/search' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/group' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/group/delete' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/group/single' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/allocation/presets' => array( 'cost' => 1 ),
-                        'v1/api/fa/fa-preset/get' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/accounts-details' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/invest-divest' => array( 'cost' => 1 ),
-                        'v1/api/fa/is-full-master' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/cash-analyzer' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/rebalance/to-existing-targets' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/rebalance/to-new-targets' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/rebalance/to-specific-targets' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/list' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/positions' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/summary' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/save' => array( 'cost' => 1 ),
-                        'v1/api/fa/fa-preset/save' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:modelCode/orders' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/submit-transfers' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/invest-divest-positions' => array( 'cost' => 1 ),
-                        'v1/api/fa/model/tws-invest-divest' => array( 'cost' => 1 ),
-                        'v1/api/fyi/settings/:typecode' => array( 'cost' => 1 ),
-                        'v1/api/fyi/deliveryoptions/device' => array( 'cost' => 1 ),
-                        'v1/api/iserver/marketdata/unsubscribe' => array( 'cost' => 1 ),
-                        'v1/api/iserver/reply/:replyId' => array( 'cost' => 1 ), // a list of order entries or reply prompts, a dict on reject
-                        'v1/api/iserver/notification' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/order/:orderId' => array( 'cost' => 1 ), // a list of order entries or reply prompts, a dict on reject
-                        'v1/api/iserver/account/:accountId/orders/whatif' => array( 'cost' => 1 ),
-                        'v1/api/iserver/questions/suppress/reset' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/orders' => array( 'cost' => 1 ), // a list of order entries or reply prompts, a dict on reject
-                        'v1/api/iserver/questions/suppress' => array( 'cost' => 1 ),
-                        'v1/api/portfolio/:accountId/positions/invalidate' => array( 'cost' => 1 ),
-                        'v1/api/pa/performance' => array( 'cost' => 1 ),
-                        'v1/api/pa/allperiods' => array( 'cost' => 1 ),
-                        'v1/api/pa/allocation' => array( 'cost' => 1 ),
-                        'v1/api/pa/transactions' => array( 'cost' => 1 ),
-                        'v1/api/iserver/scanner/run' => array( 'cost' => 1 ),
-                        'v1/api/tickle' => array( 'cost' => 1 ),
-                        'v1/api/iserver/auth/status' => array( 'cost' => 1 ),
-                        'v1/api/iserver/auth/ssodh/init' => array( 'cost' => 1 ),
-                        'v1/api/iserver/watchlist' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/tasks' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/documents' => array( 'cost' => 1 ),
-                        'gw/api/v1/instructions/cancel' => array( 'cost' => 1 ),
-                        'gw/api/v1/bank-instructions:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v1/instructions/cancel:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v1/external-asset-transfers:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v2/external-asset-transfers:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v1/external-cash-transfers:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v1/internal-asset-transfers:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v1/internal-cash-transfers:bulk' => array( 'cost' => 1 ),
-                        'gw/api/v1/instructions/query' => array( 'cost' => 1 ),
-                        'gw/api/v1/bank-instructions' => array( 'cost' => 1 ),
-                        'gw/api/v1/external-cash-transfers' => array( 'cost' => 1 ),
-                        'gw/api/v1/internal-cash-transfers' => array( 'cost' => 1 ),
-                        'gw/api/v1/external-asset-transfers' => array( 'cost' => 1 ),
-                        'gw/api/v2/external-asset-transfers' => array( 'cost' => 1 ),
-                        'gw/api/v1/internal-asset-transfers' => array( 'cost' => 1 ),
-                        'gw/api/v1/bank-instructions/query' => array( 'cost' => 1 ),
-                        'gw/api/v1/external-cash-transfers/query' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-documents' => array( 'cost' => 1 ),
-                        'gw/api/v1/trade-confirmations' => array( 'cost' => 1 ),
-                        'gw/api/v1/statements' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions' => array( 'cost' => 1 ),
-                        'gw/api/v1/restrictions/verify' => array( 'cost' => 1 ),
-                        'gw/api/v1/balances/query' => array( 'cost' => 1 ),
-                        'gw/api/v1/tax-vouchers' => array( 'cost' => 1 ),
-                        'gw/api/v1/echo/signed-jwt' => array( 'cost' => 1 ),
-                        'v1/api/logout' => array( 'cost' => 1 ), // todo: if logout needed
+                        'v1/api/oauth/request_token' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/oauth/access_token' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/oauth/live_session_token' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/sso-browser-sessions' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/sso-sessions' => array(
+                            'cost' => 1,
+                        ),
+                        'oauth2/api/v1/token' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/dynaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/alert/activate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/alert' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/contract/rules' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/secdef/search' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/group' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/group/delete' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/group/single' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/allocation/presets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/fa-preset/get' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/accounts-details' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/invest-divest' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/is-full-master' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/cash-analyzer' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/rebalance/to-existing-targets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/rebalance/to-new-targets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/rebalance/to-specific-targets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/list' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/save' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/fa-preset/save' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:modelCode/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/submit-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/invest-divest-positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fa/model/tws-invest-divest' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/settings/:typecode' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/deliveryoptions/device' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/marketdata/unsubscribe' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/reply/:replyId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/notification' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/order/:orderId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/orders/whatif' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/questions/suppress/reset' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/questions/suppress' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/portfolio/:accountId/positions/invalidate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/pa/performance' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/pa/allperiods' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/pa/allocation' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/pa/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/scanner/run' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/tickle' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/auth/status' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/auth/ssodh/init' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/watchlist' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/tasks' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/documents' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/instructions/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/bank-instructions:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/instructions/cancel:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/external-asset-transfers:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v2/external-asset-transfers:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/external-cash-transfers:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/internal-asset-transfers:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/internal-cash-transfers:bulk' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/instructions/query' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/bank-instructions' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/external-cash-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/internal-cash-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/external-asset-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v2/external-asset-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/internal-asset-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/bank-instructions/query' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/external-cash-transfers/query' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-documents' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/trade-confirmations' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/statements' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/restrictions/verify' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/balances/query' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/tax-vouchers' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/echo/signed-jwt' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/logout' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'v1/api/iserver/account/allocation/group' => array( 'cost' => 1 ),
-                        'v1/api/fyi/disclaimer/:typecode' => array( 'cost' => 1 ),
-                        'v1/api/fyi/notifications/:notificationId' => array( 'cost' => 1 ),
-                        'v1/api/fyi/deliveryoptions/email' => array( 'cost' => 1 ),
+                        'v1/api/iserver/account/allocation/group' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/disclaimer/:typecode' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/notifications/:notificationId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/deliveryoptions/email' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'v1/api/iserver/account/:accountId/alert/:alertId' => array( 'cost' => 1 ),
-                        'v1/api/fyi/deliveryoptions/:deviceId' => array( 'cost' => 1 ),
-                        'v1/api/iserver/account/:accountId/order/:orderId' => array( 'cost' => 1 ),
-                        'v1/api/iserver/watchlist' => array( 'cost' => 1 ),
+                        'v1/api/iserver/account/:accountId/alert/:alertId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/fyi/deliveryoptions/:deviceId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/account/:accountId/order/:orderId' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/api/iserver/watchlist' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'patch' => array(
-                        'gw/api/v1/accounts' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/status' => array( 'cost' => 1 ),
-                        'gw/api/v1/accounts/:accountId/tasks' => array( 'cost' => 1 ),
-                        'gw/api/v1/requests/:requestId/status' => array( 'cost' => 1 ),
+                        'gw/api/v1/accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/status' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/accounts/:accountId/tasks' => array(
+                            'cost' => 1,
+                        ),
+                        'gw/api/v1/requests/:requestId/status' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -366,49 +752,49 @@ class interactivebrokers extends Exchange {
             'precisionMode' => TICK_SIZE,
             'requiredCredentials' => array(
                 // oauth 1.0a credentials
-                'apiKey' => false, // access token
-                'secret' => false, // encrypted access token secret
+                'apiKey' => false,
+                'secret' => false,
             ),
             'options' => array(
-                'accountId' => null, // default account used by private methods, filled by fetchAccounts
+                'accountId' => null,
                 'accounts' => array(),
                 // client portal gateway, a self-hosted (e.g. docker) gateway that is already logged in, replaces oauth
                 // https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#gw-step-one
                 // the gateway serves a self-signed certificate, disable its validation with validateServerSsl = false (python async: verify = False)
                 'useGateway' => false,
                 'gatewayUrl' => 'https://localhost:5000/',
-                'gatewayKeepAlive' => true, // POST /tickle in the background every gatewayKeepAliveInterval ms, the session ends after a few idle minutes, set to false to stop the loop (it keeps the js/php event loop running)
+                'gatewayKeepAlive' => true,
                 'gatewayKeepAliveInterval' => 60000,
-                'gatewayAuthCheckInterval' => 120000, // ms, re-check iserver/auth/status before private calls at most this often (the keep-alive tickles refresh it too)
-                'autoRegainSession' => 0, // seconds, when the brokerage session is lost (e.g. taken over by a login with the same username on another device) take it back with POST iserver/auth/ssodh/init (which disconnects the other device) this many seconds later, retried every autoRegainSession seconds until it succeeds, 0 to never take it back, private calls throw AuthenticationError while the session is lost
-                'gatewayReauthenticate' => true, // on the first sign in of the instance, POST iserver/auth/ssodh/init when the brokerage session is not authenticated, a session lost later is handled by autoRegainSession
-                'gatewayReauthenticateRetries' => 5, // iserver/auth/status polls after ssodh/init
+                'gatewayAuthCheckInterval' => 120000,
+                'autoRegainSession' => 0,
+                'gatewayReauthenticate' => true,
+                'gatewayReauthenticateRetries' => 5,
                 'gatewayReauthenticateDelay' => 1000,
-                'gatewayAuthenticatedTimestamp' => null, // filled by signIn () and the keep-alive tickles
-                'gatewaySessionLostTimestamp' => null, // filled when the brokerage session is found not authenticated, see autoRegainSession
+                'gatewayAuthenticatedTimestamp' => null,
+                'gatewaySessionLostTimestamp' => null,
                 'gatewayRegainScheduled' => false,
-                'gatewaySessionEstablished' => false, // set after the first successful sign in, the brokerage session found not authenticated afterwards is handled by autoRegainSession
+                'gatewaySessionEstablished' => false,
                 'gatewayKeepAliveStarted' => false,
                 'fetchPortfolioAccounts' => array(
-                    'method' => 'privateGetPortfolioAccounts', // or 'privateGetPortfolioSubaccounts'
+                    'method' => 'privateGetPortfolioAccounts',
                 ),
                 // oauth 1.0a
                 'realm' => 'limited_poa',
-                'signaturePemPath' => null, // private signature key, signs the live session token request
-                'encryptionPemPath' => null, // private encryption key, decrypts the access token secret
-                'dhParamPemPath' => null, // diffie-hellman parameters
-                'dhGen' => $this->convert_to_big_int('2'), // diffie-hellman generator
-                'liveSessionToken' => null, // filled by signIn ()
-                'liveSessionTokenExpiration' => null, // filled by signIn ()
-                'accessTokenSecretHex' => null, // decrypted access token secret, filled by signIn ()
-                'liveSessionTokenRefreshMargin' => 60000, // re-sign in when the token expires within this many ms
+                'signaturePemPath' => null,
+                'encryptionPemPath' => null,
+                'dhParamPemPath' => null,
+                'dhGen' => $this->convert_to_big_int('2'),
+                'liveSessionToken' => null,
+                'liveSessionTokenExpiration' => null,
+                'accessTokenSecretHex' => null,
+                'liveSessionTokenRefreshMargin' => 60000,
                 'signInInitRequest' => array(
                     'publish' => true,
                     'compete' => true,
                 ),
-                'serviceAccountsLoaded' => false, // iserver/accounts must be called once per session before trading endpoints
+                'serviceAccountsLoaded' => false,
                 'queryAccountsFirst' => array(
-                    'retries' => 3, // re-query iserver/accounts and retry on {"error":"Please query /accounts first"}
+                    'retries' => 3,
                     'retryDelay' => 1000,
                 ),
                 'fetchMarkets' => array(
@@ -418,48 +804,58 @@ class interactivebrokers extends Exchange {
                         // OPT  = Options FUT= Futures (includes Single Stock Futures, Futures Options)
                         // CASH = Forex (includes currency conversion and leveraged forex)
                         // MRGN = Margin (Only applicable for IB-UK/IB-EU/IB-IE/IB-CE accounts requesting Margin).
-                        'STK' => array( 'NYSE' ), // "AMEX,NYSE,CBOE,PHLX,CHX,ARCA,ISLAND,ISE,IDEAL,NASDAQQ,REALNYSE,DRCTEDGE,BEX,BATS,NITEECN,EDGEA,CSFBALGO,PSX,BYX,ITG,PDQ,IBKRATS,NYSEFLOOR,CITADEL,NYSEDARK,MIAX,IBDARK,CITADELDP,NASDDARK,IEX,WEDBUSH,SUMMER,WINSLOW,FINRA,LIQITG,UBSDARK,BTIG,VIRTU,JEFF,OPCO,COWEN,DBK,JPMC,EDGX,JANE,NEEDHAM,FRACSHARE,RBCALGO,VIRTUDP,BAYCREST,FOXRIVER,MND,NITEEXST,PEARL,GSDARK,NITERTL,NYSENAT,IEXMID,HRT,FLOWTRADE,HRTDP,JANELP,PEAK6,CTDLZERO,HRTMID,JANEZERO,HRTEXST,IMCLP,LTSE,SOCGENDP,MEMX,INTELCROS,VIRTUBYIN,JUMPTRADE,NITEZERO,TPLUS1,XTXEXST,XTXDP,XTXMID,COWENLP,BARCDP,JUMPLP,OLDMCLP,RBCCMALP,WALLBETH,IBEOS,JONES,GSLP,BLUEOCEAN,USIBSILP,OVERNIGHT,JANEMID,IBATSEOS,HRTZERO,VIRTUALGO,G1XLP,VIRTUMID,GLOBALXLP,CTDLMID,TPLUS0, SMART;AMEX;BATS;BOX;CBOE;CBOE2;EDGX;EMERALD;…2;NASDAQBX;NASDAQOM; OTC,IDEAL,IBFX,UBSFX,JPMCFX,DBKFX,CITIFX,BARCFX,RBSFX,RBCFX,BOAFX,HSBCFX,GSFX,IDEALFX,NOMFX,MSFX,BARC2FX,ETFFX,NATIXISFX,NOM2FX,CSFX,DBK2FX,RBS2FX,UBS2FX,BOA2FX,GS2FX,JPMC2FX,RBC2FX,SCBFX,CITADELFX,KNIGHTFX,HSBC2FX,CBKFX,SCB2FX,CBK2FX,NOM3FX,BNPFX,BNP2FX,VIRTUFX,ANZFX,ANZ2FX,XTXFX,FXSETTLE,TDFX,WFFX,CITI2FX,IBCMSCFX,WF2FX,BNYFX,BNY2FX,PEARL;PHLX;PSE;SAPPHIRE
-                        // 'CRYPTO': [ 'PAXOS', 'ZEROHASH', 'ZEROHASHE' ],
+                        'STK' => array('NYSE'),
                     ),
-                    'types' => array( 'crypto', 'forex', 'swap', 'future', 'cfd', 'stock' ), // 'crypto', 'forex', 'swap', 'future', 'cfd', 'stock', 'bond' (bonds are opt-in)
+                    'types' => array('crypto', 'forex', 'swap', 'future', 'cfd', 'stock'),
                     'stockAmountIncrement' => '1',
                     'forexAmountIncrement' => '1',
                     'cryptoAmountIncrement' => '0.00000001',
                     'contractAmountIncrement' => '1',
                     'bondAmountIncrement' => '1',
                     // bonds are only loaded with 'bond' in types, the issuers are resolved via iserver/secdef/search, US-T = US treasuries (bills, notes, bonds, tips, strips)
-                    'bondSymbols' => array( 'US-T' ),
+                    'bondSymbols' => array('US-T'),
                     // narrows the bonds of each issuer, a dict of iserver/secdef/bond-filters columnId -> value, e.g. { '29': 'Notes', '27': '202701' }
                     // 29 = type (Bills, Notes, Bonds, ...), 27 = maturity month (YYYYMM), 28 = issue date (YYYYMMDD), 25 = coupon (4.125, No Coupon)
                     'bondFilters' => array(),
                     // the coinbase derivatives (COINDERIV) futures symbols are discovered with the market scanner (iserver/scanner/run, location FUT.COINDERIV),
                     // https://investors.interactivebrokers.com/en/index.php?f=26662&hm=us&ex=us&rgt=0&rsk=1&pm=0&rst=101004100808080101
                     // https://www.interactivebrokers.com/en/pricing/commissions-futures.php?region=americas
-                    'cryptoSpotSymbols' => array( 'BTC', 'ETH', 'LTC', 'BCH', 'SOL', 'XRP', 'ADA', 'DOGE', 'AVAX', 'LINK' ), // resolved via iserver/secdef/search
+                    'cryptoSpotSymbols' => array(
+                        'BTC',
+                        'ETH',
+                        'LTC',
+                        'BCH',
+                        'SOL',
+                        'XRP',
+                        'ADA',
+                        'DOGE',
+                        'AVAX',
+                        'LINK',
+                    ),
                     'cryptoCoinbasePerpSymbols' => array(
                         // the -NANO / -MICRO suffix follows the IBKR contract name ("nano Bitcoin ...", "Micro ..."), the multiplier is the contract size
                         // perp style futures (nominal 2030-12-20 expiry)
-                        'BIP' => 'BTC', // nano Bitcoin BTC Perpetual Futures, 0.01 BTC
-                        'ETP' => 'ETH', // nano Ether ETH Perpetual Futures, 0.1 ETH
-                        'SLP' => 'SOL', // Nano Solana Perp Style Futures, 5 SOL
-                        'XPP' => 'XRP', // Nano XRP Perp Style Futures, 500 XRP
-                        'ADP' => 'ADA', // Cardano Perp Style Futures, 1000 ADA
-                        'AVP' => 'AVAX', // Avalanche Perp Style Futures, 10 AVAX
-                        'BCP' => 'BCH', // Bitcoin Cash Perp Style Futures, 1 BCH
-                        'DOP' => 'DOGE', // Dogecoin Perp Style Futures, 5000 DOGE
-                        'ENA' => 'ENA', // Ethena Perp Style Futures, 5000 ENA
-                        'HEP' => 'HBAR', // Hedera Perp Style Futures, 5000 HBAR
-                        'HYP' => 'HYPE', // Hype Perp Style Futures, 10 HYPE
-                        'LCP' => 'LTC', // Litecoin Perp Style Futures, 5 LTC
-                        'LNP' => 'LINK', // Chainlink Perp Style Futures, 50 LINK
-                        'NER' => 'NEAR', // Near Protocol Index, 500 NEAR
-                        'OND' => 'ONDO', // OND Perp Style Futures, 1000 ONDO
-                        'PEP' => '1000PEPE', // 1k Pepe Perp Style Futures, 100000 x 1000 PEPE
-                        'POP' => 'DOT', // Polkadot Perp Style Futures, 100 DOT
-                        'SHP' => '1000SHIB', // 1K Shib Perp Style Futures, 10000 x 1000 SHIB
-                        'SUP' => 'SUI', // SUI Perp Style Futures, 500 SUI
-                        'XLP' => 'XLM', // Stellar Perp Style Futures, 5000 XLM
-                        'ZEC' => 'ZEC', // Zcash Perp Style Futures, 1 ZEC
+                        'BIP' => 'BTC',
+                        'ETP' => 'ETH',
+                        'SLP' => 'SOL',
+                        'XPP' => 'XRP',
+                        'ADP' => 'ADA',
+                        'AVP' => 'AVAX',
+                        'BCP' => 'BCH',
+                        'DOP' => 'DOGE',
+                        'ENA' => 'ENA',
+                        'HEP' => 'HBAR',
+                        'HYP' => 'HYPE',
+                        'LCP' => 'LTC',
+                        'LNP' => 'LINK',
+                        'NER' => 'NEAR',
+                        'OND' => 'ONDO',
+                        'PEP' => '1000PEPE',
+                        'POP' => 'DOT',
+                        'SHP' => '1000SHIB',
+                        'SUP' => 'SUI',
+                        'XLP' => 'XLM',
+                        'ZEC' => 'ZEC',
                         // coinbase derivatives dated (monthly) futures
                         'BIT' => 'BTC',
                         'ET' => 'ETH',
@@ -477,35 +873,29 @@ class interactivebrokers extends Exchange {
                     // https://www.interactivebrokers.com/en/pricing/commissions-futures.php?region=americas
                     'cryptoCmeFutureSymbols' => array(
                         // CME standard futures
-                        'BRR' => 'BTC', // CME CF Bitcoin Reference Rate, 5 BTC
-                        'ETHUSDRR' => 'ETH', // CME CF Ether-Dollar Reference Rate, 50 ETH
-                        'SOL' => 'SOL', // CME CF Solana Dollar Reference Rate, 500 SOL
-                        'XRP' => 'XRP', // CME CF XRP-Dollar Reference Rate, 50000 XRP
-                        'LNK' => 'LINK', // CME CF Chainlink Dollar Reference Rate, 5000 LINK
-                        'XLM' => 'XLM', // CME CF Stellar Lumens Dollar Reference Rate, 250000 XLM
-                        'ADA' => 'ADA', // CME CF Cardano Dollar Reference Rate, 100000 ADA
+                        'BRR' => 'BTC',
+                        'ETHUSDRR' => 'ETH',
+                        'SOL' => 'SOL',
+                        'XRP' => 'XRP',
+                        'LNK' => 'LINK',
+                        'XLM' => 'XLM',
+                        'ADA' => 'ADA',
                         // CME micro futures
-                        'MBT' => 'BTC', // Micro Bitcoin, 0.1 BTC
-                        'MET' => 'ETH', // Micro Ether, 0.1 ETH
-                        'EEM' => 'ETH', // Micro Ether Euro, 0.1 ETH, quoted in EUR
-                        'MSL' => 'SOL', // Micro Solana, 25 SOL
-                        'MXP' => 'XRP', // Micro XRP, 2500 XRP
-                        'MLN' => 'LINK', // Micro Chainlink, 250 LINK
-                        'MXL' => 'XLM', // Micro Lumens, 12500 XLM
-                        // CME other bitcoin and ether futures, kept under their IBKR ticker, BTC and ETH on CME are BRR and ETHUSDRR
-                        // 'BFF' - CME CF Bitcoin Reference Rate New York (Bitcoin Friday Futures), 0.02 BTC
-                        // 'QTF' -  Spot-Quoted Bitcoin (Cleared Future), 0.01 BTC
-                        // 'QTM' - Bitcoin Marker Spot Quoted Futures, 0.01 BTC
-                        // 'QEF' - Spot-Quoted Ether (Cleared Future), 0.2 ETH
-                        // 'QEM' - Ether Marker Spot Quoted Futures, 0.2 ETH
+                        'MBT' => 'BTC',
+                        'MET' => 'ETH',
+                        'EEM' => 'ETH',
+                        'MSL' => 'SOL',
+                        'MXP' => 'XRP',
+                        'MLN' => 'LINK',
+                        'MXL' => 'XLM',
                     ),
                     'cryptoCboeFutureSymbols' => array(
                         // CFE (cboe) futures, a single contract with a far (2035) expiry
-                        'PBT' => 'BTC', // Cboe Kaiko Bitcoin Index, 0.01 BTC
-                        'PET' => 'ETH', // Cboe Kaiko Ether Index, 0.1 ETH
+                        'PBT' => 'BTC',
+                        'PET' => 'ETH',
                     ),
-                    'cfdExchanges' => array( 'IBUSCFD', 'IBCFD' ), // us and non-us cfds, on duplicate symbols the last exchange wins
-                    'forexCurrencies' => array( 'USD' ), // fx pairs involving these currencies, via iserver/currency/pairs
+                    'cfdExchanges' => array('IBUSCFD', 'IBCFD'),
+                    'forexCurrencies' => array('USD'),
                     'defaultMinCost' => 1,
                     'endpointRetries' => 3,
                     'retryDelay' => 1000,
@@ -513,35 +903,54 @@ class interactivebrokers extends Exchange {
                 'fetchTickers' => array(
                     // 31 last, 55 symbol, 70 high, 71 low, 82 change, 83 change %, 84 bid, 85 ask size, 86 ask, 88 bid size,
                     // 7295 open, 7296 close, 7635 mark, 7741 prior close, 7762 volume (full precision), 6509 market data availability
-                    'fields' => array( '31', '55', '70', '71', '82', '83', '84', '85', '86', '88', '6457', '6509', '7058', '7295', '7296', '7635', '7741', '7762' ),
-                    'retries' => 5, // the first snapshot request only subscribes, data arrives on subsequent requests
+                    'fields' => array(
+                        '31',
+                        '55',
+                        '70',
+                        '71',
+                        '82',
+                        '83',
+                        '84',
+                        '85',
+                        '86',
+                        '88',
+                        '6457',
+                        '6509',
+                        '7058',
+                        '7295',
+                        '7296',
+                        '7635',
+                        '7741',
+                        '7762',
+                    ),
+                    'retries' => 5,
                     'retryDelay' => 500,
                 ),
                 'fetchOHLCV' => array(
                     'limit' => 1000,
                 ),
                 'fetchOrders' => array(
-                    'force' => true, // refresh the order list before reading it, the cached list misses the orders created after it was built
-                    'retryDelay' => 500, // the list is rebuilt asynchronously after a refresh, also the first request of a session may return an incomplete snapshot
+                    'force' => true,
+                    'retryDelay' => 500,
                 ),
                 'fetchBalance' => array(
-                    'positions' => true, // add the holdings of portfolio2/{accountId}/positions with an asset class of positionAssetClasses as balances
-                    'positionAssetClasses' => array( 'CRYPTO' ), // add 'STK' to also list the shares, e.g. AAPL
-                    'openOrders' => true, // compute 'used' from the open spot orders of the current brokerage session (iserver/account/orders)
+                    'positions' => true,
+                    'positionAssetClasses' => array('CRYPTO'),
+                    'openOrders' => true,
                 ),
                 'fetchMyTrades' => array(
-                    'days' => 7, // max 7, iserver/account/trades
-                    'transactionsDays' => 90, // pa/transactions, used for crypto markets
+                    'days' => 7,
+                    'transactionsDays' => 90,
                     'transactionsCurrency' => 'USD',
                 ),
                 'createOrder' => array(
-                    'autoConfirmOrderReplies' => true, // automatically confirm order warnings via iserver/reply/{replyid}
+                    'autoConfirmOrderReplies' => true,
                     'maxReplies' => 10,
                 ),
             ),
             'features' => array(
                 'default' => array(
-                    'sandbox' => true, // but needs switch from gateway
+                    'sandbox' => true,
                     'createOrder' => array(
                         'marginMode' => false,
                         'triggerPrice' => true,
@@ -588,7 +997,7 @@ class interactivebrokers extends Exchange {
                     'fetchOrders' => array(
                         'marginMode' => false,
                         'limit' => null,
-                        'daysBack' => 1, // current brokerage session only
+                        'daysBack' => 1,
                         'untilDays' => null,
                         'trigger' => false,
                         'trailing' => false,
@@ -597,7 +1006,7 @@ class interactivebrokers extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => null,
-                        'daysBack' => 1, // current brokerage session only
+                        'daysBack' => 1,
                         'daysBackCanceled' => 1,
                         'untilDays' => null,
                         'trigger' => false,
@@ -622,15 +1031,15 @@ class interactivebrokers extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '503' => '\\ccxt\\OperationFailed', // {"error":"Service Unavailable","statusCode":503}
+                    '503' => '\\ccxt\\OperationFailed',
                 ),
                 'broad' => array(
-                    'insufficient funds in your' => '\\ccxt\\InsufficientFunds', // {"error":"Order rejected due to insufficient funds in your Crypto Account. As a Crypto Plus customer, you must first have funds in your Crypto account before purchasing cryptocurrency products.  Please transfer funds to your Crypto account to trade this product."}'
-                    ' doesn\'t exist' => '\\ccxt\\OrderNotFound', // {"error":"OrderID 468370477 doesn't exist"}
-                    'Please query /accounts first' => '\\ccxt\\AuthenticationError', // {"error":"Please query /accounts first"}
-                    'Cash Quantity cannot be used for this order' => '\\ccxt\\InvalidOrder', // {"error":"Cash Quantity cannot be used for this order"}
-                    'No Contracts retrieved' => '\\ccxt\\NullResponse', // {"error":"No Contracts retrieved "}
-                    'Finished => EMPTY response is received' => '\\ccxt\\NullResponse', // {"error":"Finished: EMPTY response is received."} from Iserver/Scanner/Run
+                    'insufficient funds in your' => '\\ccxt\\InsufficientFunds',
+                    ' doesn\'t exist' => '\\ccxt\\OrderNotFound',
+                    'Please query /accounts first' => '\\ccxt\\AuthenticationError',
+                    'Cash Quantity cannot be used for this order' => '\\ccxt\\InvalidOrder',
+                    'No Contracts retrieved' => '\\ccxt\\NullResponse',
+                    'Finished: EMPTY response is received' => '\\ccxt\\NullResponse',
                 ),
             ),
             'commonCurrencies' => array(),
@@ -649,7 +1058,7 @@ class interactivebrokers extends Exchange {
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($this->safe_bool($this->options, 'useGateway', false)) {
             return Async\await($this->ibkr_gateway_sign_in($params));
@@ -692,7 +1101,7 @@ class interactivebrokers extends Exchange {
         $this->options['liveSessionToken'] = $liveSessionToken;
         $this->options['liveSessionTokenExpiration'] = $this->safe_integer($response, 'live_session_token_expiration');
         // open the brokerage session
-        $initRequest = $this->safe_dict($this->options, 'signInInitRequest', array());
+        $initRequest = $this->options['signInInitRequest'];
         Async\await($this->webapiPostV1ApiIserverAuthSsodhInit($initRequest));
         Async\await($this->fetch_service_accounts());
         return $response;
@@ -722,7 +1131,7 @@ class interactivebrokers extends Exchange {
             $waited = 0;
             while ($this->safe_bool($this->options, 'signInInProgress', false) && ($waited < $maxWait)) {
                 Async\await($this->sleep($pollInterval));
-                $waited = $this->sum($waited, $pollInterval);
+                $waited = ($waited + $pollInterval);
             }
             if ($this->ibkr_is_authenticated()) {
                 return $this->safe_string($this->options, 'liveSessionToken');
@@ -753,7 +1162,8 @@ class interactivebrokers extends Exchange {
             return false;
         }
         $checkInterval = $this->safe_integer($this->options, 'gatewayAuthCheckInterval', 120000);
-        return $this->milliseconds() < $this->sum($authenticatedTimestamp, $checkInterval);
+        $validUntil = $this->parse_to_int(($authenticatedTimestamp + $checkInterval));
+        return $this->milliseconds() < $validUntil;
     }
 
     public function ibkr_gateway_sign_in($params = array()): PromiseInterface {
@@ -762,14 +1172,14 @@ class interactivebrokers extends Exchange {
 
     private function do_ibkr_gateway_sign_in($params = array()) {
         /**
-         * checks that the client portal gateway session is $authenticated (taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
+         * checks that the client portal gateway session is authenticated (taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
          * @ignore
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the iserver/auth/status $response
+         * @return {array} the iserver/auth/status response
          */
         $response = Async\await($this->webapiPostV1ApiIserverAuthStatus($params));
         //
@@ -805,9 +1215,10 @@ class interactivebrokers extends Exchange {
                 $gatewayUrl = $this->safe_string($this->options, 'gatewayUrl');
                 throw new AuthenticationError($this->id . ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ' . $gatewayUrl . ' in a browser or set options.autoRegainSession to take it back automatically, ' . $this->json($response));
             }
-            $regainTimestamp = $this->sum($lostTimestamp, $regainDelay);
+            $regainTimestamp = $this->parse_to_int(($lostTimestamp + $regainDelay));
             if ($this->milliseconds() < $regainTimestamp) {
-                $regainDatetime = $this->iso8601($regainTimestamp);
+                $regainTime = $this->iso8601($regainTimestamp);
+                $regainDatetime = ($regainTime !== null) ? $regainTime : '';
                 throw new AuthenticationError($this->id . ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ' . $regainDatetime . ' (options.autoRegainSession), ' . $this->json($response));
             }
             $response = Async\await($this->ibkr_gateway_regain_session($params));
@@ -816,7 +1227,8 @@ class interactivebrokers extends Exchange {
                 // try again options.autoRegainSession seconds later
                 $this->options['gatewaySessionLostTimestamp'] = $this->milliseconds();
                 $this->ibkr_gateway_schedule_regain();
-                $retryDatetime = $this->iso8601($this->sum($this->milliseconds(), $regainDelay));
+                $retryTime = $this->iso8601($this->milliseconds() + $regainDelay);
+                $retryDatetime = ($retryTime !== null) ? $retryTime : '';
                 throw new AuthenticationError($this->id . ' failed to take back the brokerage session of the client portal gateway, retrying at ' . $retryDatetime . ' (options.autoRegainSession), ' . $this->json($response));
             }
         }
@@ -841,21 +1253,20 @@ class interactivebrokers extends Exchange {
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the last iserver/auth/status $response
+         * @return {array} the last iserver/auth/status response
          */
-        $initRequest = $this->safe_dict($this->options, 'signInInitRequest', array());
+        $initRequest = $this->options['signInInitRequest'];
         Async\await($this->webapiPostV1ApiIserverAuthSsodhInit($initRequest));
         $retries = $this->safe_integer($this->options, 'gatewayReauthenticateRetries', 5);
         $retryDelay = $this->safe_integer($this->options, 'gatewayReauthenticateDelay', 1000);
-        $response = array();
         for ($i = 0; $i < $retries; $i++) {
             Async\await($this->sleep($retryDelay));
             $response = Async\await($this->webapiPostV1ApiIserverAuthStatus($params));
-            if ($this->safe_bool($response, 'authenticated', false)) {
-                break;
+            if ($this->safe_bool($response, 'authenticated', false) || ($i >= $retries - 1)) {
+                return $response;
             }
         }
-        return $response;
+        return array();
     }
 
     public function ibkr_gateway_regain_delay(): int {
@@ -899,10 +1310,12 @@ class interactivebrokers extends Exchange {
         if (($regainDelay <= 0) || $this->safe_bool($this->options, 'gatewayRegainScheduled', false)) {
             return false;
         }
-        $lostTimestamp = $this->safe_integer($this->options, 'gatewaySessionLostTimestamp', $this->milliseconds());
-        $wait = $this->sum($lostTimestamp, $regainDelay) - $this->milliseconds();
-        if ($wait <= 0) {
-            $wait = $regainDelay;
+        $now = $this->milliseconds();
+        $lostTimestamp = $this->safe_integer($this->options, 'gatewaySessionLostTimestamp', $now);
+        $regainTimestamp = $this->parse_to_int(($lostTimestamp + $regainDelay));
+        $wait = $regainDelay;
+        if ($regainTimestamp > $now) {
+            $wait = $regainTimestamp - $now;
         }
         try {
             $this->delay($wait, array($this, 'ibkr_gateway_regain_loop'));
@@ -922,7 +1335,7 @@ class interactivebrokers extends Exchange {
         /**
          * takes the lost brokerage session back, rescheduled every options.autoRegainSession seconds until it succeeds, stops when it is set to 0 or the instance is closed
          * @ignore
-         * @return {null}
+         * @return {undefined}
          */
         $this->options['gatewayRegainScheduled'] = false;
         $useGateway = $this->safe_bool($this->options, 'useGateway', false);
@@ -982,7 +1395,7 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
          *
-         * @return {null}
+         * @return {undefined}
          */
         $useGateway = $this->safe_bool($this->options, 'useGateway', false);
         $keepAlive = $this->safe_bool($this->options, 'gatewayKeepAlive', true);
@@ -1008,7 +1421,6 @@ class interactivebrokers extends Exchange {
                 if ($this->safe_integer($this->options, 'gatewaySessionLostTimestamp') === null) {
                     $this->options['gatewayAuthenticatedTimestamp'] = $this->milliseconds();
                 }
-                // otherwise it was regained outside of this instance (e.g. a new login at options.gatewayUrl), the next private call re-loads the accounts
             } else {
                 // e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
                 $this->ibkr_gateway_on_session_lost();
@@ -1044,7 +1456,7 @@ class interactivebrokers extends Exchange {
             return true;
         }
         $refreshMargin = $this->safe_integer($this->options, 'liveSessionTokenRefreshMargin', 60000);
-        return $this->sum($this->milliseconds(), $refreshMargin) < $expiration;
+        return ($this->milliseconds() + $refreshMargin) < $expiration;
     }
 
     public function load_account_id($params = array()): PromiseInterface {
@@ -1053,11 +1465,11 @@ class interactivebrokers extends Exchange {
 
     private function do_load_account_id($params = array()) {
         /**
-         * returns the account id from $params, options, or the first account returned by fetchAccounts
+         * returns the account id from params, options, or the first account returned by fetchAccounts
          * @ignore
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id to use
-         * @return {Array} the account id and the $params without $accountId
+         * @param {string} [$params.accountId] the account id to use
+         * @return {Array} the account id and the params without accountId
          */
         list($accountIdFromParams, $query) = $this->handle_option_string_and_params($params, 'loadAccountId', 'accountId');
         $accountId = $accountIdFromParams;
@@ -1068,7 +1480,7 @@ class interactivebrokers extends Exchange {
         if ($accountId === null) {
             throw new ArgumentsRequired($this->id . ' requires an accountId in params["accountId"] or options["accountId"], fetchAccounts() returned no accounts');
         }
-        return array( $accountId, $query );
+        return array($accountId, $query);
     }
 
     public function fetch_balance($params = array()): PromiseInterface {
@@ -1077,17 +1489,17 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * $query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked ('used') amounts from the open orders of the current brokerage session
+         * query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked ('used') amounts from the open orders of the current brokerage session
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-portfolio-ledger
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"] or the selected account
-         * @param {boolean} [$params->positions] add the holdings of options.fetchBalance.positionAssetClasses (crypto by default) as balances, default true
-         * @param {boolean} [$params->openOrders] compute the locked ('used') amounts from the open orders, default true
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"] or the selected account
+         * @param {boolean} [$params.positions] add the holdings of options.fetchBalance.positionAssetClasses (crypto by default) as balances, default true
+         * @param {boolean} [$params.openOrders] compute the locked ('used') amounts from the open orders, default true
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         Async\await($this->authenticate());
         list($accountId, $accountQuery) = Async\await($this->load_account_id($params));
@@ -1107,19 +1519,6 @@ class interactivebrokers extends Exchange {
         $promises[] = $this->webapiGetV1ApiPortfolioAccountIdLedger($this->extend($request, $query));
         if ($withPositions) {
             $promises[] = $this->webapiGetV1ApiPortfolio2AccountIdPositions($request);
-            //
-            //     [
-            //         {
-            //             "position": 0.04,
-            //             "conid": "495759171",
-            //             "avgCost": 2428.04,
-            //             "currency": "USD",
-            //             "description": "ETH CRYPTO",
-            //             "secType": "CRYPTO",
-            //             ...
-            //         }
-            //     ]
-            //
         }
         if ($withOpenOrders) {
             $promises[] = $this->fetch_live_orders_raw();
@@ -1181,7 +1580,7 @@ class interactivebrokers extends Exchange {
             'info' => $response,
         );
         // cash, from the ledger
-        $currencyIds = is_array($ledger) ? array_keys($ledger) : array();
+        $currencyIds = (is_array($ledger) ? array_keys($ledger) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             if ($currencyId === 'BASE') {
@@ -1197,13 +1596,13 @@ class interactivebrokers extends Exchange {
             $result[$code] = $account;
         }
         // holdings, from the positions
-        $balanceOptions = $this->safe_dict($this->options, 'fetchBalance', array());
-        $positionAssetClasses = $this->safe_list($balanceOptions, 'positionAssetClasses', array( 'CRYPTO' ));
+        $balanceOptions = $this->options['fetchBalance'];
+        $positionAssetClasses = $this->safe_list($balanceOptions, 'positionAssetClasses', array('CRYPTO'));
         for ($i = 0; $i < count($positions); $i++) {
             $position = $positions[$i];
             // portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
             $assetClass = $this->safe_string_2($position, 'secType', 'assetClass');
-            if (!$this->in_array($assetClass, $positionAssetClasses)) {
+            if (!in_array($assetClass, $positionAssetClasses, true)) {
                 continue;
             }
             $code = $this->ibkr_balance_code($position);
@@ -1224,7 +1623,7 @@ class interactivebrokers extends Exchange {
             }
             $marketId = $this->safe_string($order, 'conid');
             $market = $this->safe_market($marketId);
-            if ($this->safe_bool($market, 'contract', false)) {
+            if ($market['contract']) {
                 continue; // contracts lock margin, not the currencies, see fetchPositions
             }
             $remaining = $this->safe_string_2($order, 'remainingQuantity', 'size');
@@ -1256,7 +1655,7 @@ class interactivebrokers extends Exchange {
             $previous = $this->safe_string($used, $code, '0');
             $used[$code] = Precise::string_add($previous, $amount);
         }
-        $usedCodes = is_array($used) ? array_keys($used) : array();
+        $usedCodes = (is_array($used) ? array_keys($used) : array());
         for ($i = 0; $i < count($usedCodes); $i++) {
             $code = $usedCodes[$i];
             $usedAccount = $this->extend(array(), $this->safe_dict($result, $code, array()));
@@ -1264,8 +1663,8 @@ class interactivebrokers extends Exchange {
             $result[$code] = $usedAccount;
         }
         // every currency of the ledger and the positions gets a 'used' when the open orders were fetched, so that 'free' is computed
-        if (is_array($response) && array_key_exists('orders' ?? '', $response)) {
-            $codes = is_array($result) ? array_keys($result) : array();
+        if (is_array($response) && array_key_exists('orders', $response)) {
+            $codes = (is_array($result) ? array_keys($result) : array());
             for ($i = 0; $i < count($codes); $i++) {
                 $code = $codes[$i];
                 if (($code !== 'info') && ($this->safe_string($result[$code], 'used') === null)) {
@@ -1283,10 +1682,10 @@ class interactivebrokers extends Exchange {
 
     public function ibkr_balance_code(array $position): ?string {
         /**
-         * resolves the currency code of a $position held as a balance, BTC for the BTC crypto, AAPL for the AAPL shares
+         * resolves the currency code of a position held as a balance, BTC for the BTC crypto, AAPL for the AAPL shares
          * @ignore
-         * @param {array} $position a raw $position from portfolio2/{accountId}/positions
-         * @return {string|null} the currency code
+         * @param {array} $position a raw position from portfolio2/{accountId}/positions
+         * @return {string|undefined} the currency code
          */
         $marketId = $this->safe_string($position, 'conid');
         $market = $this->safe_market($marketId);
@@ -1311,18 +1710,18 @@ class interactivebrokers extends Exchange {
         /**
          * stops the client portal gateway keep-alive and session-regain loops when close () is called, otherwise the scheduled tickles keep the event loop alive after close ()
          * @ignore
-         * @return {null}
+         * @return {undefined}
          */
         $this->options['gatewayKeepAlive'] = false;
         $this->options['autoRegainSession'] = 0;
         return null;
     }
 
-    public function load_markets($reload = false, $params = array()) {
+    public function load_markets(mixed $reload = false, $params = array()): PromiseInterface {
         return Async\async(self::do_load_markets(...))($reload, $params);
     }
 
-    private function do_load_markets($reload = false, $params = array()) {
+    private function do_load_markets(mixed $reload = false, $params = array()) {
         Async\await($this->authenticate());
         return Async\await(parent::load_markets($reload, $params));
     }
@@ -1333,7 +1732,7 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on the market $types of $options->fetchMarkets.types => stocks of $options->fetchMarkets.exchanges.STK, crypto of $options->fetchMarkets.cryptoSpotSymbols, fx pairs of $options->fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner (as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures (scanned) and CME and CFE crypto futures of $options->fetchMarkets.cryptoCmeFutureSymbols (as future, e.g. BTC/USD:USD-261127) and cfds of $options->fetchMarkets.cfdExchanges (as swap, e.g. AAPL/USD:USD), bonds of $options->fetchMarkets.bondSymbols are loaded only with 'bond' in $options->fetchMarkets.types (as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
+         * retrieves data on the market types of options.fetchMarkets.types: stocks of options.fetchMarkets.exchanges.STK, crypto of options.fetchMarkets.cryptoSpotSymbols, fx pairs of options.fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner (as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures (scanned) and CME and CFE crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols (as future, e.g. BTC/USD:USD-261127) and cfds of options.fetchMarkets.cfdExchanges (as swap, e.g. AAPL/USD:USD), bonds of options.fetchMarkets.bondSymbols are loaded only with 'bond' in options.fetchMarkets.types (as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
@@ -1347,27 +1746,27 @@ class interactivebrokers extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $types = $this->safe_list($options, 'types', array());
         $promises = array();
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
-        if ($this->in_array('stock', $types)) {
+        if (in_array('stock', $types, true)) {
             $promises[] = $this->fetch_stock_markets($params);
         }
-        if ($this->in_array('crypto', $types)) {
+        if (in_array('crypto', $types, true)) {
             $promises[] = $this->fetch_crypto_markets($params);
         }
-        if ($this->in_array('forex', $types)) {
+        if (in_array('forex', $types, true)) {
             $promises[] = $this->fetch_forex_markets($params);
         }
-        if ($this->in_array('swap', $types) || $this->in_array('future', $types)) {
+        if (in_array('swap', $types, true) || in_array('future', $types, true)) {
             // the swaps and the futures come from the same scans and requests
             $promises[] = $this->fetch_futures_and_swap_markets($params);
         }
-        if ($this->in_array('cfd', $types)) {
+        if (in_array('cfd', $types, true)) {
             $promises[] = $this->fetch_cfd_markets($params);
         }
-        if ($this->in_array('bond', $types)) {
+        if (in_array('bond', $types, true)) {
             $promises[] = $this->fetch_bond_markets($params);
         }
         $results = Async\await(Promise\all($promises));
@@ -1377,10 +1776,10 @@ class interactivebrokers extends Exchange {
 
     public function ibkr_disambiguate_contract_symbols(array $markets): array {
         /**
-         * gives a unique $symbol to the contract $markets that share a $symbol with an earlier $market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD (ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
+         * gives a unique symbol to the contract markets that share a symbol with an earlier market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD (ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
          * @ignore
-         * @param {array[]} $markets parsed $markets
-         * @return {array[]} the $markets with unique symbols
+         * @param {array[]} $markets parsed markets
+         * @return {array[]} the markets with unique symbols
          */
         $seen = array();
         $result = array();
@@ -1426,7 +1825,7 @@ class interactivebrokers extends Exchange {
     }
 
     private function do_fetch_sec_with_details(array $plainEntries) {
-        $detailIds = is_array($plainEntries) ? array_keys($plainEntries) : array();
+        $detailIds = (is_array($plainEntries) ? array_keys($plainEntries) : array());
         $entries = array();
         $numDetails = count($detailIds);
         if ($numDetails === 0) {
@@ -1467,8 +1866,7 @@ class interactivebrokers extends Exchange {
             $secdefs = $this->safe_list($responses[$i], 'secdef', array());
             for ($j = 0; $j < count($secdefs); $j++) {
                 $secdef = $secdefs[$j];
-                $conid = $this->safe_string($secdef, 'conid', '');
-                $entry = $this->safe_dict($plainEntries, $conid);
+                $entry = $this->safe_dict($plainEntries, $this->safe_string($secdef, 'conid', ''));
                 $entries[] = $this->extend($entry, $secdef);
             }
         }
@@ -1481,7 +1879,7 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_forex_markets($params = array()) {
         $entries = array();
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $forexCurrencies = $this->safe_list($options, 'forexCurrencies', array());
         $promises = array();
         for ($i = 0; $i < count($forexCurrencies); $i++) {
@@ -1490,14 +1888,11 @@ class interactivebrokers extends Exchange {
                 'currency' => $fxCurrency,
             );
             $promises[] = $this->markets_endpoint_call($this->extend($pairsRequest, $params), 'webapiGetV1ApiIserverCurrencyPairs', array());
-            //
-            //    { "USD": [ { "symbol": "EUR.USD", "conid": 12087792, "ccyPair": "EUR" } ] }
-            //
         }
         $fxResults = Async\await(Promise\all($promises));
         for ($i = 0; $i < count($fxResults); $i++) {
             $pairsResponse = $fxResults[$i];
-            $fxCurrency = $forexCurrencies[$i];
+            $fxCurrency = $this->safe_string($forexCurrencies, $i);
             $pairs = $this->safe_list($pairsResponse, $fxCurrency, array());
             for ($j = 0; $j < count($pairs); $j++) {
                 $pair = $this->safe_dict($pairs, $j, array());
@@ -1517,7 +1912,7 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_crypto_markets($params = array()) {
         $entries = array();
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $cryptoSpotSymbols = $this->safe_list($options, 'cryptoSpotSymbols', array());
         $promises = array();
         for ($i = 0; $i < count($cryptoSpotSymbols); $i++) {
@@ -1527,20 +1922,9 @@ class interactivebrokers extends Exchange {
                 'secType' => 'CRYPTO',
             );
             $promises[] = $this->markets_endpoint_call($this->extend($searchRequest, $params), 'webapiPostV1ApiIserverSecdefSearch', array());
-            //
-            //     [
-            //         {
-            //             "conid": "479624278",
-            //             "companyName": "Bitcoin cryptocurrency",
-            //             "symbol": "BTC",
-            //             "sections": [ { "secType": "CRYPTO", "exchange": "PAXOS;" } ]
-            //         },
-            //         ...
-            //     ]
-            //
         }
         $results = Async\await(Promise\all($promises));
-        $neededSecTypes = array( 'CRYPTO' ); // CFD, OPT - they should already be fetched in other calls
+        $neededSecTypes = array('CRYPTO'); // CFD, OPT - they should already be fetched in other calls
         for ($i = 0; $i < count($results); $i++) {
             $result = $this->safe_list($results, $i, array());
             for ($j = 0; $j < count($result); $j++) {
@@ -1548,7 +1932,7 @@ class interactivebrokers extends Exchange {
                 $sections = $this->safe_list($entry, 'sections', array());
                 for ($k = 0; $k < count($sections); $k++) {
                     $secType = $this->safe_string($sections[$k], 'secType');
-                    if ($this->in_array($secType, $neededSecTypes)) {
+                    if (in_array($secType, $neededSecTypes, true)) {
                         $conid = $this->safe_string($entry, 'conid');
                         if ($conid !== null) {
                             $entries[$conid] = $entry;
@@ -1567,14 +1951,14 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_coinbase_derivatives_symbols() {
         /**
-         * discovers the coinbase derivatives (COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the $contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
+         * discovers the coinbase derivatives (COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
          * @ignore
          *
          * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
          *
-         * @return {string[]} the unique IBKR symbols, e.g. array( 'BIP', 'ETP', 'BIT', ... )
+         * @return {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
          */
-        $scanTypes = array( 'MOST_ACTIVE', 'NOT_YET_TRADED_TODAY' ); // these two ones cover all coinbase symbols
+        $scanTypes = array('MOST_ACTIVE', 'NOT_YET_TRADED_TODAY'); // these two ones cover all coinbase symbols
         $result = array();
         // the scans are run one by one, the scanner rejects concurrent requests
         for ($i = 0; $i < count($scanTypes); $i++) {
@@ -1611,7 +1995,7 @@ class interactivebrokers extends Exchange {
                 $contract = $contracts[$j];
                 $listingExchange = $this->safe_string($contract, 'listing_exchange');
                 $symbol = $this->safe_string($contract, 'symbol');
-                if (($symbol !== null) && ($listingExchange === 'COINDERIV') && !$this->in_array($symbol, $result)) {
+                if (($symbol !== null) && ($listingExchange === 'COINDERIV') && !in_array($symbol, $result, true)) {
                     $result[] = $symbol;
                 }
             }
@@ -1625,28 +2009,28 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_futures_and_swap_markets($params = array()) {
         /**
-         * retrieves the coinbase derivatives (COINDERIV) perp-style futures (as swaps) and dated futures, whose $symbols are discovered with the $market scanner, together with the CME and CFE dated crypto futures of $options->fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in $options->fetchMarkets.types and the futures with 'future'
+         * retrieves the coinbase derivatives (COINDERIV) perp-style futures (as swaps) and dated futures, whose symbols are discovered with the market scanner, together with the CME and CFE dated crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in options.fetchMarkets.types and the futures with 'future'
          * @ignore
          *
          * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $types = $this->safe_list($options, 'types', array());
         $cryptoCmeFutureSymbols = $this->safe_dict($options, 'cryptoCmeFutureSymbols', array());
         $cryptoCboeFutureSymbols = $this->safe_dict($options, 'cryptoCboeFutureSymbols', array());
         $coinbaseDerivSymbols = Async\await($this->fetch_coinbase_derivatives_symbols());
-        $cmeSymbols = is_array($cryptoCmeFutureSymbols) ? array_keys($cryptoCmeFutureSymbols) : array();
-        $cfeSymbols = is_array($cryptoCboeFutureSymbols) ? array_keys($cryptoCboeFutureSymbols) : array();
-        $targetSymbols = $this->arrays_concat(array( $coinbaseDerivSymbols, $cmeSymbols, $cfeSymbols ));
+        $cmeSymbols = (is_array($cryptoCmeFutureSymbols) ? array_keys($cryptoCmeFutureSymbols) : array());
+        $cfeSymbols = (is_array($cryptoCboeFutureSymbols) ? array_keys($cryptoCboeFutureSymbols) : array());
+        $targetSymbols = $this->arrays_concat(array($coinbaseDerivSymbols, $cmeSymbols, $cfeSymbols));
         $symbols = array();
         $targetSymbolsLength = count($targetSymbols);
         for ($i = 0; $i < $targetSymbolsLength; $i++) {
             $targetSymbol = $this->safe_string($targetSymbols, $i, '');
-            if (!$this->in_array($targetSymbol, $symbols)) {
+            if (!in_array($targetSymbol, $symbols, true)) {
                 $symbols[] = $targetSymbol;
             }
         }
@@ -1686,17 +2070,17 @@ class interactivebrokers extends Exchange {
         $details = Async\await($this->fetch_sec_with_details($entries));
         // generic tickers (e.g. SOL, XRP, ADA, XLM) are queried by bare symbol, so trsrv/futures can return
         // unrelated contracts listed on other venues (e.g. EUREX), only the crypto futures venues are kept
-        $allowedVenues = array( 'CME', 'CFE', 'COINDERIV' );
+        $allowedVenues = array('CME', 'CFE', 'COINDERIV');
         $detailMarkets = array();
         for ($i = 0; $i < count($details); $i++) {
             $venue = $this->safe_string($details[$i], 'listingExchange');
-            if ($this->in_array($venue, $allowedVenues)) {
+            if (in_array($venue, $allowedVenues, true)) {
                 $detailMarkets[] = $this->safe_dict($details, $i);
             }
         }
         $markets = $this->parse_markets($detailMarkets);
-        $withSwaps = $this->in_array('swap', $types);
-        $withFutures = $this->in_array('future', $types);
+        $withSwaps = in_array('swap', $types, true);
+        $withFutures = in_array('future', $types, true);
         $result = array();
         for ($i = 0; $i < count($markets); $i++) {
             $market = $markets[$i];
@@ -1716,7 +2100,7 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_cfd_markets($params = array()) {
         /**
-         * retrieves the $cfd contracts listed on $options->fetchMarkets.cfdExchanges
+         * retrieves the cfd contracts listed on options.fetchMarkets.cfdExchanges
          * @ignore
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
@@ -1725,7 +2109,7 @@ class interactivebrokers extends Exchange {
          * @return {array[]} an array of objects representing market data
          */
         $entries = array();
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $cfdExchanges = $this->safe_list($options, 'cfdExchanges', array());
         $promises = array();
         for ($i = 0; $i < count($cfdExchanges); $i++) {
@@ -1734,9 +2118,6 @@ class interactivebrokers extends Exchange {
                 'assetClass' => 'CFD',
             );
             $promises[] = $this->markets_endpoint_call($request, 'webapiGetV1ApiTrsrvAllConids', array());
-            //
-            //     [ { "ticker": "AAPL", "conid": 120549942, "exchange": null } ]
-            //
         }
         $responses = Async\await(Promise\all($promises));
         for ($i = 0; $i < count($responses); $i++) {
@@ -1769,18 +2150,18 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_bond_markets($params = array()) {
         /**
-         * retrieves the bonds of the $issuers of $options->fetchMarkets.bondSymbols, narrowed by $options->fetchMarkets.bondFilters
+         * retrieves the bonds of the issuers of options.fetchMarkets.bondSymbols, narrowed by options.fetchMarkets.bondFilters
          * @ignore
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-$contract-symbols-from-body
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-info-and-rules
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $entries = array();
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $bondSymbols = $this->safe_list($options, 'bondSymbols', array());
         $bondFilters = $this->safe_dict($options, 'bondFilters', array());
         $searchPromises = array();
@@ -1790,24 +2171,10 @@ class interactivebrokers extends Exchange {
                 'secType' => 'BOND',
             );
             $searchPromises[] = $this->markets_endpoint_call($this->extend($searchRequest, $params), 'webapiPostV1ApiIserverSecdefSearch', array());
-            //
-            //     [
-            //         {
-            //             "issuers": [
-            //                 { "id": "e1359061", "name": "United States Treasury" },
-            //                 { "id": "e3773654", "name": "United States Treasury Floating Rate Note" }
-            //             ],
-            //             "bondid": 0,
-            //             "conid": "2147483647",
-            //             "companyHeader": "Government Fixed Income",
-            //             "sections": [ { "secType": "BOND" } ]
-            //         }
-            //     ]
-            //
         }
         $searchResults = Async\await(Promise\all($searchPromises));
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
-        $filterIds = is_array($bondFilters) ? array_keys($bondFilters) : array();
+        $filterIds = (is_array($bondFilters) ? array_keys($bondFilters) : array());
         $filterParts = array();
         for ($i = 0; $i < count($filterIds); $i++) {
             $filterId = $filterIds[$i];
@@ -2108,8 +2475,7 @@ class interactivebrokers extends Exchange {
                 $marketBase = $this->safe_string($market, 'base', '');
                 $marketId = $this->safe_string($market, 'id', '');
                 $marketQuote = $this->safe_string($market, 'quote', '');
-                $marketInfo = $this->safe_dict($market, 'info', array());
-                $listingExchange = $this->safe_string($marketInfo, 'exchange', 'SMART');
+                $listingExchange = $this->safe_string($this->safe_dict($market, 'info', array()), 'exchange', 'SMART');
                 $base = $marketBase . '-' . $marketId;
                 $symbol = $base . '.' . $listingExchange . '/' . $marketQuote;
                 $market = $this->extend($market, array(
@@ -2129,7 +2495,7 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_stock_markets($params = array()) {
         $entries = array();
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $exchangesDict = $this->safe_dict($options, 'exchanges', array());
         $stockExchanges = $this->safe_list($exchangesDict, 'STK', array());
         for ($j = 0; $j < count($stockExchanges); $j++) {
@@ -2154,48 +2520,56 @@ class interactivebrokers extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null) {
+    public function markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null): PromiseInterface {
         return Async\async(self::do_markets_endpoint_call(...))($request, $ep, $defaultValue);
     }
 
     private function do_markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null) {
-        $opts = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $opts = $this->options['fetchMarkets'];
         $retries = $this->safe_integer($opts, 'endpointRetries', 3);
         $retryDelay = $this->safe_integer($opts, 'retryDelay', 1000);
         for ($i = 0; $i < $retries; $i++) {
             $isLastRetry = ($i >= $retries - 1);
-            $data = null;
             try {
-                if ($ep === 'webapiGetV1ApiTrsrvSecdef') {
-                    $data = Async\await($this->webapiGetV1ApiTrsrvSecdef($request));
-                } elseif ($ep === 'webapiPostV1ApiIserverScannerRun') {
+                if ($ep === 'webapiPostV1ApiIserverScannerRun') {
                     $retryDelay = max($retryDelay, 1000);
-                    $data = Async\await($this->webapiPostV1ApiIserverScannerRun($request));
-                } elseif ($ep === 'webapiGetV1ApiTrsrvFutures') {
-                    $data = Async\await($this->webapiGetV1ApiTrsrvFutures($request));
-                } elseif ($ep === 'webapiPostV1ApiIserverSecdefSearch') {
-                    $data = Async\await($this->webapiPostV1ApiIserverSecdefSearch($request));
-                } elseif ($ep === 'webapiGetV1ApiTrsrvAllConids') {
-                    $data = Async\await($this->webapiGetV1ApiTrsrvAllConids($request));
-                } elseif ($ep === 'webapiGetV1ApiIserverCurrencyPairs') {
-                    $data = Async\await($this->webapiGetV1ApiIserverCurrencyPairs($request));
-                } elseif ($ep === 'webapiGetV1ApiIserverSecdefInfo') {
-                    $data = Async\await($this->webapiGetV1ApiIserverSecdefInfo($request));
+                }
+                $data = Async\await($this->ibkr_request_markets($request, $ep));
+                if ($data !== null) {
+                    return $data;
                 }
             } catch (Exception $e) {
-                if ($e instanceof NullResponse) {
-                    $data = $defaultValue;
+                if (($e instanceof NullResponse) && ($defaultValue !== null)) {
+                    return $defaultValue;
                 }
-                if ($data === null) {
-                    if ($isLastRetry) {
-                        throw $e;
-                    }
-                    Async\await($this->sleep($retryDelay));
+                if ($isLastRetry) {
+                    throw $e;
                 }
+                Async\await($this->sleep($retryDelay));
             }
-            if ($data !== null) {
-                return $data;
-            }
+        }
+        return null;
+    }
+
+    public function ibkr_request_markets(array $request, string $ep): PromiseInterface {
+        return Async\async(self::do_ibkr_request_markets(...))($request, $ep);
+    }
+
+    private function do_ibkr_request_markets(array $request, string $ep) {
+        if ($ep === 'webapiGetV1ApiTrsrvSecdef') {
+            return Async\await($this->webapiGetV1ApiTrsrvSecdef($request));
+        } elseif ($ep === 'webapiPostV1ApiIserverScannerRun') {
+            return Async\await($this->webapiPostV1ApiIserverScannerRun($request));
+        } elseif ($ep === 'webapiGetV1ApiTrsrvFutures') {
+            return Async\await($this->webapiGetV1ApiTrsrvFutures($request));
+        } elseif ($ep === 'webapiPostV1ApiIserverSecdefSearch') {
+            return Async\await($this->webapiPostV1ApiIserverSecdefSearch($request));
+        } elseif ($ep === 'webapiGetV1ApiTrsrvAllConids') {
+            return Async\await($this->webapiGetV1ApiTrsrvAllConids($request));
+        } elseif ($ep === 'webapiGetV1ApiIserverCurrencyPairs') {
+            return Async\await($this->webapiGetV1ApiIserverCurrencyPairs($request));
+        } elseif ($ep === 'webapiGetV1ApiIserverSecdefInfo') {
+            return Async\await($this->webapiGetV1ApiIserverSecdefInfo($request));
         }
         return null;
     }
@@ -2518,7 +2892,7 @@ class interactivebrokers extends Exchange {
         $isForex = ($assetClass === 'CASH');
         $isStock = ($assetClass === 'STK');
         $isBond = ($assetClass === 'BOND');
-        $options = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $options = $this->options['fetchMarkets'];
         $baseTickerId = $this->safe_string_2($market, 'ticker', 'symbol');
         $listingExchange = $this->safe_string_2($market, 'listingExchange', 'exchange', 'default');
         if ($isBond) {
@@ -2587,19 +2961,19 @@ class interactivebrokers extends Exchange {
                 $microNanoPrefix = 'NANO.';
             } elseif (str_starts_with($nameLower, 'micro ')) {
                 $microNanoPrefix = 'MICRO.';
-            } elseif (mb_strpos($name, 'New York Variant') !== -1) {
+            } elseif (mb_strpos($name, 'New York Variant') !== false) {
                 $microNanoPrefix = 'NEWYORK.';
             }
             $contractSize = $this->safe_string($market, 'multiplier'); // 0.1 BTC for MBT, 5 BTC for BRR
             if ($expirationDate !== null) {
-                $expiryDatetime = mb_substr($expirationDate, 0, 4 - 0) . '-' . mb_substr($expirationDate, 4, 6 - 4) . '-' . mb_substr($expirationDate, 6, 8 - 6) . 'T00:00:00Z';
+                $expiryDatetime = mb_substr($expirationDate, 0, 4) . '-' . mb_substr($expirationDate, 4, 6 - 4) . '-' . mb_substr($expirationDate, 6, 8 - 6) . 'T00:00:00Z';
                 $expiry = $this->parse8601($expiryDatetime);
             }
         } elseif ($isBond) {
             // every bond of an issuer has the same ticker, the coupon and the maturity tell them apart, US-T-4.125-270131 (US-T-270114 without a coupon)
             $base = $baseTickerId;
             $coupon = $this->safe_string($market, 'coupon', ''); // "No Coupon" for bills and strips
-            if (($coupon !== '') && (mb_strpos($coupon, ' ') === -1)) {
+            if (($coupon !== '') && (mb_strpos($coupon, ' ') === false)) {
                 $base = $base . '-' . $coupon;
             }
             $maturityDate = $this->safe_string($market, 'maturityDate'); // 20270131
@@ -2613,10 +2987,11 @@ class interactivebrokers extends Exchange {
             if ($isCfd) {
                 $contractSize = '1'; // one cfd is one share or index point, the multiplier is reported as 0 or 1
             }
-        } else {
-            if (!$isSpot) {
-                $contractSize = $this->safe_string($this->options, 'defaultContractSize', '1');
-            }
+        } elseif (!$isSpot) {
+            $contractSize = $this->safe_string($this->options, 'defaultContractSize', '1');
+        }
+        if (($base === null) || ($quote === null)) {
+            return null;
         }
         $symbol = $base . '.' . $microNanoPrefix . $listingExchange . '/' . $quote; // specific to IBKR
         $settleId = null;
@@ -2624,9 +2999,9 @@ class interactivebrokers extends Exchange {
         if ($isContract) {
             $settleId = $quoteId;
             $settle = $quote;
-            $symbol = $base . '.' . $microNanoPrefix . $listingExchange . '/' . $quote . ':' . $settle;
+            $symbol = $symbol . ':' . $settle;
             if ($isFuture) {
-                $symbol = $base . '.' . $microNanoPrefix . $listingExchange . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
+                $symbol = $symbol . '-' . $this->yymmdd($expiry);
             }
         }
         $marketType = 'spot';
@@ -2635,6 +3010,8 @@ class interactivebrokers extends Exchange {
         } elseif ($isFuture) {
             $marketType = 'future';
         }
+        $linear = $isContract ? true : null;
+        $inverse = $isContract ? false : null;
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -2652,8 +3029,8 @@ class interactivebrokers extends Exchange {
             'option' => false,
             'active' => true,
             'contract' => $isContract,
-            'linear' => $isContract ? true : null,
-            'inverse' => $isContract ? false : null,
+            'linear' => $linear,
+            'inverse' => $inverse,
             'contractSize' => $this->parse_number($contractSize),
             'expiry' => $expiry,
             'expiryDatetime' => $this->iso8601($expiry),
@@ -2696,10 +3073,10 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the ticker for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->fields] comma-separated snapshot field ids, max 50
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.fields] comma-separated snapshot field ids, max 50
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires a symbols argument');
@@ -2710,12 +3087,12 @@ class interactivebrokers extends Exchange {
         }
         $symbolsNormalized = $this->market_symbols($symbols);
         list($fields, $query) = $this->handle_option_and_params($params, 'fetchTickers', 'fields');
-        $fieldsList = $this->safe_string_list(array( $fields ), array( 0 ));
+        $fieldsList = $this->safe_string_list(array($fields), array(0));
         $fieldsString = '';
         if ($fieldsList !== null) {
             $fieldsString = implode(',', $fieldsList);
         }
-        $readyFields = array( '31', '84', '86' );
+        $readyFields = array('31', '84', '86');
         $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, $fieldsString, $readyFields, $query));
         //
         //     [
@@ -2744,14 +3121,14 @@ class interactivebrokers extends Exchange {
 
     private function do_ibkr_fetch_snapshot(array $symbols, string $fields, array $readyFields, $params = array()) {
         /**
-         * fetches a $market data snapshot, the first snapshot $request only subscribes to the $market data, so the $request is retried until data arrives
+         * fetches a market data snapshot, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
          * @ignore
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-$market-data/get-md-snapshot
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
          *
-         * @param {string[]} $symbols unified $market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {string} $fields comma-separated snapshot field ids
-         * @param {string[]} $readyFields the snapshot is ready once every item has at least one of these $fields
+         * @param {string[]} $readyFields the snapshot is ready once every item has at least one of these fields
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} the raw snapshot items
          */
@@ -2760,29 +3137,26 @@ class interactivebrokers extends Exchange {
             $market = $this->market($symbols[$i]);
             $conids[] = $this->safe_string($market, 'id', '');
         }
-        $options = $this->safe_dict($this->options, 'fetchTickers', array());
+        $options = $this->options['fetchTickers'];
         $retries = $this->safe_integer($options, 'retries', 5);
         $retryDelay = $this->safe_integer($options, 'retryDelay', 500);
         $request = array(
             'conids' => implode(',', $conids),
             'fields' => $fields,
         );
-        $response = array();
         for ($i = 0; $i <= $retries; $i++) {
             $response = Async\await($this->webapiGetV1ApiIserverMarketdataSnapshot($this->extend($request, $params)));
-            if ($this->ibkr_snapshot_ready($response, $readyFields)) {
-                break;
+            if ($this->ibkr_snapshot_ready($response, $readyFields) || ($i >= $retries)) {
+                return $response;
             }
-            if ($i < $retries) {
-                Async\await($this->sleep($retryDelay));
-            }
+            Async\await($this->sleep($retryDelay));
         }
-        return $response;
+        return array();
     }
 
     public function ibkr_snapshot_ready(array $response, array $fieldIds): bool {
         $numFields = count($fieldIds);
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $numItems = count($response);
             if ($numItems === 0) {
                 return false;
@@ -2814,10 +3188,10 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the bids and asks for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the bids and asks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->fields] comma-separated snapshot field ids, default '84,85,86,88'
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.fields] comma-separated snapshot field ids, default '84,85,86,88'
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchBidsAsks() requires a symbols argument');
@@ -2829,7 +3203,7 @@ class interactivebrokers extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols);
         $fields = $this->safe_string($params, 'fields', '84,85,86,88');
         $query = $this->omit($params, 'fields');
-        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, $fields, array( '84', '86' ), $query));
+        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, $fields, array('84', '86'), $query));
         //
         //     [ { "84": "82836.00", "85": "0.00018171", "86": "82843.75", "88": "0.27167244", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -2846,9 +3220,9 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the last prices for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the last prices for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=last-price-structure last price structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=last-price-structure last price structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchLastPrices() requires a symbols argument');
@@ -2858,7 +3232,7 @@ class interactivebrokers extends Exchange {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, '31', array( '31' ), $params));
+        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, '31', array('31'), $params));
         //
         //     [ { "31": "82838.50", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -2889,9 +3263,9 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the mark prices for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the mark prices for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchMarkPrices() requires a symbols argument');
@@ -2901,7 +3275,7 @@ class interactivebrokers extends Exchange {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, '7635', array( '7635' ), $params));
+        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, '7635', array('7635'), $params));
         //
         //     [ { "7635": "82840.25", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -2916,11 +3290,11 @@ class interactivebrokers extends Exchange {
         /**
          * retrieves the open interest of multiple futures or swap markets
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-$market-data/get-md-snapshot
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the open interest for
+         * @param {string[]} $symbols unified symbols of the markets to fetch the open interest for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=open-interest-structure open interest structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenInterests() requires a symbols argument');
@@ -2937,7 +3311,7 @@ class interactivebrokers extends Exchange {
             }
         }
         // 7697 futures open interest, 7638 option open interest, 31 last price for the open interest value
-        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, '31,7697,7638', array( '7697', '7638' ), $params));
+        $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, '31,7697,7638', array('7697', '7638'), $params));
         //
         //     [ { "31": "82838.50", "7697": "12345", "conidEx": "770561201", "_updated": 1791449398940, "conid": 770561201 } ]
         //
@@ -2971,12 +3345,12 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_status($params = array()) {
         /**
-         * the $status of the brokerage session, 'ok' when $authenticated and $connected
+         * the status of the brokerage session, 'ok' when authenticated and connected
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-$status
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         Async\await($this->authenticate());
         $response = Async\await($this->webapiPostV1ApiIserverAuthStatus($params));
@@ -3014,7 +3388,7 @@ class interactivebrokers extends Exchange {
             $result = mb_substr($result, 1);
         }
         if (str_ends_with($result, '%')) {
-            $result = mb_substr($result, 0, strlen($result) - 1 - 0);
+            $result = mb_substr($result, 0, strlen($result) - 1);
         }
         $multiplier = null;
         if (str_ends_with($result, 'K')) {
@@ -3025,7 +3399,7 @@ class interactivebrokers extends Exchange {
             $multiplier = '1000000000';
         }
         if ($multiplier !== null) {
-            return Precise::string_mul(mb_substr($result, 0, strlen($result) - 1 - 0), $multiplier);
+            return Precise::string_mul(mb_substr($result, 0, strlen($result) - 1), $multiplier);
         }
         if ($result === '') {
             return null;
@@ -3074,17 +3448,17 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-$market-data/get-md-history
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch, max 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->outsideRth] include $data outside regular trading hours
-         * @param {string} [$params->source] 'Last', 'Bid_Ask' or 'Midpoint'
+         * @param {boolean} [$params.outsideRth] include data outside regular trading hours
+         * @param {string} [$params.source] 'Last', 'Bid_Ask' or 'Midpoint'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->authenticate());
@@ -3093,7 +3467,7 @@ class interactivebrokers extends Exchange {
         }
         $market = $this->market($symbol);
         $maxLimit = 1000;
-        $configuredLimit = $this->safe_integer($this->safe_dict($this->options, 'fetchOHLCV', array()), 'limit');
+        $configuredLimit = $this->safe_integer($this->options['fetchOHLCV'], 'limit');
         if ($configuredLimit !== null) {
             $maxLimit = $configuredLimit;
         }
@@ -3177,18 +3551,18 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_accounts($params = array()) {
         /**
-         * fetch all the $accounts associated with a profile
+         * fetch all the accounts associated with a profile
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-$accounts
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=account-structure account structures~
+         * @param {string} [$params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=account-structure account structures}
          */
         // as required by IBKR, iserver/accounts must be called at least once before any other trading endpoint
         $portfolioAccounts = Async\await($this->fetch_portfolio_accounts($params));
         $accountsById = $this->index_by($portfolioAccounts, 'accountId');
-        $accountIds = is_array($accountsById) ? array_keys($accountsById) : array();
+        $accountIds = (is_array($accountsById) ? array_keys($accountsById) : array());
         $length = count($accountIds);
         if ($length === 0) {
             throw new ExchangeError('No tradingaccount IDs found for the user');
@@ -3197,7 +3571,7 @@ class interactivebrokers extends Exchange {
             if ($length === 1) {
                 $this->options['accountId'] = $accountIds[0];
             } else {
-                throw new ExchangeError('Multiple account IDs found, please set .options["accountId"] to desired one from => ' . implode(', ', $accountIds));
+                throw new ExchangeError('Multiple account IDs found, please set .options["accountId"] to desired one from: ' . implode(', ', $accountIds));
             }
         }
         $accounts = array();
@@ -3245,7 +3619,7 @@ class interactivebrokers extends Exchange {
          *
          * @ignore
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the raw $response from the exchange
+         * @return {array} the raw response from the exchange
          */
         $response = Async\await($this->webapiGetV1ApiIserverAccounts($params));
         //
@@ -3333,12 +3707,12 @@ class interactivebrokers extends Exchange {
          * fetch the accounts for which the user can view position and account information
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-$subaccounts
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-subaccounts
          *
          * @ignore
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
-         * @return {array[]} the raw $response from the exchange
+         * @param {string} [$params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
+         * @return {array[]} the raw response from the exchange
          */
         Async\await($this->authenticate());
         list($method, $query) = $this->handle_option_and_params($params, 'fetchPortfolioAccounts', 'method', 'privateGetPortfolioAccounts');
@@ -3399,7 +3773,7 @@ class interactivebrokers extends Exchange {
          * @ignore
          * @param {string} $accountId the account id to switch to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the raw $response from the exchange
+         * @return {array} the raw response from the exchange
          */
         if ($accountId === null) {
             throw new ArgumentsRequired($this->id . ' switchToAccount() requires an accountId argument');
@@ -3432,20 +3806,20 @@ class interactivebrokers extends Exchange {
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/submit-new-order
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/confirm-order-reply
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the stop $price, creates a STP ($market) or STP LMT (limit) order
-         * @param {float} [$params->trailingAmount] the trailing offset in quote currency, creates a TRAIL or TRAILLMT order
-         * @param {float} [$params->trailingPercent] the trailing offset in percent, creates a TRAIL or TRAILLMT order
-         * @param {string} [$params->timeInForce] 'DAY', 'IOC', 'GTC', 'OPG' or 'PAX'
-         * @param {string} [$params->clientOrderId] a unique id for the order, sent as cOID
-         * @param {boolean} [$params->outsideRTH] allow the order to execute outside regular trading hours
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"]
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] the stop price, creates a STP (market) or STP LMT (limit) order
+         * @param {float} [$params.trailingAmount] the trailing offset in quote currency, creates a TRAIL or TRAILLMT order
+         * @param {float} [$params.trailingPercent] the trailing offset in percent, creates a TRAIL or TRAILLMT order
+         * @param {string} [$params.timeInForce] 'DAY', 'IOC', 'GTC', 'OPG' or 'PAX'
+         * @param {string} [$params.clientOrderId] a unique id for the order, sent as cOID
+         * @param {boolean} [$params.outsideRTH] allow the order to execute outside regular trading hours
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -3457,7 +3831,7 @@ class interactivebrokers extends Exchange {
         $orderRequest['acctId'] = $accountId;
         $request = array(
             'accountId' => $accountId,
-            'orders' => array( $orderRequest ),
+            'orders' => array($orderRequest),
         );
         $response = Async\await($this->webapiPostV1ApiIserverAccountAccountIdOrders($request));
         $result = Async\await($this->ibkr_handle_order_replies($response, 'createOrder'));
@@ -3481,7 +3855,7 @@ class interactivebrokers extends Exchange {
         $orderRequest['acctId'] = $accountId;
         $request = array(
             'accountId' => $accountId,
-            'orders' => array( $orderRequest ),
+            'orders' => array($orderRequest),
         );
         $previewResponse = Async\await($this->webapiPostV1ApiIserverAccountAccountIdOrdersWhatif($request));
         //
@@ -3502,11 +3876,11 @@ class interactivebrokers extends Exchange {
         /**
          * builds a single order ticket for createOrder and editOrder
          * @ignore
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled
+         * @param {float} [$price] the price at which the order is to be fulfilled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the order ticket
          */
@@ -3574,8 +3948,19 @@ class interactivebrokers extends Exchange {
             $clientOrderId = 'ccxt' . $this->uuid22();
         }
         $request['cOID'] = $clientOrderId;
-        $query = $this->omit($params, array( 'triggerPrice', 'stopPrice', 'trailingAmount', 'trailingPercent', 'clientOrderId', 'cOID', 'timeInForce', 'tif', 'cost', 'cashQty' ));
-        $queryKeys = is_array($query) ? array_keys($query) : array();
+        $query = $this->omit($params, array(
+            'triggerPrice',
+            'stopPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'clientOrderId',
+            'cOID',
+            'timeInForce',
+            'tif',
+            'cost',
+            'cashQty',
+        ));
+        $queryKeys = (is_array($query) ? array_keys($query) : array());
         for ($i = 0; $i < count($queryKeys); $i++) {
             $key = $queryKeys[$i];
             $request[$key] = $query[$key];
@@ -3589,28 +3974,19 @@ class interactivebrokers extends Exchange {
 
     private function do_ibkr_handle_order_replies(mixed $response, string $methodName) {
         /**
-         * confirms order reply prompts until the order is accepted, or throws InvalidOrder when $options->createOrder.autoConfirmOrderReplies is false
+         * confirms order reply prompts until the order is accepted, or throws InvalidOrder when options.createOrder.autoConfirmOrderReplies is false
          * @ignore
-         * @param {array} $response the order submission $response
+         * @param {array} $response the order submission response
          * @param {string} $methodName the calling method name
          * @return {array} the accepted order entry
          */
-        $options = $this->safe_dict($this->options, 'createOrder', array());
+        $options = $this->options['createOrder'];
         $autoConfirm = $this->safe_bool($options, 'autoConfirmOrderReplies', true);
         $maxReplies = $this->safe_integer($options, 'maxReplies', 10);
         $errorPrefix = $this->id . ' ' . $methodName . '() ';
         $current = $response;
         for ($i = 0; $i <= $maxReplies; $i++) {
-            if ((gettype($current) !== 'array' || array_keys($current) !== array_keys(array_keys($current)))) {
-                //
-                // advanced order reject
-                //
-                //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
-                //
-                $text = $this->safe_string($current, 'text');
-                throw new InvalidOrder($errorPrefix . 'rejected => ' . $text);
-            }
-            $first = $this->safe_dict($current, 0, array());
+            $first = $this->ibkr_parse_order_reply($current, $errorPrefix);
             $orderId = $this->safe_string_2($first, 'order_id', 'orderId');
             if ($orderId !== null) {
                 return $first;
@@ -3621,16 +3997,16 @@ class interactivebrokers extends Exchange {
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
             $replyId = $this->safe_string($first, 'id');
-            $messages = $this->safe_string_list($first, array( 'message' ));
+            $messages = $this->safe_string_list($first, array('message'));
             $message = '';
             if ($messages !== null) {
                 $message = implode(' ', $messages);
             }
             if ($replyId === null) {
-                throw new InvalidOrder($errorPrefix . 'unexpected response => ' . $this->json($current));
+                throw new InvalidOrder($errorPrefix . 'unexpected response: ' . $this->json($current));
             }
             if (!$autoConfirm) {
-                throw new InvalidOrder($errorPrefix . 'requires confirmation (reply id ' . $replyId . ') => ' . $message);
+                throw new InvalidOrder($errorPrefix . 'requires confirmation (reply id ' . $replyId . '): ' . $message);
             }
             $replyRequest = array(
                 'replyId' => $replyId,
@@ -3641,24 +4017,37 @@ class interactivebrokers extends Exchange {
         throw new InvalidOrder($errorPrefix . 'exceeded options.createOrder.maxReplies order reply confirmations');
     }
 
+    public function ibkr_parse_order_reply(mixed $response, string $errorPrefix): array {
+        if (!(gettype($response) === 'array' && array_is_list($response))) {
+            //
+            // advanced order reject
+            //
+            //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
+            //
+            $text = $this->safe_string($response, 'text', '');
+            throw new InvalidOrder($errorPrefix . 'rejected: ' . $text);
+        }
+        return $this->safe_dict($response, 0, array());
+    }
+
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
         return Async\async(self::do_edit_order(...))($id, $symbol, $type, $side, $amount, $price, $params);
     }
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/modify-open-$order
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/modify-open-order
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint, see createOrder
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($amount === null) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
@@ -3693,11 +4082,11 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/cancel-open-order
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account $id, defaults to options["accountId"]
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -3729,10 +4118,10 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-order-status
          *
-         * @param {string} $id the order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -3742,28 +4131,23 @@ class interactivebrokers extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
+        $response = Async\await($this->ibkr_fetch_order_status($id, $params));
+        if ($response === null) {
+            throw new NullResponse($this->id . ' fetchOrder() returned empty response');
+        }
+        return $this->parse_order($this->extend(array(), $response), $market);
+    }
+
+    public function ibkr_fetch_order_status(string $id, $params = array()): PromiseInterface {
+        return Async\async(self::do_ibkr_fetch_order_status(...))($id, $params);
+    }
+
+    private function do_ibkr_fetch_order_status(string $id, $params = array()) {
         $request = array(
             'orderId' => $id,
         );
-        $response = null;
         try {
-            $response = Async\await($this->webapiGetV1ApiIserverAccountOrderStatusOrderId($this->extend($request, $params)));
-            //
-            //     {
-            //         "order_id": 1799796559,
-            //         "conid": 265598,
-            //         "side": "BUY",
-            //         "order_status": "Filled",
-            //         "order_type": "MARKET",
-            //         "size": "0.0",
-            //         "total_size": "5.0",
-            //         "cum_fill": "5.0",
-            //         "average_price": "192.26",
-            //         "tif": "DAY",
-            //         "order_time": "231211180049",
-            //         ...
-            //     }
-            //
+            return Async\await($this->webapiGetV1ApiIserverAccountOrderStatusOrderId($this->extend($request, $params)));
         } catch (Exception $ex) {
             if ($ex instanceof InvalidProxySettings) {
                 throw $ex; // rethrow this error since it means the user has a problem with their proxy settings that needs to be fixed
@@ -3774,16 +4158,12 @@ class interactivebrokers extends Exchange {
             $message = $this->exception_message($ex);
             // eg:  {"error":"Order 54348392 is not found","statusCode":503}
             if (mb_strpos($message, 'is not found') !== false) {
-                $newMessage = 'Order with id ' . $id . ' is not found, however it might be just because the time threshold has been passed for that order retrieval. Original message => ' . $message;
+                $newMessage = 'Order with id ' . $id . ' is not found, however it might be just because the time threshold has been passed for that order retrieval. Original message: ' . $message;
                 throw new OrderNotFound($newMessage);
             } else {
                 throw new InvalidOrder($message);
             }
         }
-        if ($response === null) {
-            throw new NullResponse($this->id . ' fetchOrder() returned empty response');
-        }
-        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3792,17 +4172,17 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple $orders of the current brokerage session
+         * fetches information on multiple orders of the current brokerage session
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-$orders
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->filters] a single exchange-side status filter, e.g. 'filled'
-         * @param {boolean} [$params->force] refresh the cached order list first, default true
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.filters] a single exchange-side status filter, e.g. 'filled'
+         * @param {boolean} [$params.force] refresh the cached order list first, default true
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -3827,13 +4207,13 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-         * @param {boolean} [$params->force] refresh the cached order list first, default true
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+         * @param {boolean} [$params.force] refresh the cached order list first, default true
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_status_filter('open', $symbol, $since, $limit, $params));
     }
@@ -3848,13 +4228,13 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-         * @param {boolean} [$params->force] refresh the cached order list first, default true
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+         * @param {boolean} [$params.force] refresh the cached order list first, default true
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_status_filter('closed', $symbol, $since, $limit, $params));
     }
@@ -3869,13 +4249,13 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-         * @param {boolean} [$params->force] refresh the cached order list first, default true
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+         * @param {boolean} [$params.force] refresh the cached order list first, default true
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_status_filter('canceled', $symbol, $since, $limit, $params));
     }
@@ -3886,17 +4266,17 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple filled and canceled $orders of the current brokerage session
+         * fetches information on multiple filled and canceled orders of the current brokerage session
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-$orders
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
          *
-         * @param {string} [$symbol] unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->filters] an exchange-side $status filter, by default all $orders are fetched and filtered by their unified $status
-         * @param {boolean} [$params->force] refresh the cached order list first, default true
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+         * @param {boolean} [$params.force] refresh the cached order list first, default true
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -3924,14 +4304,14 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_orders_by_status_filter(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the live $orders, then keeps only the $orders with the given unified $status, the exchange-side filters are not used by default => a comma-separated list of them returns no $orders and each filter has its own cached list
+         * fetches the live orders, then keeps only the orders with the given unified status, the exchange-side filters are not used by default: a comma-separated list of them returns no orders and each filter has its own cached list
          * @ignore
-         * @param {string} $status unified order $status to keep, 'open', 'closed' or 'canceled'
-         * @param {string} [$symbol] unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $status unified order status to keep, 'open', 'closed' or 'canceled'
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -3953,7 +4333,7 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_live_orders_raw($params = array()) {
         /**
-         * fetches the raw live orders of the current brokerage session, refreshes the cached order list first ($options->fetchOrders.force) and retries once when the request only starts the order subscription
+         * fetches the raw live orders of the current brokerage session, refreshes the cached order list first (options.fetchOrders.force) and retries once when the request only starts the order subscription
          * @ignore
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
@@ -3965,7 +4345,7 @@ class interactivebrokers extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $options = $this->safe_dict($this->options, 'fetchOrders', array());
+        $options = $this->options['fetchOrders'];
         $retryDelay = $this->safe_integer($options, 'retryDelay', 500);
         $force = $this->safe_bool($params, 'force', $this->safe_bool($options, 'force', true));
         $query = $this->omit($params, 'force');
@@ -4031,7 +4411,7 @@ class interactivebrokers extends Exchange {
             'Inactive' => 'rejected',
             'PendingSubmit' => 'open',
             'PreSubmitted' => 'open',
-            'Presubmitted' => 'open', // websocket sor topic
+            'Presubmitted' => 'open',
             'Submitted' => 'open',
             'Filled' => 'closed',
             'PendingCancel' => 'open',
@@ -4107,7 +4487,7 @@ class interactivebrokers extends Exchange {
         $timestamp = $this->safe_integer($order, 'lastExecutionTime_r');
         if (($timestamp === null) && ($orderTime !== null)) {
             // YYMMDDhhmmss in UTC
-            $datetime = '20' . mb_substr($orderTime, 0, 2 - 0) . '-' . mb_substr($orderTime, 2, 4 - 2) . '-' . mb_substr($orderTime, 4, 6 - 4) . 'T' . mb_substr($orderTime, 6, 8 - 6) . ':' . mb_substr($orderTime, 8, 10 - 8) . ':' . mb_substr($orderTime, 10, 12 - 10) . 'Z';
+            $datetime = '20' . mb_substr($orderTime, 0, 2) . '-' . mb_substr($orderTime, 2, 4 - 2) . '-' . mb_substr($orderTime, 4, 6 - 4) . 'T' . mb_substr($orderTime, 6, 8 - 6) . ':' . mb_substr($orderTime, 8, 10 - 8) . ':' . mb_substr($orderTime, 10, 12 - 10) . 'Z';
             $timestamp = $this->parse8601($datetime);
         }
         $rawType = $this->safe_string_2($order, 'origOrderType', 'order_type');
@@ -4152,20 +4532,20 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all trades made by the user, over the last $days (max 7) via iserver/account/trades, or for crypto markets (which iserver/account/trades does not return) via pa/transactions
+         * fetch all trades made by the user, over the last days (max 7) via iserver/account/trades, or for crypto markets (which iserver/account/trades does not return) via pa/transactions
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-trade-history
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
          *
-         * @param {string} [$symbol] unified $market $symbol, required for crypto markets
+         * @param {string} [$symbol] unified market symbol, required for crypto markets
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->days] number of $days to fetch, max 7 for iserver/account/trades, default 90 for pa/transactions
-         * @param {string} [$params->method] 'privateGetIserverAccountTrades' or 'privatePostPaTransactions', default is 'privatePostPaTransactions' for crypto markets and 'privateGetIserverAccountTrades' otherwise
-         * @param {string} [$params->currency] pa/transactions only, the currency to display the amounts in, default 'USD'
-         * @param {string} [$params->accountId] pa/transactions only, the account id, defaults to $options["accountId"]
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.days] number of days to fetch, max 7 for iserver/account/trades, default 90 for pa/transactions
+         * @param {string} [$params.method] 'privateGetIserverAccountTrades' or 'privatePostPaTransactions', default is 'privatePostPaTransactions' for crypto markets and 'privateGetIserverAccountTrades' otherwise
+         * @param {string} [$params.currency] pa/transactions only, the currency to display the amounts in, default 'USD'
+         * @param {string} [$params.accountId] pa/transactions only, the account id, defaults to options["accountId"]
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -4175,7 +4555,7 @@ class interactivebrokers extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $options = $this->safe_dict($this->options, 'fetchMyTrades', array());
+        $options = $this->options['fetchMyTrades'];
         $defaultMethod = 'privateGetIserverAccountTrades';
         if ($symbol !== null) {
             $symbolMarket = $this->market($symbol);
@@ -4197,7 +4577,7 @@ class interactivebrokers extends Exchange {
         $days = $this->safe_integer($options, 'days', 7);
         if ($since !== null) {
             $daysPassed = ($this->milliseconds() - $since) / 86400000;
-            $days = min(7, max(1, $this->parse_to_int((int) ceil($daysPassed))));
+            $days = min(7, max(1, $this->parse_to_int(((int) ceil($daysPassed)))));
         }
         $request = array(
             'days' => $days,
@@ -4228,37 +4608,37 @@ class interactivebrokers extends Exchange {
         return $this->parse_trades($response, $market, $since, $limit);
     }
 
-    public function fetch_my_trades_from_transactions(array $market, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_my_trades_from_transactions(?array $market, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_my_trades_from_transactions(...))($market, $since, $limit, $params);
     }
 
-    private function do_fetch_my_trades_from_transactions(array $market, ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_my_trades_from_transactions(?array $market, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the trades of a single $market via pa/transactions, used for crypto markets as iserver/account/trades does not return them
+         * fetches the trades of a single market via pa/transactions, used for crypto markets as iserver/account/trades does not return them
          * @ignore
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-$transactions
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
          *
-         * @param {array} $market the $market to fetch the trades for
+         * @param {array} $market the market to fetch the trades for
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($market === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions');
         }
-        $options = $this->safe_dict($this->options, 'fetchMyTrades', array());
+        $options = $this->options['fetchMyTrades'];
         list($accountId, $accountQuery) = Async\await($this->load_account_id($params));
         list($currency, $query) = $this->handle_option_and_params($accountQuery, 'fetchMyTrades', 'currency', $this->safe_string($options, 'transactionsCurrency', 'USD'));
         $days = $this->safe_integer($options, 'transactionsDays', 90);
         if ($since !== null) {
             $daysPassed = ($this->milliseconds() - $since) / 86400000;
-            $days = max(1, $this->parse_to_int((int) ceil($daysPassed)));
+            $days = max(1, $this->parse_to_int(((int) ceil($daysPassed))));
         }
         $request = array(
-            'acctIds' => array( $accountId ),
-            'conids' => array( $this->parse_to_int($this->safe_string($market, 'id')) ), // only one conid at a time is supported
+            'acctIds' => array($accountId),
+            'conids' => array($this->parse_to_int($market['id'])),
             'currency' => $currency,
             'days' => $days,
         );
@@ -4428,10 +4808,10 @@ class interactivebrokers extends Exchange {
          *
          * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"]
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -4474,14 +4854,14 @@ class interactivebrokers extends Exchange {
 
     private function do_fetch_positions_for_symbol(string $symbol, $params = array()) {
         /**
-         * fetch the open $positions of a single $market
+         * fetch the open positions of a single market
          *
-         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-$position-by-conid
+         * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-position-by-conid
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] the account id, defaults to options["accountId"]
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structures~
+         * @param {string} [$params.accountId] the account id, defaults to options["accountId"]
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         Async\await($this->authenticate());
         if ($this->markets === null) {
@@ -4513,10 +4893,16 @@ class interactivebrokers extends Exchange {
         //         }
         //     ]
         //
-        $positions = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response))) ? $response : array();
+        return $this->parse_positions_for_symbol($response, $market);
+    }
+
+    public function parse_positions_for_symbol(mixed $response, ?array $market): array {
         $result = array();
-        for ($i = 0; $i < count($positions); $i++) {
-            $position = $this->parse_position($this->safe_dict($positions, $i, array()), $market);
+        if (!(gettype($response) === 'array' && array_is_list($response))) {
+            return $result;
+        }
+        for ($i = 0; $i < count($response); $i++) {
+            $position = $this->parse_position($this->safe_dict($response, $i, array()), $market);
             if (Precise::string_gt($this->safe_string($position, 'contracts', '0'), '0')) {
                 $result[] = $position;
             }
@@ -4569,7 +4955,9 @@ class interactivebrokers extends Exchange {
 
     public function ibkr_encrypt(string $value): string {
         // RFC 3986 percent-encoding (also escapes !'()*), as required by the oauth 1.0a signature base string
-        $encoded = $this->urlencode(array( 'v' => $value ));
+        $encoded = $this->urlencode(array(
+            'v' => $value,
+        ));
         return mb_substr($encoded, 2); // strip the 'v=' prefix
     }
 
@@ -4580,7 +4968,7 @@ class interactivebrokers extends Exchange {
 
     public function ibkr_auth_header(array $params): string {
         $sorted = $this->keysort($params);
-        $keys = is_array($sorted) ? array_keys($sorted) : array();
+        $keys = (is_array($sorted) ? array_keys($sorted) : array());
         $parts = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
@@ -4595,18 +4983,18 @@ class interactivebrokers extends Exchange {
         return array(
             'oauth_consumer_key' => $consumerKey,
             'oauth_nonce' => $this->random_bytes(16),
-            'oauth_timestamp' => (string) $this->seconds(),
+            'oauth_timestamp' => ((string) $this->seconds()),
             'oauth_token' => $consumerAccessToken,
         );
     }
 
     public function ibkr_implode_path(string $path, array $params): string {
         /**
-         * replaces the ':name' $path parameters of the webapi endpoints with the matching values of $params
+         * replaces the ':name' path parameters of the webapi endpoints with the matching values of params
          * @ignore
-         * @param {string} $path the endpoint $path, e.g. 'v1/api/iserver/account/:accountId/orders'
-         * @param {array} $params the request $params, the $path $params are read from here
-         * @return {string} the $imploded $path, e.g. 'v1/api/iserver/account/U1234567/orders'
+         * @param {string} $path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
+         * @param {array} $params the request params, the path params are read from here
+         * @return {string} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders'
          */
         $segments = explode('/', $path);
         $imploded = array();
@@ -4625,10 +5013,10 @@ class interactivebrokers extends Exchange {
 
     public function ibkr_path_params(string $path): array {
         /**
-         * the names of the ':name' $path parameters of a webapi endpoint
+         * the names of the ':name' path parameters of a webapi endpoint
          * @ignore
-         * @param {string} $path the endpoint $path, e.g. 'v1/api/iserver/account/:accountId/orders'
-         * @return {string[]} the names of the $path params, e.g. array( 'accountId' )
+         * @param {string} $path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
+         * @return {string[]} the names of the path params, e.g. [ 'accountId' ]
          */
         $segments = explode('/', $path);
         $pathParams = array();
@@ -4643,11 +5031,11 @@ class interactivebrokers extends Exchange {
 
     public function ibkr_gateway_base_url(string $baseUrl, string $gatewayUrl): string {
         /**
-         * maps an api.ibkr.com base url to the client portal $gateway url, e.g. 'https://api.ibkr.com/v1/api/' -> 'https://localhost:5000/v1/api/'
+         * maps an api.ibkr.com base url to the client portal gateway url, e.g. 'https://api.ibkr.com/v1/api/' -> 'https://localhost:5000/v1/api/'
          * @ignore
          * @param {string} $baseUrl the configured api url
          * @param {string} $gatewayUrl options.gatewayUrl
-         * @return {string} the $gateway base url
+         * @return {string} the gateway base url
          */
         $gateway = $gatewayUrl;
         if (!str_ends_with($gateway, '/')) {
@@ -4684,7 +5072,7 @@ class interactivebrokers extends Exchange {
         /**
          * tells whether a request is routed to the client portal gateway instead of the oauth api
          * @ignore
-         * @param {string} $path the endpoint $path
+         * @param {string} $path the endpoint path
          * @return {boolean} true if the request is sent to the client portal gateway
          */
         // with the client portal gateway signIn () never sets a live session token, so besides options.useGateway
@@ -4725,7 +5113,12 @@ class interactivebrokers extends Exchange {
                 'Content-Type' => 'application/json',
                 'User-Agent' => 'ccxt',
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $requestBody,
+                'headers' => $requestHeaders,
+            );
         }
         $this->ibkr_check_oauth_credentials();
         $oauthParams = $this->ibkr_oauth_base($this->options['consumer_key'], $this->apiKey);
@@ -4769,14 +5162,19 @@ class interactivebrokers extends Exchange {
                 'User-Agent' => 'ccxt',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function ibkr_is_auth_request(string $path): bool {
         /**
          * tells whether the endpoint is used by signIn () itself, so it must not trigger authenticate ()
          * @ignore
-         * @param {string} $path the endpoint $path
+         * @param {string} $path the endpoint path
          * @return {boolean} true for the session/authentication endpoints
          */
         $authPaths = array(
@@ -4789,10 +5187,10 @@ class interactivebrokers extends Exchange {
             'v1/api/tickle',
             'v1/api/logout',
         );
-        return $this->in_array($path, $authPaths);
+        return in_array($path, $authPaths, true);
     }
 
-    public function request(string $path, array $api = array('public'), mixed $method = 'GET', $params = array(), array $config = array()) {
+    public function request(string $path, array $api = array('public'), mixed $method = 'GET', $params = array(), array $config = array()): PromiseInterface {
         return Async\async(self::do_request(...))($path, $api, $method, $params, $config);
     }
 
@@ -4811,7 +5209,7 @@ class interactivebrokers extends Exchange {
             $this->set_validate_server_ssl(false);
         }
         $isAccountsPath = ($path === 'iserver/accounts') || ($path === 'v1/api/iserver/accounts');
-        $options = $this->safe_dict($this->options, 'queryAccountsFirst', array());
+        $options = $this->options['queryAccountsFirst'];
         $retries = $this->safe_integer($options, 'retries', 3);
         $retryDelay = $this->safe_integer($options, 'retryDelay', 1000);
         for ($i = 0; $i <= $retries; $i++) {
@@ -4837,7 +5235,7 @@ class interactivebrokers extends Exchange {
             // the gateway answers every request with 401 once its sso login is lost (daily reset, container restart, competing login)
             $this->options['gatewayAuthenticatedTimestamp'] = null;
             $gatewayUrl = $this->safe_string($this->options, 'gatewayUrl');
-            throw new AuthenticationError($this->id . ' the client portal gateway is not logged in, log in again at ' . $gatewayUrl . ' in a browser. Current action => ' . $method . ' ' . $url . ' ' . $body);
+            throw new AuthenticationError($this->id . ' the client portal gateway is not logged in, log in again at ' . $gatewayUrl . ' in a browser. Current action: ' . $method . ' ' . $url . ' ' . $body);
         }
         if ($response === null) {
             return null; // fallback to default error handler

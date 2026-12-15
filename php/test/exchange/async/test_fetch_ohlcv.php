@@ -14,7 +14,7 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_ohlcv.php';
 function test_fetch_ohlcv($exchange, $skipped_properties, $symbol) {
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
         $method = 'fetchOHLCV';
-        $timeframe_keys = is_array($exchange->timeframes) ? array_keys($exchange->timeframes) : array();
+        $timeframe_keys = (is_array($exchange->timeframes) ? array_keys($exchange->timeframes) : array());
         $log_text = log_template($exchange, $method, array());
         assert(count($timeframe_keys) > 0, $exchange->id . ' ' . $method . ' - no timeframes found' . $log_text); // prefer 1m timeframe if available, otherwise return the first one
         $chosen_timeframe_key = '1m';
@@ -25,13 +25,13 @@ function test_fetch_ohlcv($exchange, $skipped_properties, $symbol) {
         //
         // check for all possible "since" & "limit" combinations, where one of them could be undefined and the other not
         //
-        $since_array = [null, $exchange->milliseconds() - $duration_ms * 2800]; // eg, "since" was a date of 2800 bars back
-        $limits_array = [null, 50, 25000];
+        $since_array = array(null, $exchange->milliseconds() - $duration_ms * 2800); // eg, "since" was a date of 2800 bars back
+        $limits_array = array(null, 50, 25000);
         for ($i = 0; $i < count($since_array); $i++) {
             $since_current = $since_array[$i];
             for ($j = 0; $j < count($limits_array); $j++) {
                 $limit = $limits_array[$j];
-                $ohlcvs = \React\Async\await($exchange->fetch_ohlcv($symbol, $chosen_timeframe_key, $since_current, $limit));
+                $ohlcvs = Async\await($exchange->fetch_ohlcv($symbol, $chosen_timeframe_key, $since_current, $limit));
                 // we can't expect array to have values, because requested period might have zero bars for valid reason
                 // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
                 helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $ohlcvs, $chosen_timeframe_key, $since_current, $limit);
@@ -41,14 +41,13 @@ function test_fetch_ohlcv($exchange, $skipped_properties, $symbol) {
     }) ();
 }
 
-
 function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $ohlcvs, $timeframe, $since, $limit) {
     $method = 'fetchOHLCV';
     $log_text = log_template($exchange, $method, array());
-    assert(gettype($ohlcvs) === 'array' && array_is_list($ohlcvs), $exchange->id . ' ' . $method . ' must return an array, returned ' . $log_text);
+    assert((gettype($ohlcvs) === 'array' && array_is_list($ohlcvs)), $exchange->id . ' ' . $method . ' must return an array, returned ' . $log_text);
     $now = $exchange->milliseconds();
     for ($i = 0; $i < count($ohlcvs); $i++) {
-        test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, []), $symbol, $now);
+        test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, array()), $symbol, $now);
     }
     $duration_ms = $exchange->parse_timeframe($timeframe) * 1000;
     $bars_length = count($ohlcvs);
@@ -69,7 +68,7 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
     }
     // else we continue and check timestamps
     for ($i = 0; $i < $bars_length; $i++) {
-        $ohlcv = $exchange->safe_list($ohlcvs, $i, []);
+        $ohlcv = $exchange->safe_list($ohlcvs, $i, array());
         $bar_ts = $exchange->safe_integer($ohlcv, 0);
         if ($bar_ts !== null) {
             // if this is the first bar, then ensure its timestamp is not earlier than requested "since"

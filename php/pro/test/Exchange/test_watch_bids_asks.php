@@ -14,11 +14,10 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_ticker.php';
 function test_watch_bids_asks($exchange, $skipped_properties, $symbol) {
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
         $without_symbol = test_watch_bids_asks_helper($exchange, $skipped_properties, null);
-        $with_symbol = test_watch_bids_asks_helper($exchange, $skipped_properties, [$symbol]);
-        \React\Async\await(\React\Promise\all([$with_symbol, $without_symbol]));
+        $with_symbol = test_watch_bids_asks_helper($exchange, $skipped_properties, array($symbol));
+        Async\await(Promise\all(array($with_symbol, $without_symbol)));
     }) ();
 }
-
 
 function test_watch_bids_asks_helper($exchange, $skipped_properties, $arg_symbols, $arg_params = array()) {
     return Async\async(function () use ($exchange, $skipped_properties, $arg_symbols, $arg_params) {
@@ -33,8 +32,8 @@ function test_watch_bids_asks_helper($exchange, $skipped_properties, $arg_symbol
             $response = array();
             $start_time = $exchange->milliseconds();
             try {
-                $response = \React\Async\await($exchange->watch_bids_asks($arg_symbols));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_bids_asks($arg_symbols));
+            } catch (\Throwable $e) {
                 // for some exchanges, multi symbol methods might require symbols array to be present, so
                 // so, if method throws "arguments-required" exception, we don't fail test, but just skip silently,
                 // because tests will make a second call of this method with symbols array
@@ -53,7 +52,7 @@ function test_watch_bids_asks_helper($exchange, $skipped_properties, $arg_symbol
             }
             if ($success) {
                 assert($exchange->is_dictionary($response), $exchange->id . ' ' . $method . ' ' . $exchange->json($arg_symbols) . ' must return a dictionary. ' . $exchange->json($response));
-                $values = is_array($response) ? array_values($response) : array();
+                $values = (is_array($response) ? array_values($response) : array());
                 $checked_symbol = null;
                 if ($arg_symbols !== null && count($arg_symbols) === 1) {
                     $checked_symbol = $arg_symbols[0];

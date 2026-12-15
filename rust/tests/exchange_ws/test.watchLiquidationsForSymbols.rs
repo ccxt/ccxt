@@ -9,46 +9,40 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("watchLiquidationsForSymbols".into());
-    // we have to skip some exchanges here due to the frequency of trading
-    let skippedExchanges: Value = Value::from(vec![]);
-    if exchange.in_array(exchange.id(), skippedExchanges) {
-        let m1: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() test skipped").into()));
-        println!("{}", m1);
+    let mut method = Value::Str("watchLiquidationsForSymbols".into());
+    let mut skippedExchanges = Vec::<Value>::new();
+    if exchange.in_array(exchange.id(), Value::Array(skippedExchanges.clone())) {
+        let mut m1 = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" ".into()))), method)), Value::Str("() test skipped".into()));
+        println!("{}", Value::from(m1.clone()));
         return Value::Bool(false);
     }
-    if (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) == Value::Null) || (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() == Some(false)) {
-        let m2: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " does not support ").into()), method).into()), "() method").into()));
-        println!("{}", m2);
+    if ((exchange.has().read(&method) == Value::Null) || (exchange.has().read(&method) == Value::Bool(false))) {
+        let mut m2 = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" does not support ".into()))), method)), Value::Str("() method".into()));
+        println!("{}", Value::from(m2.clone()));
         return Value::Bool(false);
     }
-    let mut response: Value = Value::Null;
-    let mut now: i64 = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    let ends: i64 = (now + 10000);
-    while now < ends {
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::from(vec![symbol.clone()])]).await;
-            now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-            let mut isArray: Value = Value::Bool(matches!(&response, Value::Arr(_)));
-            assert!(isArray.as_bool() == Some(true));
-            let m3: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() returned ").into()), Value::Int(response.len() as i64)).into()), " liquidations").into()));
-            println!("{}", m3);
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
-                testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone());
+    let mut response = Value::Null;
+    let mut now = Value::Int((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64));
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (10000i64 as f64));
+    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![symbol.clone()])]).await;
+            now = Value::Int((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64));
+            let mut isArray = matches!(&response, Value::Arr(_));
+            assert!(isArray);
+            let mut m3 = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" ".into()))), method)), Value::Str("() returned ".into()))), Value::Int((response.len() as i64)))), Value::Str(" liquidations".into()));
+            println!("{}", Value::from(m3.clone()));
+            for i in 0i64..(response.len() as i64) {
+                testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), response.read(&Value::Int(i)), symbol.clone());
             }
-            }
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
             if !(e.is_instance_of("NetworkError")) {
-                panic!("{}", e);
+                panic!("{}", Value::from(e.clone()));
             }
-            now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+            now = Value::Int((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64));
         }
     }
-    return response;
-
-    Value::Null
+    return response.clone();
 }

@@ -3675,6 +3675,7 @@ fetches level 3 information on open orders with bid (buy) and ask (sell) prices,
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 **Supported exchanges:**
+[bitfinex](/exchanges/bitfinex.md#fetchl3orderbook)
 [blockchaincom](/exchanges/blockchaincom.md#fetchl3orderbook)
 
 ---

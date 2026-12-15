@@ -13,7 +13,7 @@ class krakenfutures extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'krakenfutures',
             'name' => 'Kraken Futures',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'version' => 'v3',
             'userAgent' => null,
             'rateLimit' => 600,
@@ -43,7 +43,7 @@ class krakenfutures extends Exchange {
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
                 'fetchCanceledOrders' => true,
-                'fetchClosedOrders' => true, // https://support.kraken.com/hc/en-us/articles/360058243651-Historical-orders
+                'fetchClosedOrders' => true,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchCurrencies' => false,
@@ -96,92 +96,198 @@ class krakenfutures extends Exchange {
                 'api' => array(
                     'charts' => 'https://futures.kraken.com/api/charts/',
                     'history' => 'https://futures.kraken.com/api/history/',
-                    'feeschedules' => 'https://futures.kraken.com/api/feeschedules/', // deprecated
+                    'feeschedules' => 'https://futures.kraken.com/api/feeschedules/',
                     'public' => 'https://futures.kraken.com/derivatives/api/',
                     'private' => 'https://futures.kraken.com/derivatives/api/',
                 ),
                 'www' => 'https://futures.kraken.com/',
-                'doc' => array(
-                    'https://docs.kraken.com/exchange/guides/futures/rest',
-                ),
+                'doc' => array('https://docs.kraken.com/exchange/guides/futures/rest'),
                 'fees' => 'https://support.kraken.com/hc/en-us/articles/360022835771-Transaction-fees-and-rebates-for-Kraken-Futures',
                 'referral' => null,
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'feeschedules' => array( 'cost' => 1 ),
-                        'instruments' => array( 'cost' => 1 ),
-                        'instruments/status' => array( 'cost' => 1 ),
-                        'instruments/{symbol}/status' => array( 'cost' => 1 ),
-                        'orderbook' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'tickers/{symbol}' => array( 'cost' => 1 ),
-                        'history' => array( 'cost' => 1 ),
-                        'historicalfundingrates' => array( 'cost' => 1 ),
+                        'feeschedules' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments/status' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments/{symbol}/status' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'history' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalfundingrates' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'feeschedules/volumes' => array( 'cost' => 1 ),
-                        'openpositions' => array( 'cost' => 1 ),
-                        'notifications' => array( 'cost' => 1 ),
-                        'accounts' => array( 'cost' => 1 ),
-                        'openorders' => array( 'cost' => 1 ),
-                        'fills' => array( 'cost' => 1 ),
-                        'transfers' => array( 'cost' => 1 ),
-                        'leveragepreferences' => array( 'cost' => 1 ),
-                        'pnlpreferences' => array( 'cost' => 1 ),
-                        'assignmentprogram/current' => array( 'cost' => 1 ),
-                        'assignmentprogram/history' => array( 'cost' => 1 ),
-                        'orders/status' => array( 'cost' => 1 ),
-                        'unwindqueue' => array( 'cost' => 1 ),
-                        'self-trade-strategy' => array( 'cost' => 1 ),
-                        'subaccounts' => array( 'cost' => 1 ),
-                        'subaccount/{uid}/trading-enabled' => array( 'cost' => 1 ),
-                        'rfq-assignment/max-leverage' => array( 'cost' => 1 ),
+                        'feeschedules/volumes' => array(
+                            'cost' => 1,
+                        ),
+                        'openpositions' => array(
+                            'cost' => 1,
+                        ),
+                        'notifications' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'openorders' => array(
+                            'cost' => 1,
+                        ),
+                        'fills' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'leveragepreferences' => array(
+                            'cost' => 1,
+                        ),
+                        'pnlpreferences' => array(
+                            'cost' => 1,
+                        ),
+                        'assignmentprogram/current' => array(
+                            'cost' => 1,
+                        ),
+                        'assignmentprogram/history' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/status' => array(
+                            'cost' => 1,
+                        ),
+                        'unwindqueue' => array(
+                            'cost' => 1,
+                        ),
+                        'self-trade-strategy' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccount/{uid}/trading-enabled' => array(
+                            'cost' => 1,
+                        ),
+                        'rfq-assignment/max-leverage' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'sendorder' => array( 'cost' => 1 ),
-                        'editorder' => array( 'cost' => 1 ),
-                        'cancelorder' => array( 'cost' => 1 ),
-                        'transfer' => array( 'cost' => 1 ),
-                        'transfer/subaccount' => array( 'cost' => 1 ),
-                        'batchorder' => array( 'cost' => 1 ),
-                        'cancelallorders' => array( 'cost' => 1 ),
-                        'cancelallordersafter' => array( 'cost' => 1 ),
-                        'withdrawal' => array( 'cost' => 1 ),
-                        'assignmentprogram/add' => array( 'cost' => 1 ),
-                        'assignmentprogram/delete' => array( 'cost' => 1 ),
+                        'sendorder' => array(
+                            'cost' => 1,
+                        ),
+                        'editorder' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelorder' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer/subaccount' => array(
+                            'cost' => 1,
+                        ),
+                        'batchorder' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelallorders' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelallordersafter' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'assignmentprogram/add' => array(
+                            'cost' => 1,
+                        ),
+                        'assignmentprogram/delete' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'leveragepreferences' => array( 'cost' => 1 ),
-                        'pnlpreferences' => array( 'cost' => 1 ),
-                        'self-trade-strategy' => array( 'cost' => 1 ),
-                        'subaccount/{uid}/trading-enabled' => array( 'cost' => 1 ),
-                        'rfq-assignment/max-leverage' => array( 'cost' => 1 ),
+                        'leveragepreferences' => array(
+                            'cost' => 1,
+                        ),
+                        'pnlpreferences' => array(
+                            'cost' => 1,
+                        ),
+                        'self-trade-strategy' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccount/{uid}/trading-enabled' => array(
+                            'cost' => 1,
+                        ),
+                        'rfq-assignment/max-leverage' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'rfq-assignment/max-leverage' => array( 'cost' => 1 ),
+                        'rfq-assignment/max-leverage' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'charts' => array(
                     'get' => array(
-                        '{price_type}/{symbol}/{interval}' => array( 'cost' => 1 ),
-                        'analytics/liquidity-pool' => array( 'cost' => 1 ),
+                        '{price_type}/{symbol}/{interval}' => array(
+                            'cost' => 1,
+                        ),
+                        'analytics/liquidity-pool' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'history' => array(
                     'get' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'executions' => array( 'cost' => 1 ),
-                        'triggers' => array( 'cost' => 1 ),
-                        'accountlogcsv' => array( 'cost' => 1 ),
-                        'account-log' => array( 'cost' => 1 ),
-                        'market/{symbol}/orders' => array( 'cost' => 1 ),
-                        'market/{symbol}/executions' => array( 'cost' => 1 ),
-                        'market/{symbol}/price' => array( 'cost' => 1 ),
-                        'positions' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'executions' => array(
+                            'cost' => 1,
+                        ),
+                        'triggers' => array(
+                            'cost' => 1,
+                        ),
+                        'accountlogcsv' => array(
+                            'cost' => 1,
+                        ),
+                        'account-log' => array(
+                            'cost' => 1,
+                        ),
+                        'market/{symbol}/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'market/{symbol}/executions' => array(
+                            'cost' => 1,
+                        ),
+                        'market/{symbol}/price' => array(
+                            'cost' => 1,
+                        ),
+                        'positions' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -193,24 +299,24 @@ class krakenfutures extends Exchange {
                     'maker' => $this->parse_number('0.0002'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0003') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.00025') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0002') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0.00015') ),
-                            array( $this->parse_number('50000000'), $this->parse_number('0.000125') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0001') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0005')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0004')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0003')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.00025')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.0002')),
+                            array($this->parse_number('20000000'), $this->parse_number('0.00015')),
+                            array($this->parse_number('50000000'), $this->parse_number('0.000125')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0001')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0002') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.000125') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0001') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.000075') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0.00005') ),
-                            array( $this->parse_number('50000000'), $this->parse_number('0.000025') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0002')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.000125')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0001')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.000075')),
+                            array($this->parse_number('20000000'), $this->parse_number('0.00005')),
+                            array($this->parse_number('50000000'), $this->parse_number('0.000025')),
+                            array($this->parse_number('100000000'), $this->parse_number('0')),
                         ),
                     ),
                 ),
@@ -222,13 +328,13 @@ class krakenfutures extends Exchange {
                     'requiredArgumentMissing' => '\\ccxt\\BadRequest',
                     'unavailable' => '\\ccxt\\ExchangeNotAvailable',
                     'authenticationError' => '\\ccxt\\AuthenticationError',
-                    'accountInactive' => '\\ccxt\\ExchangeError',              // When account has no trade history / no order history. Should this error be ignored in some cases?
-                    'invalidAccount' => '\\ccxt\\BadRequest',                  // the fromAccount or the toAccount are invalid
+                    'accountInactive' => '\\ccxt\\ExchangeError',
+                    'invalidAccount' => '\\ccxt\\BadRequest',
                     'invalidAmount' => '\\ccxt\\BadRequest',
                     'insufficientFunds' => '\\ccxt\\InsufficientFunds',
-                    'INSUFFICIENT_MARGIN' => '\\ccxt\\InsufficientFunds',      // 500 with {"errors":[{"code":92,"message":"INSUFFICIENT_MARGIN"}]}, see https://github.com/ccxt/ccxt/issues/19896
-                    'Bad Request' => '\\ccxt\\BadRequest',                     // The URL contains invalid characters. (Please encode the json URL parameter)
-                    'Unavailable' => '\\ccxt\\ExchangeNotAvailable',              // https://github.com/ccxt/ccxt/issues/24338
+                    'INSUFFICIENT_MARGIN' => '\\ccxt\\InsufficientFunds',
+                    'Bad Request' => '\\ccxt\\BadRequest',
+                    'Unavailable' => '\\ccxt\\ExchangeNotAvailable',
                     'invalidUnit' => '\\ccxt\\BadRequest',
                     'Json Parse Error' => '\\ccxt\\ExchangeError',
                     'nonceBelowThreshold' => '\\ccxt\\InvalidNonce',
@@ -259,10 +365,10 @@ class krakenfutures extends Exchange {
                     ),
                 ),
                 'settlementCurrencies' => array(
-                    'flex' => array( 'USDT', 'BTC', 'USD', 'GBP', 'EUR', 'USDC' ),
+                    'flex' => array('USDT', 'BTC', 'USD', 'GBP', 'EUR', 'USDC'),
                 ),
                 'symbol' => array(
-                    'quoteIds' => array( 'USD', 'XBT' ),
+                    'quoteIds' => array('USD', 'XBT'),
                     'reversed' => false,
                 ),
                 'versions' => array(
@@ -287,7 +393,7 @@ class krakenfutures extends Exchange {
                     ),
                 ),
                 'fetchTrades' => array(
-                    'method' => 'historyGetMarketSymbolExecutions', // historyGetMarketSymbolExecutions, publicGetHistory
+                    'method' => 'historyGetMarketSymbolExecutions',
                 ),
             ),
             'features' => array(
@@ -386,12 +492,12 @@ class krakenfutures extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * Fetches the available trading markets from the exchange, Multi-collateral markets are returned as $linear markets, but can be settled in multiple $currencies
+         * Fetches the available trading markets from the exchange, Multi-collateral markets are returned as linear markets, but can be settled in multiple currencies
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-$instruments
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-instruments
          *
-         * @param {array} [$params] exchange specific $params
-         * @return An array of $market structures
+         * @param {array} [$params] exchange specific params
+         * @return An array of market structures
          */
         $response = $this->publicGetInstruments($params);
         //
@@ -445,12 +551,12 @@ class krakenfutures extends Exchange {
             $id = $this->safe_string($market, 'symbol');
             $marketType = $this->safe_string($market, 'type');
             $type = null;
-            $index = (mb_strpos($marketType, ' index') !== false);
+            $index = (mb_strpos(($marketType), ' index') !== false);
             $linear = null;
             $inverse = null;
             $expiry = null;
             if (!$index) {
-                $linear = (mb_strpos($marketType, '_vanilla') !== false);
+                $linear = (mb_strpos(($marketType), '_vanilla') !== false);
                 $inverse = !$linear;
                 $settleTime = $this->safe_string($market, 'lastTradingTime');
                 $type = ($settleTime === null) ? 'swap' : 'future';
@@ -461,10 +567,10 @@ class krakenfutures extends Exchange {
             $swap = ($type === 'swap');
             $future = ($type === 'future');
             $symbol = $id;
-            $split = explode('_', $id);
+            $split = explode('_', ($id));
             $splitMarket = $this->safe_string($split, 1, '');
             $baseIdLength = strlen($splitMarket) - 3;
-            $baseId = mb_substr($splitMarket, 0, $baseIdLength - 0);
+            $baseId = mb_substr($splitMarket, 0, $baseIdLength);
             $quoteId = 'usd'; // always USD
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
@@ -517,8 +623,8 @@ class krakenfutures extends Exchange {
                 'linear' => $linear,
                 'inverse' => $inverse,
                 'contractSize' => $this->safe_number($market, 'contractSize'),
-                'taker' => $this->safe_number($this->fees['trading'], 'taker'),
-                'maker' => $this->safe_number($this->fees['trading'], 'maker'),
+                'taker' => $this->fees['trading']['taker'],
+                'maker' => $this->fees['trading']['maker'],
                 'maintenanceMarginRate' => null,
                 'expiry' => $expiry,
                 'expiryDatetime' => $this->iso8601($expiry),
@@ -550,7 +656,7 @@ class krakenfutures extends Exchange {
                 'info' => $market,
             );
         }
-        $settlementCurrencies = $this->safe_list($this->safe_dict($this->options, 'settlementCurrencies', array()), 'flex', array());
+        $settlementCurrencies = $this->safe_list($this->options['settlementCurrencies'], 'flex', array());
         $currencies = array();
         for ($i = 0; $i < count($settlementCurrencies); $i++) {
             $code = $this->safe_string($settlementCurrencies, $i, '');
@@ -567,14 +673,13 @@ class krakenfutures extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/get-orderbook
          *
-         * Fetches a list of open orders in a $market
-         * @param {string} $symbol Unified $market $symbol
+         * Fetches a list of open orders in a market
+         * @param {string} $symbol Unified market symbol
          * @param {int} [$limit] Not used by krakenfutures
-         * @param {array} [$params] exchange specific $params
-         * @return An ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {array} [$params] exchange specific params
+         * @return An {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -621,13 +726,13 @@ class krakenfutures extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.kraken.com/api-reference/market-data/get-$ticker-by-$symbol
+         * @see https://docs.kraken.com/api-reference/market-data/get-ticker-by-symbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -665,13 +770,13 @@ class krakenfutures extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-$tickers
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-tickers
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -767,9 +872,9 @@ class krakenfutures extends Exchange {
         $baseVolume = null;
         $isIndex = $this->safe_bool($marketResolved, 'index', false);
         if (!$isIndex) {
-            if ($this->safe_bool($marketResolved, 'linear', false)) {
+            if ($marketResolved['linear']) {
                 $baseVolume = $volume;
-            } elseif ($this->safe_bool($marketResolved, 'inverse', false)) {
+            } elseif ($marketResolved['inverse']) {
                 $baseVolume = Precise::string_div($quoteVolume, $vwap);
             }
         }
@@ -803,13 +908,13 @@ class krakenfutures extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading fees for multiple markets, resolving the account's 30-day usd $volume tier when API credentials are set
+         * fetch the trading fees for multiple markets, resolving the account's 30-day usd volume tier when API credentials are set
          *
          * @see https://docs.kraken.com/api-reference/fee-schedules/get-fee-schedules
-         * @see https://docs.kraken.com/api-reference/fee-schedules/get-fee-$schedule-$volumes
+         * @see https://docs.kraken.com/api-reference/fee-schedules/get-fee-schedule-volumes
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by $market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         $this->load_markets();
         $response = $this->publicGetFeeschedules($params);
@@ -906,18 +1011,17 @@ class krakenfutures extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
+         * @see https://docs.kraken.com/api-reference/candles/market-candles
          *
-         * @see https://docs.kraken.com/api-reference/candles/market-$candles
-         *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {string} [$params->price] "mark" for mark-price $candles or "index" for index-price $candles, defaults to trade-price $candles
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.price] "mark" for mark-price candles or "index" for index-price candles, defaults to trade-price candles
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -949,7 +1053,7 @@ class krakenfutures extends Exchange {
             $duration = $this->parse_timeframe($timeframe);
             $fromTimestamp = $this->parse_to_int($since / 1000);
             $request['from'] = $fromTimestamp;
-            $toTimestamp = $this->parse_to_int($this->sum($fromTimestamp, $windowSize * $duration - 1));
+            $toTimestamp = $this->parse_to_int(($fromTimestamp + ($windowSize * $duration - 1)));
             $currentTimestamp = $this->seconds();
             $request['to'] = ($toTimestamp < $currentTimestamp) ? $toTimestamp : $currentTimestamp;
         } elseif ($limitResolved !== null) {
@@ -990,30 +1094,29 @@ class krakenfutures extends Exchange {
         //    }
         //
         return array(
-            $this->safe_integer($ohlcv, 'time'),       // unix timestamp in milliseconds
-            $this->safe_number($ohlcv, 'open'),        // open price
-            $this->safe_number($ohlcv, 'high'),        // highest price
-            $this->safe_number($ohlcv, 'low'),         // lowest price
-            $this->safe_number($ohlcv, 'close'),       // close price
-            $this->safe_number($ohlcv, 'volume'),      // trading volume, undefined for mark or index price
+            $this->safe_integer($ohlcv, 'time'),
+            $this->safe_number($ohlcv, 'open'),
+            $this->safe_number($ohlcv, 'high'),
+            $this->safe_number($ohlcv, 'low'),
+            $this->safe_number($ohlcv, 'close'),
+            $this->safe_number($ohlcv, 'volume'),
         );
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.kraken.com/api-reference/market-data/get-trade-history
          * @see https://docs.kraken.com/api-reference/market-history/get-public-execution-events
          *
          * Fetch a history of filled trades that this account has made
-         * @param {string} $symbol Unified CCXT $market $symbol
-         * @param {int} [$since] Timestamp in ms of earliest trade. Not used by krakenfutures except in combination with $params->until
+         * @param {string} $symbol Unified CCXT market symbol
+         * @param {int} [$since] Timestamp in ms of earliest trade. Not used by krakenfutures except in combination with params.until
          * @param {int} [$limit] Total number of trades, cannot exceed 100
-         * @param {array} [$params] Exchange specific $params
-         * @param {int} [$params->until] Timestamp in ms of latest trade
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {string} [$params->method] The $method to use to fetch trades. Can be 'historyGetMarketSymbolExecutions' or 'publicGetHistory' default is 'historyGetMarketSymbolExecutions'
-         * @return An array of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {array} [$params] Exchange specific params
+         * @param {int} [$params.until] Timestamp in ms of latest trade
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.method] The method to use to fetch trades. Can be 'historyGetMarketSymbolExecutions' or 'publicGetHistory' default is 'historyGetMarketSymbolExecutions'
+         * @return An array of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1196,7 +1299,7 @@ class krakenfutures extends Exchange {
         //
         $timestamp = $this->parse8601($this->safe_string_2($trade, 'time', 'fillTime'));
         $price = $this->safe_string($trade, 'price');
-        $amount = $this->safe_string_n($trade, array( 'size', 'amount', 'quantity' ), '0.0');
+        $amount = $this->safe_string_n($trade, array('size', 'amount', 'quantity'), '0.0');
         $id = $this->safe_string_2($trade, 'uid', 'fill_id');
         if ($id === null) {
             $id = $this->safe_string($trade, 'executionId');
@@ -1240,7 +1343,7 @@ class krakenfutures extends Exchange {
                 $takerOrMaker = 'maker';
             }
         }
-        $isHistoricalExecution = (is_array($trade) && array_key_exists('takerOrder' ?? '', $trade));
+        $isHistoricalExecution = (is_array($trade) && array_key_exists('takerOrder', $trade));
         if ($isHistoricalExecution) {
             $timestamp = $this->safe_integer($trade, 'timestamp');
             $taker = $this->safe_dict($trade, 'takerOrder', array());
@@ -1264,6 +1367,7 @@ class krakenfutures extends Exchange {
                 'rate' => $feeRate,
             );
         }
+        $amountValue = $linear ? $amount : null;
         return $this->safe_trade(array(
             'info' => $trade,
             'id' => $id,
@@ -1275,7 +1379,7 @@ class krakenfutures extends Exchange {
             'side' => $side,
             'takerOrMaker' => $takerOrMaker,
             'price' => $price,
-            'amount' => $linear ? $amount : null,
+            'amount' => $amountValue,
             'cost' => $cost,
             'fee' => $fee,
         ));
@@ -1289,7 +1393,7 @@ class krakenfutures extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol');
+        $symbolValue = $market['symbol'];
         $typeValue = $this->safe_string($params, 'orderType', $type);
         $timeInForce = $this->safe_string($params, 'timeInForce');
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($typeValue === 'market', $typeValue === 'post', $params);
@@ -1351,7 +1455,7 @@ class krakenfutures extends Exchange {
         if (($priceValue !== null) && !$isMarketOrder) {
             $request['limitPrice'] = $this->price_to_precision($symbolValue, $priceValue);
         }
-        $paramsOmitted = $this->omit($paramsPostOnly, array( 'clientOrderId', 'timeInForce', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($paramsPostOnly, array('clientOrderId', 'timeInForce', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -1361,20 +1465,20 @@ class krakenfutures extends Exchange {
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/send-order
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount number of contracts
-         * @param {float} [$price] limit order $price
+         * @param {float} [$price] limit order price
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->reduceOnly] set as true if you wish the order to only reduce an existing position, any order which increases an existing position will be rejected, default is false
-         * @param {bool} [$params->postOnly] set as true if you wish to make a postOnly order, default is false
-         * @param {string} [$params->clientOrderId] UUID The order identity that is specified from the user, It must be globally unique
-         * @param {float} [$params->triggerPrice] the $price that a stop order is triggered at
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit order is triggered at
-         * @param {string} [$params->triggerSignal] for triggerPrice, stopLossPrice and takeProfitPrice orders, the trigger $price $type, 'last', 'mark' or 'index', default is 'last'
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {bool} [$params.reduceOnly] set as true if you wish the order to only reduce an existing position, any order which increases an existing position will be rejected, default is false
+         * @param {bool} [$params.postOnly] set as true if you wish to make a postOnly order, default is false
+         * @param {string} [$params.clientOrderId] UUID The order identity that is specified from the user, It must be globally unique
+         * @param {float} [$params.triggerPrice] the price that a stop order is triggered at
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at
+         * @param {string} [$params.triggerSignal] for triggerPrice, stopLossPrice and takeProfitPrice orders, the trigger price type, 'last', 'mark' or 'index', default is 'last'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1449,19 +1553,19 @@ class krakenfutures extends Exchange {
         //
         $sendStatus = $this->safe_dict($response, 'sendStatus');
         $status = $this->safe_string($sendStatus, 'status');
-        $this->verify_order_action_success($status, 'createOrder', array( 'filled' ));
+        $this->verify_order_action_success($status, 'createOrder', array('filled'));
         return $this->parse_order($this->extend(array(), $sendStatus), $market);
     }
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/send-batch-order
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1476,9 +1580,9 @@ class krakenfutures extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $extendedParams = $this->extend($orderParams, $params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
-            if (!(is_array($extendedParams) && array_key_exists('order_tag' ?? '', $extendedParams))) {
+            if (!(is_array($extendedParams) && array_key_exists('order_tag', $extendedParams))) {
                 // order tag is mandatory so we will generate one if not provided
-                $extendedParams['order_tag'] = $this->number_to_string($this->sum($i, 1)); // sequential counter
+                $extendedParams['order_tag'] = $this->number_to_string(($i + 1)); // sequential counter
             }
             $extendedParams['order'] = 'send';
             $orderRequest = $this->create_order_request($marketId, $type, $side, $amount, $price, $extendedParams);
@@ -1510,18 +1614,17 @@ class krakenfutures extends Exchange {
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/edit-order-spring
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/edit-$order-spring
-         *
-         * Edit an open $order on the exchange
-         * @param {string} $id $order $id
+         * Edit an open order on the exchange
+         * @param {string} $id order id
          * @param {string} $symbol Not used by Krakenfutures
          * @param {string} $type Not used by Krakenfutures
          * @param {string} $side Not used by Krakenfutures
          * @param {float} $amount Order size
-         * @param {float} [$price] Price to fill $order at
-         * @param {array} [$params] Exchange specific $params
-         * @return An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {float} [$price] Price to fill order at
+         * @param {array} [$params] Exchange specific params
+         * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1538,7 +1641,7 @@ class krakenfutures extends Exchange {
         $response = $this->privatePostEditorder($this->extend($request, $params));
         $editStatus = $this->safe_dict($response, 'editStatus', array());
         $status = $this->safe_string($editStatus, 'status');
-        $this->verify_order_action_success($status, 'editOrder', array( 'filled' ));
+        $this->verify_order_action_success($status, 'editOrder', array('filled'));
         $order = $this->parse_order($editStatus);
         $order['info'] = $response;
         return $order;
@@ -1546,19 +1649,20 @@ class krakenfutures extends Exchange {
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/cancel-order
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/cancel-$order
-         *
-         * Cancel an open $order on the exchange
-         * @param {string} $id Order $id
+         * Cancel an open order on the exchange
+         * @param {string} $id Order id
          * @param {string} $symbol Not used by Krakenfutures
-         * @param {array} [$params] Exchange specific $params
-         * @return An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {array} [$params] Exchange specific params
+         * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array( 'order_id' => $id );
+        $request = array(
+            'order_id' => $id,
+        );
         $response = $this->privatePostCancelorder($this->extend($request, $params));
         $cancelStatus = $this->safe_dict($response, 'cancelStatus');
         $status = $this->safe_string($cancelStatus, 'status');
@@ -1567,22 +1671,24 @@ class krakenfutures extends Exchange {
         if ($cancelStatus !== null) {
             $order = $this->parse_order($cancelStatus);
         }
-        return $this->extend(array( 'info' => $response ), $order);
+        return $this->extend(array(
+            'info' => $response,
+        ), $order);
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/send-batch-order
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string[]} [$params->clientOrderIds] max length 10 e.g. ["my_id_1","my_id_2"]
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] max length 10 e.g. ["my_id_1","my_id_2"]
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1592,11 +1698,17 @@ class krakenfutures extends Exchange {
         $clientOrderIdsLength = count($clientOrderIds);
         if ($clientOrderIdsLength > 0) {
             for ($i = 0; $i < count($clientOrderIds); $i++) {
-                $orders[] = array( 'order' => 'cancel', 'cliOrdId' => $clientOrderIds[$i] );
+                $orders[] = array(
+                    'order' => 'cancel',
+                    'cliOrdId' => $clientOrderIds[$i],
+                );
             }
         } else {
             for ($i = 0; $i < count($ids); $i++) {
-                $orders[] = array( 'order' => 'cancel', 'order_id' => $this->safe_string($ids, $i) );
+                $orders[] = array(
+                    'order' => 'cancel',
+                    'order_id' => $this->safe_string($ids, $i),
+                );
             }
         }
         $request = array(
@@ -1638,12 +1750,11 @@ class krakenfutures extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/cancel-all-orders
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/cancel-all-$orders
-         *
-         * Cancels all $orders on the exchange, including trigger $orders
-         * @param {string} [$symbol] Unified market $symbol
-         * @param {dict} [$params] Exchange specific $params
+         * Cancels all orders on the exchange, including trigger orders
+         * @param {string} [$symbol] Unified market symbol
+         * @param {dict} [$params] Exchange specific params
          * @return Response from exchange api
          */
         $request = array();
@@ -1693,9 +1804,9 @@ class krakenfutures extends Exchange {
         return $this->parse_orders($orders);
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): array {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://docs.kraken.com/api-reference/order-management/dead-mans-switch
          *
@@ -1706,8 +1817,9 @@ class krakenfutures extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
+        $timeoutSeconds = (($timeout) > 0) ? ($this->parse_to_int(($timeout) / 1000)) : 0;
         $request = array(
-            'timeout' => ($timeout > 0) ? ($this->parse_to_int($timeout / 1000)) : 0,
+            'timeout' => $timeoutSeconds,
         );
         $response = $this->privatePostCancelallordersafter($this->extend($request, $params));
         //
@@ -1725,15 +1837,14 @@ class krakenfutures extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-open-orders
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-open-$orders
-         *
-         * Gets all open $orders, including trigger $orders, for an account from the exchange api
-         * @param {string} $symbol Unified $market $symbol
+         * Gets all open orders, including trigger orders, for an account from the exchange api
+         * @param {string} $symbol Unified market symbol
          * @param {int} [$since] Timestamp (ms) of earliest order. (Not used by kraken api but filtered internally by CCXT)
-         * @param {int} [$limit] How many $orders to return. (Not used by kraken api but filtered internally by CCXT)
+         * @param {int} [$limit] How many orders to return. (Not used by kraken api but filtered internally by CCXT)
          * @param {array} [$params] Exchange specific parameters
-         * @return An array of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return An array of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1749,15 +1860,15 @@ class krakenfutures extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * Gets all $orders for an account from the exchange api
+         * Gets all orders for an account from the exchange api
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/get-order-status/
          *
-         * @param {string} $symbol Unified $market $symbol
+         * @param {string} $symbol Unified market symbol
          * @param {int} [$since] Timestamp (ms) of earliest order. (Not used by kraken api but filtered internally by CCXT)
-         * @param {int} [$limit] How many $orders to return. (Not used by kraken api but filtered internally by CCXT)
+         * @param {int} [$limit] How many orders to return. (Not used by kraken api but filtered internally by CCXT)
          * @param {array} [$params] Exchange specific parameters
-         * @return An array of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return An array of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1773,20 +1884,20 @@ class krakenfutures extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-$order-status/
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-order-status/
          *
-         * @param {string} $id the $order $id
-         * @param {string} $symbol unified market $symbol that the $order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified market symbol that the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array(
-            'orderIds' => array( $id ),
+            'orderIds' => array($id),
         );
         $orders = $this->fetch_orders(null, null, null, $this->extend($request, $params));
         $order = $this->safe_dict($orders, 0);
@@ -1798,17 +1909,16 @@ class krakenfutures extends Exchange {
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
-         * @see https://docs.kraken.com/api-reference/account-history/get-$order-events
+         * @see https://docs.kraken.com/api-reference/account-history/get-order-events
          * @see https://docs.kraken.com/api-reference/account-history/get-trigger-events
          *
          * Gets all closed orders, including trigger orders, for an account from the exchange api
-         * @param {string} $symbol Unified $market $symbol
-         * @param {int} [$since] Timestamp (ms) of earliest $order->
+         * @param {string} $symbol Unified market symbol
+         * @param {int} [$since] Timestamp (ms) of earliest order.
          * @param {int} [$limit] How many orders to return.
          * @param {array} [$params] Exchange specific parameters
-         * @param {bool} [$params->trigger] set to true if you wish to fetch only trigger orders
-         * @return An array of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {bool} [$params.trigger] set to true if you wish to fetch only trigger orders
+         * @return An array of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1825,12 +1935,8 @@ class krakenfutures extends Exchange {
             $request['since'] = $since;
         }
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($params, array( 'trigger', 'stop' ));
-        if ($isTrigger) {
-            $response = $this->historyGetTriggers($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->historyGetOrders($this->extend($request, $params));
-        }
+        $paramsOmitted = $this->omit($params, array('trigger', 'stop'));
+        $response = ($isTrigger) ? $this->historyGetTriggers($this->extend($request, $paramsOmitted)) : $this->historyGetOrders($this->extend($request, $params));
         $allOrders = $this->safe_list($response, 'elements', array());
         $closedOrders = array();
         for ($i = 0; $i < count($allOrders); $i++) {
@@ -1859,16 +1965,15 @@ class krakenfutures extends Exchange {
 
     public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
-         * @see https://docs.kraken.com/api-reference/account-history/get-$order-events
+         * @see https://docs.kraken.com/api-reference/account-history/get-order-events
          *
          * Gets all canceled orders, including trigger orders, for an account from the exchange api
-         * @param {string} $symbol Unified $market $symbol
-         * @param {int} [$since] Timestamp (ms) of earliest $order->
+         * @param {string} $symbol Unified market symbol
+         * @param {int} [$since] Timestamp (ms) of earliest order.
          * @param {int} [$limit] How many orders to return.
          * @param {array} [$params] Exchange specific parameters
-         * @param {bool} [$params->trigger] set to true if you wish to fetch only trigger orders
-         * @return An array of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {bool} [$params.trigger] set to true if you wish to fetch only trigger orders
+         * @return An array of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1885,18 +1990,14 @@ class krakenfutures extends Exchange {
             $request['since'] = $since;
         }
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($params, array( 'trigger', 'stop' ));
-        if ($isTrigger) {
-            $response = $this->historyGetTriggers($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->historyGetOrders($this->extend($request, $params));
-        }
+        $paramsOmitted = $this->omit($params, array('trigger', 'stop'));
+        $response = ($isTrigger) ? $this->historyGetTriggers($this->extend($request, $paramsOmitted)) : $this->historyGetOrders($this->extend($request, $params));
         $allOrders = $this->safe_list($response, 'elements', array());
         $canceledAndRejected = array();
         for ($i = 0; $i < count($allOrders); $i++) {
             $order = $this->safe_dict($allOrders, $i);
             $event = $this->safe_dict($order, 'event', array());
-            $isCancelledTriggerOrder = (is_array($event) && array_key_exists('OrderTriggerCancelled' ?? '', $event));
+            $isCancelledTriggerOrder = (is_array($event) && array_key_exists('OrderTriggerCancelled', $event));
             $orderPlaced = $this->safe_dict_2($event, 'OrderPlaced', 'OrderTriggerCancelled');
             if ($orderPlaced !== null) {
                 $innerOrder = $this->safe_dict($orderPlaced, 'order', array());
@@ -1932,9 +2033,9 @@ class krakenfutures extends Exchange {
         return $this->safe_string($typesMap, $orderType, $orderType);
     }
 
-    public function verify_order_action_success(?string $status, string $method, array $omit = array()) {
+    public function verify_order_action_success(?string $status, string $method, array $omit = array()): void {
         if ($status !== null) {
-            if (!$this->in_array($status, $omit)) {
+            if (!in_array($status, $omit, true)) {
                 $this->throw_exactly_matched_exception(array(
                     'invalidOrderType' => '\\ccxt\\InvalidOrder',
                     'invalidSide' => '\\ccxt\\InvalidOrder',
@@ -1949,46 +2050,46 @@ class krakenfutures extends Exchange {
                     'clientOrderIdAlreadyExist' => '\\ccxt\\DuplicateOrderId',
                     'clientOrderIdTooLong' => '\\ccxt\\BadRequest',
                     'outsidePriceCollar' => '\\ccxt\\InvalidOrder',
-                    'postWouldExecute' => '\\ccxt\\OrderImmediatelyFillable',  // the unplaced order could actually be parsed (with status = "rejected"), but there is this specific error for this
-                    'iocWouldNotExecute' => '\\ccxt\\OrderNotFillable', // -||-
+                    'postWouldExecute' => '\\ccxt\\OrderImmediatelyFillable',
+                    'iocWouldNotExecute' => '\\ccxt\\OrderNotFillable',
                     'wouldNotReducePosition' => '\\ccxt\\ExchangeError',
                     'orderForEditNotFound' => '\\ccxt\\OrderNotFound',
                     'orderForEditNotAStop' => '\\ccxt\\InvalidOrder',
                     'filled' => '\\ccxt\\OrderNotFound',
                     'notFound' => '\\ccxt\\OrderNotFound',
-                ), $status, $this->id . ' => ' . $method . ' failed due to ' . $status);
+                ), $status, $this->id . ': ' . $method . ' failed due to ' . $status);
             }
         }
     }
 
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
-            'placed' => 'open', // the order was placed successfully
-            'cancelled' => 'canceled', // the order was cancelled successfully
-            'invalidOrderType' => 'rejected', // the order was not placed because orderType is invalid
-            'invalidSide' => 'rejected', // the order was not placed because side is invalid
-            'invalidSize' => 'rejected', // the order was not placed because size is invalid
-            'invalidPrice' => 'rejected', // the order was not placed because limitPrice and/or stopPrice are invalid
-            'insufficientAvailableFunds' => 'rejected', // the order was not placed because available funds are insufficient
-            'selfFill' => 'rejected', // the order was not placed because it would be filled against an existing order belonging to the same account
-            'tooManySmallOrders' => 'rejected', // the order was not placed because the number of small open orders would exceed the permissible limit
-            'maxPositionViolation' => 'rejected', // Order would cause you to exceed your maximum position in this contract.
-            'marketSuspended' => 'rejected', // the order was not placed because the market is suspended
-            'marketInactive' => 'rejected', // the order was not placed because the market is inactive
-            'clientOrderIdAlreadyExist' => 'rejected', // the specified client id already exist
-            'clientOrderIdTooLong' => 'rejected', // the client id is longer than the permissible limit
-            'outsidePriceCollar' => 'rejected', // the limit order crosses the spread but is an order of magnitude away from the mark price - fat finger control
+            'placed' => 'open',
+            'cancelled' => 'canceled',
+            'invalidOrderType' => 'rejected',
+            'invalidSide' => 'rejected',
+            'invalidSize' => 'rejected',
+            'invalidPrice' => 'rejected',
+            'insufficientAvailableFunds' => 'rejected',
+            'selfFill' => 'rejected',
+            'tooManySmallOrders' => 'rejected',
+            'maxPositionViolation' => 'rejected',
+            'marketSuspended' => 'rejected',
+            'marketInactive' => 'rejected',
+            'clientOrderIdAlreadyExist' => 'rejected',
+            'clientOrderIdTooLong' => 'rejected',
+            'outsidePriceCollar' => 'rejected',
             // Should the next two be 'expired' ?
-            'postWouldExecute' => 'rejected', // the post-only order would be filled upon placement, thus is cancelled
-            'iocWouldNotExecute' => 'rejected', // the immediate-or-cancel order would not execute.
-            'wouldNotReducePosition' => 'rejected', // the reduce only order would not reduce position.
-            'edited' => 'open', // the order was edited successfully
-            'orderForEditNotFound' => 'rejected', // the requested order for edit has not been found
-            'orderForEditNotAStop' => 'rejected', // the supplied stopPrice cannot be applied because order is not a stop order
-            'filled' => 'closed', // the order was found completely filled and could not be cancelled
-            'notFound' => 'rejected', // the order was not found, either because it had already been cancelled or it never existed
-            'untouched' => 'open', // the entire size of the order is unfilled
-            'partiallyFilled' => 'open', // the size of the order is partially but not entirely filled
+            'postWouldExecute' => 'rejected',
+            'iocWouldNotExecute' => 'rejected',
+            'wouldNotReducePosition' => 'rejected',
+            'edited' => 'open',
+            'orderForEditNotFound' => 'rejected',
+            'orderForEditNotAStop' => 'rejected',
+            'filled' => 'closed',
+            'notFound' => 'rejected',
+            'untouched' => 'open',
+            'partiallyFilled' => 'open',
             'ENTERED_BOOK' => 'open',
             'FULLY_EXECUTED' => 'closed',
             'CANCELLED' => 'canceled',
@@ -1996,7 +2097,7 @@ class krakenfutures extends Exchange {
             'PARTIALLY_FILLED' => 'open',
             'UNTOUCHED' => 'open',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2321,7 +2422,7 @@ class krakenfutures extends Exchange {
                 'postOnly' => null,
                 'reduceOnly' => $this->safe_bool($orderDictFromFetchOrder, 'reduceOnly'),
                 'side' => $this->safe_string($orderDictFromFetchOrder, 'side'),
-                'price' => null, // limitPrice is returning inaccurate values https://github.com/ccxt/ccxt/issues/27996#issuecomment-4019280204
+                'price' => null,
                 'triggerPrice' => $fetchOrderTriggerPrice,
                 'stopPrice' => $fetchOrderTriggerPrice,
                 'amount' => $this->safe_string($orderDictFromFetchOrder, 'quantity'),
@@ -2338,9 +2439,12 @@ class krakenfutures extends Exchange {
         $orderEvents = $this->safe_list($order, 'orderEvents', array());
         $errorStatus = $this->safe_string($order, 'status');
         $orderEventsLength = count($orderEvents);
-        if ((is_array($order) && array_key_exists('orderEvents' ?? '', $order)) && ($errorStatus !== null) && ($orderEventsLength === 0)) {
+        if ((is_array($order) && array_key_exists('orderEvents', $order)) && ($errorStatus !== null) && ($orderEventsLength === 0)) {
             // creteOrders error response
-            return $this->safe_order(array( 'info' => $order, 'status' => 'rejected' ));
+            return $this->safe_order(array(
+                'info' => $order,
+                'status' => 'rejected',
+            ));
         }
         $details = null;
         $isPrior = false;
@@ -2389,7 +2493,7 @@ class krakenfutures extends Exchange {
         // This may be incorrectly marked as "open" if only execution report is given,
         // but will be fixed below
         $status = $this->parse_order_status($statusId);
-        $isClosed = $this->in_array($status, array( 'canceled', 'rejected', 'closed' ));
+        $isClosed = in_array($status, array('canceled', 'rejected', 'closed'), true);
         $marketId = $this->safe_string_2($details, 'symbol', 'tradeable');
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $this->safe_string($marketResolved, 'symbol');
@@ -2471,7 +2575,7 @@ class krakenfutures extends Exchange {
         return $this->safe_order(array(
             'info' => $order,
             'id' => $id,
-            'clientOrderId' => $this->safe_string_n($details, array( 'clientOrderId', 'clientId', 'cliOrdId' )),
+            'clientOrderId' => $this->safe_string_n($details, array('clientOrderId', 'clientId', 'cliOrdId')),
             'timestamp' => $ts,
             'datetime' => $this->iso8601($ts),
             'lastTradeTimestamp' => null,
@@ -2482,7 +2586,7 @@ class krakenfutures extends Exchange {
             'postOnly' => $type === 'post',
             'reduceOnly' => $this->safe_bool_2($details, 'reduceOnly', 'reduce_only'),
             'side' => $this->safe_string_lower_2($details, 'side', 'direction'),
-            'price' => $price, // limitPrice is returning inaccurate values https://github.com/ccxt/ccxt/issues/27996#issuecomment-4070088684
+            'price' => $price,
             'triggerPrice' => $triggerPrice,
             'stopPrice' => $triggerPrice,
             'amount' => $amount,
@@ -2499,16 +2603,16 @@ class krakenfutures extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-$fills
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-fills
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] *not used by the  api* the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] *not used by the  api* the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2555,12 +2659,12 @@ class krakenfutures extends Exchange {
          *
          * @see https://docs.kraken.com/api-reference/account-history/get-account-log
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         $this->load_markets();
         $currency = null;
@@ -2631,12 +2735,12 @@ class krakenfutures extends Exchange {
          *
          * @see https://docs.kraken.com/api-reference/account-history/get-account-log
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding payments for
          * @param {int} [$limit] the maximum number of funding payments to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding payment
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding payment
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-history-structure funding history structures}
          */
         $this->load_markets();
         $market = null;
@@ -2644,7 +2748,7 @@ class krakenfutures extends Exchange {
             $market = $this->market($symbol);
         }
         $request = array(
-            'info' => 'funding rate change', // the account log filters by entry type server-side
+            'info' => 'funding rate change',
         );
         if ($since !== null) {
             $request['since'] = $since;
@@ -2754,7 +2858,7 @@ class krakenfutures extends Exchange {
             'cross-exchange transfer' => 'transfer',
             'admin transfer' => 'transfer',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2826,21 +2930,20 @@ class krakenfutures extends Exchange {
 
     public function fetch_balance($params = array()): array {
         /**
-         *
          * @see https://docs.kraken.com/api-reference/account-information/get-wallets
          *
-         * Fetch the $balance for a sub-$account, all sub-$account balances are inside 'info' in the $response
+         * Fetch the balance for a sub-account, all sub-account balances are inside 'info' in the response
          * @param {array} [$params] Exchange specific parameters
-         * @param {string} [$params->type] The sub-$account $type to query the $balance of, possible values include 'flex', 'cash'/'main'/'funding', or a market $symbol * defaults to 'flex' *
-         * @param {string} [$params->symbol] A unified market $symbol, when assigned the $balance for a trading market that matches the $symbol is returned
-         * @return A ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.type] The sub-account type to query the balance of, possible values include 'flex', 'cash'/'main'/'funding', or a market symbol * defaults to 'flex' *
+         * @param {string} [$params.symbol] A unified market symbol, when assigned the balance for a trading market that matches the symbol is returned
+         * @return A {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $type = $this->safe_string_2($params, 'type', 'account');
         $symbol = $this->safe_string($params, 'symbol');
-        $paramsOmitted = $this->omit($params, array( 'type', 'account', 'symbol' ));
+        $paramsOmitted = $this->omit($params, array('type', 'account', 'symbol'));
         $response = $this->privateGetAccounts($paramsOmitted);
         //
         //    {
@@ -3030,7 +3133,7 @@ class krakenfutures extends Exchange {
         $isCash = ($accountType === 'cashAccount');
         $balances = $this->safe_dict_2($response, 'balances', 'currencies', array());
         $result = array();
-        $currencyIds = is_array($balances) ? array_keys($balances) : array();
+        $currencyIds = (is_array($balances) ? array_keys($balances) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $balance = $balances[$currencyId];
@@ -3041,7 +3144,7 @@ class krakenfutures extends Exchange {
             $splitCode = explode('_', $code);
             $codeLength = count($splitCode);
             if ($codeLength > 1) {
-                continue;   // Removes contract codes like PI_XRPUSD
+                continue; // Removes contract codes like PI_XRPUSD
             }
             $account = $this->account();
             if ($isFlex) {
@@ -3066,11 +3169,11 @@ class krakenfutures extends Exchange {
         /**
          * fetch the current funding rates for multiple markets
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-$tickers
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-tickers
          *
-         * @param {string[]} $symbols unified $market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} an array of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {Order[]} an array of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3083,7 +3186,7 @@ class krakenfutures extends Exchange {
             $entry = $this->safe_dict($tickers, $i, array());
             $entry_symbol = $this->safe_string($entry, 'symbol');
             if ($marketIds !== null) {
-                if (!$this->in_array($entry_symbol, $marketIds)) {
+                if (!in_array($entry_symbol, $marketIds, true)) {
                     continue;
                 }
             }
@@ -3166,13 +3269,13 @@ class krakenfutures extends Exchange {
         /**
          * fetches historical funding rate prices
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/historical-funding-$rates
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/historical-funding-rates
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the api endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3181,7 +3284,7 @@ class krakenfutures extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         $request = array(
@@ -3219,13 +3322,12 @@ class krakenfutures extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-open-positions
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/get-open-$positions
-         *
-         * Fetches current contract trading $positions
-         * @param {string[]} $symbols List of unified $symbols
+         * Fetches current contract trading positions
+         * @param {string[]} $symbols List of unified symbols
          * @param {array} [$params] Not used by krakenfutures
-         * @return Parsed exchange $response for $positions
+         * @return Parsed exchange response for positions
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3262,27 +3364,27 @@ class krakenfutures extends Exchange {
 
     public function fetch_positions_history(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical $positions, by default the events that closed a position
+         * fetches historical positions, by default the events that closed a position
          *
-         * @see https://docs.kraken.com/api-reference/account-history/get-position-$update-events
+         * @see https://docs.kraken.com/api-reference/account-history/get-position-update-events
          *
-         * @param {string[]} [$symbols] a list of unified $market $symbols, only a single symbol is filtered by the exchange
+         * @param {string[]} [$symbols] a list of unified market symbols, only a single symbol is filtered by the exchange
          * @param {int} [$since] timestamp in ms of the earliest position to fetch
-         * @param {int} [$limit] the maximum number of $positions to return
+         * @param {int} [$limit] the maximum number of positions to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest position to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest position to fetch
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {bool} [$params->opened] set to true to also return the events that opened a position
-         * @param {bool} [$params->increased] set to true to also return the events that increased a position
-         * @param {bool} [$params->decreased] set to true to also return the events that decreased a position
-         * @param {bool} [$params->reversed] set to true to also return the events that reversed a position
-         * @param {bool} [$params->no_change] set to true to also return the events that left the position size untouched
-         * @param {bool} [$params->trades] set to true to also return every $event caused by a trade
-         * @param {bool} [$params->funding_realization] set to true to also return the funding realization events
-         * @param {bool} [$params->settlement] set to true to also return the settlement events
-         * @param {string} [$params->continuation_token] the token of a previous $response, to fetch the next page
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {bool} [$params.opened] set to true to also return the events that opened a position
+         * @param {bool} [$params.increased] set to true to also return the events that increased a position
+         * @param {bool} [$params.decreased] set to true to also return the events that decreased a position
+         * @param {bool} [$params.reversed] set to true to also return the events that reversed a position
+         * @param {bool} [$params.no_change] set to true to also return the events that left the position size untouched
+         * @param {bool} [$params.trades] set to true to also return every event caused by a trade
+         * @param {bool} [$params.funding_realization] set to true to also return the funding realization events
+         * @param {bool} [$params.settlement] set to true to also return the settlement events
+         * @param {string} [$params.continuation_token] the token of a previous response, to fetch the next page
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         $this->load_markets();
         $market = null;
@@ -3293,7 +3395,7 @@ class krakenfutures extends Exchange {
             }
         }
         $request = array(
-            'closed' => true, // the events that closed a position, the unified meaning of a historical position
+            'closed' => true,
         );
         if ($market !== null) {
             $request['tradeable'] = $market['id'];
@@ -3349,7 +3451,7 @@ class krakenfutures extends Exchange {
         return $this->filter_by_since_limit($positions, $since, $limit);
     }
 
-    public function parse_position(array $position, ?array $market = null) {
+    public function parse_position(array $position, ?array $market = null): array {
         // cross
         //    {
         //        "side": "long",
@@ -3475,9 +3577,9 @@ class krakenfutures extends Exchange {
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/get-instruments
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures~, indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3533,9 +3635,10 @@ class krakenfutures extends Exchange {
 
     public function parse_market_leverage_tiers(mixed $info, ?array $market = null): array {
         /**
+         * @method
          * @ignore
-         * @param $info Exchange $market response for 1 $market
-         * @param $market CCXT $market
+         * @param info Exchange market response for 1 market
+         * @param market CCXT market
          */
         //
         //    {
@@ -3582,11 +3685,11 @@ class krakenfutures extends Exchange {
             $initialMargin = $this->safe_string($tier, 'initialMargin');
             $minNotional = $this->safe_number_2($tier, 'numNonContractUnits', 'contracts');
             $tiers[] = array(
-                'tier' => $this->sum($i, 1),
+                'tier' => ($i + 1),
                 'symbol' => $this->safe_symbol($marketId, $marketResolved),
                 'currency' => $marketResolved['quote'],
                 'minNotional' => $minNotional,
-                'maxNotional' => $this->safe_number_2($this->safe_dict($marginLevels, $this->sum($i, 1)), 'numNonContractUnits', 'contracts'),
+                'maxNotional' => $this->safe_number_2($this->safe_dict($marginLevels, ($i + 1)), 'numNonContractUnits', 'contracts'),
                 'maintenanceMarginRate' => $this->safe_number($tier, 'maintenanceMargin'),
                 'maxLeverage' => $this->parse_number(Precise::string_div('1', $initialMargin)),
                 'info' => $tier,
@@ -3637,7 +3740,7 @@ class krakenfutures extends Exchange {
             $marketId = $this->safe_string($market, 'id', '');
             $splitId = explode('_', $marketId);
             $splitMarketId = $this->safe_string($splitId, 1, '');
-            if ($this->safe_bool($market, 'inverse', false)) {
+            if ($market['inverse']) {
                 return 'fi_' . $splitMarketId;
             } else {
                 return 'fv_' . $splitMarketId;
@@ -3650,27 +3753,26 @@ class krakenfutures extends Exchange {
     public function transfer_out(string $code, float $amount, $params = array()): array {
         /**
          * transfer from futures wallet to spot wallet
-         * @param {str} $code Unified currency $code
+         * @param {str} $code Unified currency code
          * @param {float} $amount Size of the transfer
          * @param {dict} [$params] Exchange specific parameters
-         * @return a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         return $this->transfer($code, $amount, 'future', 'spot', $params);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/transfer
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/sub-account-$transfer
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/sub-account-transfer
          *
          * transfers currencies between sub-accounts
-         * @param {string} $code Unified $currency $code
-         * @param {float} $amount Size of the $transfer
+         * @param {string} $code Unified currency code
+         * @param {float} $amount Size of the transfer
          * @param {string} $fromAccount 'main'/'funding'/'future', 'flex', or a unified market symbol
          * @param {string} $toAccount 'main'/'funding', 'flex', 'spot' or a unified market symbol
          * @param {array} [$params] Exchange specific parameters
-         * @return a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @return a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3687,13 +3789,13 @@ class krakenfutures extends Exchange {
                 throw new BadRequest($this->id . ' transfer cannot transfer from ' . $fromAccount . ' to ' . $toAccount);
             }
             $request['currency'] = $currency['id'];
-            $response = $this->privatePostWithdrawal($this->extend($request, $params));
         } else {
             $request['fromAccount'] = $this->parse_kraken_account_name($fromAccount);
             $request['toAccount'] = $this->parse_kraken_account_name($toAccount);
             $request['unit'] = $currency['id'];
-            $response = $this->privatePostTransfer($this->extend($request, $params));
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($toAccount === 'spot') ? $this->privatePostWithdrawal($requestParams) : $this->privatePostTransfer($requestParams);
         //
         //    {
         //        "result": "success",
@@ -3708,14 +3810,14 @@ class krakenfutures extends Exchange {
         ));
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a market
+         * set the level of leverage for a market
          *
-         * @see https://docs.kraken.com/api/docs/futures-api/trading/set-$leverage-setting
+         * @see https://docs.kraken.com/api/docs/futures-api/trading/set-leverage-setting
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -3745,9 +3847,9 @@ class krakenfutures extends Exchange {
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/get-leverage-setting
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=leverage-structure leverage structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=leverage-structure leverage structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3771,13 +3873,13 @@ class krakenfutures extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://docs.kraken.com/api/docs/futures-api/trading/get-leverage-setting
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchLeverage() requires a symbol argument');
@@ -3786,7 +3888,7 @@ class krakenfutures extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marketIdUpper = $this->safe_string($market, 'id');
+        $marketIdUpper = $market['id'];
         if ($marketIdUpper === null) {
             throw new ArgumentsRequired($this->id . ' marketId is required');
         }
@@ -3847,18 +3949,19 @@ class krakenfutures extends Exchange {
         $methodVersions = $this->safe_dict($apiVersions, $method, array());
         $defaultVersion = $this->safe_string($methodVersions, $path, $this->version);
         $version = $this->safe_string($params, 'version', $defaultVersion);
+        $apiVersion = ($version !== null) ? $version : 'v3';
         $paramsOmitted = $this->omit($params, 'version');
         $apiAccess = $this->safe_dict($this->options['access'], $apiName, array());
         $methodAccess = $this->safe_dict($apiAccess, $method, array());
         $access = $this->safe_string($methodAccess, $path, 'public');
-        $endpoint = $version . '/' . $this->implode_params($path, $paramsOmitted);
+        $endpoint = $apiVersion . '/' . $this->implode_params($path, $paramsOmitted);
         $paramsOmitted2 = $this->omit($paramsOmitted, $this->extract_params($path));
         $query = $endpoint;
         $postData = '';
         if ($path === 'batchorder') {
             $postData = 'json=' . $this->json($paramsOmitted2);
         } elseif (count($paramsOmitted2) > 0) {
-            if (is_array($paramsOmitted2) && array_key_exists('orderIds' ?? '', $paramsOmitted2)) {
+            if (is_array($paramsOmitted2) && array_key_exists('orderIds', $paramsOmitted2)) {
                 $postData = $this->urlencode_with_array_repeat($paramsOmitted2);
             } else {
                 $postData = $this->urlencode($paramsOmitted2);
@@ -3890,6 +3993,11 @@ class krakenfutures extends Exchange {
             );
         }
         $requestHeaders = $privateHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 }

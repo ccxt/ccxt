@@ -13,8 +13,8 @@ use crate::exchange::ExchangeRuntime;
 
 impl Bitvavo {
     /// Auto-generated wrapper for the `publicGetMarketBook` implicit endpoint.
-    pub async fn public_get_market_book(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_market_book", optional_args).await
+    pub async fn public_get_market_book(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_market_book".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetReportMarketBook` implicit endpoint.
@@ -53,8 +53,8 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `publicGetTime` implicit endpoint.
-    pub async fn public_get_time(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_time", optional_args).await
+    pub async fn public_get_time(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_time".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarkets` implicit endpoint.
@@ -68,8 +68,8 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateGetOrder` implicit endpoint.
-    pub async fn private_get_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_order", optional_args).await
+    pub async fn private_get_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetOrdersOpen` implicit endpoint.
@@ -88,8 +88,8 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateGetDeposit` implicit endpoint.
-    pub async fn private_get_deposit(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_deposit", optional_args).await
+    pub async fn private_get_deposit(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_deposit".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetDepositHistory` implicit endpoint.
@@ -118,28 +118,28 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateGetAccountFees` implicit endpoint.
-    pub async fn private_get_account_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_account_fees", optional_args).await
+    pub async fn private_get_account_fees(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_account_fees".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAccountHistory` implicit endpoint.
-    pub async fn private_get_account_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_account_history", optional_args).await
+    pub async fn private_get_account_history(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_account_history".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetSubaccounts` implicit endpoint.
-    pub async fn private_get_subaccounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_subaccounts", optional_args).await
+    pub async fn private_get_subaccounts(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_subaccounts".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetSubaccountsTransfers` implicit endpoint.
-    pub async fn private_get_subaccounts_transfers(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_subaccounts_transfers", optional_args).await
+    pub async fn private_get_subaccounts_transfers(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_subaccounts_transfers".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetSubaccountsTransfersTransferId` implicit endpoint.
-    pub async fn private_get_subaccounts_transfers_transfer_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_subaccounts_transfers_transfer_id", optional_args).await
+    pub async fn private_get_subaccounts_transfers_transfer_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_subaccounts_transfers_transfer_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetInstitutionalSubaccountsBalance` implicit endpoint.
@@ -158,18 +158,18 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privatePostOrder` implicit endpoint.
-    pub async fn private_post_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_order", optional_args).await
+    pub async fn private_post_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCancelOrdersAfter` implicit endpoint.
-    pub async fn private_post_cancel_orders_after(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_cancel_orders_after", optional_args).await
+    pub async fn private_post_cancel_orders_after(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_cancel_orders_after".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostWithdrawal` implicit endpoint.
-    pub async fn private_post_withdrawal(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_withdrawal", optional_args).await
+    pub async fn private_post_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_withdrawal".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCryptoWithdrawal` implicit endpoint.
@@ -183,18 +183,18 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privatePostSubaccountsTransfers` implicit endpoint.
-    pub async fn private_post_subaccounts_transfers(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_subaccounts_transfers", optional_args).await
+    pub async fn private_post_subaccounts_transfers(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_subaccounts_transfers".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePutOrder` implicit endpoint.
-    pub async fn private_put_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_put_order", optional_args).await
+    pub async fn private_put_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_put_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteOrder` implicit endpoint.
-    pub async fn private_delete_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_delete_order", optional_args).await
+    pub async fn private_delete_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_delete_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteOrders` implicit endpoint.

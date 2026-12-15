@@ -4,13 +4,13 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide
 import hashlib
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
 
@@ -55,8 +55,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 'tradesLimit': 1000,
                 'ordersLimit': 1000,
                 'OHLCVLimit': 1000,
-                'connectionLimit': 100,  # https://docs.kraken.com/exchange/api-reference/futures-websocket
-                'requestLimit': 100,  # per second
+                'connectionLimit': 100,
+                'requestLimit': 100,
                 'fetchBalance': {
                     'type': None,
                 },
@@ -66,9 +66,9 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             },
         })
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> bool:
         """
- @ignore
+        @ignore
         authenticates the user to access private web socket channels
 
         https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
@@ -84,7 +84,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         messageHash = 'challenge'
         client = self.client(url)
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
+        authenticated = self.safe_bool(client.subscriptions, messageHash)
         if authenticated is None:
             request = {
                 'event': 'challenge',
@@ -96,7 +96,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.kraken.com/exchange/api-reference/futures-websocket/book
 
@@ -105,12 +105,14 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        orderbook = await self.watch_multi_helper('orderbook', 'book', symbols, {'limit': limit}, params)
+        orderbook = await self.watch_multi_helper('orderbook', 'book', symbols, {
+            'limit': limit,
+        }, params)
         return orderbook.limit()
 
-    async def subscribe_public(self, name: str, symbols: list[str], params: dict = {}):
+    async def subscribe_public(self, name: str, symbols: list[str], params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         Connects to a websocket channel
         :param str name: name of the channel
         :param str[] symbols: CCXT market symbols
@@ -133,16 +135,16 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         length = len(symbols)
         if length == 1:
             market = self.market(symbols[0])
-            marketSymbol = self.safe_string(market, 'symbol', '')
+            marketSymbol = market['symbol']
             messageHashSuffix = ':' + marketSymbol
         messageHash = feed + messageHashSuffix
         subscribe['product_ids'] = marketIds
         request = self.extend(subscribe, params)
         return await self.watch(url, messageHash, request, messageHash)
 
-    async def subscribe_private(self, name: str, messageHash: str, params: dict = {}):
+    async def subscribe_private(self, name: str, messageHash: str, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         Connects to a websocket channel
         :param str name: name of the channel
         :param str messageHash: unique identifier for the message
@@ -203,7 +205,6 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.kraken.com/exchange/api-reference/futures-websocket/ticker_lite
 
         watches best bid & ask for symbols
@@ -236,7 +237,6 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.kraken.com/exchange/api-reference/futures-websocket/trade
 
         get the list of most recent trades for a list of symbols
@@ -256,7 +256,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.kraken.com/exchange/api-reference/futures-websocket/book
 
@@ -269,7 +269,6 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://docs.kraken.com/exchange/api-reference/futures-websocket/open_position
 
         watch all open positions
@@ -471,7 +470,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.account]: can be either 'futures' or 'flex_futures'
-        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>` of the account type the message updated('cash', 'futures' margin, or 'flex_futures')
+        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>` of the account type the message updated ('cash', 'futures' margin, or 'flex_futures')
         """
         if self.markets is None:
             await self.load_markets()
@@ -527,19 +526,16 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             market = self.market(marketId)
             symbol = market['symbol']
             messageHash = self.get_message_hash('trade', None, symbol)
-            # safeValue, not safeList: the values are ArrayCache instances, and
-            # the typed accessor casts them to a plain list in c#, which throws
-            tradesArray = self.safe_value(self.trades, symbol)
-            if tradesArray is None:
+            if not (symbol in self.trades):
                 tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
-                tradesArray = ArrayCache(tradesLimit)
-                self.trades[symbol] = tradesArray
+                self.trades[symbol] = ArrayCache(tradesLimit)
+            tradesArray = self.trades[symbol]
             if channel == 'trade_snapshot':
                 trades = self.safe_list(message, 'trades', [])
                 length = len(trades)
                 for i in range(0, length):
                     # need reverse to correct chronology
-                    item = trades[length - 1 - i]
+                    item = self.safe_dict(trades, length - 1 - i, {})
                     trade = self.parse_ws_trade(item)
                     tradesArray.append(trade)
             else:
@@ -641,7 +637,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             'side': self.safe_string(trade, 'side'),
             'takerOrMaker': self.safe_string(trade, 'matchRole'),
             'price': self.safe_string_2(trade, 'price', 'limit_price'),
-            'amount': self.safe_string(trade, 'tradeAmount'),  # ? tradeQty?
+            'amount': self.safe_string(trade, 'tradeAmount'),
             'cost': None,
             'fee': {
                 'rate': None,
@@ -723,6 +719,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             limit = self.safe_integer(self.options, 'ordersLimit')
             self.orders = ArrayCacheBySymbolById(limit)
         orders = self.orders
+        orderRows = self.orders
         order = self.safe_dict(message, 'order')
         if order is not None:
             marketId = self.safe_string(order, 'instrument')
@@ -793,8 +790,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                     messageHash = 'orders:verbose'
                 # get order without symbol
                 cancelledOrderId = self.safe_string(message, 'order_id')
-                for i in range(0, len(orders)):
-                    currentOrder = orders[i]
+                for i in range(0, len(orderRows)):
+                    currentOrder = orderRows[i]
                     currentOrderId = self.safe_string(currentOrder, 'id')
                     if currentOrderId == cancelledOrderId:
                         info = self.extend(self.safe_dict(currentOrder, 'info', {}), {
@@ -873,10 +870,10 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         for i in range(0, len(orders)):
             order = orders[i]
             parsed = self.parse_ws_order(order)
-            symbol = self.safe_string(parsed, 'symbol')
+            symbol = parsed['symbol']
             if symbol is not None:
                 symbols[symbol] = True
-            parsedId = self.safe_string(parsed, 'id')
+            parsedId = parsed['id']
             if parsedId is not None:
                 snapshotIds[parsedId] = True
             cachedOrders.append(parsed)
@@ -885,7 +882,9 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         # no longer open on the venue - it filled or was cancelled while we were
         # disconnected. the snapshot does not say which, so mark it canceled
         # instead of leaving it open in the cache forever
-        cachedSymbols = list(cachedOrders.hashmap.keys())
+        cachedRows = self.to_array(cachedOrders)
+        ordersBySymbol = self.index_by(cachedRows, 'symbol')
+        cachedSymbols = list(ordersBySymbol.keys())
         for i in range(0, len(cachedSymbols)):
             cachedSymbol = cachedSymbols[i]
             ordersById = self.safe_dict(cachedOrders.hashmap, cachedSymbol, {})
@@ -904,7 +903,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                         # append also feeds the newUpdates accounting
                         cachedOrders.append(cachedOrder)
                         symbols[cachedSymbol] = True
-        length = len(self.orders)
+        orderRows = self.orders
+        length = len(orderRows)
         if length > 0:
             client.resolve(self.orders, messageHash)
             keys = list(symbols.keys())
@@ -962,6 +962,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         marketId = self.safe_string(unparsedOrder, 'instrument')
         timestamp = self.safe_string(unparsedOrder, 'time')
         direction = self.safe_integer(unparsedOrder, 'direction')
+        side = 'buy' if (direction == 0) else 'sell'
         return self.safe_order({
             'info': order,
             'symbol': self.safe_symbol(marketId, market),
@@ -973,7 +974,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             'type': self.safe_string(unparsedOrder, 'type'),
             'timeInForce': None,
             'postOnly': None,
-            'side': 'buy' if (direction == 0) else 'sell',
+            'side': side,
             'price': self.safe_string(unparsedOrder, 'limit_price'),
             'stopPrice': self.safe_string(unparsedOrder, 'stop_price'),
             'triggerPrice': self.safe_string(unparsedOrder, 'stop_price'),
@@ -1026,7 +1027,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         marketId = self.safe_string(message, 'product_id')
         if marketId is not None:
             ticker = self.parse_ws_ticker(message)
-            symbol = self.safe_string(ticker, 'symbol')
+            symbol = ticker['symbol']
             if symbol is not None:
                 self.tickers[symbol] = ticker
             messageHash = self.get_message_hash('ticker', None, symbol)
@@ -1052,7 +1053,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         marketId = self.safe_string(message, 'product_id')
         if marketId is not None:
             ticker = self.parse_ws_ticker(message)
-            symbol = self.safe_string(ticker, 'symbol')
+            symbol = ticker['symbol']
             if symbol is not None:
                 self.bidsasks[symbol] = ticker
             messageHash = self.get_message_hash('bidask', None, symbol)
@@ -1376,7 +1377,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         if self.balance is None:
             self.balance = {}
         if holding is not None:
-            holdingKeys = list(holding.keys())                  # cashAccount
+            holdingKeys = list(holding.keys())  # cashAccount
             self.balance['cash'] = self.safe_dict(self.balance, 'cash', {})
             cashBalance = self.safe_dict(self.balance, 'cash', {})
             cashBalance['info'] = message
@@ -1393,7 +1394,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                     cashBalance[code] = newAccount
             self.balance['cash'] = self.safe_balance(self.prune_stale_balance_keys(cashBalance, holdingCodes))
         if futures is not None:
-            futuresKeys = list(futures.keys())                  # marginAccount
+            futuresKeys = list(futures.keys())  # marginAccount
             self.balance['margin'] = self.safe_dict(self.balance, 'margin', {})
             marginBalance = self.safe_dict(self.balance, 'margin', {})
             marginBalance['info'] = message
@@ -1452,17 +1453,25 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     def prune_stale_balance_keys(self, balanceObject: dict, seenKeys: dict) -> dict:
         """
- @ignore
+        @ignore
         removes currency/symbol keys that disappeared from a full-state balance message, keeping the cached object itself alive for consumers holding a reference to it
         :param dict balanceObject: the cached per-account balance object, mutated in place
         :param dict seenKeys: the currency codes / symbols present in the current message
-        :returns dict: the pruned balance object(assign it back: php passes arrays by value)
+        :returns dict: the pruned balance object (assign it back: php passes arrays by value)
         """
-        reserved = ['info', 'timestamp', 'datetime', 'free', 'used', 'total', 'debt']
+        reserved = [
+            'info',
+            'timestamp',
+            'datetime',
+            'free',
+            'used',
+            'total',
+            'debt',
+        ]
         keys = list(balanceObject.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if not (key in seenKeys) and not self.in_array(key, reserved):
+            if not (key in seenKeys) and (key not in reserved):
                 del balanceObject[key]
         return balanceObject
 
@@ -1502,7 +1511,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         for i in range(0, len(trades)):
             trade = trades[i]
             parsedTrade = self.parse_ws_my_trade(trade)
-            tradeSymbol = self.safe_string(parsedTrade, 'symbol')
+            tradeSymbol = parsedTrade['symbol']
             if tradeSymbol is not None:
                 tradeSymbols[tradeSymbol] = True
             stored.append(parsedTrade)
@@ -1537,6 +1546,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         marketResolved = self.safe_market(marketId, market)
         isBuy = self.safe_bool(trade, 'buy', False)
         feeCurrencyId = self.safe_string(trade, 'fee_currency')
+        side = 'buy' if isBuy else 'sell'
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string(trade, 'fill_id'),
@@ -1545,7 +1555,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             'symbol': self.safe_string(marketResolved, 'symbol'),
             'order': self.safe_string(trade, 'order_id'),
             'type': self.safe_string(trade, 'type'),
-            'side': 'buy' if isBuy else 'sell',
+            'side': side,
             'takerOrMaker': self.safe_string(trade, 'fill_type'),
             'price': self.safe_string(trade, 'price'),
             'amount': self.safe_string(trade, 'qty'),
@@ -1557,7 +1567,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             },
         })
 
-    async def watch_multi_helper(self, unifiedName: str, channelName: str, symbols: Strings = None, subscriptionArgs: dict | None = None, params: dict = {}):
+    async def watch_multi_helper(self, unifiedName: str, channelName: str, symbols: Strings = None, subscriptionArgs: dict | None = None, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
         url = self.urls['api']['ws']
@@ -1583,7 +1593,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
 
     def subscription_exists_for_hash(self, url: str, hash: str) -> bool:
         client = self.client(url)
-        return(hash in client.subscriptions)
+        return (hash in client.subscriptions)
 
     def get_message_hash(self, unifiedElementName: str, subChannelName: Str = None, symbol: Str = None) -> str:
         # unifiedElementName can be : orderbook, trade, ticker, bidask ...
@@ -1609,13 +1619,13 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         #        message: 'Already subscribed to feed, re-requesting'
         #    }
         #
-        errMsg = self.safe_string(message, 'message')
+        errMsg = self.safe_string(message, 'message', '')
         # Benign "already subscribed" notice: the original subscription is still
         # active and delivering data on this socket. The generic client.reject
         # below rejects every pending future on the connection, so a stray
         # re-subscribe warning would kill unrelated in-flight watch* calls —
         # mirrors the bitmart 90008 fix.
-        if errMsg is not None and errMsg.find('Already subscribed') >= 0:
+        if errMsg.find('Already subscribed') >= 0:
             return False
         try:
             raise ExchangeError(self.id + ' ' + errMsg)
@@ -1651,15 +1661,16 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 'balances_snapshot': self.handle_balance,
                 'open_positions': self.handle_positions,
             }
-            method = self.safe_value(methods, feed)
-            if method is not None:
+            if (feed is not None) and (feed in methods):
+                method = methods[feed]
                 method(client, message)
 
     def handle_authenticate(self, client: Client, message: dict):
-        """
- @ignore
-        https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
-        """
+        # *
+        # @ignore
+        # @method
+        # @see https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
+        #
         #
         #    {
         #        "event": "challenge",
@@ -1675,10 +1686,11 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             signature = self.hmac(hashedChallenge, base64Secret, hashlib.sha512, 'base64')
             self.options['challenge'] = challenge
             self.options['signedChallenge'] = signature
-            future = self.safe_value(client.futures, messageHash)
-            future.resolve(True)
+            if messageHash in client.futures:
+                future = client.futures[messageHash]
+                future.resolve(True)
         else:
             error = AuthenticationError(self.id + ' ' + self.json(message))
             client.reject(error, messageHash)
-            if messageHash in client.subscriptions:
+            if self.safe_bool(client.subscriptions, messageHash) is not None:
                 del client.subscriptions[messageHash]

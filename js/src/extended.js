@@ -562,7 +562,7 @@ export default class extended extends Exchange {
         const category = this.safeStringLower(market, 'category');
         let takerFees = this.fees;
         if (category === 'rwa') {
-            takerFees = this.safeDict(this.fees, 'rwa', {});
+            takerFees = this.fees['rwa'];
         }
         let settleId = undefined;
         let settle = undefined;
@@ -827,7 +827,7 @@ export default class extended extends Exchange {
             const market = this.safeMarket(marketId);
             const stats = this.safeDict(marketData, 'marketStats', {});
             const ticker = this.parseTicker(stats, market);
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 tickers[symbol] = ticker;
             }
@@ -1260,11 +1260,12 @@ export default class extended extends Exchange {
         }
         const until = this.safeInteger(params, 'until');
         const paramsOmitted = this.omit(params, ['candleType', 'price', 'until']);
+        const limitValue = (limit !== undefined) ? limit : 100;
         const request = {
             'market': market['id'],
             'candleType': candleType,
             'interval': this.safeString(this.timeframes, timeframe, timeframe),
-            'limit': (limit !== undefined) ? limit : 100,
+            'limit': limitValue,
         };
         if (until !== undefined) {
             request['endTime'] = until;
@@ -1333,7 +1334,7 @@ export default class extended extends Exchange {
             return await this.fetchPaginatedCallCursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'cursor', 'cursor', undefined, 10000);
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const limitResolved = (limit === undefined) ? 100 : limit;
         const until = this.safeInteger(paramsPaginate, 'until', this.milliseconds());
         const endTime = this.safeInteger(paramsPaginate, 'endTime', until);
@@ -1681,18 +1682,25 @@ export default class extended extends Exchange {
                 'cost': this.parseNumber(Precise.stringAbs(feeCost)),
             };
         }
+        const entryId = this.safeString(item, 'id');
+        const datetime = this.iso8601(timestamp);
+        const account = this.safeString(item, 'accountId');
+        const referenceId = this.safeString(item, 'transactionHash');
+        const referenceAccount = this.safeString(item, 'counterpartyAccountId');
+        const transactionType = this.parseTransactionType(this.safeString(item, 'type'));
+        const amount = (amountString === undefined) ? undefined : this.parseNumber(Precise.stringAbs(amountString));
         return this.safeLedgerEntry({
             'info': item,
-            'id': this.safeString(item, 'id'),
+            'id': entryId,
             'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
+            'datetime': datetime,
             'direction': direction,
-            'account': this.safeString(item, 'accountId'),
-            'referenceId': this.safeString(item, 'transactionHash'),
-            'referenceAccount': this.safeString(item, 'counterpartyAccountId'),
-            'type': this.parseTransactionType(this.safeString(item, 'type')),
+            'account': account,
+            'referenceId': referenceId,
+            'referenceAccount': referenceAccount,
+            'type': transactionType,
             'currency': code,
-            'amount': (amountString === undefined) ? undefined : this.parseNumber(Precise.stringAbs(amountString)),
+            'amount': amount,
             'before': undefined,
             'after': undefined,
             'status': this.parseTransactionStatus(this.safeString(item, 'status')),
@@ -2588,7 +2596,7 @@ export default class extended extends Exchange {
         const market = this.market(symbol);
         const uppercaseType = type.toUpperCase();
         const uppercaseSide = side.toUpperCase();
-        if ((this.safeBool(market, 'spot', false)) && uppercaseType !== 'LIMIT') {
+        if ((market['spot']) && uppercaseType !== 'LIMIT') {
             throw new BadRequest(this.id + ' createOrder() supports limit orders for spot markets only');
         }
         if (!this.inArray(uppercaseType, ['LIMIT', 'MARKET', 'CONDITIONAL', 'TPSL'])) {
@@ -2940,24 +2948,20 @@ export default class extended extends Exchange {
             market = symbolMarket;
             orderSymbol = symbolMarket['symbol'];
         }
-        let response = undefined;
         const clientOrderId = this.safeString2(params, 'clientOrderId', 'client_id');
         const paramsOmitted = this.omit(params, ['clientOrderId', 'client_id']);
+        const request = {};
         if (clientOrderId !== undefined) {
-            const request = {
-                'externalId': clientOrderId,
-            };
-            response = await this.v1PrivateDeleteUserOrder(this.extend(request, paramsOmitted));
+            request['externalId'] = clientOrderId;
         }
         else {
             if (id === undefined) {
                 throw new ArgumentsRequired(this.id + ' cancelOrder() requires an id argument');
             }
-            const request = {
-                'id': id,
-            };
-            response = await this.v1PrivateDeleteUserOrderId(this.extend(request, paramsOmitted));
+            request['id'] = id;
         }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (clientOrderId !== undefined) ? await this.v1PrivateDeleteUserOrder(requestParams) : await this.v1PrivateDeleteUserOrderId(requestParams);
         //
         //     {
         //         "status": "OK"
@@ -3056,8 +3060,9 @@ export default class extended extends Exchange {
      */
     async cancelAllOrdersAfter(timeout, params = {}) {
         await this.loadMarkets();
+        const countdownTime = (timeout > 0) ? this.parseToInt(timeout / 1000) : 0;
         const request = {
-            'countdownTime': (timeout > 0) ? this.parseToInt(timeout / 1000) : 0,
+            'countdownTime': countdownTime,
         };
         const response = await this.v1PrivatePostUserDeadmanswitch(this.extend(request, params));
         //
@@ -3331,9 +3336,10 @@ export default class extended extends Exchange {
         const trigger = this.safeDict(order, 'trigger', {});
         const takeProfit = this.safeDict(order, 'takeProfit', {});
         const stopLoss = this.safeDict(order, 'stopLoss', {});
+        const currency = (marketResolved === undefined) ? undefined : marketResolved['settle'];
         const fee = {
             'cost': feeCost,
-            'currency': (marketResolved === undefined) ? undefined : marketResolved['settle'],
+            'currency': currency,
         };
         return this.safeOrder({
             'info': order,
@@ -3363,6 +3369,7 @@ export default class extended extends Exchange {
             'trades': undefined,
         }, marketResolved);
     }
+    // Some ports represent these field elements as strings to preserve arbitrary precision.
     getExtendedStringToFelt(value) {
         return this.convertToBigInt(this.stringToBase16(value));
     }
@@ -3398,7 +3405,7 @@ export default class extended extends Exchange {
     }
     getExtendedDomainHash() {
         const domainTypeHash = this.convertToBigInt(this.extendedStarknetGetSelectorFromName('"StarknetDomain"("name":"shortstring","version":"shortstring","chainId":"shortstring","revision":"shortstring")'));
-        const restUrl = this.safeString(this.urls['api'], 'rest', '');
+        const restUrl = this.urls['api']['rest'];
         const isTestnet = restUrl.indexOf('sepolia') >= 0;
         let defaultChainId = 'SN_MAIN';
         if (isTestnet) {
@@ -3513,7 +3520,7 @@ export default class extended extends Exchange {
         const endpoint = '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
         const queryPost = (path === 'user/deadmanswitch');
-        const baseApiUrl = this.safeString(this.urls['api'], 'rest');
+        const baseApiUrl = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

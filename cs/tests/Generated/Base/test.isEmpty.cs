@@ -7,27 +7,27 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testIsEmpty()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            Assert(exchange.isEmpty(null), "undefined should be empty");
-            Assert(exchange.isEmpty(null), "null should be empty");
-            Assert(exchange.isEmpty(new Dictionary<string, object>() {}), "empty object should be empty");
-            Assert(exchange.isEmpty(new List<object>() {}), "empty array should be empty");
-            Assert(!exchange.isEmpty(new Dictionary<string, object>() {
-            { "foo", 1 },
-        }), "non-empty object should not be empty");
-            Assert(!exchange.isEmpty(new List<object>() {1, 2}), "non-empty array should not be empty");
-            // below are scalars, so they are not checked.
-            // @ts-expect-error
-            Assert(!exchange.isEmpty(""), "empty string should return false");
-            // @ts-expect-error
-            Assert(!exchange.isEmpty(0), "zero should return false");
-            // @ts-expect-error
-            Assert(!exchange.isEmpty(false), "false should return false");
-            // @ts-expect-error
-            Assert(!exchange.isEmpty("non-empty string"), "non-empty string should not be empty");
-        }
+    public void testIsEmpty()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        Assert(exchange.isEmpty(null), "undefined should be empty");
+        Assert(exchange.isEmpty(null), "null should be empty");
+        Assert(exchange.isEmpty(new Dictionary<string, object>()), "empty object should be empty");
+        Assert(exchange.isEmpty(new List<object> {}), "empty array should be empty");
+        Assert(!(exchange.isEmpty(new Dictionary<string, object> {
+            ["foo"] = 1,
+        })), "non-empty object should not be empty");
+        Assert(!(exchange.isEmpty(new List<object> {1, 2})), "non-empty array should not be empty");
+        // below are scalars, so they are not checked.
+        // @ts-expect-error
+        Assert(!(exchange.isEmpty("")), "empty string should return false");
+        // @ts-expect-error
+        Assert(!(exchange.isEmpty(0)), "zero should return false");
+        // @ts-expect-error
+        Assert(!(exchange.isEmpty(false)), "false should return false");
+        // @ts-expect-error
+        Assert(!(exchange.isEmpty("non-empty string")), "non-empty string should not be empty");
+    }
 }

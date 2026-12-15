@@ -48,7 +48,7 @@ class okxus(okx, ImplicitAPI):
             },
             'options': {
                 'fetchMarkets': {
-                    'types': ['spot'],  # only spot supported for now
+                    'types': ['spot'],
                 },
             },
         })

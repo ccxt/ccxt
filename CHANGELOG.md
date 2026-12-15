@@ -1,3 +1,46 @@
+<a id="v4.5.97"></a>
+# [v4.5.97](https://github.com/ccxt/ccxt/releases/tag/v4.5.97) - 2026-12-09
+
+## What's Changed
+* build: pin ast-transpiler printer refactor, shorter go/csharp/java build files; typing and generator rules to drop helper calls by [@carlotestor](https://github.com/carlotestor) in [#31228](https://github.com/ccxt/ccxt/pull/31228)
+* Batch 19 PRs: [#31318](https://github.com/ccxt/ccxt/issues/31318), [#31360](https://github.com/ccxt/ccxt/issues/31360), [#31319](https://github.com/ccxt/ccxt/issues/31319), [#31315](https://github.com/ccxt/ccxt/issues/31315) by [@carlotestor](https://github.com/carlotestor) in [#31479](https://github.com/ccxt/ccxt/pull/31479)
+* fix(gate): add 2h funding interval to parseFundingInterval by [@rayBastard](https://github.com/rayBastard) in [#31483](https://github.com/ccxt/ccxt/pull/31483)
+* feat(poloniex): add fetchOpenInterest by [@rayBastard](https://github.com/rayBastard) in [#31491](https://github.com/ccxt/ccxt/pull/31491)
+* fix(toobit): declare the swap features block by [@rayBastard](https://github.com/rayBastard) in [#31486](https://github.com/ccxt/ccxt/pull/31486)
+* fix(rust): examples after the refactor by [@carlosmiei](https://github.com/carlosmiei) in [#31499](https://github.com/ccxt/ccxt/pull/31499)
+* fix(rust): examples after the refactor 2 by [@carlosmiei](https://github.com/carlosmiei) in [#31500](https://github.com/ccxt/ccxt/pull/31500)
+* feat(polymarket): add redeemPositions and other relayer endpoints by [@carlosmiei](https://github.com/carlosmiei) in [#31496](https://github.com/ccxt/ccxt/pull/31496)
+* test: precisionMode check by [@ttodua](https://github.com/ttodua) in [#30524](https://github.com/ccxt/ccxt/pull/30524)
+* fix(okx): parseMarginModification type['type'] in Python and PHP by [@carlotestor](https://github.com/carlotestor) in [#31516](https://github.com/ccxt/ccxt/pull/31516)
+* feat(bybit): add compliance appeal endpoints by [@carlosmiei](https://github.com/carlosmiei) in [#31517](https://github.com/ccxt/ccxt/pull/31517)
+* feat(okx): add 'affiliate/invitee/relation' endpoint by [@carlosmiei](https://github.com/carlosmiei) in [#31518](https://github.com/ccxt/ccxt/pull/31518)
+* fix(whitebit): keep Promise.all on one line so sync PHP/Python unwrap it by [@carlotestor](https://github.com/carlotestor) in [#31520](https://github.com/ccxt/ccxt/pull/31520)
+* fix(playground): add the missing monaco-editor peers to the lockfile by [@pcriadoperez](https://github.com/pcriadoperez) in [#31463](https://github.com/ccxt/ccxt/pull/31463)
+* feat(docs): PostHog errors, logs and analytics for the docs site and playground by [@pcriadoperez](https://github.com/pcriadoperez) in [#31458](https://github.com/ccxt/ccxt/pull/31458)
+* feat(infra): OpenTelemetry Collector for server metrics and logs to PostHog by [@pcriadoperez](https://github.com/pcriadoperez) in [#31459](https://github.com/ccxt/ccxt/pull/31459)
+* fix(polymarket): eslint by [@carlosmiei](https://github.com/carlosmiei) in [#31522](https://github.com/ccxt/ccxt/pull/31522)
+* fix(build): c# and java builds on master by [@carlosmiei](https://github.com/carlosmiei) in [#31526](https://github.com/ccxt/ccxt/pull/31526)
+* fix(binance): handle json-array ws frames in handleListMessage by [@carlotestor](https://github.com/carlotestor) in [#31525](https://github.com/ccxt/ccxt/pull/31525)
+* fix(binance): route option markPrice array frames in handleListMessage by [@carlosmiei](https://github.com/carlosmiei) in [#31531](https://github.com/ccxt/ccxt/pull/31531)
+* test(binance): disable the option markPrice ws fixture in rust by [@carlosmiei](https://github.com/carlosmiei) in [#31533](https://github.com/ccxt/ccxt/pull/31533)
+* fix(java): register the ws subscription before the pending future by [@carlosmiei](https://github.com/carlosmiei) in [#31541](https://github.com/ccxt/ccxt/pull/31541)
+* fix(deribit): hoist parseTransfer account ternaries out of the object literal by [@carlotestor](https://github.com/carlotestor) in [#31537](https://github.com/ccxt/ccxt/pull/31537)
+* fix(xt): parenthesize the parseOrder marketType ternary condition by [@carlotestor](https://github.com/carlotestor) in [#31539](https://github.com/ccxt/ccxt/pull/31539)
+* kucoin: route account mode detection to UTA V2 by [@wjc2821296948](https://github.com/wjc2821296948) in [#31540](https://github.com/ccxt/ccxt/pull/31540)
+* fix(go): make options, market tables, ws caches and the order book thread-safe again by [@carlosmiei](https://github.com/carlosmiei) in [#31544](https://github.com/ccxt/ccxt/pull/31544)
+* fix(hitbtc): resolve Python 403 on public API requests by [@yzh-pelle](https://github.com/yzh-pelle) in [#31532](https://github.com/ccxt/ccxt/pull/31532)
+* fix(kraken): fetchOrderTrades batch join emitted as ','.join(batches.append(batch)) in Python by [@carlotestor](https://github.com/carlotestor) in [#31538](https://github.com/ccxt/ccxt/pull/31538)
+* fix(rust): route setSandboxMode through DerivedExchange so venue overrides run by [@CustomBooch](https://github.com/CustomBooch) in [#31513](https://github.com/ccxt/ccxt/pull/31513)
+
+## New Contributors
+* [@wjc2821296948](https://github.com/wjc2821296948) made their first contribution in [#31540](https://github.com/ccxt/ccxt/pull/31540)
+* [@CustomBooch](https://github.com/CustomBooch) made their first contribution in [#31513](https://github.com/ccxt/ccxt/pull/31513)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.96...v4.5.97
+
+[Changes][v4.5.97]
+
+
 <a id="v4.5.96"></a>
 # [v4.5.96](https://github.com/ccxt/ccxt/releases/tag/v4.5.96) - 2026-12-04
 
@@ -14967,6 +15010,7 @@
 [Changes][4.3.22]
 
 
+[v4.5.97]: https://github.com/ccxt/ccxt/compare/v4.5.96...v4.5.97
 [v4.5.96]: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
 [v4.5.95]: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95
 [v4.5.94]: https://github.com/ccxt/ccxt/compare/v4.5.93...v4.5.94

@@ -82,7 +82,6 @@ def test_iso8601():
     # same > 8.64e15 guard in every port (incl. PHP's is_finite branch)
     assert exchange.iso8601(1e+300) is None
 
-
 def test_parse8601():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -106,7 +105,6 @@ def test_parse8601():
     assert exchange.parse8601({}) is None
     assert exchange.parse8601(33) is None
 
-
 def test_parse_date():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -114,7 +112,6 @@ def test_parse_date():
     assert exchange.parse_date('1986-04-26 00:00:00') == 514857600000
     assert exchange.parse_date('1986-04-26T01:23:47.000Z') == 514862627000
     assert exchange.parse_date('1986-13-13 00:00:00') is None
-
 
 def test_microseconds():
     exchange = ccxt.Exchange({
@@ -125,7 +122,6 @@ def test_microseconds():
     assert value > 0
     assert len(value_string) == 16
 
-
 def test_milliseconds():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -135,7 +131,6 @@ def test_milliseconds():
     assert value > 0
     assert len(value_string) == 13
 
-
 def test_seconds():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -144,7 +139,6 @@ def test_seconds():
     value_string = str(value)
     assert value > 0
     assert len(value_string) == 10
-
 
 def test_convert_expire_date():
     exchange = ccxt.Exchange({
@@ -161,7 +155,6 @@ def test_convert_expire_date():
     assert exchange.convert_expire_date('260503') == exchange.iso8601(exchange.parse8601(exchange.convert_expire_date('260503')))
     assert exchange.convert_expire_date(None) is None
 
-
 def test_yymmdd():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -174,7 +167,6 @@ def test_yymmdd():
     assert len(value2) == 6
     int_num = exchange.parse_to_int(value2)
     assert int_num > 260000 and int_num < 360000  # date between 2026 and 2036
-
 
 def test_yyyymmdd():
     exchange = ccxt.Exchange({
@@ -189,7 +181,6 @@ def test_yyyymmdd():
     int_num = exchange.parse_to_int((value2.replace('-', '')).replace('-', ''))
     assert int_num > 20260000 and int_num < 20360000  # date between 2026 and 2036
 
-
 def test_ymd():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -199,7 +190,6 @@ def test_ymd():
     value = exchange.ymd(test_ms, '_')
     assert value == '2025_06_17'
 
-
 def test_ymdhms():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -208,7 +198,6 @@ def test_ymdhms():
     test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.ymdhms(test_ms, '_')
     assert value == '2025-06-17_01:24:16' or value == '2025-06-17_01:24:17'  # todo: php/py rounds up to 17
-
 
 def test_datetime():
     test_iso8601()

@@ -56,6 +56,27 @@ function isEmptySeed (node) {
     return (node.type === 'ObjectExpression' && node.properties.length === 0) || (node.type === 'ArrayExpression' && node.elements.length === 0);
 }
 
+const SAFE_READER_PRIMITIVES = new Set ([
+    'safeBool', 'safeBool2', 'safeBoolN',
+    'safeDict', 'safeDict2', 'safeDictN',
+    'safeList', 'safeList2', 'safeListN',
+]);
+
+function isInBaseSafeReaderPrimitive (filename, node) {
+    const norm = filename.split (path.sep).join ('/');
+    if (!norm.endsWith ('ts/src/base/Exchange.ts')) {
+        return false;
+    }
+    let p = node.parent;
+    while (p) {
+        if (p.type === 'MethodDefinition' && !p.computed && p.key.type === 'Identifier') {
+            return SAFE_READER_PRIMITIVES.has (p.key.name);
+        }
+        p = p.parent;
+    }
+    return false;
+}
+
 function isSafeReaderCall (node) {
     node = unwrap (node);
     return node && node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
@@ -113,7 +134,9 @@ export default {
     },
     create (context) {
         const options = context.options[0] || {};
-        const baseline = options.baseline || loadBaseline ();
+        const baseline = options.baseline !== undefined
+            ? options.baseline
+            : (process.env.CCXT_SAFE_NO_BASELINE === '1' ? {} : loadBaseline ());
         const filename = context.filename || context.getFilename ();
         const rel = path.relative (process.cwd (), filename).split (path.sep).join ('/');
         const allowed = baseline[rel] || 0;
@@ -164,6 +187,9 @@ export default {
         }
 
         function checkShapeTest (node, arg, test) {
+            if (isInBaseSafeReaderPrimitive (filename, node)) {
+                return;
+            }
             arg = unwrap (arg);
             if (!arg || arg.type !== 'Identifier') {
                 return;

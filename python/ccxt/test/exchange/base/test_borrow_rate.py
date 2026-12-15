@@ -25,8 +25,8 @@ def test_borrow_rate(exchange, skipped_properties, method, entry, requested_code
     }
     test_shared_methods.assert_structure(exchange, skipped_properties, method, entry, format)
     test_shared_methods.assert_timestamp_and_datetime(exchange, skipped_properties, method, entry)
-    test_shared_methods.assert_currency_code(exchange, skipped_properties, method, entry, entry['currency'], requested_code)
+    test_shared_methods.assert_currency_code(exchange, skipped_properties, method, entry, (entry)['currency'], requested_code)
     #
-    # assert (borrowRate['period'] === 86400000 || borrowRate['period'] === 3600000) # Milliseconds in an hour or a day
+    # assert (borrowRate['period'] === 86400000 || borrowRate['period'] === 3600000) // Milliseconds in an hour or a day
     test_shared_methods.assert_greater(exchange, skipped_properties, method, entry, 'period', '0')
     test_shared_methods.assert_greater(exchange, skipped_properties, method, entry, 'rate', '0')

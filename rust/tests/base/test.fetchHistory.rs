@@ -8,62 +8,37 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub async fn testFetchHistoryBase() -> Value {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-            m.insert("fetchHistoryCacheSize".to_string(), Value::Int(2));
-            m.insert("enableRateLimit".to_string(), Value::Bool(false));
-        m
-    }));
-    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("fetchHistoryCacheSize".into())).as_f64() == Some(2.0)));
-    let mut trueAssertion: Value = Value::Bool(exchange.parse_number(Value::Null, &[]) == Value::Null);
-    let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("fetchHistoryCacheSize".to_string(), Value::Int(2i64)), ("enableRateLimit".to_string(), Value::Bool(false))])));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("fetchHistoryCacheSize".into())) == Value::Int(2i64)));
+    let mut trueAssertion = (exchange.parse_number(Value::Null, &[]) == Value::Null);
+    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample1".into()), &[]).await;
-     #[allow(unreachable_code)] { Value::Null }})).await;
-if _try_result.is_err() {
-        assert!(trueAssertion.as_bool() == Some(true)); // just skip
+    })).await;
+    if let Err(__panic) = __result {
+        let error = ccxt::error::CaughtError::from_panic(__panic);
+        assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache()).len() as i64).as_f64() == Some(1.0)));
-    let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(1i64)));
+    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample2".into()), &[]).await;
-     #[allow(unreachable_code)] { Value::Null }})).await;
-if _try_result.is_err() {
-        assert!(trueAssertion.as_bool() == Some(true)); // just skip
+    })).await;
+    if let Err(__panic) = __result {
+        let error = ccxt::error::CaughtError::from_panic(__panic);
+        assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache()).len() as i64).as_f64() == Some(2.0)));
-    let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(2i64)));
+    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample3".into()), &[]).await;
-     #[allow(unreachable_code)] { Value::Null }})).await;
-if _try_result.is_err() {
-        assert!(trueAssertion.as_bool() == Some(true)); // just skip
+    })).await;
+    if let Err(__panic) = __result {
+        let error = ccxt::error::CaughtError::from_panic(__panic);
+        assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache()).len() as i64).as_f64() == Some(2.0)));
-    assert!((match (&(Value::Int(1)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }).as_f64().unwrap_or(f64::NAN) < Value::Int(3).as_f64().unwrap_or(f64::NAN));
-
+    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(2i64)));
+    assert!(((1i64 + 1i64) < 3i64));
     Value::Null
 }
-// async function testFetchHistoryDerived () {
-//     const exchange = new ccxt.coinbase ({
-//         'id': 'sampleexchange',
-//         'fetchHistoryCacheSize': 2,
-//     });
-//     // try 3 times
-//     // first
-//     await exchange.fetchTime (); // https://api.coinbase.com/api/v3/brokerage/time
-//     assert!((exchange.getFetchCache ()).length === 1);
-//     // second
-//     await exchange.fetchOrderBook ('BTC/USD'); // https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD
-//     assert!((exchange.getFetchCache ()).length === 2);
-//     // third
-//     await exchange.fetchTrades ('BTC/USD'); // https://api.coinbase.com/api/v3/brokerage/market/products/BTC-USD/ticker
-//     assert!((exchange.getFetchCache ()).length === 2);
-//     const finalCache = exchange.getFetchCache ();
-//     assert!(finalCache[0]['request']['url'].toString () === 'https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD');
-//     assert!(finalCache[1]['request']['url'].toString () === 'https://api.coinbase.com/api/v3/brokerage/market/products/BTC-USD/ticker');
-//     assert!(1 + 1 < 3);
-// }
 pub async fn testFetchHistory() -> Value {
     testFetchHistoryBase().await;
-
     Value::Null
 }

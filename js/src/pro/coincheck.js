@@ -147,14 +147,14 @@ export default class coincheck extends coincheckRest {
         //
         const first = this.safeList(message, 0, []);
         const symbol = this.safeString(this.market(this.safeString(first, 2)), 'symbol', '');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        const tradesBySymbol = this.extend({}, this.trades);
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         for (let i = 0; i < message.length; i++) {
-            const data = this.safeValue(message, i);
+            const data = this.safeList(message, i, []);
             const trade = this.parseWsTrade(data);
             stored.append(trade);
         }
@@ -197,7 +197,7 @@ export default class coincheck extends coincheckRest {
     }
     handleListMessage(client, message) {
         const data = this.safeList(message, 0);
-        if (!Array.isArray(data)) {
+        if (data === undefined) {
             this.handleOrderBook(client, message);
         }
         else {

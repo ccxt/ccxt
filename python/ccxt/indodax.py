@@ -7,14 +7,14 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.indodax import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, DepositWithdrawFee, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, DepositWithdrawFee, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -25,7 +25,7 @@ class indodax(Exchange, ImplicitAPI):
         return self.deep_extend(super(indodax, self).describe(), {
             'id': 'indodax',
             'name': 'INDODAX',
-            'countries': ['ID'],  # Indonesia
+            'countries': ['ID'],
             # 10 requests per second for making trades => 1000ms / 10 = 100ms
             # 180 requests per minute (public endpoints) = 2 requests per second => cost = (1000ms / rateLimit) / 2 = 5
             'rateLimit': 50,
@@ -144,7 +144,7 @@ class indodax(Exchange, ImplicitAPI):
                 'transfer': False,
                 'withdraw': True,
             },
-            'version': '2.0',  # as of 9 April 2018
+            'version': '2.0',
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/51840849/87070508-9358c880-c221-11ea-8dc5-5391afbbb422.jpg',
                 'api': {
@@ -158,34 +158,82 @@ class indodax(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'api/server_time': {'cost': 5},
-                        'api/pairs': {'cost': 5},
-                        'api/price_increments': {'cost': 5},
-                        'api/summaries': {'cost': 5},
-                        'api/ticker/{pair}': {'cost': 5},
-                        'api/ticker_all': {'cost': 5},
-                        'api/trades/{pair}': {'cost': 5},
-                        'api/depth/{pair}': {'cost': 5},
-                        'tradingview/history_v2': {'cost': 5},
+                        'api/server_time': {
+                            'cost': 5,
+                        },
+                        'api/pairs': {
+                            'cost': 5,
+                        },
+                        'api/price_increments': {
+                            'cost': 5,
+                        },
+                        'api/summaries': {
+                            'cost': 5,
+                        },
+                        'api/ticker/{pair}': {
+                            'cost': 5,
+                        },
+                        'api/ticker_all': {
+                            'cost': 5,
+                        },
+                        'api/trades/{pair}': {
+                            'cost': 5,
+                        },
+                        'api/depth/{pair}': {
+                            'cost': 5,
+                        },
+                        'tradingview/history_v2': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'getInfo': {'cost': 4},
-                        'transHistory': {'cost': 4},
-                        'trade': {'cost': 1},
-                        'tradeHistory': {'cost': 4},  # TODO add fetchMyTrades
-                        'openOrders': {'cost': 4},
-                        'orderHistory': {'cost': 4},
-                        'getOrder': {'cost': 4},
-                        'getOrderByClientOrderId': {'cost': 4},
-                        'cancelOrder': {'cost': 4},
-                        'cancelByClientOrderId': {'cost': 4},
-                        'withdrawFee': {'cost': 4},
-                        'withdrawCoin': {'cost': 4},
-                        'listDownline': {'cost': 4},
-                        'checkDownline': {'cost': 4},
-                        'createVoucher': {'cost': 4},  # partner only
+                        'getInfo': {
+                            'cost': 4,
+                        },
+                        'transHistory': {
+                            'cost': 4,
+                        },
+                        'trade': {
+                            'cost': 1,
+                        },
+                        'tradeHistory': {
+                            'cost': 4,
+                        },
+                        'openOrders': {
+                            'cost': 4,
+                        },
+                        'orderHistory': {
+                            'cost': 4,
+                        },
+                        'getOrder': {
+                            'cost': 4,
+                        },
+                        'getOrderByClientOrderId': {
+                            'cost': 4,
+                        },
+                        'cancelOrder': {
+                            'cost': 4,
+                        },
+                        'cancelByClientOrderId': {
+                            'cost': 4,
+                        },
+                        'withdrawFee': {
+                            'cost': 4,
+                        },
+                        'withdrawCoin': {
+                            'cost': 4,
+                        },
+                        'listDownline': {
+                            'cost': 4,
+                        },
+                        'checkDownline': {
+                            'cost': 4,
+                        },
+                        'createVoucher': {
+                            'cost': 4,
+                        },
                     },
                 },
             },
@@ -199,7 +247,7 @@ class indodax(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    'invalid_pair': BadSymbol,  # {"error":"invalid_pair","error_description":"Invalid Pair"}
+                    'invalid_pair': BadSymbol,
                     'Insufficient balance.': InsufficientFunds,
                     'invalid order.': OrderNotFound,
                     'Invalid credentials. API not found or session has expired.': AuthenticationError,
@@ -222,25 +270,14 @@ class indodax(Exchange, ImplicitAPI):
             },
             # exchange-specific options
             'options': {
-                'recvWindow': 5 * 1000,  # default 5 sec
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'recvWindow': 5 * 1000,
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'networks': {
                     'XLM': 'Stellar Token',
                     'BEP20': 'bep20',
                     'TRC20': 'trc20',
                     'MATIC': 'polygon',
-                    # 'BEP2': 'bep2',
-                    # 'ARBITRUM': 'arb',
-                    # 'ERC20': 'erc20',
-                    # 'KIP7': 'kip7',
-                    # 'MAINNET': 'mainnet',  // TODO: does mainnet just mean the default?
-                    # 'OEP4': 'oep4',
-                    # 'OP': 'op',
-                    # 'TRC10': 'trc10',
-                    # 'ZRC2': 'zrc2'
-                    # 'ETH': 'eth'
-                    # 'BASE': 'base'
                 },
             },
             'features': {
@@ -255,7 +292,7 @@ class indodax(Exchange, ImplicitAPI):
                         'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
-                            'IOC': True,  # todo implementation
+                            'IOC': True,
                             'FOK': False,
                             'PO': False,
                             'GTD': False,
@@ -269,7 +306,7 @@ class indodax(Exchange, ImplicitAPI):
                         'iceberg': False,
                     },
                     'createOrders': None,
-                    'fetchMyTrades': None,  # todo implement
+                    'fetchMyTrades': None,
                     'fetchOrder': {
                         'marginMode': False,
                         'trigger': False,
@@ -287,7 +324,7 @@ class indodax(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
+                        'daysBack': 100000,
                         'daysBackCanceled': 1,
                         'untilDays': None,
                         'trigger': False,
@@ -295,7 +332,7 @@ class indodax(Exchange, ImplicitAPI):
                         'symbolRequired': True,
                     },
                     'fetchOHLCV': {
-                        'limit': 2000,  # todo: not in request
+                        'limit': 2000,
                     },
                 },
                 'swap': {
@@ -387,6 +424,7 @@ class indodax(Exchange, ImplicitAPI):
                 continue
             isMaintenance = self.safe_integer(market, 'is_maintenance')
             inMaintenance = (isMaintenance is not None) and (isMaintenance != 0)
+            active = False if inMaintenance else True
             result.append({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -402,7 +440,7 @@ class indodax(Exchange, ImplicitAPI):
                 'swap': False,
                 'future': False,
                 'option': False,
-                'active': False if inMaintenance else True,
+                'active': active,
                 'contract': False,
                 'linear': None,
                 'inverse': None,
@@ -508,7 +546,7 @@ class indodax(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#depth
 
@@ -682,7 +720,7 @@ class indodax(Exchange, ImplicitAPI):
         response = self.publicGetApiTradesPair(self.extend(request, params))
         return self.parse_trades(response, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "Time": 1708416900,
@@ -871,7 +909,9 @@ class indodax(Exchange, ImplicitAPI):
         }
         response = self.privatePostGetOrder(self.extend(request, params))
         orders = self.safe_dict(response, 'return', {})
-        order = self.parse_order(self.extend({'id': id}, orders['order']), market)
+        order = self.parse_order(self.extend({
+            'id': id,
+        }, orders['order']), market)
         order['info'] = response
         return order
 
@@ -910,7 +950,7 @@ class indodax(Exchange, ImplicitAPI):
             marketOrders = ordersDict[marketId]
             market = self.safe_market(marketId)
             parsedOrders = self.parse_orders(marketOrders, market, since, limit)
-            exchangeOrders = self.array_concat(exchangeOrders, parsedOrders)
+            exchangeOrders = (exchangeOrders + parsedOrders)
         return exchangeOrders
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1051,7 +1091,7 @@ class indodax(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'return')
         return self.parse_order(self.extend({}, data))
 
-    def fetch_transaction_fee(self, code: str, params: dict = {}):
+    def fetch_transaction_fee(self, code: str, params: dict = {}) -> dict:
         """
         fetch the fee for a transaction
 
@@ -1211,16 +1251,16 @@ class indodax(Exchange, ImplicitAPI):
             withdrawKeys = list(withdraw.keys())
             for i in range(0, len(withdrawKeys)):
                 key = withdrawKeys[i]
-                transactions = self.array_concat(transactions, withdraw[key])
+                transactions = (transactions + (withdraw[key] or []))
             depositKeys = list(deposit.keys())
             for i in range(0, len(depositKeys)):
                 key = depositKeys[i]
-                transactions = self.array_concat(transactions, deposit[key])
+                transactions = (transactions + (deposit[key] or []))
         else:
             currency = self.currency(code)
             withdraws = self.safe_list(withdraw, currency['id'], [])
             deposits = self.safe_list(deposit, currency['id'], [])
-            transactions = self.array_concat(withdraws, deposits)
+            transactions = (withdraws + deposits)
         return self.parse_transactions(transactions, currency, since, limit)
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -1327,6 +1367,7 @@ class indodax(Exchange, ImplicitAPI):
                 'cost': feeCost,
                 'rate': None,
             }
+        transactionType = 'withdraw' if (depositId is None) else 'deposit'
         return {
             'id': self.safe_string_2(transaction, 'withdraw_id', 'deposit_id'),
             'txid': self.safe_string_2(transaction, 'txid', 'tx'),
@@ -1337,7 +1378,7 @@ class indodax(Exchange, ImplicitAPI):
             'address': self.safe_string(transaction, 'withdraw_address'),
             'addressTo': None,
             'amount': self.safe_number_n(transaction, ['amount', 'withdraw_amount', 'deposit_amount']),
-            'type': 'withdraw' if (depositId is None) else 'deposit',
+            'type': transactionType,
             'currency': self.safe_currency_code(None, currency),
             'status': self.parse_transaction_status(status),
             'updated': None,
@@ -1413,7 +1454,7 @@ class indodax(Exchange, ImplicitAPI):
             marketId = addressKeys[i]
             code = self.safe_currency_code(marketId)
             address = self.safe_string(addresses, marketId)
-            if (address is not None) and ((codes is None) or (self.in_array(code, codes))):
+            if (address is not None) and ((codes is None) or ((code in codes))):
                 self.check_address(address)
                 network = None
                 if marketId in networks:
@@ -1449,7 +1490,7 @@ class indodax(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl
         privateBody = None
         privateHeaders = None
@@ -1478,10 +1519,15 @@ class indodax(Exchange, ImplicitAPI):
         requestHeaders = privateHeaders
         if isPublic:
             requestHeaders = None
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
-        if response is None:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
+        if (response is None) or (response is None):
             return None
         # { success: 0, error: "invalid order." }
         # or
@@ -1489,16 +1535,17 @@ class indodax(Exchange, ImplicitAPI):
         # {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
         if isinstance(response, list):
             return None  # public endpoints may return []-arrays
-        error = self.safe_string(response, 'error', '')
-        status = self.safe_string(response, 'success')
+        data = response
+        error = self.safe_string(data, 'error', '')
+        status = self.safe_string(data, 'success')
         if (status is None) and (error == ''):
             return None  # no 'success' property on public responses
         if status == 'approved':
             return None
-        if self.safe_integer(response, 'success', 0) == 1:
+        if self.safe_integer(data, 'success', 0) == 1:
             # { success: 1, return: { orders: [] }}
-            if not ('return' in response):
-                raise ExchangeError(self.id + ': malformed response: ' + self.json(response))
+            if not ('return' in data):
+                raise ExchangeError(self.id + ': malformed response: ' + self.json(data))
             else:
                 return None
         feedback = self.id + ' ' + body

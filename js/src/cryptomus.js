@@ -341,7 +341,7 @@ export default class cryptomus extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const fees = this.safeDict(this.fees, 'trading');
+        const fees = this.fees['trading'];
         return this.safeMarketStructure({
             'id': marketId,
             'symbol': base + '/' + quote,
@@ -737,7 +737,6 @@ export default class cryptomus extends Exchange {
         const paramsCost = this.omit(paramsOmitted, 'cost');
         const costParam = this.safeString(paramsOmitted, 'cost');
         let cost = costParam;
-        let response;
         if (type === 'market') {
             const requiresPriceAndParams = this.handleOptionBoolAndParams(paramsCost, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
             let paramsMarket = paramsCost;
@@ -762,7 +761,13 @@ export default class cryptomus extends Exchange {
             else {
                 request['quantity'] = amountToString;
             }
-            response = await this.privatePostV2UserApiExchangeOrdersMarket(this.extend(request, paramsMarket));
+            //
+            //     {
+            //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+            //     }
+            //
+            const response = await this.privatePostV2UserApiExchangeOrdersMarket(this.extend(request, paramsMarket));
+            return this.parseOrder(response, market);
         }
         else if (type === 'limit') {
             if (price === undefined) {
@@ -770,17 +775,12 @@ export default class cryptomus extends Exchange {
             }
             request['quantity'] = amountToString;
             request['price'] = price;
-            response = await this.privatePostV2UserApiExchangeOrders(this.extend(request, paramsCost));
+            const response = await this.privatePostV2UserApiExchangeOrders(this.extend(request, paramsCost));
+            return this.parseOrder(response, market);
         }
         else {
             throw new ArgumentsRequired(this.id + ' createOrder() requires a type parameter (limit or market)');
         }
-        //
-        //     {
-        //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-        //     }
-        //
-        return this.parseOrder(response, market);
     }
     /**
      * @method
