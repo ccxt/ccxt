@@ -2174,12 +2174,16 @@ export default class bitget extends Exchange {
         for (let i = 0; i < types.length; i++) {
             const type = this.safeString (types, i);
             if ((type === 'swap') || (type === 'future')) {
-                const subTypes = [ 'USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES' ];
+                const subTypes = [ 'USDT-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES' ];
                 for (let j = 0; j < subTypes.length; j++) {
                     promises.push (this.publicMixGetV2MixMarketContracts (this.extend (params, {
                         'productType': subTypes[j],
                     })));
                 }
+                // the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                promises.push (this.publicUtaGetV3MarketInstruments (this.extend (params, {
+                    'category': 'COIN-FUTURES',
+                })));
             } else if (type === 'spot') {
                 promises.push (this.publicSpotGetV2SpotPublicSymbols (params));
                 fetchMargins = true;
