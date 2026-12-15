@@ -7,21 +7,21 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testRawencode()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // todo: add sort
-            // todo: add nulls
-            Dictionary<string, object> dict2 = new Dictionary<string, object>() {
-                { "a", 1 },
-                { "b", "+&" },
-            };
-            // as key-order not preserved, expect mixed orde
-            string expected2a = "a=1&b=+&";
-            string expected2b = "b=+&&a=1";
-            string result2 = exchange.rawencode(dict2);
-            Assert((result2 == expected2a) || (result2 == expected2b), ((((("rawencode: expected " + expected2a) + " or ") + expected2b) + " but got ") + result2));
-        }
+    public void testRawencode()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // todo: add sort
+        // todo: add nulls
+        Dictionary<string, object> dict2 = new Dictionary<string, object> {
+            ["a"] = 1,
+            ["b"] = "+&",
+        };
+        // as key-order not preserved, expect mixed orde
+        string expected2a = "a=1&b=+&";
+        string expected2b = "b=+&&a=1";
+        string result2 = exchange.rawencode(dict2);
+        Assert(((result2 == expected2a) || (result2 == expected2b)), ((((("rawencode: expected " + expected2a) + " or ") + expected2b) + " but got ") + result2));
+    }
 }

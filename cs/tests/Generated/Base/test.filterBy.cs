@@ -7,38 +7,38 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testFilterBy()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            List<object> sampleArray = new List<object>() {new Dictionary<string, object>() {
-            { "foo", "a" },
-        }, new Dictionary<string, object>() {
-            { "foo", null },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "a" },
-            { "bar", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "d" },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
+    public void testFilterBy()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        List<object> sampleArray = new List<object> {new Dictionary<string, object> {
+            ["foo"] = "a",
+        }, new Dictionary<string, object> {
+            ["foo"] = null,
+        }, new Dictionary<string, object> {
+            ["foo"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "a",
+            ["bar"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }, new Dictionary<string, object> {
+            ["foo"] = "d",
+        }, new Dictionary<string, object> {
+            ["foo"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
         }};
-            List<object> currentValue = exchange.filterBy(sampleArray, "foo", "a");
-            List<object> storedValue = new List<object>() {new Dictionary<string, object>() {
-            { "foo", "a" },
-        }, new Dictionary<string, object>() {
-            { "foo", "a" },
-            { "bar", "b" },
+        List<object> currentValue = exchange.filterBy(sampleArray, "foo", "a");
+        List<object> storedValue = new List<object> {new Dictionary<string, object> {
+            ["foo"] = "a",
+        }, new Dictionary<string, object> {
+            ["foo"] = "a",
+            ["bar"] = "b",
         }};
-            AssertDeepEqual(exchange, null, "testFilterBy", currentValue, storedValue);
-        }
+        AssertDeepEqual(exchange, null, "testFilterBy", currentValue, storedValue);
+    }
 }

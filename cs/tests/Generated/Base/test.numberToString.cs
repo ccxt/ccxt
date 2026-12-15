@@ -7,28 +7,28 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testNumberToString()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "regirock" },
-            });
-            // ----------------------------------------------------------------------------
-            // numberToString
-            Assert((exchange.numberToString(-7.8e-7) == "-0.00000078"));
-            Assert((exchange.numberToString(7.8e-7) == "0.00000078"));
-            Assert((exchange.numberToString(-0.0000017805) == "-0.0000017805"));
-            Assert((exchange.numberToString(0.0000017805) == "0.0000017805"));
-            Assert((exchange.numberToString(-7.0005e+27) == "-7000500000000000000000000000"));
-            Assert((exchange.numberToString(7.0005e+27) == "7000500000000000000000000000"));
-            Assert((exchange.numberToString(-7.9e+27) == "-7900000000000000000000000000"));
-            Assert((exchange.numberToString(7e+27) == "7000000000000000000000000000"));
-            Assert((exchange.numberToString(7.9e+27) == "7900000000000000000000000000"));
-            Assert((exchange.numberToString(-12.345) == "-12.345"));
-            Assert((exchange.numberToString(12.345) == "12.345"));
-            Assert((exchange.numberToString(0) == "0"));
-            Assert((exchange.numberToString(7.35946e+21) == "7359460000000000000000"));
-            Assert((exchange.numberToString(1e-8) == "0.00000001"));
-            Assert((exchange.numberToString(1e-7) == "0.0000001"));
-            Assert((exchange.numberToString(-1e-7) == "-0.0000001"));
-        }
+    public void testNumberToString()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "regirock",
+        });
+        // ----------------------------------------------------------------------------
+        // numberToString
+        Assert((exchange.numberToString((-7.8e-7)) == "-0.00000078"));
+        Assert((exchange.numberToString(7.8e-7) == "0.00000078"));
+        Assert((exchange.numberToString((-0.0000017805)) == "-0.0000017805"));
+        Assert((exchange.numberToString(0.0000017805) == "0.0000017805"));
+        Assert((exchange.numberToString((-7.0005e+27)) == "-7000500000000000000000000000"));
+        Assert((exchange.numberToString(7.0005e+27) == "7000500000000000000000000000"));
+        Assert((exchange.numberToString((-7.9e+27)) == "-7900000000000000000000000000"));
+        Assert((exchange.numberToString(7e+27) == "7000000000000000000000000000"));
+        Assert((exchange.numberToString(7.9e+27) == "7900000000000000000000000000"));
+        Assert((exchange.numberToString((-12.345)) == "-12.345"));
+        Assert((exchange.numberToString(12.345) == "12.345"));
+        Assert((exchange.numberToString(0) == "0"));
+        Assert((exchange.numberToString(7.35946e+21) == "7359460000000000000000"));
+        Assert((exchange.numberToString(1e-8) == "0.00000001"));
+        Assert((exchange.numberToString(1e-7) == "0.0000001"));
+        Assert((exchange.numberToString((-1e-7)) == "-0.0000001"));
+    }
 }
