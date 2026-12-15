@@ -859,9 +859,13 @@ export default class raydium extends Exchange {
             if (parsed === undefined) {
                 throw new ExchangeError (this.id + ' fetchMarkets() could not parse a pool market');
             }
-            if (!this.safeBool (symbols, parsed['symbol'], false)) {
+            const parsedSymbol = this.safeString (parsed, 'symbol');
+            if (parsedSymbol === undefined) {
+                throw new ExchangeError (this.id + ' fetchMarkets() parsed a pool without a symbol');
+            }
+            if (!this.safeBool (symbols, parsedSymbol, false)) {
                 result.push (parsed);
-                symbols[parsed['symbol']] = true;
+                symbols[parsedSymbol] = true;
             }
         }
         const includeSwaps = (kind === 'all') || ((this.safeString (params, 'type') === undefined) && !this.isSandboxModeEnabled);
@@ -879,7 +883,8 @@ export default class raydium extends Exchange {
      */
     override parseMarket (market: Dict): Market {
         const marketId = this.safeString (market, 'symbol');
-        if ((marketId !== undefined) && (marketId.indexOf ('PERP_') === 0) && (this.safeDict (market, 'mintA') === undefined) && (this.safeString (market, 'mint') === undefined)) {
+        const mintA = this.safeDict (market, 'mintA');
+        if ((marketId !== undefined) && (marketId.indexOf ('PERP_') === 0) && (mintA === undefined) && (this.safeString (market, 'mint') === undefined)) {
             return this.parseSwapMarket (market);
         }
         //
@@ -1066,7 +1071,6 @@ export default class raydium extends Exchange {
         //         "cpmmCreatorFeeOn": 0
         //     }
         //
-        const mintA = this.safeDict (market, 'mintA');
         const mintB = this.safeDict (market, 'mintB');
         const baseId = this.safeString (mintA, 'address', this.safeString (market, 'mint'));
         let quoteId = this.safeString (mintB, 'address');
@@ -1218,7 +1222,11 @@ export default class raydium extends Exchange {
                 code = code + '-' + currencyId.slice (-4);
                 currency['code'] = code;
             }
-            result[code] = currency;
+            const resultCode = this.safeString (currency, 'code');
+            if (resultCode === undefined) {
+                throw new ExchangeError (this.id + ' fetchCurrencies() parsed a token without a code');
+            }
+            result[resultCode] = currency;
         }
         return result;
     }
@@ -1279,10 +1287,7 @@ export default class raydium extends Exchange {
     override async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        let poolId = this.safeString (params, 'poolId');
-        if (poolId === undefined) {
-            poolId = market['id'];
-        }
+        const poolId = this.safeString (params, 'poolId', this.safeString (market, 'id'));
         if (poolId === undefined) {
             throw new BadSymbol (this.id + ' fetchTicker() could not resolve a pool id for ' + symbol);
         }
@@ -1801,10 +1806,7 @@ export default class raydium extends Exchange {
         }
         await this.loadMarkets ();
         const market = (symbol === undefined) ? undefined : this.market (symbol);
-        let defaultPoolId = undefined;
-        if (market !== undefined) {
-            defaultPoolId = market['id'];
-        }
+        const defaultPoolId = this.safeString (market, 'id');
         const poolId = this.safeString (params, 'poolId', defaultPoolId);
         const request = this.omit (params, [ 'walletAddress', 'owner', 'poolId' ]);
         request['poolId'] = poolId;
@@ -2573,7 +2575,8 @@ export default class raydium extends Exchange {
         const rows = this.extractRows (response);
         const rowsLength = rows.length;
         if (rowsLength === 0) {
-            throw new BadSymbol (this.id + ' fetchPoolMintAddresses() could not find pool ' + id);
+            const poolId = this.safeString ({ 'id': id }, 'id', '');
+            throw new BadSymbol (this.id + ' fetchPoolMintAddresses() could not find pool ' + poolId);
         }
         const pool = rows[0];
         const mintA = this.safeDict (pool, 'mintA');
@@ -2779,7 +2782,8 @@ export default class raydium extends Exchange {
      * @returns {object} a [conversion structure](https://docs.ccxt.com/#/?id=conversion-structure) with the full quote in info
      */
     override async fetchConvertQuote (fromCode: string, toCode: string, amount: Num = undefined, params: Dict = {}): Promise<Conversion> {
-        if (amount === undefined || amount <= 0) {
+        const amountString = this.numberToString (amount);
+        if (amountString === undefined || Precise.stringLe (amountString, '0')) {
             throw new InvalidOrder (this.id + ' fetchConvertQuote() requires a positive amount');
         }
         const fromCurrency = await this.lookupRaydiumCurrency (fromCode);
@@ -2940,7 +2944,7 @@ export default class raydium extends Exchange {
         if (id.length === 0 || amount === undefined || amount <= 0) {
             throw new InvalidOrder (this.id + ' createConvertTrade() requires a quote id and positive amount');
         }
-        let signedTransaction = this.safeString (params, 'signedTransaction');
+        const signedTransaction = this.safeString (params, 'signedTransaction');
         const wallet = this.safeString2 (params, 'wallet', 'owner', this.walletAddress);
         const swapResponse = this.safeDict (params, 'swapResponse');
         if (wallet === undefined || swapResponse === undefined) {
@@ -2969,17 +2973,18 @@ export default class raydium extends Exchange {
         if (fromDecimals === undefined || toDecimals === undefined || inputAmount === undefined || outputAmount === undefined) {
             throw new ExchangeError (this.id + ' createConvertTrade() quote is missing token amounts or decimal metadata');
         }
+        let transaction = signedTransaction;
         if (signedTransaction === undefined) {
             const wrapSol = this.safeBool (params, 'wrapSol', true);
             const built = await this.buildConversionTransaction ({ 'swapResponse': swapResponse, 'wallet': wallet, 'wrapSol': wrapSol });
             const unsignedTransaction = this.safeString (this.safeDict (built, 0), 'transaction');
-            signedTransaction = this.signSolanaTransaction (unsignedTransaction as string);
+            transaction = this.signSolanaTransaction (unsignedTransaction as string);
         }
         const request: Dict = {
             'jsonrpc': '2.0',
             'id': 1,
             'method': 'sendTransaction',
-            'params': [ signedTransaction, { 'encoding': 'base64' } ],
+            'params': [ transaction, { 'encoding': 'base64' } ],
         };
         const response = await this.rpcPublicPost (request);
         //
@@ -4208,21 +4213,24 @@ export default class raydium extends Exchange {
      * @returns {object} normalized indexed limit order
      */
     async fetchClmmLimitOrder (orderId: string, walletAddress: string, params: Dict = {}): Promise<Dict> {
+        const orderIdFilter = this.safeString ({ 'orderId': orderId }, 'orderId', '');
         const active: Dict[] = await this.fetchClmmLimitOrders (walletAddress, params);
         for (let i = 0; i < active.length; i++) {
-            const parsed = this.parseCLMMLimitOrder (active[i]);
-            if (this.safeString (parsed, 'id') === orderId) {
+            const activeOrder = this.safeDict (active, i, {});
+            const parsed = this.parseCLMMLimitOrder (activeOrder);
+            if (this.safeString (parsed, 'id') === orderIdFilter) {
                 return parsed;
             }
         }
         const history: Dict[] = await this.fetchClmmLimitOrderHistory (walletAddress, params);
         for (let i = 0; i < history.length; i++) {
-            const parsed = this.parseCLMMLimitOrder (history[i], true);
-            if (this.safeString (parsed, 'id') === orderId) {
+            const historicalOrder = this.safeDict (history, i, {});
+            const parsed = this.parseCLMMLimitOrder (historicalOrder, true);
+            if (this.safeString (parsed, 'id') === orderIdFilter) {
                 return parsed;
             }
         }
-        throw new ExchangeError (this.id + ' fetchClmmLimitOrder() could not find order ' + orderId + ' in the requested active and history pages');
+        throw new ExchangeError (this.id + ' fetchClmmLimitOrder() could not find order ' + orderIdFilter + ' in the requested active and history pages');
     }
 
     /**
@@ -4326,8 +4334,9 @@ export default class raydium extends Exchange {
      * @param {string} code token code or mint address
      * @returns {object} token metadata
      */
-    async lookupRaydiumCurrency (code: string): Promise<CurrencyInterface> {
-        const cached = this.safeDict (this.currencies, code) as CurrencyInterface;
+    async lookupRaydiumCurrency (code: string): Promise<Dict> {
+        const codeFilter = this.safeString ({ 'code': code }, 'code', '');
+        const cached = this.safeDict (this.currencies, codeFilter);
         if (cached !== undefined) {
             // currencies derived from markets by setMarkets() lose the mint metadata and may
             // carry a precision polluted by unrelated pools that reuse the same token symbol,
@@ -4338,19 +4347,18 @@ export default class raydium extends Exchange {
             }
         }
         const currencies = await this.fetchCurrencies ({ 'query': code });
-        const direct = this.safeDict (currencies as Dict, code) as CurrencyInterface;
+        const direct = this.safeDict (currencies, codeFilter);
         if (direct !== undefined) {
             return direct;
         }
         const codes = Object.keys (currencies);
-        const codeFilter = this.safeString ({ 'code': code }, 'code');
         for (let i = 0; i < codes.length; i++) {
-            const currency = this.safeDict (currencies as Dict, codes[i]);
-            if (this.safeString (currency, 'id') === codeFilter) {
-                return currency as CurrencyInterface;
+            const currency = this.safeDict (currencies, codes[i]);
+            if ((currency !== undefined) && (this.safeString (currency, 'id') === codeFilter)) {
+                return currency;
             }
         }
-        throw new BadSymbol (this.id + ' could not find token ' + code);
+        throw new BadSymbol (this.id + ' could not find token ' + codeFilter);
     }
 
     /**
@@ -4412,17 +4420,15 @@ export default class raydium extends Exchange {
      */
     extractRows (response: any): Dict[] {
         const data = this.extractData (response);
-        let rows: Dict[] = [];
-        if (Array.isArray (data)) {
-            rows = data;
+        const rows = this.safeList ({ 'data': data }, 'data');
+        if (rows !== undefined) {
             return rows;
         }
         const candidates = [ 'rows', 'data', 'mintList', 'items', 'rpcs' ];
         for (let i = 0; i < candidates.length; i++) {
             const candidateRows = this.safeList (data, candidates[i]);
             if (candidateRows !== undefined) {
-                rows = candidateRows as Dict[];
-                return rows;
+                return candidateRows as Dict[];
             }
         }
         const nested = this.safeDict (data, 'data');
@@ -4433,7 +4439,7 @@ export default class raydium extends Exchange {
             const nestedKeys = Object.keys (nested);
             const nestedKeysLength = nestedKeys.length;
             if (nestedKeysLength === 0) {
-                return rows;
+                return [];
             }
         }
         if (this.safeString2 (data, 'mint', 'id') !== undefined) {
@@ -4448,11 +4454,11 @@ export default class raydium extends Exchange {
      * @returns {object} response data object
      */
     extractObject (response: any): Dict {
-        const data = this.extractData (response);
-        if (data === undefined || data === null || Array.isArray (data) || typeof data !== 'object') {
+        const data = this.safeDict ({ 'data': this.extractData (response) }, 'data');
+        if (data === undefined) {
             throw new ExchangeError (this.id + ' API response did not contain an object');
         }
-        return data as Dict;
+        return data;
     }
 
     override sign (path: string, api: string[] = [ 'apiV3' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -4481,15 +4487,16 @@ export default class raydium extends Exchange {
                 const bodyKeys = Object.keys (requestParams);
                 for (let i = 0; i < bodyKeys.length; i++) {
                     const bodyKey = bodyKeys[i];
-                    const fieldValue = requestParams[bodyKey];
+                    const fieldValue = this.safeValue (requestParams, bodyKey); // eslint-disable-line ccxt-safe/no-safe-value -- multipart fields contain strings or structured JSON
                     if (fieldValue === undefined || fieldValue === null) {
                         continue;
                     }
-                    let encodedValue: string = '';
-                    if (typeof fieldValue === 'string') {
-                        encodedValue = fieldValue as string;
-                    } else {
-                        encodedValue = this.json (fieldValue);
+                    let encodedValue = this.json (fieldValue);
+                    if (typeof fieldValue === 'string') { // eslint-disable-line ccxt-safe/one-shape -- multipart strings are sent verbatim, other fields are JSON encoded
+                        const stringValue = this.safeString (requestParams, bodyKey);
+                        if (stringValue !== undefined) {
+                            encodedValue = stringValue;
+                        }
                     }
                     multipartBody += '--' + boundary + eol + 'Content-Disposition: form-data; name="' + bodyKey + '"' + eol + eol + encodedValue + eol;
                 }
