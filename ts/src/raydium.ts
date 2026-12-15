@@ -727,11 +727,18 @@ export default class raydium extends Exchange {
                 'page': 1,
                 'pageSize': 1000,
             }, query);
-            let response: Dict;
             if (this.safeString (query, 'mint1') !== undefined) {
-                response = await this.apiV3PublicGetPoolsInfoMint (request);
+                const response = await this.apiV3PublicGetPoolsInfoMint (request);
+                const poolRows: Dict[] = this.extractRows (response);
+                for (let i = 0; i < poolRows.length; i++) {
+                    rows.push (poolRows[i]);
+                }
             } else {
-                response = await this.apiV3PublicGetPoolsInfoList (request);
+                const response = await this.apiV3PublicGetPoolsInfoList (request);
+                const poolRows: Dict[] = this.extractRows (response);
+                for (let i = 0; i < poolRows.length; i++) {
+                    rows.push (poolRows[i]);
+                }
             }
             //
             //     {
@@ -839,15 +846,11 @@ export default class raydium extends Exchange {
             //         }
             //     }
             //
-            const poolRows = this.extractRows (response);
-            for (let i = 0; i < poolRows.length; i++) {
-                rows.push (poolRows[i]);
-            }
         }
         if ((kind === 'launchlab') || (kind === 'all')) {
             const request = this.extend ({ 'sort': 'new' }, query);
             const response = await this.launchMintPublicGetGetList (request);
-            const launchRows = this.extractRows (response);
+            const launchRows: Dict[] = this.extractRows (response);
             for (let i = 0; i < launchRows.length; i++) {
                 rows.push (launchRows[i]);
             }
@@ -1146,10 +1149,10 @@ export default class raydium extends Exchange {
             rows = this.extractRows (response);
         } else if (query !== undefined) {
             const listResponse = await this.apiV3PublicGetMintList ();
-            const listRows = this.extractRows (listResponse);
+            const listRows: Dict[] = this.extractRows (listResponse);
             const normalizedQuery = query.toLowerCase ();
             for (let i = 0; i < listRows.length; i++) {
-                const row = listRows[i];
+                const row: Dict = listRows[i];
                 const symbol = this.safeString (row, 'symbol', '').toLowerCase ();
                 const name = this.safeString (row, 'name', '').toLowerCase ();
                 const address = this.safeString (row, 'address');
@@ -1403,7 +1406,7 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const rowsLength = rows.length;
         if (rowsLength === 0) {
             throw new BadSymbol (this.id + ' fetchTicker() could not find pool ' + poolId);
@@ -1560,7 +1563,6 @@ export default class raydium extends Exchange {
     override async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         await this.loadMarkets ();
         const symbolsNormalized = this.marketSymbols (symbols);
-        let response: any;
         if (symbolsNormalized !== undefined) {
             const ids: string[] = [];
             for (let i = 0; i < symbolsNormalized.length; i++) {
@@ -1570,7 +1572,8 @@ export default class raydium extends Exchange {
                 }
                 ids.push (marketId);
             }
-            response = await this.apiV3PublicGetPoolsInfoIds ({ 'ids': ids.join (',') });
+            const response = await this.apiV3PublicGetPoolsInfoIds ({ 'ids': ids.join (',') });
+            return this.parseRaydiumTickers (response, symbolsNormalized);
         } else {
             const request = this.extend ({
                 'poolType': 'all',
@@ -1579,8 +1582,16 @@ export default class raydium extends Exchange {
                 'page': 1,
                 'pageSize': 1000,
             }, params);
-            response = await this.apiV3PublicGetPoolsInfoList (request);
+            const response = await this.apiV3PublicGetPoolsInfoList (request);
+            return this.parseRaydiumTickers (response, symbolsNormalized);
         }
+    }
+
+    /**
+     * @ignore
+     * @description parses Raydium pool tickers
+     */
+    parseRaydiumTickers (response: Dict, symbolsNormalized: Strings): Tickers {
         //
         //     {
         //         "id": "4439dbf6-7e85-4cc6-b365-6b87098d73ca",
@@ -1703,7 +1714,7 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const result: Ticker[] = [];
         for (let i = 0; i < rows.length; i++) {
             const parsedMarket = this.parseMarket (this.safeDict (rows, i, {}));
@@ -1769,7 +1780,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const result: Trade[] = [];
         for (let i = 0; i < rows.length; i++) {
             const trade = this.parseTrade (this.safeDict (rows, i, {}), market);
@@ -1837,7 +1848,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const result: Trade[] = [];
         for (let i = 0; i < rows.length; i++) {
             const trade = this.parseTrade (this.safeDict (rows, i, {}), market);
@@ -1962,10 +1973,10 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const result: OHLCV[] = [];
         for (let i = 0; i < rows.length; i++) {
-            const candle = rows[i];
+            const candle: Dict = rows[i];
             const timestamp = this.safeInteger (candle, 't');
             if (timestamp === undefined) {
                 throw new ExchangeError (this.id + ' fetchOHLCV() response is missing candle time');
@@ -1998,28 +2009,37 @@ export default class raydium extends Exchange {
     override async fetchLiquidityPools (params: Dict = {}): Promise<Dict[]> {
         const kind = this.safeString (params, 'type', 'pool');
         const request = this.omit (params, [ 'type' ]);
-        let response: any;
         if (kind === 'pool') {
-            response = await this.apiV3PublicGetPoolsInfoList (this.extend ({
+            const response = await this.apiV3PublicGetPoolsInfoList (this.extend ({
                 'poolType': 'all',
                 'poolSortField': 'liquidity',
                 'sortType': 'desc',
                 'page': 1,
                 'pageSize': 100,
             }, request));
+            return this.parseRaydiumLiquidityPools (response, kind);
         } else if (kind === 'stake') {
-            response = await this.apiV3PublicGetMainStakePools (request);
+            const response = await this.apiV3PublicGetMainStakePools (request);
+            return this.parseRaydiumLiquidityPools (response, kind);
         } else if (kind === 'farm') {
             if (this.safeString (request, 'lp') === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchLiquidityPools() farm lookup requires params.lp');
             }
-            response = await this.apiV3PublicGetFarmsInfoLp (this.extend ({
+            const response = await this.apiV3PublicGetFarmsInfoLp (this.extend ({
                 'page': 1,
                 'pageSize': 100,
             }, request));
+            return this.parseRaydiumLiquidityPools (response, kind);
         } else {
             throw new BadRequest (this.id + ' fetchLiquidityPools() params.type must be pool, stake, or farm');
         }
+    }
+
+    /**
+     * @ignore
+     * @description parses Raydium liquidity pool responses
+     */
+    parseRaydiumLiquidityPools (response: Dict, kind: string): Dict[] {
         //
         // pool
         //
@@ -2271,10 +2291,10 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
+            const row: Dict = rows[i];
             const mintA = this.safeDict (row, 'mintA');
             const mintB = this.safeDict (row, 'mintB');
             const poolId = this.safeString2 (row, 'id', 'poolId');
@@ -2326,14 +2346,22 @@ export default class raydium extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchLiquidity() requires params.walletAddress');
         }
         const kind = this.safeString (params, 'type', 'stake');
-        let response: any;
         if (kind === 'stake') {
-            response = await this.ownerPublicGetPositionStakeOwner (this.extend ({ 'owner': walletAddress }, this.omit (params, [ 'walletAddress', 'type' ])));
+            const response = await this.ownerPublicGetPositionStakeOwner (this.extend ({ 'owner': walletAddress }, this.omit (params, [ 'walletAddress', 'type' ])));
+            return this.parseRaydiumLiquidityResponse (response, poolIdFilter, walletAddress, kind);
         } else if (kind === 'clmm-lock') {
-            response = await this.ownerPublicGetPositionClmmLockOwner (this.extend ({ 'owner': walletAddress }, this.omit (params, [ 'walletAddress', 'type' ])));
+            const response = await this.ownerPublicGetPositionClmmLockOwner (this.extend ({ 'owner': walletAddress }, this.omit (params, [ 'walletAddress', 'type' ])));
+            return this.parseRaydiumLiquidityResponse (response, poolIdFilter, walletAddress, kind);
         } else {
             throw new BadRequest (this.id + ' fetchLiquidity() params.type must be stake or clmm-lock');
         }
+    }
+
+    /**
+     * @ignore
+     * @description parses Raydium staking and locked liquidity responses
+     */
+    parseRaydiumLiquidityResponse (response: Dict, poolIdFilter: Str, walletAddress: string, kind: string): Dict[] {
         if (this.safeBool (response, 'success') === false) {
             return [];
         }
@@ -2394,9 +2422,9 @@ export default class raydium extends Exchange {
             }
             return result;
         }
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
+            const row: Dict = rows[i];
             const nestedPool = this.safeDict (row, 'pool');
             const positionPoolId = this.safeString (row, 'poolId', this.safeString (nestedPool, 'id'));
             if (poolIdFilter === undefined || positionPoolId === poolIdFilter) {
@@ -2572,13 +2600,13 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.extractRows (response);
+        const rows: Dict[] = this.extractRows (response);
         const rowsLength = rows.length;
         if (rowsLength === 0) {
             const poolId = this.safeString ({ 'id': id }, 'id', '');
             throw new BadSymbol (this.id + ' fetchPoolMintAddresses() could not find pool ' + poolId);
         }
-        const pool = rows[0];
+        const pool: Dict = rows[0];
         const mintA = this.safeDict (pool, 'mintA');
         const mintB = this.safeDict (pool, 'mintB');
         const mintASymbol = this.safeString (mintA, 'symbol');
@@ -2598,6 +2626,25 @@ export default class raydium extends Exchange {
     }
 
     /**
+     * @ignore
+     * @description fetches position metadata from the selected dynamic IPFS endpoint
+     */
+    async fetchRaydiumPosition (positionId: string, kind: string, request: Dict, method: string): Promise<Dict> {
+        const query = this.extend ({ 'id': positionId }, request);
+        if (kind === 'clmm') {
+            const response = await this.dynamicPublicGetClmmPosition (query);
+            return this.extractObject (response);
+        } else if (kind === 'clmm-lock') {
+            const response = await this.dynamicPublicGetLockClmmPosition (query);
+            return this.extractObject (response);
+        } else if (kind === 'cpmm-lock') {
+            const response = await this.dynamicPublicGetLockCpmmPosition (query);
+            return this.extractObject (response);
+        }
+        throw new BadRequest (this.id + ' ' + method + '() params.type must be clmm, clmm-lock, or cpmm-lock');
+    }
+
+    /**
      * @method
      * @name raydium#fetchPoolFees
      * @description fetches unclaimed fees and rewards for a CLMM or locked position
@@ -2613,16 +2660,7 @@ export default class raydium extends Exchange {
         }
         const kind = this.safeString (params, 'type', 'clmm');
         const request = this.omit (params, [ 'type' ]);
-        let response: any;
-        if (kind === 'clmm') {
-            response = await this.dynamicPublicGetClmmPosition (this.extend ({ 'id': poolId }, request));
-        } else if (kind === 'clmm-lock') {
-            response = await this.dynamicPublicGetLockClmmPosition (this.extend ({ 'id': poolId }, request));
-        } else if (kind === 'cpmm-lock') {
-            response = await this.dynamicPublicGetLockCpmmPosition (this.extend ({ 'id': poolId }, request));
-        } else {
-            throw new BadRequest (this.id + ' fetchPoolFees() params.type must be clmm, clmm-lock, or cpmm-lock');
-        }
+        const position = await this.fetchRaydiumPosition (poolId, kind, request, 'fetchPoolFees');
         //
         //     {
         //         "name": "Raydium Concentrated Liquidity",
@@ -2760,7 +2798,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        return [ this.parsePoolFee (this.extractObject (response), poolId, kind) ];
+        return [ this.parsePoolFee (position, poolId, kind) ];
     }
 
     /**
@@ -2804,12 +2842,20 @@ export default class raydium extends Exchange {
         request['amount'] = rawAmount;
         request['slippageBps'] = this.safeInteger (request, 'slippageBps', 50);
         request['txVersion'] = this.safeString (request, 'txVersion', 'V0');
-        let response: Dict;
         if (kind === 'base-out') {
-            response = await this.transactionPublicGetComputeSwapBaseOut (request);
+            const response = await this.transactionPublicGetComputeSwapBaseOut (request);
+            return this.parseRaydiumConvertQuote (response, fromCode, toCode, fromDecimals, toDecimals);
         } else {
-            response = await this.transactionPublicGetComputeSwapBaseIn (request);
+            const response = await this.transactionPublicGetComputeSwapBaseIn (request);
+            return this.parseRaydiumConvertQuote (response, fromCode, toCode, fromDecimals, toDecimals);
         }
+    }
+
+    /**
+     * @ignore
+     * @description parses a Raydium conversion quote
+     */
+    parseRaydiumConvertQuote (response: Dict, fromCode: string, toCode: string, fromDecimals: int, toDecimals: int): Conversion {
         //
         //     {
         //         "id": "086d43aa-b0d9-4b50-a786-dc56f925452c",
@@ -3039,12 +3085,6 @@ export default class raydium extends Exchange {
         request['swapResponse'] = swapResponse;
         request['txVersion'] = this.safeString (request, 'txVersion', 'V0');
         request['computeUnitPriceMicroLamports'] = this.safeString (request, 'computeUnitPriceMicroLamports', '0');
-        let response: Dict;
-        if (kind === 'transaction/swap-base-out') {
-            response = await this.transactionPublicPostTransactionSwapBaseOut (request);
-        } else {
-            response = await this.transactionPublicPostTransactionSwapBaseIn (request);
-        }
         //
         //     {
         //         "id": "e869d4dc-e01a-471d-a1f7-a9644feabfc3-tx",
@@ -3057,7 +3097,13 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        return this.extractRows (response);
+        if (kind === 'transaction/swap-base-out') {
+            const response = await this.transactionPublicPostTransactionSwapBaseOut (request);
+            return this.extractRows (response);
+        } else {
+            const response = await this.transactionPublicPostTransactionSwapBaseIn (request);
+            return this.extractRows (response);
+        }
     }
 
     /**
@@ -3425,16 +3471,7 @@ export default class raydium extends Exchange {
     async fetchLiquidityPoolPosition (positionId: string, params: Dict = {}): Promise<Dict> {
         const kind = this.safeString (params, 'type', 'clmm');
         const request = this.omit (params, [ 'type' ]);
-        let response: any;
-        if (kind === 'clmm') {
-            response = await this.dynamicPublicGetClmmPosition (this.extend ({ 'id': positionId }, request));
-        } else if (kind === 'clmm-lock') {
-            response = await this.dynamicPublicGetLockClmmPosition (this.extend ({ 'id': positionId }, request));
-        } else if (kind === 'cpmm-lock') {
-            response = await this.dynamicPublicGetLockCpmmPosition (this.extend ({ 'id': positionId }, request));
-        } else {
-            throw new BadRequest (this.id + ' fetchLiquidityPoolPosition() params.type must be clmm, clmm-lock, or cpmm-lock');
-        }
+        const response = await this.fetchRaydiumPosition (positionId, kind, request, 'fetchLiquidityPoolPosition');
         //
         //     {
         //         "name": "Raydium Concentrated Liquidity",
@@ -3572,7 +3609,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        return this.extractObject (response);
+        return response;
     }
 
     /**
@@ -3984,13 +4021,15 @@ export default class raydium extends Exchange {
     async fetchMintVesting (id: string, params: Dict = {}): Promise<Dict[]> {
         const kind = this.safeString (params, 'type', 'ids');
         const query = this.omit (params, [ 'type' ]);
-        let response: any;
         if (kind === 'ids') {
-            response = await this.launchMintPublicGetVestingByIds (this.extend ({ 'ids': id }, query));
+            const response = await this.launchMintPublicGetVestingByIds (this.extend ({ 'ids': id }, query));
+            return this.extractRows (response);
         } else if (kind === 'pool') {
-            response = await this.launchMintPublicGetVestingByPool (this.extend ({ 'id': id }, query));
+            const response = await this.launchMintPublicGetVestingByPool (this.extend ({ 'id': id }, query));
+            return this.extractRows (response);
         } else if (kind === 'owner') {
-            response = await this.launchMintPublicGetVestingByOwner (this.extend ({ 'id': id }, query));
+            const response = await this.launchMintPublicGetVestingByOwner (this.extend ({ 'id': id }, query));
+            return this.extractRows (response);
         } else {
             throw new BadRequest (this.id + ' fetchMintVesting() params.type must be ids, pool, or owner');
         }
@@ -4003,7 +4042,6 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        return this.extractRows (response);
     }
 
     /**
@@ -4104,7 +4142,7 @@ export default class raydium extends Exchange {
         if (poolId === undefined || text === undefined || wallet === undefined) {
             throw new ArgumentsRequired (this.id + ' createPoolComment() requires params.poolId, params.text, and params.wallet');
         }
-        const file = this.safeValue (params, 'file');
+        const file = this.safeValue (params, 'file'); // eslint-disable-line ccxt-safe/no-safe-value -- reject uploads regardless of their runtime type
         if (file !== undefined) {
             throw new BadRequest (this.id + ' createPoolComment() does not support binary file uploads');
         }
@@ -4492,7 +4530,7 @@ export default class raydium extends Exchange {
                         continue;
                     }
                     let encodedValue = this.json (fieldValue);
-                    if (typeof fieldValue === 'string') { // eslint-disable-line ccxt-safe/one-shape -- multipart strings are sent verbatim, other fields are JSON encoded
+                    if (typeof fieldValue === 'string') {
                         const stringValue = this.safeString (requestParams, bodyKey);
                         if (stringValue !== undefined) {
                             encodedValue = stringValue;
