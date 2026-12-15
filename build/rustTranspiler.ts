@@ -8074,6 +8074,35 @@ function lendContainerArgs(content: string): string {
     return out + content.slice(last);
 }
  //
+// Run after the passes that recognize IndexMap::new(). Count only the leading
+// unconditional inserts. Later dynamic fields can grow the map normally.
+function reserveRustLiteralMaps(content: string): string {
+    const declaration = 'let mut m = indexmap::IndexMap::new();';
+    if (!content.includes(declaration)) return content;
+    const masked = vecPushMaskText(content);
+    const insert = /\s*m\.insert\(/y;
+    const key = /"([^"\\]*)"\.to_string\(\),/y;
+    return content.replaceAll(declaration, (text, offset) => {
+        if (!masked.startsWith(declaration, offset)) return text;
+        const keys = new Set<string>();
+        insert.lastIndex = offset + declaration.length;
+        while (insert.test(masked)) {
+            key.lastIndex = insert.lastIndex;
+            const literal = key.exec(content);
+            if (literal) keys.add(literal[1]);
+            const close = balancedCloseIndex(masked, insert.lastIndex);
+            if (masked[close + 1] !== ';') break;
+            insert.lastIndex = close + 2;
+        }
+        // safe_trade always writes these fields after constructing its argument.
+        if (keys.size && /\bself\.safe_trade\(std::sync::Arc::new\(\{\s*$/.test(masked.slice(Math.max(0, offset - 80), offset))) {
+            for (const field of ['fee', 'fees', 'amount', 'price', 'cost']) keys.add(field);
+        }
+        // Three entries already fit in the first allocation of a small map.
+        return keys.size > 3 ? text.replace('new()', `with_capacity(${keys.size})`) : text;
+    });
+}
+
 const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     borrowLiteralBoxes,
     typedUrlsField,
@@ -8184,6 +8213,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h145r04TypeValueAndSafeLocals,
     h145r05ReduceScalarFieldClones,
     h145r06ReduceContainerClonesAndInto,
+    reserveRustLiteralMaps,
     splitLongRustLines,
     h145r02SplitLongStringLines,
 ];
@@ -13580,6 +13610,18 @@ function rustPassesSelfTest(): string[] {
     for (const [name, fn] of Object.entries(lists)) for (const p of fn()) problems.push(`${name}: ${p}`);
     if (mapParamDispatchSelfTest() !== 0) problems.push('mapParamDispatchSelfTest');
     const ok = (cond: boolean, msg: string) => { if (!cond) problems.push(msg); };
+    const mapStart = 'let mut m = indexmap::IndexMap::new();';
+    const literal = (keys: string[], tail = '') => ['{', mapStart, ...keys.map(k => `m.insert("${k}".to_string(), Value::Null);`), tail, 'm', '}'].join('\n');
+    const nested = literal(['a', 'b', 'c', 'd'], `m.insert("e".to_string(), Value::Map(${literal(['q', 'r', 's', 't'])}));`);
+    const reserved = reserveRustLiteralMaps(nested);
+    ok(reserved.includes('with_capacity(5)') && reserved.includes('with_capacity(4)'), 'independent nested literal capacities');
+    const partial = literal(['a', 'b', 'c', 'd', 'a'], 'm.insert(dynamic_key, v);\nif enabled { m.insert("optional".to_string(), v); }');
+    ok(reserveRustLiteralMaps(partial).includes('with_capacity(4)'), 'count distinct guaranteed fields only');
+    const trade = `self.safe_trade(std::sync::Arc::new(${literal(['id', 'price', 'amount', 'fee'])}), None)`;
+    ok(reserveRustLiteralMaps(trade).includes('with_capacity(6)'), 'include missing safe_trade fields without double counting');
+    const small = literal(['a', 'b', 'c']) + '\n' + literal([]) + '\n/*' + nested + '*/';
+    ok(reserveRustLiteralMaps(small) === small, 'leave small, empty and commented maps alone');
+    ok(reserveRustLiteralMaps(reserved) === reserved, 'literal capacity pass is idempotent');
     const lendSrc = 'fn authenticate(&mut self, optional_args: &[Value]) -> Value {\n    let mut params = get_arg(optional_args, 0, Value::Null);\n}\nfn f(&mut self, args: &[Value]) { self.authenticate(&[params.clone()]); self.authenticate(&args[..]); self.authenticate(&[]); }\n';
     const lent = lendOptionalArgs(lendSrc);
     ok(lent.includes('optional_args: &[&Value]') && lent.includes('self.authenticate(&[&params])') && lent.includes('self.authenticate(&args[..].iter().collect::<Vec<_>>())') && lent.includes('self.authenticate(&[])'), 'lendOptionalArgs: get_arg-only method lends');
