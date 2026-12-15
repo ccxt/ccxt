@@ -161,7 +161,7 @@ public class Tests
                 WsOrderBookCopyAtomicityTests();
                 // the client suites are timer-bound (keepalive windows, settle delays) and touch
                 // only their own WebSocketClient instances, so they overlap instead of serializing
-                await Task.WhenAll(WsClientKeepAliveLivenessTests(), WsClientKeepAliveTimeoutTests(), WsClientRetirementRaceTests(), baseTestInstance.testWsBackoffLifecycle(), WsDispatchOrderTests());
+                await Task.WhenAll(WsClientKeepAliveLivenessTests(), WsClientKeepAliveTimeoutTests(), WsClientRetirementRaceTests(), baseTestInstance.testWsBackoffLifecycle(), WsDispatchOrderTests(), WsBacklogDrainTests());
                 Helper.Green("[C#] base WS tests passed");
             }
             else
@@ -255,6 +255,13 @@ public class Tests
     {
         await baseTestInstance.testWsDispatchSettlesAfterHandlerReturns();
         Helper.Green(" [C#] WebSocketClient dispatch settle order tests passed");
+    }
+
+    static async Task WsBacklogDrainTests()
+    {
+        await baseTestInstance.testWsClientDrainsInboundBurstBeforeSettling();
+        await baseTestInstance.testWsFutureDoesNotHijackReceivingThread();
+        Helper.Green(" [C#] WebSocketClient backlog drain tests passed");
     }
 
     static async Task WsClientRetirementRaceTests()

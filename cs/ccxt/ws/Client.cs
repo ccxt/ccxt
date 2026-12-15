@@ -494,8 +494,6 @@ public partial class BaseExchange
             });
             var future = (Future)outcome[0];
             var rejection = outcome[1];
-            // settle on the caller: the TaskCompletionSource is not
-            // RunContinuationsAsynchronously so awaiter continuations run here
             if (rejection != null)
             {
                 future.reject(rejection);
@@ -503,9 +501,7 @@ public partial class BaseExchange
             return future;
         }
 
-        // settles made while this thread runs a frame handler wait until the handler returns
-        // (js resolves on a microtask): a waiter woken by the first of several hashes must not
-        // re-watch and pick up a sibling future the same frame is about to settle
+        // Only synchronous dispatch shares a batch; no await may cross this thread-local scope.
         [ThreadStatic]
         private static List<Action> deferredSettles;
 
@@ -521,19 +517,24 @@ public partial class BaseExchange
             }
         }
 
-        /// <summary>Runs the frame handler; futures it settles complete after it returns.</summary>
         public void dispatchMessage(object message)
+        {
+            this.dispatchBatch(() => this.handleMessage(this, message));
+        }
+
+        // A re-watch must see all sibling hashes removed and the whole batch applied.
+        private void dispatchBatch(Action work)
         {
             if (deferredSettles != null)
             {
-                this.handleMessage(this, message);
+                work();
                 return;
             }
             var queue = new List<Action>();
             deferredSettles = queue;
             try
             {
-                this.handleMessage(this, message);
+                work();
             }
             finally
             {
@@ -623,9 +624,7 @@ public partial class BaseExchange
             }
         }
 
-        // mirrors js Client.reset: reject every pending future and clear the
-        // consumer state. settles on the caller, Future's
-        // TaskCompletionSource runs continuations inline.
+        // Reject every pending future and clear the consumer state.
         public void reset(object error)
         {
             var settled = (List<Future>)ask(() =>
@@ -983,118 +982,183 @@ public partial class BaseExchange
             this.dispatchMessage(deserializedMessages);
         }
 
-        // private void TryHandleBinaryMessage(string message)
-        // {
+        private const int InboundBufferCapacity = 1024;
+        private const int MaxDrainBatch = 1024;
 
-        //     this.handleMessage(this, deserializedMessages);
-        // }
+        private sealed class InboundFrame
+        {
+            public readonly WebSocketMessageType MessageType;
+            public readonly string Text;
+            public readonly byte[] Binary;
+            public readonly byte[] LastChunk;
+
+            public InboundFrame(WebSocketReceiveResult result, MemoryStream memory, byte[] buffer)
+            {
+                MessageType = result.MessageType;
+                if (MessageType == WebSocketMessageType.Text)
+                {
+                    Text = Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+                }
+                else if (MessageType == WebSocketMessageType.Binary)
+                {
+                    // Raw delivery uses the last chunk; compressed formats need the whole message.
+                    Binary = memory.ToArray();
+                    LastChunk = result.Count == Binary.Length ? Binary : buffer.Take(result.Count).ToArray();
+                }
+            }
+        }
+
+        private void processInboundFrame(InboundFrame frame)
+        {
+            if (frame.MessageType == WebSocketMessageType.Text)
+            {
+                if (this.verbose)
+                {
+                    Console.WriteLine($"On message: {frame.Text}");
+                }
+                this.TryHandleMessage(frame.Text);
+                return;
+            }
+
+            var binary = frame.Binary;
+            if (this.verbose)
+            {
+                Console.WriteLine($"On binary message: {binary.Length} bytes");
+            }
+            if (!this.decompressBinary)
+            {
+                this.markAlive();
+                this.dispatchMessage(frame.LastChunk);
+                return;
+            }
+            if (this.LooksLikeRawDeflate(frame.LastChunk))
+            {
+                var text = Encoding.UTF8.GetString(frame.LastChunk);
+                if (this.verbose)
+                {
+                    Console.WriteLine($"On raw binary message decompressed {text}");
+                }
+                this.TryHandleMessage(text);
+                return;
+            }
+
+            bool isZLib = binary.Length > 2 && binary[0] == 0x78 && (binary[1] == 0x01 || binary[1] == 0x5E || binary[1] == 0x9C || binary[1] == 0xDA);
+            bool isGZip = binary.Length > 1 && binary[0] == 0x1F && binary[1] == 0x8B;
+            if (!isZLib && !isGZip)
+            {
+                return;
+            }
+            int offset = isZLib ? 2 : 0;
+            using var compressed = new MemoryStream(binary, offset, binary.Length - offset);
+            using Stream decoder = isZLib ? new DeflateStream(compressed, CompressionMode.Decompress) : new GZipStream(compressed, CompressionMode.Decompress);
+            using var decompressed = new MemoryStream();
+            decoder.CopyTo(decompressed);
+            var message = Encoding.UTF8.GetString(decompressed.GetBuffer(), 0, (int)decompressed.Length);
+            if (this.verbose)
+            {
+                Console.WriteLine($"On {(isZLib ? "zlib" : "gzip")} binary message decompressed {message}");
+            }
+            this.TryHandleMessage(message);
+        }
 
         private async Task Receiving(ClientWebSocket webSocket)
         {
-            var buffer = new byte[10485760]; // 10MB, check best size later
+            var inboundLock = new object();
+            var inboundQueue = new Queue<InboundFrame>();
+            using var itemsAvailable = new SemaphoreSlim(0);
+            using var slotsAvailable = new SemaphoreSlim(InboundBufferCapacity, InboundBufferCapacity);
+            using var stopReader = new CancellationTokenSource();
+            bool readerDone = false;
+            Exception readerError = null;
+            var readerTask = Task.Run(async () =>
+            {
+                try
+                {
+                    var buffer = new byte[10485760];
+                    while (webSocket.State == WebSocketState.Open)
+                    {
+                        using var memory = new MemoryStream();
+                        WebSocketReceiveResult result;
+                        do
+                        {
+                            result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stopReader.Token);
+                            memory.Write(buffer, 0, result.Count);
+                        } while (!result.EndOfMessage);
+
+                        var frame = new InboundFrame(result, memory, buffer);
+                        await slotsAvailable.WaitAsync(stopReader.Token);
+                        lock (inboundLock)
+                        {
+                            inboundQueue.Enqueue(frame);
+                            // Publish each permit with its frame so the dispatcher can drain without waiting.
+                            itemsAvailable.Release();
+                        }
+                        if (frame.MessageType == WebSocketMessageType.Close)
+                        {
+                            break;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!stopReader.IsCancellationRequested)
+                    {
+                        lock (inboundLock)
+                        {
+                            readerError = ex;
+                        }
+                    }
+                }
+                finally
+                {
+                    lock (inboundLock)
+                    {
+                        readerDone = true;
+                        itemsAvailable.Release();
+                    }
+                }
+            });
+
             try
             {
-                while (webSocket.State == WebSocketState.Open)
+                var batch = new List<InboundFrame>();
+                while (true)
                 {
-                    // var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                    var memory = new MemoryStream();
-
-                    WebSocketReceiveResult result;
-                    do
+                    await itemsAvailable.WaitAsync();
+                    lock (inboundLock)
                     {
-                        result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                        memory.Write(buffer, 0, result.Count);
-                    } while (!result.EndOfMessage);
-
-
-                    if (result.MessageType == WebSocketMessageType.Text)
-                    {
-                        // var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                        var message = Encoding.UTF8.GetString(memory.ToArray(), 0, (int)memory.Length);
-                        if (this.verbose)
+                        if (inboundQueue.Count == 0 && readerDone)
                         {
-                            Console.WriteLine($"On message: {message}");
+                            if (readerError != null)
+                            {
+                                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(readerError).Throw();
+                            }
+                            break;
                         }
-                        this.TryHandleMessage(message);
+                        // Close is terminal and must run separately, after preceding data settles.
+                        int count = Math.Min(inboundQueue.Count, MaxDrainBatch);
+                        batch.Add(inboundQueue.Dequeue());
+                        while (batch.Count < count && inboundQueue.Peek().MessageType != WebSocketMessageType.Close && itemsAvailable.Wait(0))
+                        {
+                            batch.Add(inboundQueue.Dequeue());
+                        }
+                        slotsAvailable.Release(batch.Count);
                     }
-                    else if (result.MessageType == WebSocketMessageType.Binary)
-                    {
-
-                        var msgBinary = buffer.Take(result.Count).ToArray();
-                        // Use memory.ToArray() to get the FULL message (all frames), not just the last chunk
-                        var msgBinaryMemory = memory.ToArray();
-                        // Handle binary message
-
-                        if (this.verbose)
-                        {
-                            Console.WriteLine($"On binary message: {result}");
-                        }
-
-                        if (!this.decompressBinary)
-                        {
-                            this.markAlive(); // this arm bypasses TryHandleMessage, raw-binary frames are liveness too
-                            this.dispatchMessage(msgBinary);
-                            continue;
-                        }
-
-                        if (this.LooksLikeRawDeflate(msgBinary))
-                        {
-                            string decompressedString = System.Text.Encoding.UTF8.GetString(msgBinary);
-                            if (this.verbose)
-                            {
-                                Console.WriteLine($"On raw binary message decompressed {decompressedString}");
-                            }
-                            this.TryHandleMessage(decompressedString);
-                            continue;
-
-                        }
-
-                        // detect zlib magic bytes: 0x78 0x01, 0x78 0x5E, 0x78 0x9C, 0x78 0xDA
-                        bool isZLib = msgBinaryMemory.Length > 2 && msgBinaryMemory[0] == 0x78 && (msgBinaryMemory[1] == 0x01 || msgBinaryMemory[1] == 0x5E || msgBinaryMemory[1] == 0x9C || msgBinaryMemory[1] == 0xDA);
-
-                        if (isZLib)
-                        {
-                            using (var compressedStream = new MemoryStream(msgBinaryMemory, 2, msgBinaryMemory.Length - 2))
-                            using (var decompressionStream = new DeflateStream(compressedStream, CompressionMode.Decompress))
-                            using (var decompressedStream = new MemoryStream())
-                            {
-                                decompressionStream.CopyTo(decompressedStream);
-                                string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
-                                if (this.verbose)
-                                    Console.WriteLine($"On zlib binary message decompressed {decompressedString}");
-                                this.TryHandleMessage(decompressedString);
-                            }
-                            continue;
-                        }
-
-                        // assume GZip (magic bytes: 0x1F 0x8B)
-                        // use msgBinaryMemory (full reassembled message) not msgBinary (last chunk only)
-                        bool isGZip = msgBinaryMemory.Length > 1 && msgBinaryMemory[0] == 0x1F && msgBinaryMemory[1] == 0x8B;
-
-                        if (isGZip)
-                            using (var compressedStream = new MemoryStream(msgBinaryMemory))
-                            using (var decompressionStream = new GZipStream(compressedStream, CompressionMode.Decompress))
-                            using (var decompressedStream = new MemoryStream())
-                            {
-                                decompressionStream.CopyTo(decompressedStream);
-                                string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
-                                if (this.verbose)
-                                    Console.WriteLine($"On gzip binary message decompressed {decompressedString}");
-                                this.TryHandleMessage(decompressedString);
-                            }
-                        // string json = System.Text.Encoding.UTF8.GetString(buffer, 0, result.Count);
-                    }
-                    else if (result.MessageType == WebSocketMessageType.Close)
+                    if (batch[0].MessageType == WebSocketMessageType.Close)
                     {
                         this.onClose(this, null);
                         await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                         this.isConnected = false;
+                        break;
                     }
-                    // else if (result.MessageType == WebSocketMessageType.Pong)
-                    // {
-                    //     Console.WriteLine("On Pong message:");
-                    //     // Handle the Pong message as needed
-                    // }
+                    this.dispatchBatch(() =>
+                    {
+                        foreach (var frame in batch)
+                        {
+                            this.processInboundFrame(frame);
+                        }
+                    });
+                    batch.Clear();
                 }
             }
             catch (Exception ex)
@@ -1105,6 +1169,11 @@ public partial class BaseExchange
                 }
                 this.isConnected = false;
                 this.onError(ex);
+            }
+            finally
+            {
+                stopReader.Cancel();
+                await readerTask;
             }
         }
 
