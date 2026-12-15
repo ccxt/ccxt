@@ -7,12 +7,12 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\bingx as Exchange;
-use ccxt\ExchangeError;
+use ccxt\NotSupported;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\BadSymbol;
 use ccxt\InvalidOrder;
-use ccxt\NotSupported;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -25,7 +25,7 @@ class bingx extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bingx',
             'name' => 'BingX',
-            'countries' => array( 'US' ), // North America, Canada, the EU, Hong Kong and Taiwan
+            'countries' => array('US'),
             'rateLimit' => 100,
             'version' => 'v1',
             'certified' => true,
@@ -191,7 +191,9 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'account/balance' => array( 'cost' => 1 ),
+                                'account/balance' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                     ),
@@ -200,68 +202,152 @@ class bingx extends Exchange {
                     'v1' => array(
                         'public' => array(
                             'get' => array(
-                                'server/time' => array( 'cost' => 1 ),
-                                'common/symbols' => array( 'cost' => 1 ),
-                                'market/trades' => array( 'cost' => 1 ),
-                                'market/depth' => array( 'cost' => 1 ),
-                                'market/kline' => array( 'cost' => 1 ),
-                                'ticker/24hr' => array( 'cost' => 1 ),
-                                'ticker/price' => array( 'cost' => 1 ), // deprecated, still can be used
-                                'ticker/bookTicker' => array( 'cost' => 1 ),
+                                'server/time' => array(
+                                    'cost' => 1,
+                                ),
+                                'common/symbols' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/trades' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/depth' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/kline' => array(
+                                    'cost' => 1,
+                                ),
+                                'ticker/24hr' => array(
+                                    'cost' => 1,
+                                ),
+                                'ticker/price' => array(
+                                    'cost' => 1,
+                                ),
+                                'ticker/bookTicker' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                         'private' => array(
                             'get' => array(
-                                'trade/query' => array( 'cost' => 1 ),
-                                'trade/openOrders' => array( 'cost' => 1 ),
-                                'trade/historyOrders' => array( 'cost' => 1 ),
-                                'trade/myTrades' => array( 'cost' => 2 ),
-                                'user/commissionRate' => array( 'cost' => 5 ),
-                                'account/balance' => array( 'cost' => 2 ),
-                                'oco/orderList' => array( 'cost' => 5 ),
-                                'oco/openOrderList' => array( 'cost' => 5 ),
-                                'oco/historyOrderList' => array( 'cost' => 5 ),
+                                'trade/query' => array(
+                                    'cost' => 1,
+                                ),
+                                'trade/openOrders' => array(
+                                    'cost' => 1,
+                                ),
+                                'trade/historyOrders' => array(
+                                    'cost' => 1,
+                                ),
+                                'trade/myTrades' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/commissionRate' => array(
+                                    'cost' => 5,
+                                ),
+                                'account/balance' => array(
+                                    'cost' => 2,
+                                ),
+                                'oco/orderList' => array(
+                                    'cost' => 5,
+                                ),
+                                'oco/openOrderList' => array(
+                                    'cost' => 5,
+                                ),
+                                'oco/historyOrderList' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                             'post' => array(
-                                'trade/order' => array( 'cost' => 2 ),
-                                'trade/cancel' => array( 'cost' => 2 ),
-                                'trade/batchOrders' => array( 'cost' => 5 ),
-                                'trade/order/cancelReplace' => array( 'cost' => 5 ),
-                                'trade/cancelOrders' => array( 'cost' => 5 ),
-                                'trade/cancelOpenOrders' => array( 'cost' => 5 ),
-                                'trade/cancelAllAfter' => array( 'cost' => 5 ),
-                                'oco/order' => array( 'cost' => 5 ),
-                                'oco/cancel' => array( 'cost' => 5 ),
+                                'trade/order' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/cancel' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/batchOrders' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/order/cancelReplace' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/cancelOrders' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/cancelOpenOrders' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/cancelAllAfter' => array(
+                                    'cost' => 5,
+                                ),
+                                'oco/order' => array(
+                                    'cost' => 5,
+                                ),
+                                'oco/cancel' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                         ),
                     ),
                     'v2' => array(
                         'public' => array(
                             'get' => array(
-                                'market/depth' => array( 'cost' => 1 ),
-                                'market/kline' => array( 'cost' => 1 ),
-                                'ticker/price' => array( 'cost' => 1 ),
-                                'quote/bookTicker' => array( 'cost' => 1 ),
-                                'quote/depth' => array( 'cost' => 1 ),
-                                'quote/historicalKlines' => array( 'cost' => 1 ),
-                                'quote/historicalTrades' => array( 'cost' => 1 ),
-                                'quote/klines' => array( 'cost' => 1 ),
-                                'quote/price' => array( 'cost' => 1 ),
-                                'quote/ticker' => array( 'cost' => 1 ),
-                                'quote/trades' => array( 'cost' => 1 ),
+                                'market/depth' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/kline' => array(
+                                    'cost' => 1,
+                                ),
+                                'ticker/price' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/bookTicker' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/depth' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/historicalKlines' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/historicalTrades' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/klines' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/price' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/ticker' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/trades' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                     ),
                     'v3' => array(
                         'private' => array(
                             'get' => array(
-                                'get/asset/transfer' => array( 'cost' => 1 ),
-                                'asset/transfer' => array( 'cost' => 1 ),
-                                'capital/deposit/hisrec' => array( 'cost' => 1 ),
-                                'capital/withdraw/history' => array( 'cost' => 1 ),
+                                'get/asset/transfer' => array(
+                                    'cost' => 1,
+                                ),
+                                'asset/transfer' => array(
+                                    'cost' => 1,
+                                ),
+                                'capital/deposit/hisrec' => array(
+                                    'cost' => 1,
+                                ),
+                                'capital/withdraw/history' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                             'post' => array(
-                                'post/asset/transfer' => array( 'cost' => 5 ),
+                                'post/asset/transfer' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                         ),
                     ),
@@ -270,104 +356,240 @@ class bingx extends Exchange {
                     'v1' => array(
                         'public' => array(
                             'get' => array(
-                                'ticker/price' => array( 'cost' => 1 ),
-                                'market/historicalTrades' => array( 'cost' => 1 ),
-                                'market/markPriceKlines' => array( 'cost' => 1 ),
-                                'trade/multiAssetsRules' => array( 'cost' => 1 ),
-                                'tradingRules' => array( 'cost' => 1 ),
+                                'ticker/price' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/historicalTrades' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/markPriceKlines' => array(
+                                    'cost' => 1,
+                                ),
+                                'trade/multiAssetsRules' => array(
+                                    'cost' => 1,
+                                ),
+                                'tradingRules' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                         'private' => array(
                             'get' => array(
-                                'positionSide/dual' => array( 'cost' => 5 ),
-                                'trade/batchCancelReplace' => array( 'cost' => 5 ),
-                                'trade/fullOrder' => array( 'cost' => 2 ),
-                                'maintMarginRatio' => array( 'cost' => 2 ),
-                                'trade/positionHistory' => array( 'cost' => 2 ),
-                                'positionMargin/history' => array( 'cost' => 2 ),
-                                'twap/openOrders' => array( 'cost' => 5 ),
-                                'twap/historyOrders' => array( 'cost' => 5 ),
-                                'twap/orderDetail' => array( 'cost' => 5 ),
-                                'trade/assetMode' => array( 'cost' => 5 ),
-                                'user/marginAssets' => array( 'cost' => 5 ),
+                                'positionSide/dual' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/batchCancelReplace' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/fullOrder' => array(
+                                    'cost' => 2,
+                                ),
+                                'maintMarginRatio' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/positionHistory' => array(
+                                    'cost' => 2,
+                                ),
+                                'positionMargin/history' => array(
+                                    'cost' => 2,
+                                ),
+                                'twap/openOrders' => array(
+                                    'cost' => 5,
+                                ),
+                                'twap/historyOrders' => array(
+                                    'cost' => 5,
+                                ),
+                                'twap/orderDetail' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/assetMode' => array(
+                                    'cost' => 5,
+                                ),
+                                'user/marginAssets' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                             'post' => array(
-                                'trade/amend' => array( 'cost' => 2 ),
-                                'trade/cancelReplace' => array( 'cost' => 2 ),
-                                'positionSide/dual' => array( 'cost' => 5 ),
-                                'trade/batchCancelReplace' => array( 'cost' => 5 ),
-                                'trade/closePosition' => array( 'cost' => 2 ),
-                                'trade/getVst' => array( 'cost' => 5 ), // deprecated
-                                'twap/order' => array( 'cost' => 5 ),
-                                'twap/cancelOrder' => array( 'cost' => 5 ),
-                                'trade/assetMode' => array( 'cost' => 5 ),
-                                'trade/reverse' => array( 'cost' => 5 ),
-                                'trade/autoAddMargin' => array( 'cost' => 5 ),
+                                'trade/amend' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/cancelReplace' => array(
+                                    'cost' => 2,
+                                ),
+                                'positionSide/dual' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/batchCancelReplace' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/closePosition' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/getVst' => array(
+                                    'cost' => 5,
+                                ),
+                                'twap/order' => array(
+                                    'cost' => 5,
+                                ),
+                                'twap/cancelOrder' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/assetMode' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/reverse' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/autoAddMargin' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                         ),
                     ),
                     'v2' => array(
                         'public' => array(
                             'get' => array(
-                                'server/time' => array( 'cost' => 1 ),
-                                'quote/contracts' => array( 'cost' => 1 ),
-                                'quote/price' => array( 'cost' => 1 ),
-                                'quote/depth' => array( 'cost' => 1 ),
-                                'quote/trades' => array( 'cost' => 1 ),
-                                'quote/premiumIndex' => array( 'cost' => 1 ),
-                                'quote/fundingRate' => array( 'cost' => 1 ),
-                                'quote/klines' => array( 'cost' => 1 ),
-                                'quote/openInterest' => array( 'cost' => 1 ),
-                                'quote/ticker' => array( 'cost' => 1 ),
-                                'quote/bookTicker' => array( 'cost' => 1 ),
+                                'server/time' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/contracts' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/price' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/depth' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/trades' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/premiumIndex' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/fundingRate' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/klines' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/openInterest' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/ticker' => array(
+                                    'cost' => 1,
+                                ),
+                                'quote/bookTicker' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                         'private' => array(
                             'get' => array(
-                                'user/balance' => array( 'cost' => 2 ),
-                                'user/positions' => array( 'cost' => 2 ),
-                                'user/income' => array( 'cost' => 2 ),
-                                'trade/openOrders' => array( 'cost' => 2 ),
-                                'trade/openOrder' => array( 'cost' => 2 ),
-                                'trade/order' => array( 'cost' => 2 ),
-                                'trade/marginType' => array( 'cost' => 5 ),
-                                'trade/leverage' => array( 'cost' => 2 ),
-                                'trade/forceOrders' => array( 'cost' => 1 ),
-                                'trade/allOrders' => array( 'cost' => 2 ),
-                                'trade/allFillOrders' => array( 'cost' => 2 ),
-                                'trade/fillHistory' => array( 'cost' => 2 ),
-                                'trade/positionHistory' => array( 'cost' => 2 ),
-                                'user/income/export' => array( 'cost' => 2 ),
-                                'user/commissionRate' => array( 'cost' => 2 ),
-                                'quote/bookTicker' => array( 'cost' => 1 ),
+                                'user/balance' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/positions' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/income' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/openOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/openOrder' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/order' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/marginType' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/leverage' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/forceOrders' => array(
+                                    'cost' => 1,
+                                ),
+                                'trade/allOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/allFillOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/fillHistory' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/positionHistory' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/income/export' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/commissionRate' => array(
+                                    'cost' => 2,
+                                ),
+                                'quote/bookTicker' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                             'post' => array(
-                                'trade/getVst' => array( 'cost' => 5 ),
-                                'trade/order' => array( 'cost' => 2 ),
-                                'trade/batchOrders' => array( 'cost' => 2 ),
-                                'trade/closeAllPositions' => array( 'cost' => 2 ),
-                                'trade/cancelAllAfter' => array( 'cost' => 5 ),
-                                'trade/marginType' => array( 'cost' => 5 ),
-                                'trade/leverage' => array( 'cost' => 5 ),
-                                'trade/positionMargin' => array( 'cost' => 5 ),
-                                'trade/order/test' => array( 'cost' => 2 ),
+                                'trade/getVst' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/order' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/batchOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/closeAllPositions' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/cancelAllAfter' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/marginType' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/leverage' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/positionMargin' => array(
+                                    'cost' => 5,
+                                ),
+                                'trade/order/test' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'delete' => array(
-                                'trade/order' => array( 'cost' => 2 ),
-                                'trade/batchOrders' => array( 'cost' => 2 ),
-                                'trade/allOpenOrders' => array( 'cost' => 2 ),
+                                'trade/order' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/batchOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/allOpenOrders' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
                     'v3' => array(
                         'public' => array(
                             'get' => array(
-                                'quote/klines' => array( 'cost' => 1 ),
+                                'quote/klines' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                         'private' => array(
                             'get' => array(
-                                'user/balance' => array( 'cost' => 2 ),
+                                'user/balance' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
@@ -376,45 +598,95 @@ class bingx extends Exchange {
                     'v1' => array(
                         'public' => array(
                             'get' => array(
-                                'market/contracts' => array( 'cost' => 1 ),
-                                'market/premiumIndex' => array( 'cost' => 1 ),
-                                'market/openInterest' => array( 'cost' => 1 ),
-                                'market/klines' => array( 'cost' => 1 ),
-                                'market/depth' => array( 'cost' => 1 ),
-                                'market/ticker' => array( 'cost' => 1 ),
+                                'market/contracts' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/premiumIndex' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/openInterest' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/klines' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/depth' => array(
+                                    'cost' => 1,
+                                ),
+                                'market/ticker' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                         'private' => array(
                             'get' => array(
-                                'trade/leverage' => array( 'cost' => 2 ),
-                                'trade/forceOrders' => array( 'cost' => 2 ),
-                                'trade/allFillOrders' => array( 'cost' => 2 ),
-                                'trade/openOrders' => array( 'cost' => 2 ),
-                                'trade/orderDetail' => array( 'cost' => 2 ),
-                                'trade/orderHistory' => array( 'cost' => 2 ),
-                                'trade/marginType' => array( 'cost' => 2 ),
-                                'user/commissionRate' => array( 'cost' => 2 ),
-                                'user/positions' => array( 'cost' => 2 ),
-                                'user/balance' => array( 'cost' => 2 ),
+                                'trade/leverage' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/forceOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/allFillOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/openOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/orderDetail' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/orderHistory' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/marginType' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/commissionRate' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/positions' => array(
+                                    'cost' => 2,
+                                ),
+                                'user/balance' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'post' => array(
-                                'trade/order' => array( 'cost' => 2 ),
-                                'trade/leverage' => array( 'cost' => 2 ),
-                                'trade/allOpenOrders' => array( 'cost' => 2 ),
-                                'trade/closeAllPositions' => array( 'cost' => 2 ),
-                                'trade/marginType' => array( 'cost' => 2 ),
-                                'trade/positionMargin' => array( 'cost' => 2 ),
+                                'trade/order' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/leverage' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/allOpenOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/closeAllPositions' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/marginType' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/positionMargin' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'delete' => array(
-                                'trade/allOpenOrders' => array( 'cost' => 2 ), // post method in doc
-                                'trade/cancelOrder' => array( 'cost' => 2 ),
+                                'trade/allOpenOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'trade/cancelOrder' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
                     'v2' => array(
                         'private' => array(
                             'post' => array(
-                                'trade/order' => array( 'cost' => 2 ),
+                                'trade/order' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
@@ -423,9 +695,15 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'allPosition' => array( 'cost' => 2 ),
-                                'allOrders' => array( 'cost' => 2 ),
-                                'balance' => array( 'cost' => 2 ),
+                                'allPosition' => array(
+                                    'cost' => 2,
+                                ),
+                                'allOrders' => array(
+                                    'cost' => 2,
+                                ),
+                                'balance' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
@@ -434,19 +712,41 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'capital/config/getall' => array( 'cost' => 5 ),
-                                'capital/deposit/address' => array( 'cost' => 5 ),
-                                'capital/innerTransfer/records' => array( 'cost' => 1 ),
-                                'capital/subAccount/deposit/address' => array( 'cost' => 5 ),
-                                'capital/deposit/subHisrec' => array( 'cost' => 2 ),
-                                'capital/subAccount/innerTransfer/records' => array( 'cost' => 1 ),
-                                'capital/deposit/riskRecords' => array( 'cost' => 5 ),
+                                'capital/config/getall' => array(
+                                    'cost' => 5,
+                                ),
+                                'capital/deposit/address' => array(
+                                    'cost' => 5,
+                                ),
+                                'capital/innerTransfer/records' => array(
+                                    'cost' => 1,
+                                ),
+                                'capital/subAccount/deposit/address' => array(
+                                    'cost' => 5,
+                                ),
+                                'capital/deposit/subHisrec' => array(
+                                    'cost' => 2,
+                                ),
+                                'capital/subAccount/innerTransfer/records' => array(
+                                    'cost' => 1,
+                                ),
+                                'capital/deposit/riskRecords' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                             'post' => array(
-                                'capital/withdraw/apply' => array( 'cost' => 5 ),
-                                'capital/innerTransfer/apply' => array( 'cost' => 5 ),
-                                'capital/subAccountInnerTransfer/apply' => array( 'cost' => 2 ),
-                                'capital/deposit/createSubAddress' => array( 'cost' => 2 ),
+                                'capital/withdraw/apply' => array(
+                                    'cost' => 5,
+                                ),
+                                'capital/innerTransfer/apply' => array(
+                                    'cost' => 5,
+                                ),
+                                'capital/subAccountInnerTransfer/apply' => array(
+                                    'cost' => 2,
+                                ),
+                                'capital/deposit/createSubAddress' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
@@ -455,16 +755,32 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'list' => array( 'cost' => 10 ),
-                                'assets' => array( 'cost' => 2 ),
-                                'allAccountBalance' => array( 'cost' => 2 ),
+                                'list' => array(
+                                    'cost' => 10,
+                                ),
+                                'assets' => array(
+                                    'cost' => 2,
+                                ),
+                                'allAccountBalance' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'post' => array(
-                                'create' => array( 'cost' => 10 ),
-                                'apiKey/create' => array( 'cost' => 2 ),
-                                'apiKey/edit' => array( 'cost' => 2 ),
-                                'apiKey/del' => array( 'cost' => 2 ),
-                                'updateStatus' => array( 'cost' => 10 ),
+                                'create' => array(
+                                    'cost' => 10,
+                                ),
+                                'apiKey/create' => array(
+                                    'cost' => 2,
+                                ),
+                                'apiKey/edit' => array(
+                                    'cost' => 2,
+                                ),
+                                'apiKey/del' => array(
+                                    'cost' => 2,
+                                ),
+                                'updateStatus' => array(
+                                    'cost' => 10,
+                                ),
                             ),
                         ),
                     ),
@@ -473,14 +789,26 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'uid' => array( 'cost' => 1 ),
-                                'apiKey/query' => array( 'cost' => 2 ),
-                                'account/apiPermissions' => array( 'cost' => 5 ),
-                                'account/apiRestrictions' => array( 'cost' => 5 ),
-                                'allAccountBalance' => array( 'cost' => 2 ),
+                                'uid' => array(
+                                    'cost' => 1,
+                                ),
+                                'apiKey/query' => array(
+                                    'cost' => 2,
+                                ),
+                                'account/apiPermissions' => array(
+                                    'cost' => 5,
+                                ),
+                                'account/apiRestrictions' => array(
+                                    'cost' => 5,
+                                ),
+                                'allAccountBalance' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'post' => array(
-                                'innerTransfer/authorizeSubAccount' => array( 'cost' => 1 ),
+                                'innerTransfer/authorizeSubAccount' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                     ),
@@ -488,11 +816,17 @@ class bingx extends Exchange {
                         'v1' => array(
                             'private' => array(
                                 'get' => array(
-                                    'subAccount/asset/transferHistory' => array( 'cost' => 1 ),
+                                    'subAccount/asset/transferHistory' => array(
+                                        'cost' => 1,
+                                    ),
                                 ),
                                 'post' => array(
-                                    'subAccount/transferAsset/supportCoins' => array( 'cost' => 1 ),
-                                    'subAccount/transferAsset' => array( 'cost' => 1 ),
+                                    'subAccount/transferAsset/supportCoins' => array(
+                                        'cost' => 1,
+                                    ),
+                                    'subAccount/transferAsset' => array(
+                                        'cost' => 1,
+                                    ),
                                 ),
                             ),
                         ),
@@ -502,13 +836,19 @@ class bingx extends Exchange {
                     'auth' => array(
                         'private' => array(
                             'post' => array(
-                                'userDataStream' => array( 'cost' => 2 ),
+                                'userDataStream' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'put' => array(
-                                'userDataStream' => array( 'cost' => 2 ),
+                                'userDataStream' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'delete' => array(
-                                'userDataStream' => array( 'cost' => 2 ),
+                                'userDataStream' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
@@ -517,19 +857,41 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'PFutures/traderDetail' => array( 'cost' => 2 ),
-                                'PFutures/profitHistorySummarys' => array( 'cost' => 2 ),
-                                'PFutures/profitDetail' => array( 'cost' => 2 ),
-                                'PFutures/tradingPairs' => array( 'cost' => 2 ),
-                                'spot/traderDetail' => array( 'cost' => 2 ),
-                                'spot/profitHistorySummarys' => array( 'cost' => 2 ),
-                                'spot/profitDetail' => array( 'cost' => 2 ),
-                                'spot/historyOrder' => array( 'cost' => 2 ),
+                                'PFutures/traderDetail' => array(
+                                    'cost' => 2,
+                                ),
+                                'PFutures/profitHistorySummarys' => array(
+                                    'cost' => 2,
+                                ),
+                                'PFutures/profitDetail' => array(
+                                    'cost' => 2,
+                                ),
+                                'PFutures/tradingPairs' => array(
+                                    'cost' => 2,
+                                ),
+                                'spot/traderDetail' => array(
+                                    'cost' => 2,
+                                ),
+                                'spot/profitHistorySummarys' => array(
+                                    'cost' => 2,
+                                ),
+                                'spot/profitDetail' => array(
+                                    'cost' => 2,
+                                ),
+                                'spot/historyOrder' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'post' => array(
-                                'swap/trace/setTPSL' => array( 'cost' => 2 ),
-                                'PFutures/setCommission' => array( 'cost' => 2 ),
-                                'spot/trader/sellOrder' => array( 'cost' => 10 ),
+                                'swap/trace/setTPSL' => array(
+                                    'cost' => 2,
+                                ),
+                                'PFutures/setCommission' => array(
+                                    'cost' => 2,
+                                ),
+                                'spot/trader/sellOrder' => array(
+                                    'cost' => 10,
+                                ),
                             ),
                         ),
                     ),
@@ -538,13 +900,23 @@ class bingx extends Exchange {
                     'v3' => array(
                         'private' => array(
                             'get' => array(
-                                'asset/transfer' => array( 'cost' => 1 ),
-                                'asset/transferRecord' => array( 'cost' => 5 ),
-                                'capital/deposit/hisrec' => array( 'cost' => 1 ),
-                                'capital/withdraw/history' => array( 'cost' => 1 ),
+                                'asset/transfer' => array(
+                                    'cost' => 1,
+                                ),
+                                'asset/transferRecord' => array(
+                                    'cost' => 5,
+                                ),
+                                'capital/deposit/hisrec' => array(
+                                    'cost' => 1,
+                                ),
+                                'capital/withdraw/history' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                             'post' => array(
-                                'post/asset/transfer' => array( 'cost' => 1 ),
+                                'post/asset/transfer' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                     ),
@@ -552,10 +924,14 @@ class bingx extends Exchange {
                         'v1' => array(
                             'private' => array(
                                 'get' => array(
-                                    'transfer/supportCoins' => array( 'cost' => 5 ),
+                                    'transfer/supportCoins' => array(
+                                        'cost' => 5,
+                                    ),
                                 ),
                                 'post' => array(
-                                    'transfer' => array( 'cost' => 5 ),
+                                    'transfer' => array(
+                                        'cost' => 5,
+                                    ),
                                 ),
                             ),
                         ),
@@ -565,14 +941,30 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'account/inviteAccountList' => array( 'cost' => 5 ),
-                                'reward/commissionDataList' => array( 'cost' => 5 ),
-                                'account/inviteRelationCheck' => array( 'cost' => 5 ),
-                                'asset/depositDetailList' => array( 'cost' => 5 ),
-                                'reward/third/commissionDataList' => array( 'cost' => 5 ),
-                                'asset/partnerData' => array( 'cost' => 5 ),
-                                'commissionDataList/referralCode' => array( 'cost' => 5 ),
-                                'account/superiorCheck' => array( 'cost' => 5 ),
+                                'account/inviteAccountList' => array(
+                                    'cost' => 5,
+                                ),
+                                'reward/commissionDataList' => array(
+                                    'cost' => 5,
+                                ),
+                                'account/inviteRelationCheck' => array(
+                                    'cost' => 5,
+                                ),
+                                'asset/depositDetailList' => array(
+                                    'cost' => 5,
+                                ),
+                                'reward/third/commissionDataList' => array(
+                                    'cost' => 5,
+                                ),
+                                'asset/partnerData' => array(
+                                    'cost' => 5,
+                                ),
+                                'commissionDataList/referralCode' => array(
+                                    'cost' => 5,
+                                ),
+                                'account/superiorCheck' => array(
+                                    'cost' => 5,
+                                ),
                             ),
                         ),
                     ),
@@ -581,13 +973,23 @@ class bingx extends Exchange {
                     'v1' => array(
                         'private' => array(
                             'get' => array(
-                                'product/dual-currency/pre-order' => array( 'cost' => 2 ),
-                                'product/dual-currency/position' => array( 'cost' => 2 ),
-                                'product/dual-currency/order-records' => array( 'cost' => 2 ),
+                                'product/dual-currency/pre-order' => array(
+                                    'cost' => 2,
+                                ),
+                                'product/dual-currency/position' => array(
+                                    'cost' => 2,
+                                ),
+                                'product/dual-currency/order-records' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                             'post' => array(
-                                'product/dual-currency/invest-asset-list' => array( 'cost' => 2 ),
-                                'product/dual-currency/order' => array( 'cost' => 2 ),
+                                'product/dual-currency/invest-asset-list' => array(
+                                    'cost' => 2,
+                                ),
+                                'product/dual-currency/order' => array(
+                                    'cost' => 2,
+                                ),
                             ),
                         ),
                     ),
@@ -621,55 +1023,55 @@ class bingx extends Exchange {
                     '500' => '\\ccxt\\ExchangeError',
                     '504' => '\\ccxt\\ExchangeError',
                     '100001' => '\\ccxt\\AuthenticationError',
-                    '100004' => '\\ccxt\\PermissionDenied', // {"code":100004,"msg":"Permission denied, the API key was created without the permission ..."}
+                    '100004' => '\\ccxt\\PermissionDenied',
                     '100412' => '\\ccxt\\AuthenticationError',
-                    '100413' => '\\ccxt\\AuthenticationError', // {"code":100413,"msg":"Incorrect apiKey, please check your valid api key ..."}
+                    '100413' => '\\ccxt\\AuthenticationError',
                     '100202' => '\\ccxt\\InsufficientFunds',
                     '100204' => '\\ccxt\\BadRequest',
                     '100400' => '\\ccxt\\BadRequest',
-                    '100410' => '\\ccxt\\OperationFailed', // {"code":100410,"msg":"The current system is busy, please try again later"}
-                    '100421' => '\\ccxt\\BadSymbol', // {"code":100421,"msg":"This pair is currently restricted from API trading","debugMsg":""}
+                    '100410' => '\\ccxt\\OperationFailed',
+                    '100421' => '\\ccxt\\BadSymbol',
                     '100440' => '\\ccxt\\ExchangeError',
-                    '100500' => '\\ccxt\\OperationFailed', // {"code":100500,"msg":"The current system is busy, please try again later","debugMsg":""}
+                    '100500' => '\\ccxt\\OperationFailed',
                     '100503' => '\\ccxt\\ExchangeError',
                     '80001' => '\\ccxt\\BadRequest',
-                    '80012' => '\\ccxt\\InsufficientFunds', // {"code":80012,"msg":"{\"Code\":101253,\"Msg\":\"margin is not enough\"}}
+                    '80012' => '\\ccxt\\InsufficientFunds',
                     '80014' => '\\ccxt\\BadRequest',
                     '80016' => '\\ccxt\\OrderNotFound',
                     '80017' => '\\ccxt\\OrderNotFound',
-                    '100414' => '\\ccxt\\AccountSuspended', // {"code":100414,"msg":"Code: 100414, Msg: risk control check fail,code(1)","debugMsg":""}
-                    '100419' => '\\ccxt\\PermissionDenied', // {"code":100419,"msg":"IP does not match IP whitelist","success":false,"timestamp":1705274099347}
-                    '100437' => '\\ccxt\\BadRequest', // {"code":100437,"msg":"The withdrawal amount is lower than the minimum limit, please re-enter.","timestamp":1689258588845}
-                    '101204' => '\\ccxt\\InsufficientFunds', // {"code":101204,"msg":"","data":{}}
-                    '101205' => '\\ccxt\\InvalidOrder', // {"code":101205,"msg":"No position to close","data":{}}
-                    '101400' => '\\ccxt\\InvalidOrder', // {"code":101400,"msg":"The minimum order amount is 0.0001 BTC.","data":{}}
-                    '110425' => '\\ccxt\\InvalidOrder', // {"code":110425,"msg":"Please ensure that the minimum nominal value of the order placed must be greater than 2u","data":{}}
-                    '100490' => '\\ccxt\\BadSymbol', // spot trading pair is offline
+                    '100414' => '\\ccxt\\AccountSuspended',
+                    '100419' => '\\ccxt\\PermissionDenied',
+                    '100437' => '\\ccxt\\BadRequest',
+                    '101204' => '\\ccxt\\InsufficientFunds',
+                    '101205' => '\\ccxt\\InvalidOrder',
+                    '101400' => '\\ccxt\\InvalidOrder',
+                    '110425' => '\\ccxt\\InvalidOrder',
+                    '100490' => '\\ccxt\\BadSymbol',
                     '101481' => '\\ccxt\\DuplicateOrderId',
                     '109201' => '\\ccxt\\DuplicateOrderId',
-                    '104414' => '\\ccxt\\BadRequest', // {"code":104414,"msg":"Invalid parameter","retryable":0}
-                    '109400' => '\\ccxt\\BadRequest', // {"code":109400,"msg":"Invalid parameters, err:startTs: ... field is required","data":{}}
-                    '109418' => '\\ccxt\\BadSymbol', // trading pair is offline and cannot be ordered through the api
+                    '104414' => '\\ccxt\\BadRequest',
+                    '109400' => '\\ccxt\\BadRequest',
+                    '109418' => '\\ccxt\\BadSymbol',
                     '109421' => '\\ccxt\\OrderNotFound',
-                    '109425' => '\\ccxt\\BadSymbol', // {"code":109425,"msg":"NOPE-USDT not exist, please verify it ...","data":{}}
-                    '109500' => '\\ccxt\\OperationFailed', // {"code":109500,"msg":"The current system is busy, please try again later"}
-                    '110500' => '\\ccxt\\OperationFailed', // order system busy
-                    'Insufficient assets' => '\\ccxt\\InsufficientFunds', // {"transferErrorMsg":"Insufficient assets"}
-                    'illegal transferType' => '\\ccxt\\BadRequest', // {"transferErrorMsg":"illegal transferType"}
+                    '109425' => '\\ccxt\\BadSymbol',
+                    '109500' => '\\ccxt\\OperationFailed',
+                    '110500' => '\\ccxt\\OperationFailed',
+                    'Insufficient assets' => '\\ccxt\\InsufficientFunds',
+                    'illegal transferType' => '\\ccxt\\BadRequest',
                 ),
                 'broad' => array(),
             ),
             'commonCurrencies' => array(
-                'SNOW' => 'Snowman', // Snowman vs SnowSwap conflict
+                'SNOW' => 'Snowman',
                 'OMNI' => 'OmniCat',
-                'NAP' => '$NAP', // NAP on SOL = SNAP
+                'NAP' => '$NAP',
                 'TRUMP' => 'TRUMPMAGA',
                 'TRUMPSOL' => 'TRUMP',
             ),
             'options' => array(
                 'defaultType' => 'spot',
                 'fetchOHLCV' => array(
-                    'timeZone' => 0, // candle boundary offset in hours, 0 anchors daily candles to UTC midnight, set 8 for the bingx-native UTC+8 anchoring
+                    'timeZone' => 0,
                 ),
                 'accountsByType' => array(
                     'funding' => 'fund',
@@ -686,7 +1088,7 @@ class bingx extends Exchange {
                     'USDTMPerp' => 'linear',
                     'coinMPerp' => 'inverse',
                 ),
-                'recvWindow' => 5 * 1000, // 5 sec
+                'recvWindow' => 5 * 1000,
                 'broker' => 'CCXT',
                 'defaultNetworks' => array(
                     'ETH' => 'ERC20',
@@ -744,9 +1146,9 @@ class bingx extends Exchange {
                     ),
                     'fetchMyTrades' => array(
                         'marginMode' => false,
-                        'limit' => 512, // 512 days for 'allFillOrders', 1000 days for 'fillOrders'
-                        'daysBack' => 30, // 30 for 'allFillOrders', 7 for 'fillHistory'
-                        'untilDays' => 30, // 30 for 'allFillOrders', 7 for 'fillHistory'
+                        'limit' => 512,
+                        'daysBack' => 30,
+                        'untilDays' => 30,
                         'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
@@ -765,7 +1167,7 @@ class bingx extends Exchange {
                     'fetchOrders' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 20000, // since epoch
+                        'daysBack' => 20000,
                         'untilDays' => 7,
                         'trigger' => false,
                         'trailing' => false,
@@ -835,7 +1237,7 @@ class bingx extends Exchange {
                     ),
                 ),
             ),
-            'rollingWindowSize' => 2000.0,  // Some endpoints have a 10s window, some have a 5s window, a more complicated rate limiter is needed to accommodate for this
+            'rollingWindowSize' => 2000,
         ));
     }
 
@@ -985,7 +1387,7 @@ class bingx extends Exchange {
             'networks' => $networks,
             'fee' => null,
             'limits' => null,
-            'type' => 'crypto', // only cryptos now
+            'type' => 'crypto',
         ));
     }
 
@@ -1203,7 +1605,7 @@ class bingx extends Exchange {
                     'max' => null,
                 ),
                 'cost' => array(
-                    'min' => $this->safe_number_n($market, array( 'minNotional', 'tradeMinUSDT', 'minTradeValue' )),
+                    'min' => $this->safe_number_n($market, array('minNotional', 'tradeMinUSDT', 'minTradeValue')),
                     'max' => $this->safe_number($market, 'maxNotional'),
                 ),
             ),
@@ -1227,7 +1629,7 @@ class bingx extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $requests = array( $this->fetch_swap_markets($params) );
+        $requests = array($this->fetch_swap_markets($params));
         $isSandbox = $this->safe_bool($this->options, 'sandboxMode', false);
         if (!$isSandbox) {
             $requests[] = $this->fetch_inverse_swap_markets($params);
@@ -1237,8 +1639,8 @@ class bingx extends Exchange {
         $linearSwapMarkets = $this->safe_list($promises, 0, array());
         $inverseSwapMarkets = $this->safe_list($promises, 1, array());
         $spotMarkets = $this->safe_list($promises, 2, array());
-        $swapMarkets = $this->array_concat($linearSwapMarkets, $inverseSwapMarkets);
-        return $this->array_concat($spotMarkets, $swapMarkets);
+        $swapMarkets = array_merge($linearSwapMarkets, $inverseSwapMarkets);
+        return array_merge($spotMarkets, $swapMarkets);
     }
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1247,27 +1649,27 @@ class bingx extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Kline%2FCandlestick%20Data
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Kline%2FCandlestick%20Data
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20Kline%2FCandlestick%20Data
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Get%20K-line%20Data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (max 1000 for inverse swaps, 1440 otherwise)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $maxLimit = ($this->safe_bool($market, 'inverse', false)) ? 1000 : 1440;
+        $maxLimit = ($market['inverse']) ? 1000 : 1440;
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
             // klines return up to 1440 candles only for 1m, 1000 for 5m and above
@@ -1289,38 +1691,20 @@ class bingx extends Exchange {
             $request['limit'] = $requestLimit;
         }
         $until = $this->safe_integer_2($paramsPaginate, 'until', 'endTime');
-        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array( 'until' )) : $paramsPaginate;
+        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array('until')) : $paramsPaginate;
         if ($until !== null) {
             if ($since !== null) {
                 // the exchange aligns the window to endTime, so keep it within limit candles of since
                 $duration = $this->parse_timeframe($timeframe) * 1000;
-                $request['endTime'] = min($until, $this->sum($since, $duration * $requestLimit));
+                $request['endTime'] = min($until, ($since + ($duration * $requestLimit)));
             } else {
                 $request['endTime'] = $until;
             }
-        } elseif (($this->safe_bool($market, 'inverse', false)) && ($since !== null)) {
+        } elseif (($market['inverse']) && ($since !== null)) {
             $duration = $this->parse_timeframe($timeframe) * 1000;
-            $request['endTime'] = $this->sum($since, $duration * $requestLimit);
+            $request['endTime'] = ($since + ($duration * $requestLimit));
         }
-        if ($this->safe_bool($market, 'spot', false)) {
-            // bingx spot klines are anchored to UTC+8 by default, unlike the swap klines and other exchanges
-            // the timeZone request parameter aligns the candle boundaries to UTC, live-verified for the spot endpoint
-            list($timeZone, $paramsTimeZone) = $this->handle_option_integer_and_params($paramsUntil, 'fetchOHLCV', 'timeZone', 0);
-            $request['timeZone'] = $timeZone;
-            $response = Async\await($this->spotV1PublicGetMarketKline($this->extend($request, $paramsTimeZone)));
-        } else {
-            if ($this->safe_bool($market, 'inverse', false)) {
-                $response = Async\await($this->cswapV1PublicGetMarketKlines($this->extend($request, $paramsUntil)));
-            } else {
-                $price = $this->safe_string($paramsUntil, 'price');
-                $paramsPrice = $this->omit($paramsUntil, 'price');
-                if ($price === 'mark') {
-                    $response = Async\await($this->swapV1PublicGetMarketMarkPriceKlines($this->extend($request, $paramsPrice)));
-                } else {
-                    $response = Async\await($this->swapV3PublicGetQuoteKlines($this->extend($request, $paramsPrice)));
-                }
-            }
-        }
+        $response = Async\await($this->fetch_ohlcv_response($market, $request, $paramsUntil));
         //
         //    {
         //        "code": 0,
@@ -1358,9 +1742,32 @@ class bingx extends Exchange {
         //
         $ohlcvs = $this->safe_list($response, 'data', array());
         if ($this->safe_list($response, 'data') === null && $this->safe_dict($response, 'data') !== null) {
-            $ohlcvs = array( $this->safe_dict($response, 'data') );
+            $ohlcvs = array($this->safe_dict($response, 'data'));
         }
         return $this->parse_ohlcvs($ohlcvs, $market, $timeframe, $since, $limit);
+    }
+
+    public function fetch_ohlcv_response(?array $market, array $request, array $params): PromiseInterface {
+        return Async\async(self::do_fetch_ohlcv_response(...))($market, $request, $params);
+    }
+
+    private function do_fetch_ohlcv_response(?array $market, array $request, array $params) {
+        if ($this->safe_bool($market, 'spot', false)) {
+            // bingx spot klines are anchored to UTC+8 by default, unlike the swap klines and other exchanges
+            // the timeZone request parameter aligns the candle boundaries to UTC, live-verified for the spot endpoint
+            list($timeZone, $paramsTimeZone) = $this->handle_option_integer_and_params($params, 'fetchOHLCV', 'timeZone', 0);
+            $request['timeZone'] = $timeZone;
+            return Async\await($this->spotV1PublicGetMarketKline($this->extend($request, $paramsTimeZone)));
+        }
+        if ($this->safe_bool($market, 'inverse', false)) {
+            return Async\await($this->cswapV1PublicGetMarketKlines($this->extend($request, $params)));
+        }
+        $price = $this->safe_string($params, 'price');
+        $paramsPrice = $this->omit($params, 'price');
+        if ($price === 'mark') {
+            return Async\await($this->swapV1PublicGetMarketMarkPriceKlines($this->extend($request, $paramsPrice)));
+        }
+        return Async\await($this->swapV3PublicGetQuoteKlines($this->extend($request, $paramsPrice)));
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1397,7 +1804,7 @@ class bingx extends Exchange {
         //        17221.07
         //    ]
         //
-        if ((gettype($ohlcv) === 'array' && array_keys($ohlcv) === array_keys(array_keys($ohlcv)))) {
+        if (gettype($ohlcv) === 'array' && array_is_list($ohlcv)) {
             return array(
                 $this->safe_integer($ohlcv, 0),
                 $this->safe_number($ohlcv, 1),
@@ -1423,22 +1830,22 @@ class bingx extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Recent%20Trades%20List
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Recent%20Trades%20List
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             throw new NotSupported($this->id . ' fetchTrades() is not supported for inverse swap markets');
         }
         $request = array(
@@ -1449,11 +1856,8 @@ class bingx extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, $maxLimit);
         }
-        if ($marketType === 'spot') {
-            $response = Async\await($this->spotV1PublicGetMarketTrades($this->extend($request, $paramsMarketType)));
-        } else {
-            $response = Async\await($this->swapV2PublicGetQuoteTrades($this->extend($request, $paramsMarketType)));
-        }
+        $requestParams = $this->extend($request, $paramsMarketType);
+        $response = ($marketType === 'spot') ? Async\await($this->spotV1PublicGetMarketTrades($requestParams)) : Async\await($this->swapV2PublicGetQuoteTrades($requestParams));
         //
         // spot
         //
@@ -1599,7 +2003,7 @@ class bingx extends Exchange {
         //         "tradeTime": 1722146730000
         //     }
         //
-        $time = $this->safe_integer_n($trade, array( 'time', 'filledTm', 'T', 'tradeTime' ));
+        $time = $this->safe_integer_n($trade, array('time', 'filledTm', 'T', 'tradeTime'));
         $datetimeId = $this->safe_string($trade, 'filledTm');
         if ($datetimeId !== null) {
             $time = $this->parse8601($datetimeId);
@@ -1611,11 +2015,11 @@ class bingx extends Exchange {
         $isSpotExecution = ($this->safe_string($trade, 'e') === 'executionReport') && ($this->safe_string($trade, 'x') === 'TRADE');
         $cost = $isSpotExecution ? $this->safe_string($trade, 'Y') : $this->safe_string($trade, 'quoteQty');
         // const type = (cost === undefined) ? 'spot' : 'swap'; this is not reliable
-        $currencyId = $this->safe_string_n($trade, array( 'currency', 'N', 'commissionAsset' ));
+        $currencyId = $this->safe_string_n($trade, array('currency', 'N', 'commissionAsset'));
         $currencyCode = $this->safe_currency_code($currencyId);
         $m = $this->safe_bool($trade, 'm');
         $marketId = $this->safe_string_2($trade, 's', 'symbol');
-        $isBuyerMaker = $this->safe_bool_n($trade, array( 'buyerMaker', 'isBuyerMaker', 'maker' ));
+        $isBuyerMaker = $this->safe_bool_n($trade, array('buyerMaker', 'isBuyerMaker', 'maker'));
         $takeOrMaker = null;
         $isMakerSide = ($isBuyerMaker === true) || ($m === true);
         if (($isBuyerMaker !== null) || ($m !== null)) {
@@ -1636,15 +2040,15 @@ class bingx extends Exchange {
         if ($isMaker !== null) {
             $takeOrMaker = $isMaker ? 'maker' : 'taker';
         }
-        $amount = $isSpotExecution ? $this->safe_string($trade, 'l') : $this->safe_string_n($trade, array( 'qty', 'amount', 'q' ));
+        $amount = $isSpotExecution ? $this->safe_string($trade, 'l') : $this->safe_string_n($trade, array('qty', 'amount', 'q'));
         $volume = $this->safe_string($trade, 'volume');
-        if (($market !== null) && ($this->safe_bool($market, 'swap', false)) && ($volume !== null)) {
+        if (($market !== null) && ($market['swap']) && ($volume !== null)) {
             // Linear volume is the base quantity (contractSize 1); inverse volume is the contract count.
             // safeTrade applies contractSize when calculating inverse cost.
             $amount = $volume;
         }
-        $price = $isSpotExecution ? $this->safe_string($trade, 'L') : $this->safe_string_n($trade, array( 'price', 'p', 'tradePrice' ));
-        if (($market !== null) && ($this->safe_bool($market, 'linear', false)) && ($this->safe_string($trade, 'x') === 'TRADE')) {
+        $price = $isSpotExecution ? $this->safe_string($trade, 'L') : $this->safe_string_n($trade, array('price', 'p', 'tradePrice'));
+        if (($market !== null) && ($market['linear']) && ($this->safe_string($trade, 'x') === 'TRADE')) {
             $lastAmount = $this->safe_string($trade, 'l');
             $lastPrice = $this->safe_string($trade, 'L');
             if (($lastAmount !== null) && ($lastPrice !== null)) {
@@ -1654,7 +2058,7 @@ class bingx extends Exchange {
             }
         }
         return $this->safe_trade(array(
-            'id' => $this->safe_string_n($trade, array( 'id', 't', 'fillId', 'tradeId' )),
+            'id' => $this->safe_string_n($trade, array('id', 't', 'fillId', 'tradeId')),
             'info' => $trade,
             'timestamp' => $time,
             'datetime' => $this->iso8601($time),
@@ -1685,10 +2089,10 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Order%20Book
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%20Depth%20Data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return (max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1702,18 +2106,18 @@ class bingx extends Exchange {
             if ($marketType === 'spot') {
                 $request['limit'] = min($limit, 1000); // api maximum 1000
             } else {
-                $request['limit'] = $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100, 500, 1000 ), $limit);
+                $request['limit'] = $this->find_nearest_ceiling(array(
+                    5,
+                    10,
+                    20,
+                    50,
+                    100,
+                    500,
+                    1000,
+                ), $limit);
             }
         }
-        if ($marketType === 'spot') {
-            $response = Async\await($this->spotV1PublicGetMarketDepth($this->extend($request, $paramsMarketType)));
-        } else {
-            if ($this->safe_bool($market, 'inverse', false)) {
-                $response = Async\await($this->cswapV1PublicGetMarketDepth($this->extend($request, $paramsMarketType)));
-            } else {
-                $response = Async\await($this->swapV2PublicGetQuoteDepth($this->extend($request, $paramsMarketType)));
-            }
-        }
+        $response = Async\await($this->fetch_order_book_response($marketType, $market, $this->extend($request, $paramsMarketType)));
         //
         // spot
         //
@@ -1796,6 +2200,20 @@ class bingx extends Exchange {
         return $result;
     }
 
+    public function fetch_order_book_response(string $marketType, ?array $market, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_order_book_response(...))($marketType, $market, $request);
+    }
+
+    private function do_fetch_order_book_response(string $marketType, ?array $market, array $request) {
+        if ($marketType === 'spot') {
+            return Async\await($this->spotV1PublicGetMarketDepth($request));
+        }
+        if ($this->safe_bool($market, 'inverse', false)) {
+            return Async\await($this->cswapV1PublicGetMarketDepth($request));
+        }
+        return Async\await($this->swapV2PublicGetQuoteDepth($request));
+    }
+
     public function fetch_funding_rate(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_funding_rate(...))($symbol, $params);
     }
@@ -1807,9 +2225,9 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1818,11 +2236,8 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'inverse', false)) {
-            $response = Async\await($this->cswapV1PublicGetMarketPremiumIndex($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->swapV2PublicGetQuotePremiumIndex($this->extend($request, $params)));
-        }
+        $inverse = $this->safe_bool($market, 'inverse', false);
+        $response = Async\await($this->fetch_premium_index_response($inverse, $this->extend($request, $params)));
         //
         //    {
         //        "code":0,
@@ -1839,13 +2254,22 @@ class bingx extends Exchange {
         //        ]
         //    }
         //
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($inverse) {
             $dataList = $this->safe_list($response, 'data', array());
-            $data = $this->safe_dict($dataList, 0, array());
-        } else {
-            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_funding_rate($this->safe_dict($dataList, 0, array()), $market);
         }
-        return $this->parse_funding_rate($data, $market);
+        return $this->parse_funding_rate($this->safe_dict($response, 'data', array()), $market);
+    }
+
+    public function fetch_premium_index_response(bool $inverse, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_premium_index_response(...))($inverse, $request);
+    }
+
+    private function do_fetch_premium_index_response(bool $inverse, array $request) {
+        if ($inverse) {
+            return Async\await($this->cswapV1PublicGetMarketPremiumIndex($request));
+        }
+        return Async\await($this->swapV2PublicGetQuotePremiumIndex($request));
     }
 
     public function fetch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
@@ -1854,15 +2278,15 @@ class bingx extends Exchange {
 
     private function do_fetch_funding_rates(?array $symbols = null, $params = array()) {
         /**
-         * fetch the current funding rate for multiple $symbols
+         * fetch the current funding rate for multiple symbols
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse" (default is linear)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @param {string} [$params.subType] "linear" or "inverse" (default is linear)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1871,11 +2295,7 @@ class bingx extends Exchange {
         $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
         $subType = 'linear';
         list($subTypeOption, $paramsSubType) = $this->handle_sub_type_and_params('fetchFundingRates', $firstMarket, $params, $subType);
-        if ($subTypeOption === 'inverse') {
-            $response = Async\await($this->cswapV1PublicGetMarketPremiumIndex($paramsSubType));
-        } else {
-            $response = Async\await($this->swapV2PublicGetQuotePremiumIndex($paramsSubType));
-        }
+        $response = Async\await($this->fetch_premium_index_response($subTypeOption === 'inverse', $paramsSubType));
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_funding_rates($data, $symbolsNormalized);
     }
@@ -1932,13 +2352,13 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Get%20Funding%20Rate%20History
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for, inverse (Coin-M) markets are not supported
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for, inverse (Coin-M) markets are not supported
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch (max 1000)
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch (max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding rate to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -1947,7 +2367,7 @@ class bingx extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             throw new NotSupported($this->id . ' fetchFundingRateHistory() is not supported for inverse swap markets');
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
@@ -2011,13 +2431,13 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Get%20Account%20Profit%20and%20Loss%20Fund%20Flow
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding history for, inverse (Coin-M) markets are not supported
+         * @param {string} $symbol unified symbol of the market to fetch the funding history for, inverse (Coin-M) markets are not supported
          * @param {int} [$since] timestamp in ms of the earliest funding to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~ to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-history-structure funding history structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
-         * @param {int} [$params->until] timestamp in ms of the latest funding to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
+         * @param {string} [$params.subType] 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
+         * @param {int} [$params.until] timestamp in ms of the latest funding to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-history-structure funding history structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2048,7 +2468,7 @@ class bingx extends Exchange {
             $request['limit'] = $limit;
         }
         $until = $this->safe_integer_2($paramsPaginate, 'until', 'endTime');
-        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array( 'until' )) : $paramsPaginate;
+        $paramsUntil = ($until !== null) ? $this->omit($paramsPaginate, array('until')) : $paramsPaginate;
         if ($until !== null) {
             $request['endTime'] = $until;
         }
@@ -2110,9 +2530,9 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Open%20Interest%20Statistics
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Get%20Swap%20Open%20Positions
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2121,11 +2541,9 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'inverse', false)) {
-            $response = Async\await($this->cswapV1PublicGetMarketOpenInterest($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->swapV2PublicGetQuoteOpenInterest($this->extend($request, $params)));
-        }
+        $inverse = $this->safe_bool($market, 'inverse', false);
+        $requestParams = $this->extend($request, $params);
+        $response = $inverse ? Async\await($this->cswapV1PublicGetMarketOpenInterest($requestParams)) : Async\await($this->swapV2PublicGetQuoteOpenInterest($requestParams));
         //
         // linear swap
         //
@@ -2154,14 +2572,11 @@ class bingx extends Exchange {
         //         ]
         //     }
         //
-        $result = array();
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($inverse) {
             $data = $this->safe_list($response, 'data', array());
-            $result = $this->safe_dict($data, 0, array());
-        } else {
-            $result = $this->safe_dict($response, 'data', array());
+            return $this->parse_open_interest($this->safe_dict($data, 0, array()), $market);
         }
-        return $this->parse_open_interest($result, $market);
+        return $this->parse_open_interest($this->safe_dict($response, 'data', array()), $market);
     }
 
     public function parse_open_interest(?array $interest, ?array $market = null): array {
@@ -2193,7 +2608,7 @@ class bingx extends Exchange {
         return $this->safe_open_interest(array(
             'symbol' => $symbol,
             'baseVolume' => null,
-            'quoteVolume' => null,  // deprecated
+            'quoteVolume' => null,
             'openInterestAmount' => $openInterestAmount,
             'openInterestValue' => $openInterestValue,
             'timestamp' => $timestamp,
@@ -2208,15 +2623,15 @@ class bingx extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%2024-Hour%20Price%20Change
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2225,15 +2640,7 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = Async\await($this->spotV2PublicGetQuoteTicker($this->extend($request, $params)));
-        } else {
-            if ($this->safe_bool($market, 'inverse', false)) {
-                $response = Async\await($this->cswapV1PublicGetMarketTicker($this->extend($request, $params)));
-            } else {
-                $response = Async\await($this->swapV2PublicGetQuoteTicker($this->extend($request, $params)));
-            }
-        }
+        $response = Async\await($this->fetch_ticker_response($market['spot'], $this->safe_bool($market, 'inverse', false), $this->extend($request, $params)));
         //
         // spot and swap
         //
@@ -2271,6 +2678,20 @@ class bingx extends Exchange {
         return $this->parse_ticker($dataDict, $market);
     }
 
+    public function fetch_ticker_response(bool $spot, bool $inverse, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_ticker_response(...))($spot, $inverse, $request);
+    }
+
+    private function do_fetch_ticker_response(bool $spot, bool $inverse, array $request) {
+        if ($spot) {
+            return Async\await($this->spotV2PublicGetQuoteTicker($request));
+        }
+        if ($inverse) {
+            return Async\await($this->cswapV1PublicGetMarketTicker($request));
+        }
+        return Async\await($this->swapV2PublicGetQuoteTicker($request));
+    }
+
     public function fetch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_bids_asks(...))($symbols, $params);
     }
@@ -2282,9 +2703,9 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/Symbol%20Order%20Book%20Ticker
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Symbol%20Order%20Book%20Ticker
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the bids and asks for, all spot markets are returned if not assigned, swap requires exactly one symbol
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the bids and asks for, all spot markets are returned if not assigned, swap requires exactly one symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2308,7 +2729,7 @@ class bingx extends Exchange {
             $request['symbol'] = $this->safe_string($market, 'id');
             $response = Async\await($this->swapV2PublicGetQuoteBookTicker($this->extend($request, $paramsMarketType)));
             $data = $this->safe_dict($response, 'data', array());
-            $rows = array( $this->safe_dict($data, 'book_ticker', array()) );
+            $rows = array($this->safe_dict($data, 'book_ticker', array()));
         }
         // a multi-symbol spot response holds every listed pair, the first symbol's market must not label unknown rows
         $rowMarket = ($symbolsLength === 1) ? $market : null;
@@ -2325,15 +2746,15 @@ class bingx extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/24hr%20Ticker%20Price%20Change%20Statistics
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Query%2024-Hour%20Price%20Change
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2348,15 +2769,7 @@ class bingx extends Exchange {
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchTickers', $market, $paramsMarketType);
-        if ($type === 'spot') {
-            $response = Async\await($this->spotV2PublicGetQuoteTicker($paramsSubType));
-        } else {
-            if ($subType === 'inverse') {
-                $response = Async\await($this->cswapV1PublicGetMarketTicker($paramsSubType));
-            } else {
-                $response = Async\await($this->swapV2PublicGetQuoteTicker($paramsSubType));
-            }
-        }
+        $response = Async\await($this->fetch_ticker_response($type === 'spot', $subType === 'inverse', $paramsSubType));
         //
         // spot and swap
         //
@@ -2396,14 +2809,14 @@ class bingx extends Exchange {
 
     private function do_fetch_mark_price(string $symbol, $params = array()) {
         /**
-         * fetches mark prices for the $market
+         * fetches mark prices for the market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2413,8 +2826,8 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
+        $response = Async\await($this->fetch_premium_index_response($subType === 'inverse', $this->extend($request, $paramsSubType)));
         if ($subType === 'inverse') {
-            $response = Async\await($this->cswapV1PublicGetMarketPremiumIndex($this->extend($request, $paramsSubType)));
             //
             // {
             //     "code": 0,
@@ -2434,7 +2847,6 @@ class bingx extends Exchange {
             $rows = $this->safe_list($response, 'data', array());
             return $this->parse_ticker($this->safe_dict($rows, 0, array()), $market);
         } else {
-            $response = Async\await($this->swapV2PublicGetQuotePremiumIndex($this->extend($request, $paramsSubType)));
             //
             // {
             //     "code": 0,
@@ -2448,8 +2860,8 @@ class bingx extends Exchange {
             //     }
             // }
             //
+            return $this->parse_ticker($this->safe_dict($response, 'data', array()), $market);
         }
-        return $this->parse_ticker($this->safe_dict($response, 'data', array()), $market);
     }
 
     public function fetch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
@@ -2463,9 +2875,9 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Market%20Data/Mark%20Price%20and%20Funding%20Rate
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Market%20Data/Price%20%26%20Current%20Funding%20Rate
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2479,11 +2891,7 @@ class bingx extends Exchange {
             }
         }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchMarkPrices', $market, $params, 'linear');
-        if ($subType === 'inverse') {
-            $response = Async\await($this->cswapV1PublicGetMarketPremiumIndex($paramsSubType));
-        } else {
-            $response = Async\await($this->swapV2PublicGetQuotePremiumIndex($paramsSubType));
-        }
+        $response = Async\await($this->fetch_premium_index_response($subType === 'inverse', $paramsSubType));
         //
         // spot and swap
         //
@@ -2586,7 +2994,7 @@ class bingx extends Exchange {
         $close = $this->safe_string($ticker, 'lastPrice');
         $quoteVolume = $this->safe_string($ticker, 'quoteVolume');
         $baseVolume = $this->safe_string($ticker, 'volume');
-        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+        if ($marketResolved['inverse']) {
             // Coin-M volume is in contracts; quoteVolume is in the base currency.
             // read the resolved market: parseTickers and fetchTickers reach here with no market argument
             $contractSize = $this->safe_string($marketResolved, 'contractSize');
@@ -2647,9 +3055,9 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Fund%20Account/Query%20Assets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->standard] whether to fetch $standard contract balances
-         * @param {string} [$params->type] the type of balance to fetch (spot, swap, funding) default is `spot`
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {boolean} [$params.standard] whether to fetch standard contract balances
+         * @param {string} [$params.type] the type of balance to fetch (spot, swap, funding) default is `spot`
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2677,6 +3085,7 @@ class bingx extends Exchange {
             //         ]
             //     }
             //
+            return $this->parse_balance($response);
         } elseif (($marketType === 'funding') || ($marketType === 'fund')) {
             $response = Async\await($this->fundV1PrivateGetAccountBalance($marketTypeQuery));
             // {
@@ -2692,6 +3101,7 @@ class bingx extends Exchange {
             //         ]
             //     }
             // }
+            return $this->parse_balance($response);
         } elseif ($marketType === 'spot') {
             $response = Async\await($this->spotV1PrivateGetAccountBalance($marketTypeQuery));
             //
@@ -2710,52 +3120,52 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_balance($response);
+        } elseif ($subType === 'inverse') {
+            $response = Async\await($this->cswapV1PrivateGetUserBalance($marketTypeQuery));
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "timestamp": 1721191833813,
+            //         "data": [
+            //             {
+            //                 "asset": "SOL",
+            //                 "balance": "0.35707951",
+            //                 "equity": "0.35791051",
+            //                 "unrealizedProfit": "0.00083099",
+            //                 "availableMargin": "0.35160653",
+            //                 "usedMargin": "0.00630397",
+            //                 "freezedMargin": "0",
+            //                 "shortUid": "12851936"
+            //             }
+            //         ]
+            //     }
+            //
+            return $this->parse_balance($response);
         } else {
-            if ($subType === 'inverse') {
-                $response = Async\await($this->cswapV1PrivateGetUserBalance($marketTypeQuery));
-                //
-                //     {
-                //         "code": 0,
-                //         "msg": "",
-                //         "timestamp": 1721191833813,
-                //         "data": [
-                //             {
-                //                 "asset": "SOL",
-                //                 "balance": "0.35707951",
-                //                 "equity": "0.35791051",
-                //                 "unrealizedProfit": "0.00083099",
-                //                 "availableMargin": "0.35160653",
-                //                 "usedMargin": "0.00630397",
-                //                 "freezedMargin": "0",
-                //                 "shortUid": "12851936"
-                //             }
-                //         ]
-                //     }
-                //
-            } else {
-                $response = Async\await($this->swapV3PrivateGetUserBalance($marketTypeQuery));
-                //
-                //     {
-                //         "code": 0,
-                //         "msg": "",
-                //         "data": [
-                //             {
-                //                 "userId": "116***295",
-                //                 "asset": "USDT",
-                //                 "balance": "194.8212",
-                //                 "equity": "196.7431",
-                //                 "unrealizedProfit": "1.9219",
-                //                 "realisedProfit": "-109.2504",
-                //                 "availableMargin": "193.7609",
-                //                 "usedMargin": "1.0602",
-                //                 "freezedMargin": "0.0000",
-                //                 "shortUid": "12851936"
-                //             }
-                //         ]
-                //     }
-            }
+            $response = Async\await($this->swapV3PrivateGetUserBalance($marketTypeQuery));
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "data": [
+            //             {
+            //                 "userId": "116***295",
+            //                 "asset": "USDT",
+            //                 "balance": "194.8212",
+            //                 "equity": "196.7431",
+            //                 "unrealizedProfit": "1.9219",
+            //                 "realisedProfit": "-109.2504",
+            //                 "availableMargin": "193.7609",
+            //                 "usedMargin": "1.0602",
+            //                 "freezedMargin": "0.0000",
+            //                 "shortUid": "12851936"
+            //             }
+            //         ]
+            //     }
+            return $this->parse_balance($response);
         }
-        return $this->parse_balance($response);
     }
 
     public function parse_balance(array $response): array {
@@ -2837,17 +3247,18 @@ class bingx extends Exchange {
         //         ]
         //     }
         //
-        $result = array( 'info' => $response );
-        $contractBalances = $this->safe_list($response, 'data');
+        $result = array(
+            'info' => $response,
+        );
+        $contractBalances = $this->safe_list($response, 'data', array());
         $firstContractBalances = $this->safe_dict($contractBalances, 0);
         $isContract = $firstContractBalances !== null;
-        $spotData = $this->safe_dict($response, 'data', array());
-        $spotBalances = $this->safe_list_2($spotData, 'balances', 'assets', array());
+        $spotBalances = $this->safe_list_2($this->safe_dict($response, 'data', array()), 'balances', 'assets', array());
         if ($isContract) {
             for ($i = 0; $i < count($contractBalances); $i++) {
                 $balance = $this->safe_dict($contractBalances, $i);
                 $currencyId = $this->safe_string($balance, 'asset');
-                if ($currencyId === null) { // linear v3 returns empty asset
+                if ($currencyId === null) {
                     break;
                 }
                 $code = $this->safe_currency_code($currencyId);
@@ -2881,16 +3292,16 @@ class bingx extends Exchange {
 
     private function do_fetch_position_history(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical $positions
+         * fetches historical positions
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Position%20History
          *
-         * @param {string} $symbol unified contract $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
-         * @param {int} [$limit] the maximum amount of $records to fetch
+         * @param {string} $symbol unified contract symbol
+         * @param {int} [$since] the earliest time in ms to fetch positions for
+         * @param {int} [$limit] the maximum amount of records to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $positions for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {int} [$params.until] the latest time in ms to fetch positions for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2906,11 +3317,10 @@ class bingx extends Exchange {
             $request['startTs'] = $since;
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTs', $request, $params);
-        if ($this->safe_bool($market, 'linear', false)) {
-            $response = Async\await($this->swapV1PrivateGetTradePositionHistory($this->extend($requestUntil, $paramsUntil)));
-        } else {
+        if (!$market['linear']) {
             throw new NotSupported($this->id . ' fetchPositionHistory() is not supported for inverse swap positions');
         }
+        $response = Async\await($this->swapV1PrivateGetTradePositionHistory($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
         //         "code": 0,
@@ -2951,16 +3361,16 @@ class bingx extends Exchange {
 
     private function do_fetch_positions(?array $symbols = null, $params = array()) {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20position%20data
          * @see https://bingx-api.github.io/docs/#/en-us/standard/contract-interface.html#position
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20warehouse
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->standard] whether to fetch $standard contract $positions
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {boolean} [$params.standard] whether to fetch standard contract positions
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2969,6 +3379,7 @@ class bingx extends Exchange {
         list($standard, $paramsStandard) = $this->handle_option_bool_and_params($params, 'fetchPositions', 'standard', false);
         if ($standard) {
             $response = Async\await($this->contractV1PrivateGetAllPosition($paramsStandard));
+            return $this->parse_positions($this->safe_list($response, 'data', array()), $symbolsNormalized);
         } else {
             $market = null;
             if ($symbolsNormalized !== null) {
@@ -3006,6 +3417,7 @@ class bingx extends Exchange {
                 //         ]
                 //     }
                 //
+                return $this->parse_positions($this->safe_list($response, 'data', array()), $symbolsNormalized);
             } else {
                 $response = Async\await($this->swapV2PrivateGetUserPositions($paramsSubType));
                 //
@@ -3039,10 +3451,9 @@ class bingx extends Exchange {
                 //         ]
                 //     }
                 //
+                return $this->parse_positions($this->safe_list($response, 'data', array()), $symbolsNormalized);
             }
         }
-        $positions = $this->safe_list($response, 'data', array());
-        return $this->parse_positions($positions, $symbolsNormalized);
     }
 
     public function fetch_position(string $symbol, $params = array()): PromiseInterface {
@@ -3051,26 +3462,26 @@ class bingx extends Exchange {
 
     private function do_fetch_position(string $symbol, $params = array()) {
         /**
-         * fetch $data on a single open contract trade position
+         * fetch data on a single open contract trade position
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20position%20data
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20warehouse
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchPosition() supports swap markets only');
         }
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             $response = Async\await($this->cswapV1PrivateGetUserPositions($this->extend($request, $params)));
             //
             //     {
@@ -3098,6 +3509,8 @@ class bingx extends Exchange {
             //         ]
             //     }
             //
+            $data = $this->safe_list($response, 'data', array());
+            return $this->parse_position($this->safe_dict($data, 0, array()), $market);
         } else {
             $response = Async\await($this->swapV2PrivateGetUserPositions($this->extend($request, $params)));
             //
@@ -3131,10 +3544,9 @@ class bingx extends Exchange {
             //         ]
             //     }
             //
+            $data = $this->safe_list($response, 'data', array());
+            return $this->parse_position($this->safe_dict($data, 0, array()), $market);
         }
-        $data = $this->safe_list($response, 'data', array());
-        $first = $this->safe_dict($data, 0, array());
-        return $this->parse_position($first, $market);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -3281,12 +3693,12 @@ class bingx extends Exchange {
 
     private function do_create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()) {
         /**
-         * create a spot or linear swap market order by providing the $symbol, $side and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a spot or linear swap market order by providing the symbol, side and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $params['quoteOrderQty'] = $cost;
         return Async\await($this->create_order($symbol, 'market', $side, $cost, null, $params));
@@ -3298,11 +3710,11 @@ class bingx extends Exchange {
 
     private function do_create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()) {
         /**
-         * create a spot or linear swap market buy order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a spot or linear swap market buy order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $params['quoteOrderQty'] = $cost;
         return Async\await($this->create_order($symbol, 'market', 'buy', $cost, null, $params));
@@ -3314,11 +3726,11 @@ class bingx extends Exchange {
 
     private function do_create_market_sell_order_with_cost(string $symbol, float $cost, $params = array()) {
         /**
-         * create a spot or linear swap market sell order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a spot or linear swap market sell order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $params['quoteOrderQty'] = $cost;
         return Async\await($this->create_order($symbol, 'market', 'sell', $cost, null, $params));
@@ -3332,19 +3744,21 @@ class bingx extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $request to be sent to the exchange
+         * @name bingx#createOrderRequest
+         * @description helper function to build request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} request to be sent to the exchange
          */
         $market = $this->market($symbol);
         $cost = $this->safe_string_2($params, 'cost', 'quoteOrderQty');
-        if (($this->safe_bool($market, 'inverse', false)) && ($cost !== null)) {
+        if (($market['inverse']) && ($cost !== null)) {
             throw new NotSupported($this->id . ' createOrder() with cost or quoteOrderQty is not supported for inverse swap markets');
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('createOrder', $market, $params);
@@ -3352,7 +3766,7 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
             'type' => $typeValue,
-            'side' => strtoupper($side),
+            'side' => strtoupper(($side)),
         );
         $isMarketOrder = $typeValue === 'MARKET';
         $isSpot = $marketType === 'spot';
@@ -3385,24 +3799,22 @@ class bingx extends Exchange {
         }
         $paramsOrder = null;
         if ($isSpot) {
-            $paramsOrder = $this->omit($paramsPostOnly, array( 'cost', 'quoteOrderQty' ));
+            $paramsOrder = $this->omit($paramsPostOnly, array('cost', 'quoteOrderQty'));
             if ($cost !== null) {
                 $request['quoteOrderQty'] = $this->parse_to_numeric($this->cost_to_precision($symbol, $cost));
+            } elseif ($isMarketOrder && ($price !== null)) {
+                // keep the legacy behavior, to avoid  breaking the old spot-market-buying code
+                $calculatedCost = Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price));
+                $request['quoteOrderQty'] = $this->parse_to_numeric($calculatedCost);
             } else {
-                if ($isMarketOrder && ($price !== null)) {
-                    // keep the legacy behavior, to avoid  breaking the old spot-market-buying code
-                    $calculatedCost = Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price));
-                    $request['quoteOrderQty'] = $this->parse_to_numeric($calculatedCost);
-                } else {
-                    $request['quantity'] = $this->parse_to_numeric($this->amount_to_precision($symbol, $amount));
-                }
+                $request['quantity'] = $this->parse_to_numeric($this->amount_to_precision($symbol, $amount));
             }
             if (!$isMarketOrder) {
                 $request['price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $price));
             }
             if ($triggerPrice !== null) {
                 if ($isMarketOrder && ($side === 'buy') && $this->safe_string($request, 'quoteOrderQty') === null) {
-                    throw new ArgumentsRequired($this->id . ' createOrder() requires the cost parameter (or the amount . price) for placing spot market-buy trigger orders');
+                    throw new ArgumentsRequired($this->id . ' createOrder() requires the cost parameter (or the amount + price) for placing spot market-buy trigger orders');
                 }
                 $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
                 if ($typeValue === 'LIMIT') {
@@ -3424,10 +3836,11 @@ class bingx extends Exchange {
             }
         } else {
             if ($isTwapOrder) {
+                $positionSideValue = ($side === 'buy') ? 'LONG' : 'SHORT';
                 $twapRequest = array(
                     'symbol' => $request['symbol'],
                     'side' => $request['side'],
-                    'positionSide' => ($side === 'buy') ? 'LONG' : 'SHORT',
+                    'positionSide' => $positionSideValue,
                     'triggerPrice' => $this->parse_to_numeric($this->price_to_precision($symbol, $triggerPrice)),
                     'totalAmount' => $this->parse_to_numeric($this->amount_to_precision($symbol, $amount)),
                 );
@@ -3534,7 +3947,7 @@ class bingx extends Exchange {
                     }
                     $slQuantity = $this->safe_string($stopLossDict, 'quantity', $stringifiedAmount);
                     $slQuantityRequest = $this->parse_to_numeric($slQuantity);
-                    if (!$this->safe_bool($market, 'inverse', false)) {
+                    if (!$market['inverse']) {
                         $slQuantityRequest = $this->parse_to_numeric($this->amount_to_precision($symbol, $slQuantity));
                     }
                     $slRequest['quantity'] = $slQuantityRequest;
@@ -3556,7 +3969,7 @@ class bingx extends Exchange {
                     }
                     $tkQuantity = $this->safe_string($takeProfitDict, 'quantity', $stringifiedAmount);
                     $tkQuantityRequest = $this->parse_to_numeric($tkQuantity);
-                    if (!$this->safe_bool($market, 'inverse', false)) {
+                    if (!$market['inverse']) {
                         $tkQuantityRequest = $this->parse_to_numeric($this->amount_to_precision($symbol, $tkQuantity));
                     }
                     $tpRequest['quantity'] = $tkQuantityRequest;
@@ -3581,13 +3994,28 @@ class bingx extends Exchange {
                 $request['quoteOrderQty'] = $this->parse_to_numeric($this->cost_to_precision($symbol, $cost));
             } elseif (!$closePosition) {
                 $amountReq = $amount;
-                if (!$this->safe_bool($market, 'inverse', false)) {
+                if (!$market['inverse']) {
                     $amountReq = $this->parse_to_numeric($this->amount_to_precision($symbol, $amount));
                 }
                 $request['quantity'] = $amountReq; // precision not available for inverse contracts
             }
         }
-        $paramsRequest = $this->omit($paramsOrder, array( 'hedged', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingType', 'trailingTriggerPrice', 'activationPrice', 'clientOrderId', 'cost', 'quoteOrderQty', 'triggerPriceType', 'workingType' ));
+        $paramsRequest = $this->omit($paramsOrder, array(
+            'hedged',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trailingType',
+            'trailingTriggerPrice',
+            'activationPrice',
+            'clientOrderId',
+            'cost',
+            'quoteOrderQty',
+            'triggerPriceType',
+            'workingType',
+        ));
         return $this->extend($request, $paramsRequest);
     }
 
@@ -3612,62 +4040,50 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Place%20TWAP%20Order
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Trade%20order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @param {bool} [$params->postOnly] true to place a post only order
-         * @param {string} [$params->timeInForce] spot supports 'PO', 'GTC' and 'IOC', swap supports 'PO', 'GTC', 'IOC' and 'FOK'
-         * @param {bool} [$params->reduceOnly] *swap only* true or false whether the order is reduce only
-         * @param {float} [$params->triggerPrice] triggerPrice at which the attached take profit / stop loss order will be triggered
-         * @param {float} [$params->stopLossPrice] stop loss trigger $price, a spot order is placed and parsed back with triggerPrice
-         * @param {float} [$params->takeProfitPrice] take profit trigger $price, a spot order is placed and parsed back with triggerPrice
-         * @param {float} [$params->cost] *spot and linear swap only* the quote quantity that can be used as an alternative for the $amount
-         * @param {float} [$params->quoteOrderQty] *spot and linear swap only* the quote quantity, an alternative to $params->cost
-         * @param {float} [$params->trailingAmount] *swap only* the quote $amount to trail away from the current $market $price
-         * @param {float} [$params->trailingPercent] *swap only* the percent to trail away from the current $market $price
-         * @param {float} [$params->trailingTriggerPrice] *swap only* the $price to activate a trailing order at
-         * @param {array} [$params->takeProfit] *$takeProfit object in $params* containing the triggerPrice at which the attached take profit order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {float} [$params->takeProfit.price] *swap only* limit $price of the attached take profit order, omit for a $market take profit
-         * @param {string} [$params->takeProfit.triggerPriceType] *swap only* 'mark' or 'last'
-         * @param {array} [$params->stopLoss] *$stopLoss object in $params* containing the triggerPrice at which the attached stop loss order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {float} [$params->stopLoss.price] *swap only* limit $price of the attached stop loss order, omit for a $market stop loss
-         * @param {string} [$params->stopLoss.triggerPriceType] *swap only* 'mark' or 'last'
-         * @param {string} [$params->triggerPriceType] *swap only* 'mark' or 'last', the $price that trigger, stop loss and take profit prices are compared against
-         * @param {boolean} [$params->test] *linear swap only* whether to use the $test endpoint or not, default is false
-         * @param {string} [$params->positionSide] *contracts only* "BOTH" for one way mode, "LONG" for buy $side of hedged mode, "SHORT" for sell $side of hedged mode
-         * @param {boolean} [$params->hedged] *swap only* whether the order is in hedged mode or one way mode
-         * @param {bool} [$params->closePosition] *swap only* true to close the entire position with a TP/SL order, in which case the quantity is not sent
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {bool} [$params.postOnly] true to place a post only order
+         * @param {string} [$params.timeInForce] spot supports 'PO', 'GTC' and 'IOC', swap supports 'PO', 'GTC', 'IOC' and 'FOK'
+         * @param {bool} [$params.reduceOnly] *swap only* true or false whether the order is reduce only
+         * @param {float} [$params.triggerPrice] triggerPrice at which the attached take profit / stop loss order will be triggered
+         * @param {float} [$params.stopLossPrice] stop loss trigger price, a spot order is placed as TAKE_STOP and parsed back with triggerPrice
+         * @param {float} [$params.takeProfitPrice] take profit trigger price, a spot order is placed as TAKE_STOP and parsed back with triggerPrice
+         * @param {float} [$params.cost] *spot and linear swap only* the quote quantity that can be used as an alternative for the amount
+         * @param {float} [$params.quoteOrderQty] *spot and linear swap only* the quote quantity, an alternative to params.cost
+         * @param {float} [$params.trailingAmount] *swap only* the quote amount to trail away from the current market price
+         * @param {float} [$params.trailingPercent] *swap only* the percent to trail away from the current market price
+         * @param {float} [$params.trailingTriggerPrice] *swap only* the price to activate a trailing order at
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {float} [$params.takeProfit.price] *swap only* limit price of the attached take profit order, omit for a market take profit
+         * @param {string} [$params.takeProfit.triggerPriceType] *swap only* 'mark' or 'last'
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [$params.stopLoss.price] *swap only* limit price of the attached stop loss order, omit for a market stop loss
+         * @param {string} [$params.stopLoss.triggerPriceType] *swap only* 'mark' or 'last'
+         * @param {string} [$params.triggerPriceType] *swap only* 'mark' or 'last', the price that trigger, stop loss and take profit prices are compared against
+         * @param {boolean} [$params.test] *linear swap only* whether to use the test endpoint or not, default is false
+         * @param {string} [$params.positionSide] *contracts only* "BOTH" for one way mode, "LONG" for buy side of hedged mode, "SHORT" for sell side of hedged mode
+         * @param {boolean} [$params.hedged] *swap only* whether the order is in hedged mode or one way mode
+         * @param {bool} [$params.closePosition] *swap only* true to close the entire position with a TP/SL order, in which case the quantity is not sent
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $test = $this->safe_bool($params, 'test', false);
-        if ($test && ((!$this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'inverse', false)))) {
+        if ($test && ((!$market['swap']) || ($market['inverse']))) {
             throw new NotSupported($this->id . ' createOrder() only supports test orders for linear swap markets');
         }
         $paramsOmitted = $this->omit($params, 'test');
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsOmitted);
-        if ($this->safe_bool($market, 'swap', false)) {
-            if ($test) {
-                $response = Async\await($this->swapV2PrivatePostTradeOrderTest($request));
-            } elseif ($this->safe_bool($market, 'inverse', false)) {
-                $response = Async\await($this->cswapV1PrivatePostTradeOrder($request));
-            } elseif ($type === 'twap') {
-                $response = Async\await($this->swapV1PrivatePostTwapOrder($request));
-            } else {
-                $response = Async\await($this->swapV2PrivatePostTradeOrder($request));
-            }
-        } else {
-            $response = Async\await($this->spotV1PrivatePostTradeOrder($request));
-        }
+        $response = Async\await($this->submit_order($market, $type, $test, $request));
         //
         // spot
         //
@@ -3732,18 +4148,10 @@ class bingx extends Exchange {
         //         }
         //     }
         //
-        if (gettype($response) === 'string') {
-            // broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
-            // and JSON.parse can not handle them in JS, so we have to use .parseJson
-            // however, when order has an attached SL/TP, their value types need extra parsing
-            $response = $this->fix_stringified_json_members($response);
-            $parsedResponse = $this->parse_json($response);
-            $response = $parsedResponse;
-        }
         $data = $this->safe_dict($response, 'data', array());
         $result = array();
-        if ($this->safe_bool($market, 'swap', false)) {
-            if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['swap']) {
+            if ($market['inverse']) {
                 $result = $response;
             } else {
                 $result = $this->safe_dict($data, 'order', $data);
@@ -3767,21 +4175,58 @@ class bingx extends Exchange {
         return $this->parse_order($this->extend($result, $fixedMembers), $market);
     }
 
+    public function submit_order(?array $market, string $type, bool $test, array $request): PromiseInterface {
+        return Async\async(self::do_submit_order(...))($market, $type, $test, $request);
+    }
+
+    private function do_submit_order(?array $market, string $type, bool $test, array $request) {
+        // BingX may return raw JSON even though these endpoints declare dictionary responses.
+        $swap = $this->safe_bool($market, 'swap', false);
+        if (!$swap || $this->safe_bool($market, 'inverse', false)) {
+            $response = ($swap ? Async\await($this->cswapV1PrivatePostTradeOrder($request)) : Async\await($this->spotV1PrivatePostTradeOrder($request)));
+            if (is_string($response)) {
+                return $this->decode_order_response($response);
+            }
+            return $response;
+        }
+        if ($test) {
+            $testResponse = Async\await($this->swapV2PrivatePostTradeOrderTest($request));
+            if ($this->is_dictionary($testResponse)) {
+                return $testResponse;
+            }
+            return $this->decode_order_response($testResponse);
+        }
+        $linearResponse = (($type === 'twap') ? Async\await($this->swapV1PrivatePostTwapOrder($request)) : Async\await($this->swapV2PrivatePostTradeOrder($request)));
+        if (is_string($linearResponse)) {
+            return $this->decode_order_response($linearResponse);
+        }
+        return $linearResponse;
+    }
+
+    public function decode_order_response(mixed $response): array {
+        if (is_string($response)) {
+            // Preserve large order ids and repair stringified stop loss and take profit members.
+            $fixedResponse = $this->fix_stringified_json_members($response);
+            return $this->parse_json($fixedResponse);
+        }
+        return $response;
+    }
+
     public function create_orders(array $orders, $params = array()): PromiseInterface {
         return Async\async(self::do_create_orders(...))($orders, $params);
     }
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Place%20multiple%20orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Place%20multiple%20orders
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params, linear swap and spot only
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params, linear swap and spot only
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->sync] *spot only* if true, multiple $orders are ordered serially and all $orders do not require the same symbol/side/type
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {boolean} [$params.sync] *spot only* if true, multiple orders are ordered serially and all orders do not require the same symbol/side/type
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3803,24 +4248,24 @@ class bingx extends Exchange {
         $symbols = $this->market_symbols($marketIds, null, false, true, true);
         $symbolsLength = count($symbols);
         $market = $this->market($symbols[0]);
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             throw new NotSupported($this->id . ' createOrders() is not supported for inverse swap markets');
         }
         $request = array();
-        if ($this->safe_bool($market, 'swap', false)) {
+        $swap = $market['swap'];
+        if ($swap) {
             if ($symbolsLength > 5) {
                 throw new InvalidOrder($this->id . ' createOrders() can not create more than 5 orders at once for swap markets');
             }
             $request['batchOrders'] = $this->json($ordersRequests);
-            $response = Async\await($this->swapV2PrivatePostTradeBatchOrders($request));
         } else {
             $sync = $this->safe_bool($params, 'sync', false);
             if ($sync) {
                 $request['sync'] = true;
             }
             $request['data'] = $this->json($ordersRequests);
-            $response = Async\await($this->spotV1PrivatePostTradeBatchOrders($request));
         }
+        $rawResponse = ($swap ? Async\await($this->swapV2PrivatePostTradeBatchOrders($request)) : Async\await($this->spotV1PrivatePostTradeBatchOrders($request)));
         //
         // spot
         //
@@ -3866,14 +4311,7 @@ class bingx extends Exchange {
         //         }
         //     }
         //
-        if (gettype($response) === 'string') {
-            // broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
-            // and JSON.parse can not handle them in JS, so we have to use .parseJson
-            // however, when order has an attached SL/TP, their value types need extra parsing
-            $response = $this->fix_stringified_json_members($response);
-            $parsedResponse = $this->parse_json($response);
-            $response = $parsedResponse;
-        }
+        $response = (is_string($rawResponse)) ? $this->decode_order_response($rawResponse) : $rawResponse;
         $data = $this->safe_dict($response, 'data', array());
         $result = $this->safe_list($data, 'orders', array());
         return $this->parse_orders($result, $market);
@@ -3905,7 +4343,7 @@ class bingx extends Exchange {
             'trailing_stop_market' => 'market',
             'trailing_tp_sl' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -4205,25 +4643,25 @@ class bingx extends Exchange {
         }
         $marketResolved = $this->safe_market($marketIdOrUndefined, $market, null, $marketType);
         $side = $this->safe_string_lower_2($orderData, 'side', 'S');
-        $timestamp = $this->safe_integer_n($orderData, array( 'time', 'transactTime', 'E', 'createdTime' ));
+        $timestamp = $this->safe_integer_n($orderData, array('time', 'transactTime', 'E', 'createdTime'));
         $transactTime = $this->safe_string($orderData, 'transactTime', '');
         if (strlen($transactTime) === 10) {
             // spot conditional orders are created with transactTime in seconds
             $timestamp = $this->safe_timestamp($orderData, 'transactTime');
         }
         $lastTradeTimestamp = $this->safe_integer_2($orderData, 'updateTime', 'T');
-        $statusId = $this->safe_string_upper_n($orderData, array( 'status', 'X', 'orderStatus' ));
+        $statusId = $this->safe_string_upper_n($orderData, array('status', 'X', 'orderStatus'));
         $feeCurrencyCode = $this->safe_string_2($orderData, 'feeAsset', 'N');
-        $feeCost = $this->safe_string_n($orderData, array( 'fee', 'commission', 'n' ));
-        if (($feeCurrencyCode === null)) {
-            if ($this->safe_bool($marketResolved, 'spot', false)) {
+        $feeCost = $this->safe_string_n($orderData, array('fee', 'commission', 'n'));
+        if ($feeCurrencyCode === null) {
+            if ($marketResolved['spot']) {
                 if ($side === 'buy') {
                     $feeCurrencyCode = $this->safe_string($marketResolved, 'base');
                 } else {
                     $feeCurrencyCode = $this->safe_string($marketResolved, 'quote');
                 }
             } else {
-                $feeKey = ($this->safe_bool($marketResolved, 'inverse', false)) ? 'settle' : 'quote';
+                $feeKey = ($marketResolved['inverse']) ? 'settle' : 'quote';
                 $feeCurrencyCode = $this->safe_string($marketResolved, $feeKey);
             }
         }
@@ -4245,21 +4683,21 @@ class bingx extends Exchange {
         $stopPrice = $this->omit_zero($this->safe_string_2($orderData, 'StopPrice', 'stopPrice'));
         $triggerPrice = $stopPrice;
         // spot TAKE_STOP_* is a plain conditional order, the venue does not say whether it protects a position
-        $isTakeStop = ($rawType !== null) && (mb_strpos($rawType, 'take_stop') > -1);
+        $isTakeStop = ($rawType !== null) && (mb_strpos($rawType, 'take_stop') !== false);
         if (($stopPrice !== null) && !$isTakeStop) {
-            if ((mb_strpos($rawType, 'stop') > -1) && ($stopLossPrice === null)) {
+            if ((mb_strpos($rawType, 'stop') !== false) && ($stopLossPrice === null)) {
                 $stopLossPrice = $stopPrice;
                 $triggerPrice = null;
             }
-            if ((mb_strpos($rawType, 'take') > -1) && ($takeProfitPrice === null)) {
+            if ((mb_strpos($rawType, 'take') !== false) && ($takeProfitPrice === null)) {
                 $takeProfitPrice = $stopPrice;
                 $triggerPrice = null;
             }
         }
         return $this->safe_order(array(
             'info' => $order,
-            'id' => $this->safe_string_n($orderData, array( 'orderId', 'i', 'mainOrderId' )),
-            'clientOrderId' => $this->safe_string_n($orderData, array( 'clientOrderID', 'clientOrderId', 'origClientOrderId', 'c' )),
+            'id' => $this->safe_string_n($orderData, array('orderId', 'i', 'mainOrderId')),
+            'clientOrderId' => $this->safe_string_n($orderData, array('clientOrderID', 'clientOrderId', 'origClientOrderId', 'c')),
             'symbol' => $this->safe_symbol($marketId, $marketResolved, '-', $marketType),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -4276,7 +4714,7 @@ class bingx extends Exchange {
             'average' => $this->safe_string_2($orderData, 'avgPrice', 'ap'),
             // Spot WS: Z is cumulative quote amount; Y is last-fill quote amount.
             'cost' => $this->safe_string_2($orderData, 'cummulativeQuoteQty', 'Z'),
-            'amount' => $this->safe_string_n($orderData, array( 'origQty', 'q', 'quantity', 'totalAmount' )),
+            'amount' => $this->safe_string_n($orderData, array('origQty', 'q', 'quantity', 'totalAmount')),
             'filled' => $this->safe_string_2($orderData, 'executedQty', 'z'),
             'remaining' => null,
             'status' => $this->parse_order_status($statusId),
@@ -4309,25 +4747,24 @@ class bingx extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * cancels an open $order
+         * cancels an open order
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20Order
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20Order
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20TWAP%20Order
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Cancel%20an%20Order
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the $order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $isTwapOrder = $this->safe_bool($params, 'twap', false);
         $paramsOmitted = $this->omit($params, 'twap');
-        $market = null;
         if ($isTwapOrder) {
             $twapRequest = array(
                 'mainOrderId' => $id,
@@ -4357,6 +4794,7 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_order_response($response);
         } else {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -4366,7 +4804,7 @@ class bingx extends Exchange {
                 'symbol' => $market['id'],
             );
             $clientOrderId = $this->safe_string_2($paramsOmitted, 'clientOrderId', 'clientOrderID');
-            $paramsOmitted2 = $this->omit($paramsOmitted, array( 'clientOrderId', 'clientOrderID' ));
+            $paramsOmitted2 = $this->omit($paramsOmitted, array('clientOrderId', 'clientOrderID'));
             list($type, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrder', $market, $paramsOmitted2);
             list($subType, $paramsSubType) = $this->handle_sub_type_and_params('cancelOrder', $market, $paramsMarketType);
             if ($clientOrderId !== null) {
@@ -4380,14 +4818,15 @@ class bingx extends Exchange {
             }
             if ($type === 'spot') {
                 $response = Async\await($this->spotV1PrivatePostTradeCancel($this->extend($request, $paramsSubType)));
-            } else {
-                if ($subType === 'inverse') {
-                    $response = Async\await($this->cswapV1PrivateDeleteTradeCancelOrder($this->extend($request, $paramsSubType)));
-                } else {
-                    $response = Async\await($this->swapV2PrivateDeleteTradeOrder($this->extend($request, $paramsSubType)));
-                }
+                return $this->parse_order_response($response, $market);
             }
+            $requestParams = $this->extend($request, $paramsSubType);
+            $swapResponse = ($subType === 'inverse') ? Async\await($this->cswapV1PrivateDeleteTradeCancelOrder($requestParams)) : Async\await($this->swapV2PrivateDeleteTradeOrder($requestParams));
+            return $this->parse_order_response($swapResponse, $market);
         }
+    }
+
+    public function parse_order_response(array $response, ?array $market = null): array {
         //
         // spot
         //
@@ -4497,17 +4936,17 @@ class bingx extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open $orders
+         * cancel all open orders
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20all%20Open%20Orders%20on%20a%20Symbol
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20All%20Open%20Orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Cancel%20all%20orders
          *
-         * @param {string} [$symbol] unified $market $symbol, only $orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' (default is 'spot' if $symbol is not provided)
-         * @param {string} [$params->subType] 'linear' or 'inverse' for swap markets (default is 'linear' if $symbol is not provided)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot' or 'swap' (default is 'spot' if symbol is not provided)
+         * @param {string} [$params.subType] 'linear' or 'inverse' for swap markets (default is 'linear' if symbol is not provided)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4544,6 +4983,7 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_canceled_orders($response);
         } elseif ($marketType === 'swap') {
             if ($subType === 'inverse') {
                 $response = Async\await($this->cswapV1PrivateDeleteTradeAllOpenOrders($this->extend($request, $paramsSubType)));
@@ -4602,6 +5042,7 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_canceled_orders($response);
             } else {
                 $response = Async\await($this->swapV2PrivateDeleteTradeAllOpenOrders($this->extend($request, $paramsSubType)));
                 //
@@ -4633,10 +5074,13 @@ class bingx extends Exchange {
                 //        }
                 //    }
                 //
+                return $this->parse_canceled_orders($response);
             }
-        } else {
-            throw new BadRequest($this->id . ' cancelAllOrders is only supported for spot and swap markets.');
         }
+        throw new BadRequest($this->id . ' cancelAllOrders is only supported for spot and swap markets.');
+    }
+
+    public function parse_canceled_orders(array $response): array {
         $data = $this->safe_dict($response, 'data', array());
         $orders = $this->safe_list_2($data, 'success', 'orders', array());
         return $this->parse_orders($orders);
@@ -4653,11 +5097,11 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20multiple%20orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20multiple%20orders
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol, inverse (Coin-M) markets are not supported
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol, inverse (Coin-M) markets are not supported
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] client order $ids
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] client order ids
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
@@ -4666,7 +5110,7 @@ class bingx extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             throw new NotSupported($this->id . ' cancelOrders() is not supported for inverse swap markets');
         }
         $request = array(
@@ -4685,12 +5129,12 @@ class bingx extends Exchange {
         $orderIdList = array();
         for ($i = 0; $i < $idsCount; $i++) {
             $id = $this->safe_string($idsToParse, $i, '');
-            $stringId = (string) $id;
+            $stringId = ((string) $id);
             $parsedIds[] = $stringId;
             $listId = $this->safe_string($idsToParse, $i, '');
             $orderIdList[] = $listId;
         }
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $spotReqKey = 'orderIds';
             if ($areClientOrderIds) {
                 $spotReqKey = 'clientOrderIDs';
@@ -4723,6 +5167,7 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_canceled_orders($response);
         } else {
             if ($areClientOrderIds) {
                 $request['clientOrderIDList'] = $this->json($parsedIds);
@@ -4759,48 +5204,41 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_canceled_orders($response);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        $success = $this->safe_list_2($data, 'success', 'orders', array());
-        return $this->parse_orders($success);
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): PromiseInterface {
         return Async\async(self::do_cancel_all_orders_after(...))($timeout, $params);
     }
 
     private function do_cancel_all_orders_after(?int $timeout, $params = array()) {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20All%20After
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20All%20After
          *
          * @param {number} $timeout time in milliseconds, 0 represents cancel the timer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] spot or swap market
-         * @param {string} [$params->subType] 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
+         * @param {string} [$params.type] spot or swap market
+         * @param {string} [$params.subType] 'linear' or 'inverse' (default is 'linear'), 'inverse' is not supported
          * @return {array} the api result
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $isActive = ($timeout > 0);
+        $isActive = (($timeout) > 0);
+        $requestType = ($isActive) ? 'ACTIVATE' : 'CLOSE';
+        $timeoutSeconds = ($isActive) ? ($this->parse_to_int(($timeout) / 1000)) : 0;
         $request = array(
-            'type' => ($isActive) ? 'ACTIVATE' : 'CLOSE',
-            'timeOut' => ($isActive) ? ($this->parse_to_int($timeout / 1000)) : 0,
+            'type' => $requestType,
+            'timeOut' => $timeoutSeconds,
         );
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrdersAfter', null, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('cancelAllOrdersAfter', null, $paramsMarketType);
         if (($type === 'swap') && ($subType === 'inverse')) {
             throw new NotSupported($this->id . ' cancelAllOrdersAfter() is not supported for inverse swap markets');
-        }
-        if ($type === 'spot') {
-            $response = Async\await($this->spotV1PrivatePostTradeCancelAllAfter($this->extend($request, $paramsSubType)));
-        } elseif ($type === 'swap') {
-            $response = Async\await($this->swapV2PrivatePostTradeCancelAllAfter($this->extend($request, $paramsSubType)));
-        } else {
-            throw new NotSupported($this->id . ' cancelAllOrdersAfter() is not supported for ' . $type . ' markets');
         }
         //
         //     {
@@ -4813,7 +5251,13 @@ class bingx extends Exchange {
         //         }
         //     }
         //
-        return $response;
+        if ($type === 'spot') {
+            return Async\await($this->spotV1PrivatePostTradeCancelAllAfter($this->extend($request, $paramsSubType)));
+        }
+        if ($type === 'swap') {
+            return Async\await($this->swapV2PrivatePostTradeCancelAllAfter($this->extend($request, $paramsSubType)));
+        }
+        throw new NotSupported($this->id . ' cancelAllOrdersAfter() is not supported for ' . $type . ' markets');
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -4822,26 +5266,24 @@ class bingx extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20details
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20details
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/TWAP%20Order%20Details
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Order
          *
-         * @param {string} $id the $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->twap] if fetching twap $order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {boolean} [$params.twap] if fetching twap order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $isTwapOrder = $this->safe_bool($params, 'twap', false);
         $paramsOmitted = $this->omit($params, 'twap');
-        $response = null;
-        $market = null;
         if ($isTwapOrder) {
             $twapRequest = array(
                 'mainOrderId' => $id,
@@ -4872,6 +5314,7 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_order_response($response);
         } else {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -4881,7 +5324,7 @@ class bingx extends Exchange {
                 'symbol' => $market['id'],
             );
             $clientOrderId = $this->safe_string_2($paramsOmitted, 'clientOrderId', 'clientOrderID');
-            $paramsOmitted2 = $this->omit($paramsOmitted, array( 'clientOrderId', 'clientOrderID' ));
+            $paramsOmitted2 = $this->omit($paramsOmitted, array('clientOrderId', 'clientOrderID'));
             list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrder', $market, $paramsOmitted2);
             list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchOrder', $market, $paramsMarketType);
             if ($clientOrderId !== null) {
@@ -4917,94 +5360,92 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_order_response($response, $market);
+            } elseif ($subType === 'inverse') {
+                $response = Async\await($this->cswapV1PrivateGetTradeOrderDetail($this->extend($request, $paramsSubType)));
+                //
+                //     {
+                //         "code": 0,
+                //         "msg": "",
+                //         "data": {
+                //             "order": {
+                //                 "symbol": "SOL-USD",
+                //                 "orderId": "1816342420721254400",
+                //                 "side": "BUY",
+                //                 "positionSide": "Long",
+                //                 "type": "LIMIT",
+                //                 "quantity": 1,
+                //                 "origQty": "",
+                //                 "price": "150",
+                //                 "executedQty": "0",
+                //                 "avgPrice": "0.000",
+                //                 "cumQuote": "",
+                //                 "stopPrice": "",
+                //                 "profit": "0.0000",
+                //                 "commission": "0.0000",
+                //                 "status": "Pending",
+                //                 "time": 1721884753767,
+                //                 "updateTime": 1721884753786,
+                //                 "clientOrderId": "",
+                //                 "leverage": "",
+                //                 "takeProfit": {
+                //                     "type": "TAKE_PROFIT",
+                //                     "quantity": 0,
+                //                     "stopPrice": 0,
+                //                     "price": 0,
+                //                     "workingType": "MARK_PRICE",
+                //                     "stopGuaranteed": ""
+                //                 },
+                //                 "stopLoss": {
+                //                     "type": "STOP",
+                //                     "quantity": 0,
+                //                     "stopPrice": 0,
+                //                     "price": 0,
+                //                     "workingType": "MARK_PRICE",
+                //                     "stopGuaranteed": ""
+                //                 },
+                //                 "advanceAttr": 0,
+                //                 "positionID": 0,
+                //                 "takeProfitEntrustPrice": 0,
+                //                 "stopLossEntrustPrice": 0,
+                //                 "orderType": "",
+                //                 "workingType": "MARK_PRICE"
+                //             }
+                //         }
+                //     }
+                //
+                return $this->parse_order_response($response, $market);
             } else {
-                if ($subType === 'inverse') {
-                    $response = Async\await($this->cswapV1PrivateGetTradeOrderDetail($this->extend($request, $paramsSubType)));
-                    //
-                    //     {
-                    //         "code": 0,
-                    //         "msg": "",
-                    //         "data": {
-                    //             "order": {
-                    //                 "symbol": "SOL-USD",
-                    //                 "orderId": "1816342420721254400",
-                    //                 "side": "BUY",
-                    //                 "positionSide": "Long",
-                    //                 "type": "LIMIT",
-                    //                 "quantity": 1,
-                    //                 "origQty": "",
-                    //                 "price": "150",
-                    //                 "executedQty": "0",
-                    //                 "avgPrice": "0.000",
-                    //                 "cumQuote": "",
-                    //                 "stopPrice": "",
-                    //                 "profit": "0.0000",
-                    //                 "commission": "0.0000",
-                    //                 "status": "Pending",
-                    //                 "time": 1721884753767,
-                    //                 "updateTime": 1721884753786,
-                    //                 "clientOrderId": "",
-                    //                 "leverage": "",
-                    //                 "takeProfit": {
-                    //                     "type": "TAKE_PROFIT",
-                    //                     "quantity": 0,
-                    //                     "stopPrice": 0,
-                    //                     "price": 0,
-                    //                     "workingType": "MARK_PRICE",
-                    //                     "stopGuaranteed": ""
-                    //                 },
-                    //                 "stopLoss": {
-                    //                     "type": "STOP",
-                    //                     "quantity": 0,
-                    //                     "stopPrice": 0,
-                    //                     "price": 0,
-                    //                     "workingType": "MARK_PRICE",
-                    //                     "stopGuaranteed": ""
-                    //                 },
-                    //                 "advanceAttr": 0,
-                    //                 "positionID": 0,
-                    //                 "takeProfitEntrustPrice": 0,
-                    //                 "stopLossEntrustPrice": 0,
-                    //                 "orderType": "",
-                    //                 "workingType": "MARK_PRICE"
-                    //             }
-                    //         }
-                    //     }
-                    //
-                } else {
-                    $response = Async\await($this->swapV2PrivateGetTradeOrder($this->extend($request, $paramsSubType)));
-                    //
-                    //     {
-                    //         "code": 0,
-                    //         "msg": "",
-                    //         "data": {
-                    //             "order": {
-                    //                 "symbol": "BTC-USDT",
-                    //                 "orderId": 1597597642269917184,
-                    //                 "side": "SELL",
-                    //                 "positionSide": "LONG",
-                    //                 "type": "TAKE_PROFIT_MARKET",
-                    //                 "origQty": "1.0000",
-                    //                 "price": "0.0",
-                    //                 "executedQty": "0.0000",
-                    //                 "avgPrice": "0.0",
-                    //                 "cumQuote": "",
-                    //                 "stopPrice": "16494.0",
-                    //                 "profit": "",
-                    //                 "commission": "",
-                    //                 "status": "FILLED",
-                    //                 "time": 1669731935000,
-                    //                 "updateTime": 1669752524000
-                    //             }
-                    //         }
-                    //     }
-                    //
-                }
+                $response = Async\await($this->swapV2PrivateGetTradeOrder($this->extend($request, $paramsSubType)));
+                //
+                //     {
+                //         "code": 0,
+                //         "msg": "",
+                //         "data": {
+                //             "order": {
+                //                 "symbol": "BTC-USDT",
+                //                 "orderId": 1597597642269917184,
+                //                 "side": "SELL",
+                //                 "positionSide": "LONG",
+                //                 "type": "TAKE_PROFIT_MARKET",
+                //                 "origQty": "1.0000",
+                //                 "price": "0.0",
+                //                 "executedQty": "0.0000",
+                //                 "avgPrice": "0.0",
+                //                 "cumQuote": "",
+                //                 "stopPrice": "16494.0",
+                //                 "profit": "",
+                //                 "commission": "",
+                //                 "status": "FILLED",
+                //                 "time": 1669731935000,
+                //                 "updateTime": 1669752524000
+                //             }
+                //         }
+                //     }
+                //
+                return $this->parse_order_response($response, $market);
             }
         }
-        $data = $this->safe_dict($response, 'data', array());
-        $order = $this->safe_dict($data, 'order', $data);
-        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -5013,18 +5454,18 @@ class bingx extends Exchange {
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/All%20Orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history (returns less fields than above)
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {int} [$params->orderId] Only return subsequent $orders, and return the latest order by default
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {int} [$params.orderId] Only return subsequent orders, and return the latest order by default
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5040,7 +5481,7 @@ class bingx extends Exchange {
         if ($type !== 'swap') {
             throw new NotSupported($this->id . ' fetchOrders() is only supported for swap markets');
         }
-        if (($subType === 'inverse') || (($market !== null) && ($this->safe_bool($market, 'inverse', false)))) {
+        if (($subType === 'inverse') || (($market !== null) && ($market['inverse']))) {
             throw new NotSupported($this->id . ' fetchOrders() is not supported for inverse swap markets');
         }
         if ($limit !== null) {
@@ -5114,19 +5555,19 @@ class bingx extends Exchange {
 
     private function do_fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Current%20Open%20Orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Current%20All%20Open%20Orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20all%20current%20pending%20orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20TWAP%20Entrusted%20Order
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->twap] if fetching twap open $orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.twap] if fetching twap open orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5141,17 +5582,20 @@ class bingx extends Exchange {
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchOpenOrders', $market, $paramsMarketType);
         if ($type === 'spot') {
             $response = Async\await($this->spotV1PrivateGetTradeOpenOrders($this->extend($request, $paramsSubType)));
-        } else {
-            $isTwapOrder = $this->safe_bool($paramsSubType, 'twap', false);
-            $paramsOmitted = $this->omit($paramsSubType, 'twap');
-            if ($isTwapOrder) {
-                $response = Async\await($this->swapV1PrivateGetTwapOpenOrders($this->extend($request, $paramsOmitted)));
-            } elseif ($subType === 'inverse') {
-                $response = Async\await($this->cswapV1PrivateGetTradeOpenOrders($this->extend($request, $paramsOmitted)));
-            } else {
-                $response = Async\await($this->swapV2PrivateGetTradeOpenOrders($this->extend($request, $paramsOmitted)));
-            }
+            return $this->parse_orders_response($response, $market, $since, $limit);
         }
+        $isTwapOrder = $this->safe_bool($paramsSubType, 'twap', false);
+        $paramsOmitted = $this->omit($paramsSubType, 'twap');
+        $requestParams = $this->extend($request, $paramsOmitted);
+        if ($isTwapOrder) {
+            $response = Async\await($this->swapV1PrivateGetTwapOpenOrders($requestParams));
+            return $this->parse_orders_response($response, $market, $since, $limit);
+        }
+        $swapResponse = ($subType === 'inverse') ? Async\await($this->cswapV1PrivateGetTradeOpenOrders($requestParams)) : Async\await($this->swapV2PrivateGetTradeOpenOrders($requestParams));
+        return $this->parse_orders_response($swapResponse, $market, $since, $limit);
+    }
+
+    public function parse_orders_response(array $response, ?array $market, ?int $since, ?int $limit): array {
         //
         //  spot
         //
@@ -5302,20 +5746,20 @@ class bingx extends Exchange {
 
     private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20history
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/User's%20History%20Orders
          * @see https://bingx-api.github.io/docs/#/standard/contract-interface.html#Historical%20order
          *
-         * @param {string} [$symbol] unified market $symbol of the closed $orders
+         * @param {string} [$symbol] unified market symbol of the closed orders
          * @param {int} [$since] timestamp in ms of the earliest order
-         * @param {int} [$limit] the max number of closed $orders to return
+         * @param {int} [$limit] the max number of closed orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $orders for
-         * @param {boolean} [$params->standard] whether to fetch standard contract $orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
+         * @param {boolean} [$params.standard] whether to fetch standard contract orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5330,20 +5774,20 @@ class bingx extends Exchange {
 
     private function do_fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple canceled $orders made by the user
+         * fetches information on multiple canceled orders made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20history
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/User's%20History%20Orders
          * @see https://bingx-api.github.io/docs/#/standard/contract-interface.html#Historical%20order
          *
-         * @param {string} [$symbol] unified market $symbol of the canceled $orders
+         * @param {string} [$symbol] unified market symbol of the canceled orders
          * @param {int} [$since] timestamp in ms of the earliest order
-         * @param {int} [$limit] the max number of canceled $orders to return
+         * @param {int} [$limit] the max number of canceled orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $orders for
-         * @param {boolean} [$params->standard] whether to fetch standard contract $orders
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
+         * @param {boolean} [$params.standard] whether to fetch standard contract orders
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5358,7 +5802,7 @@ class bingx extends Exchange {
 
     private function do_fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Order%20history
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Order%20history
@@ -5366,14 +5810,14 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs/#/standard/contract-interface.html#Historical%20order
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20TWAP%20Historical%20Orders
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $orders for
-         * @param {boolean} [$params->standard] whether to fetch $standard contract $orders
-         * @param {boolean} [$params->twap] if fetching twap $orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
+         * @param {boolean} [$params.standard] whether to fetch standard contract orders
+         * @param {boolean} [$params.twap] if fetching twap orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5389,6 +5833,7 @@ class bingx extends Exchange {
         list($standard, $paramsStandard) = $this->handle_option_bool_and_params($paramsSubType, 'fetchCanceledAndClosedOrders', 'standard', false);
         if ($standard) {
             $response = Async\await($this->contractV1PrivateGetAllOrders($this->extend($request, $paramsStandard)));
+            return $this->parse_orders_response($response, $market, $since, $limit);
         } elseif ($type === 'spot') {
             if ($since !== null) {
                 $request['startTime'] = $since;
@@ -5397,7 +5842,7 @@ class bingx extends Exchange {
             if ($until !== null) {
                 $request['endTime'] = $until;
             }
-            $paramsSpot = $this->omit($paramsStandard, array( 'until', 'till' ));
+            $paramsSpot = $this->omit($paramsStandard, array('until', 'till'));
             if ($limit !== null) {
                 $request['pageSize'] = $limit;
             }
@@ -5426,6 +5871,7 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_orders_response($response, $market, $since, $limit);
         } else {
             $isTwapOrder = $this->safe_bool($paramsStandard, 'twap', false);
             $paramsOmitted = $this->omit($paramsStandard, 'twap');
@@ -5479,6 +5925,7 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_orders_response($response, $market, $since, $limit);
             } elseif ($subType === 'inverse') {
                 $response = Async\await($this->cswapV1PrivateGetTradeOrderHistory($this->extend($request, $paramsOmitted)));
                 //
@@ -5534,6 +5981,7 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_orders_response($response, $market, $since, $limit);
             } else {
                 $response = Async\await($this->swapV2PrivateGetTradeAllOrders($this->extend($request, $paramsOmitted)));
                 //
@@ -5564,11 +6012,9 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_orders_response($response, $market, $since, $limit);
             }
         }
-        $data = $this->safe_dict($response, 'data', array());
-        $orders = $this->safe_list_2($data, 'orders', 'list', array());
-        return $this->parse_orders($orders, $market, $since, $limit);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): PromiseInterface {
@@ -5577,29 +6023,31 @@ class bingx extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Fund%20Account/Asset%20Transfer%20New
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from (spot, swap, futures, or funding)
          * @param {string} $toAccount account to transfer to (spot, swap (linear or inverse), future, or funding)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('transfer', null, $params);
         $fromIdMapped = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toIdMapped = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $swapId = ($subType === 'inverse') ? 'coinMPerp' : 'USDTMPerp';
+        $fromAccountValue = ($fromAccount === 'swap') ? $swapId : $fromIdMapped;
+        $toAccountValue = ($toAccount === 'swap') ? $swapId : $toIdMapped;
         $request = array(
-            'fromAccount' => ($fromAccount === 'swap') ? $swapId : $fromIdMapped,
-            'toAccount' => ($toAccount === 'swap') ? $swapId : $toIdMapped,
+            'fromAccount' => $fromAccountValue,
+            'toAccount' => $toAccountValue,
             'asset' => $currency['id'],
             'amount' => $this->currency_to_precision($code, $amount),
         );
@@ -5639,16 +6087,16 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Fund%20Account/Asset%20transfer%20records%20new
          *
-         * @param {string} [$code] unified $currency $code of the $currency transferred
+         * @param {string} [$code] unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfers structures to retrieve (default 10, max 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->fromAccount] transfer from (spot, swap (linear or inverse), future, or funding), required unless $transferId is provided
-         * @param {string} [$params->toAccount] transfer to (spot, swap(linear or inverse), future, or funding), required unless $transferId is provided
-         * @param {string} [$params->transferId] the transfer ID, either $transferId or both $fromAccount and $toAccount are required
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for
-         * @param {boolean} [$params->paginate] whether to $paginate the results (default false)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {string} [$params.fromAccount] transfer from (spot, swap (linear or inverse), future, or funding), required unless transferId is provided
+         * @param {string} [$params.toAccount] transfer to (spot, swap(linear or inverse), future, or funding), required unless transferId is provided
+         * @param {string} [$params.transferId] the transfer ID, either transferId or both fromAccount and toAccount are required
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for
+         * @param {boolean} [$params.paginate] whether to paginate the results (default false)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5658,7 +6106,7 @@ class bingx extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromAccount = $this->safe_string($params, 'fromAccount');
         $toAccount = $this->safe_string($params, 'toAccount');
         $transferId = $this->safe_string($params, 'transferId');
@@ -5678,7 +6126,7 @@ class bingx extends Exchange {
         if ($paginate) {
             return Async\await($this->fetch_paginated_call_dynamic('fetchTransfers', $code, $since, $limit, $paramsPaginate, $maxLimit));
         }
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'fromAccount', 'toAccount' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('fromAccount', 'toAccount'));
         if ($since !== null) {
             $request['startTime'] = $since;
         }
@@ -5713,7 +6161,7 @@ class bingx extends Exchange {
         $currencyId = $this->safe_string($transfer, 'asset');
         $currencyCode = $this->safe_currency_code($currencyId, $currency);
         $status = $this->safe_string($transfer, 'status');
-        $accountsById = $this->safe_dict($this->options, 'accountsById', array());
+        $accountsById = $this->options['accountsById'];
         $fromId = $this->safe_string($transfer, 'fromAccount');
         $toId = $this->safe_string($transfer, 'toAccount');
         $fromAccount = $this->safe_string($accountsById, $fromId, $fromId);
@@ -5744,13 +6192,13 @@ class bingx extends Exchange {
 
     private function do_fetch_deposit_addresses_by_network(string $code, $params = array()) {
         /**
-         * fetch the deposit addresses for a $currency associated with this account
+         * fetch the deposit addresses for a currency associated with this account
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Main%20Account%20Deposit%20Address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary ~@link https://docs.ccxt.com/?id=address-structure address structures~, indexed by the network
+         * @return {array} a dictionary {@link https://docs.ccxt.com/?id=address-structure address structures}, indexed by the network
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5784,7 +6232,7 @@ class bingx extends Exchange {
         //     }
         //
         $data = $this->safe_list($this->safe_dict($response, 'data'), 'data', array());
-        $parsed = $this->parse_deposit_addresses($data, array( $this->safe_string($currency, 'code', '') ), false);
+        $parsed = $this->parse_deposit_addresses($data, array($currency['code']), false);
         return $this->index_by($parsed, 'network');
     }
 
@@ -5798,25 +6246,24 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Main%20Account%20Deposit%20Address
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] The chain of currency. This only apply for multi-chain currency, and there is no need for single chain currency
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] The chain of currency. This only apply for multi-chain currency, and there is no need for single chain currency
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $network = $this->safe_string($params, 'network');
-        $paramsOmitted = $this->omit($params, array( 'network' ));
+        $paramsOmitted = $this->omit($params, array('network'));
         $addressStructures = Async\await($this->fetch_deposit_addresses_by_network($code, $paramsOmitted));
         if ($network !== null) {
             return $this->safe_dict($addressStructures, $network);
         } else {
-            $options = $this->safe_dict($this->options, 'defaultNetworks');
+            $options = $this->options['defaultNetworks'];
             $defaultNetworkForCurrency = $this->safe_string($options, $code);
             if ($defaultNetworkForCurrency !== null) {
                 return $this->safe_dict($addressStructures, $defaultNetworkForCurrency);
             } else {
-                $keys = is_array($addressStructures) ? array_keys($addressStructures) : array();
-                $key = $this->safe_string($keys, 0);
-                return $this->safe_dict($addressStructures, $key);
+                $keys = (is_array($addressStructures) ? array_keys($addressStructures) : array());
+                return $this->safe_dict($addressStructures, $this->safe_string($keys, 0));
             }
         }
     }
@@ -5843,8 +6290,22 @@ class bingx extends Exchange {
         $address = $rawAddress;
         if ($rawAddress !== null) {
             $isPrefixed = str_starts_with($rawAddress, '0x') || str_starts_with($rawAddress, '0X');
-            $evmNetworks = array( 'BEP20', 'ERC20', 'HECO', 'MATIC', 'POLYGON', 'ARBITRUM', 'OPTIMISM', 'AVAXC', 'BASE', 'FTM', 'LINEA', 'ZKSYNC', 'OPBNB' );
-            if (!$isPrefixed && $this->in_array($networkCode, $evmNetworks)) {
+            $evmNetworks = array(
+                'BEP20',
+                'ERC20',
+                'HECO',
+                'MATIC',
+                'POLYGON',
+                'ARBITRUM',
+                'OPTIMISM',
+                'AVAXC',
+                'BASE',
+                'FTM',
+                'LINEA',
+                'ZKSYNC',
+                'OPBNB',
+            );
+            if (!$isPrefixed && in_array($networkCode, $evmNetworks, true)) {
                 $address = '0x' . $rawAddress;
             }
         }
@@ -5868,18 +6329,17 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Wallet%20deposits%20and%20withdrawals/Deposit%20records
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch deposits for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch deposits for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -5923,18 +6383,17 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Wallet%20deposits%20and%20withdrawals/Withdraw%20records
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch withdrawals for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch withdrawals for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -6079,11 +6538,11 @@ class bingx extends Exchange {
         $statusesByType = array(
             'deposit' => array(
                 '0' => 'pending',
-                '6' => 'pending', // chain uploaded, not yet credited
+                '6' => 'pending',
                 '1' => 'ok',
             ),
             'withdrawal' => array(
-                '4' => 'pending', // under review
+                '4' => 'pending',
                 '5' => 'failed',
                 '6' => 'ok',
             ),
@@ -6109,7 +6568,7 @@ class bingx extends Exchange {
         return $this->safe_string($directional, $status, $fallback);
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
@@ -6121,7 +6580,7 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Set%20Margin%20Type
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -6163,11 +6622,11 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->positionSide] "LONG" or "SHORT", required for Coin-M
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.positionSide] "LONG" or "SHORT", required for Coin-M
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         $request = array(
             'type' => 1,
@@ -6186,11 +6645,11 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->positionSide] "LONG" or "SHORT", required for Coin-M
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.positionSide] "LONG" or "SHORT", required for Coin-M
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         $request = array(
             'type' => 2,
@@ -6209,24 +6668,24 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
          *
-         * @param {string} $symbol unified $market $symbol of the $market to set margin in
-         * @param {float} $amount the $amount to set the margin to
+         * @param {string} $symbol unified market symbol of the market to set margin in
+         * @param {float} $amount the amount to set the margin to
          * @param {array} [$params] parameters specific to the exchange API endpoint
-         * @param {string} [$params->positionSide] "LONG" or "SHORT", required for Coin-M
-         * @return {array} A ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.positionSide] "LONG" or "SHORT", required for Coin-M
+         * @return {array} A {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         $type = $this->safe_integer($params, 'type'); // 1 increase margin 2 decrease margin
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' setMargin() requires a type parameter either 1 (increase margin) or 2 (decrease margin)');
         }
-        if (!$this->in_array($type, array( 1, 2 ))) {
+        if (!in_array($type, array(1, 2), true)) {
             throw new ArgumentsRequired($this->id . ' setMargin() requires a type parameter either 1 (increase margin) or 2 (decrease margin)');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $precisionSymbol = $this->safe_string($market, 'symbol', '');
+        $precisionSymbol = $market['symbol'];
         $positionSide = $this->safe_string($params, 'positionSide');
         if (($market['inverse'] === true) && ($positionSide === null)) {
             throw new ArgumentsRequired($this->id . ' setMargin() requires a positionSide parameter for Coin-M markets');
@@ -6242,11 +6701,8 @@ class bingx extends Exchange {
             'amount' => $amountString,
             'type' => $type,
         );
-        if ($market['inverse'] === true) {
-            $response = Async\await($this->cswapV1PrivatePostTradePositionMargin($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->swapV2PrivatePostTradePositionMargin($this->extend($request, $params)));
-        }
+        $requestParams = $this->extend($request, $params);
+        $response = ($market['inverse'] === true) ? Async\await($this->cswapV1PrivatePostTradePositionMargin($requestParams)) : Async\await($this->swapV2PrivatePostTradePositionMargin($requestParams));
         //
         //    {
         //        "code": 0,
@@ -6260,7 +6716,9 @@ class bingx extends Exchange {
                 'amount' => $amountString,
                 'type' => $type,
             ), $this->safe_dict($response, 'data', array())), $market);
-            return $this->extend($inverseResult, array( 'info' => $response ));
+            return $this->extend($inverseResult, array(
+                'info' => $response,
+            ));
         }
         $result = $this->parse_margin_modification($response, $market);
         $result['info'] = $response;
@@ -6277,10 +6735,11 @@ class bingx extends Exchange {
         //    }
         //
         $type = $this->safe_string($data, 'type');
+        $changeType = ($type === '1') ? 'add' : 'reduce';
         return array(
             'info' => $data,
             'symbol' => $this->safe_string($market, 'symbol'),
-            'type' => ($type === '1') ? 'add' : 'reduce',
+            'type' => $changeType,
             'marginMode' => 'isolated',
             'amount' => $this->safe_number($data, 'amount'),
             'total' => $this->safe_number($data, 'margin'),
@@ -6297,14 +6756,14 @@ class bingx extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Leverage%20and%20Available%20Positions
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Leverage
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6313,7 +6772,7 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             $response = Async\await($this->cswapV1PrivateGetTradeLeverage($this->extend($request, $params)));
             //
             //     {
@@ -6331,6 +6790,7 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_leverage($this->safe_dict($response, 'data', array()), $market);
         } else {
             $response = Async\await($this->swapV2PrivateGetTradeLeverage($this->extend($request, $params)));
             //
@@ -6351,9 +6811,8 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_leverage($this->safe_dict($response, 'data', array()), $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_leverage($data, $market);
     }
 
     public function parse_leverage(array $leverage, ?array $market = null): array {
@@ -6395,28 +6854,28 @@ class bingx extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Set%20Leverage
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Modify%20Leverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->side] hedged => ['long' or 'short']. one way => ['both']
+         * @param {string} [$params.side] hedged: ['long' or 'short']. one way: ['both']
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         $side = $this->safe_string_upper($params, 'side');
-        $this->check_required_argument('setLeverage', $side, 'side', array( 'LONG', 'SHORT', 'BOTH' ));
+        $this->check_required_argument('setLeverage', $side, 'side', array('LONG', 'SHORT', 'BOTH'));
         $paramsOmitted = $this->omit($params, 'side');
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6427,42 +6886,10 @@ class bingx extends Exchange {
             'side' => $side,
             'leverage' => $leverage,
         );
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             return Async\await($this->cswapV1PrivatePostTradeLeverage($this->extend($request, $paramsOmitted)));
-            //
-            //     {
-            //         "code": 0,
-            //         "msg": "",
-            //         "timestamp": 1720725058059,
-            //         "data": {
-            //             "symbol": "SOL-USD",
-            //             "longLeverage": 10,
-            //             "shortLeverage": 5,
-            //             "maxLongLeverage": 50,
-            //             "maxShortLeverage": 50,
-            //             "availableLongVol": "4000000",
-            //             "availableShortVol": "4000000"
-            //         }
-            //     }
-            //
         } else {
             return Async\await($this->swapV2PrivatePostTradeLeverage($this->extend($request, $paramsOmitted)));
-            //
-            //     {
-            //         "code": 0,
-            //         "msg": "",
-            //         "data": {
-            //             "leverage": 10,
-            //             "symbol": "BTC-USDT",
-            //             "availableLongVol": "0.0000",
-            //             "availableShortVol": "0.0000",
-            //             "availableLongVal": "0.0",
-            //             "availableShortVal": "0.0",
-            //             "maxPositionLongVal": "0.0",
-            //             "maxPositionShortVal": "0.0"
-            //         }
-            //     }
-            //
         }
     }
 
@@ -6478,14 +6905,14 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20historical%20transaction%20orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Order%20Trade%20Detail
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is null
-         * @param {string} [$params->tradingUnit] COIN (default, base currency amount) or CONT (number of contract sheets)
-         * @param {string} $params->orderId the order id required for inverse swap
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is undefined
+         * @param {string} [$params.tradingUnit] COIN (default, base currency amount) or CONT (number of contract sheets)
+         * @param {string} $params.orderId the order id required for inverse swap
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -6495,7 +6922,6 @@ class bingx extends Exchange {
         }
         $market = $this->market($symbol);
         $request = array();
-        $paramsTrades = null;
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchMyTrades', $market, $params);
         if ($subType === 'inverse') {
             $paramsTrades = $this->omit($paramsSubType, 'orderId');
@@ -6534,34 +6960,34 @@ class bingx extends Exchange {
             //         ]
             //     }
             //
+            return $this->parse_trades($fills, $market, $since, $limit, $paramsTrades);
         } else {
             $request['symbol'] = $market['id'];
             $now = $this->milliseconds();
             if ($since !== null) {
                 $startTimeReq = 'startTs';
-                if ($this->safe_bool($market, 'spot', false)) {
+                if ($market['spot']) {
                     $startTimeReq = 'startTime';
                 }
                 $request[$startTimeReq] = $since;
-            } elseif ($this->safe_bool($market, 'swap', false)) {
+            } elseif ($market['swap']) {
                 $request['startTs'] = $now - 30 * 24 * 60 * 60 * 1000; // 30 days for swap
             }
             $until = $this->safe_integer($paramsSubType, 'until');
             $paramsUntil = $this->omit($paramsSubType, 'until');
             if ($until !== null) {
                 $endTimeReq = 'endTs';
-                if ($this->safe_bool($market, 'spot', false)) {
+                if ($market['spot']) {
                     $endTimeReq = 'endTime';
                 }
                 $request[$endTimeReq] = $until;
-            } elseif ($this->safe_bool($market, 'swap', false)) {
+            } elseif ($market['swap']) {
                 $request['endTs'] = $now;
             }
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 if ($limit !== null) {
                     $request['limit'] = $limit; // default 500, maximum 1000
                 }
-                $paramsTrades = $paramsUntil;
                 $response = Async\await($this->spotV1PrivateGetTradeMyTrades($this->extend($request, $paramsUntil)));
                 $data = $this->safe_dict($response, 'data', array());
                 $fills = $this->safe_list($data, 'fills', array());
@@ -6589,6 +7015,7 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_trades($fills, $market, $since, $limit, $paramsUntil);
             } else {
                 $tradingUnit = $this->safe_string_upper($paramsUntil, 'tradingUnit', 'COIN');
                 $paramsTrades = $this->omit($paramsUntil, 'tradingUnit');
@@ -6616,17 +7043,17 @@ class bingx extends Exchange {
                 //      }
                 //    }
                 //
+                return $this->parse_trades($fills, $market, $since, $limit, $paramsTrades);
             }
         }
-        return $this->parse_trades($fills, $market, $since, $limit, $paramsTrades);
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         // currencie structure
         //
         $networks = $this->safe_dict($fee, 'networks', array());
-        $networkCodes = is_array($networks) ? array_keys($networks) : array();
+        $networkCodes = (is_array($networks) ? array_keys($networks) : array());
         $networksLength = count($networkCodes);
         $result = array(
             'info' => $networks,
@@ -6646,8 +7073,14 @@ class bingx extends Exchange {
                 $networkCode = $this->safe_string($networkCodes, $i, '');
                 $network = $this->safe_dict($networks, $networkCode);
                 $networkFees[$networkCode] = array(
-                    'deposit' => array( 'fee' => null, 'percentage' => null ),
-                    'withdraw' => array( 'fee' => $this->safe_number($network, 'fee'), 'percentage' => false ),
+                    'deposit' => array(
+                        'fee' => null,
+                        'percentage' => null,
+                    ),
+                    'withdraw' => array(
+                        'fee' => $this->safe_number($network, 'fee'),
+                        'percentage' => false,
+                    ),
                 );
                 if ($networksLength === 1) {
                     $result['withdraw'] = array(
@@ -6671,19 +7104,19 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Query%20currency%20deposit%20and%20withdrawal%20data
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $response = Async\await($this->fetch_currencies($params));
         $depositWithdrawFees = array();
-        $responseCodes = is_array($response) ? array_keys($response) : array();
+        $responseCodes = (is_array($response) ? array_keys($response) : array());
         for ($i = 0; $i < count($responseCodes); $i++) {
             $code = $responseCodes[$i];
-            if (($codes === null) || ($this->in_array($code, $codes))) {
+            if (($codes === null) || (in_array($code, $codes, true))) {
                 $entry = $this->safe_dict($response, $code);
                 $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($entry);
             }
@@ -6701,13 +7134,13 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Account%20and%20Wallet/Wallet%20Deposits%20and%20Withdrawals/Withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {int} [$params->walletType] 1 fund (funding) account, 2 standard account, 3 perpetual account, 15 spot account
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {int} [$params.walletType] 1 fund (funding) account, 2 standard account, 3 perpetual account, 15 spot account
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -6733,12 +7166,12 @@ class bingx extends Exchange {
         );
         $network = $this->safe_string_upper($paramsWalletType, 'network');
         if ($network !== null) {
-            $request['network'] = $this->network_code_to_id($network, $this->safe_string($currency, 'code'));
+            $request['network'] = $this->network_code_to_id($network, $currency['code']);
         }
         if ($tagWithdrawTag !== null) {
             $request['addressTag'] = $tagWithdrawTag;
         }
-        $paramsOmitted = $this->omit($paramsWalletType, array( 'walletType', 'network' ));
+        $paramsOmitted = $this->omit($paramsWalletType, array('walletType', 'network'));
         $response = Async\await($this->walletsV1PrivatePostCapitalWithdrawApply($this->extend($request, $paramsOmitted)));
         $data = $this->safe_dict($response, 'data');
         //    {
@@ -6754,12 +7187,12 @@ class bingx extends Exchange {
     public function parse_params(array $params): array {
         $copied = $this->extend(array(), $params);
         $sortedParams = $this->keysort($params);
-        $rawKeys = is_array($sortedParams) ? array_keys($sortedParams) : array();
+        $rawKeys = (is_array($sortedParams) ? array_keys($sortedParams) : array());
         $rawKeysLength = count($rawKeys);
         for ($i = 0; $i < $rawKeysLength; $i++) {
             $key = $rawKeys[$i];
-            $value = $sortedParams[$key];
-            if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
+            $value = $this->safe_list($sortedParams, $key);
+            if ($value !== null) {
                 $arrStr = '[';
                 for ($j = 0; $j < count($value); $j++) {
                     $elementStr = $this->safe_string($value, $j, '');
@@ -6786,12 +7219,12 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/User's%20Force%20Orders
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20force%20orders
          *
-         * @param {string} [$symbol] unified CCXT $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $liquidations for
+         * @param {string} [$symbol] unified CCXT market symbol
+         * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve (max 100)
          * @param {array} [$params] exchange specific parameters for the bingx api endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest liquidation
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @param {int} [$params.until] timestamp in ms of the latest liquidation
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6812,7 +7245,6 @@ class bingx extends Exchange {
             $requestUntil['limit'] = min($limit, 100); // api maximum 100
         }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchMyLiquidations', $market, $paramsUntil);
-        $key = 'data';
         if ($subType === 'inverse') {
             $response = Async\await($this->cswapV1PrivateGetTradeForceOrders($this->extend($requestUntil, $paramsSubType)));
             //
@@ -6842,8 +7274,10 @@ class bingx extends Exchange {
             //         ]
             //     }
             //
+            $liquidations = $this->safe_list($response, 'data', array());
+            return $this->parse_liquidations($liquidations, $market, $since, $limit);
         } else {
-            $swapResponse = Async\await($this->swapV2PrivateGetTradeForceOrders($this->extend($requestUntil, $paramsSubType)));
+            $response = Async\await($this->swapV2PrivateGetTradeForceOrders($this->extend($requestUntil, $paramsSubType)));
             //
             //     {
             //         "code": 0,
@@ -6873,11 +7307,10 @@ class bingx extends Exchange {
             //         }
             //     }
             //
-            $response = $this->safe_dict($swapResponse, 'data', array());
-            $key = 'orders';
+            $data = $this->safe_dict($response, 'data', array());
+            $liquidations = $this->safe_list($data, 'orders', array());
+            return $this->parse_liquidations($liquidations, $market, $since, $limit);
         }
-        $liquidations = $this->safe_list($response, $key, array());
-        return $this->parse_liquidations($liquidations, $market, $since, $limit);
     }
 
     public function parse_liquidation(mixed $liquidation, ?array $market = null): array {
@@ -6928,17 +7361,17 @@ class bingx extends Exchange {
 
     private function do_close_position(string $symbol, ?string $side = null, $params = array()) {
         /**
-         * closes open positions for a $market
+         * closes open positions for a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Close%20All%20Positions
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Close%20position%20by%20position%20ID
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Close%20all%20positions%20in%20bulk
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} [$side] not used by bingx
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->positionId] the id of the position you would like to close, only supported for linear swap
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string|undefined} [$params.positionId] the id of the position you would like to close, only supported for linear swap
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6947,7 +7380,7 @@ class bingx extends Exchange {
         $positionId = $this->safe_string($params, 'positionId');
         $request = array();
         if ($positionId !== null) {
-            if ((!$this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'inverse', false))) {
+            if ((!$market['swap']) || ($market['inverse'])) {
                 throw new NotSupported($this->id . ' closePosition() with a positionId is only supported for linear swap markets');
             }
             $response = Async\await($this->swapV1PrivatePostTradeClosePosition($this->extend($request, $params)));
@@ -6967,9 +7400,10 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_order($this->safe_dict($response, 'data', array()), $market);
         } else {
             $request['symbol'] = $market['id'];
-            if ($this->safe_bool($market, 'inverse', false)) {
+            if ($market['inverse']) {
                 $response = Async\await($this->cswapV1PrivatePostTradeCloseAllPositions($this->extend($request, $params)));
                 //
                 //     {
@@ -6982,6 +7416,7 @@ class bingx extends Exchange {
                 //         }
                 //     }
                 //
+                return $this->parse_order($this->safe_dict($response, 'data', array()), $market);
             } else {
                 $response = Async\await($this->swapV2PrivatePostTradeCloseAllPositions($this->extend($request, $params)));
                 //
@@ -6996,10 +7431,9 @@ class bingx extends Exchange {
                 //        }
                 //    }
                 //
+                return $this->parse_order($this->safe_dict($response, 'data', array()), $market);
             }
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function close_all_positions($params = array()): PromiseInterface {
@@ -7008,14 +7442,14 @@ class bingx extends Exchange {
 
     private function do_close_all_positions($params = array()) {
         /**
-         * closes open $positions for a market
+         * closes open positions for a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Close%20All%20Positions
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Close%20all%20positions%20in%20bulk
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->recvWindow] $request valid time window value
-         * @return {array[]} ~@link https://docs.ccxt.com/?id=$position-structure a list of $position structures~
+         * @param {string} [$params.recvWindow] request valid time window value
+         * @return {array[]} {@link https://docs.ccxt.com/?id=position-structure a list of position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -7043,6 +7477,7 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_closed_positions($response);
         } else {
             $response = Async\await($this->swapV2PrivatePostTradeCloseAllPositions($this->extend($request, $paramsSubType)));
             //
@@ -7058,12 +7493,18 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_closed_positions($response);
         }
+    }
+
+    public function parse_closed_positions(array $response): array {
         $data = $this->safe_dict($response, 'data', array());
         $success = $this->safe_list($data, 'success', array());
         $positions = array();
         for ($i = 0; $i < count($success); $i++) {
-            $position = $this->parse_position(array( 'positionId' => $success[$i] ));
+            $position = $this->parse_position(array(
+                'positionId' => $success[$i],
+            ));
             $positions[] = $position;
         }
         return $positions;
@@ -7079,9 +7520,9 @@ class bingx extends Exchange {
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20position%20mode
          *
-         * @param {string} $symbol unified $market $symbol, inverse (Coin-M) markets are not supported
+         * @param {string} $symbol unified market symbol, inverse (Coin-M) markets are not supported
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an object detailing whether the $market is in hedged or one-way mode
+         * @return {array} an object detailing whether the market is in hedged or one-way mode
          */
         $market = null;
         if ($symbol !== null) {
@@ -7089,7 +7530,7 @@ class bingx extends Exchange {
             $market = $this->market($symbol);
         }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchPositionMode', $market, $params);
-        if (($subType === 'inverse') || (($market !== null) && ($this->safe_bool($market, 'inverse', false)))) {
+        if (($subType === 'inverse') || (($market !== null) && ($market['inverse']))) {
             throw new NotSupported($this->id . ' fetchPositionMode() is not supported for inverse swap markets');
         }
         $response = Async\await($this->swapV1PrivateGetPositionSideDual($paramsSubType));
@@ -7117,12 +7558,12 @@ class bingx extends Exchange {
 
     private function do_set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
         /**
-         * set $hedged to true or false for a $market
+         * set hedged to true or false for a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Set%20Position%20Mode
          *
-         * @param {bool} $hedged set to true to use $dualSidePosition
-         * @param {string} $symbol unified $market $symbol, inverse (Coin-M) markets are not supported
+         * @param {bool} $hedged set to true to use dualSidePosition
+         * @param {string} $symbol unified market symbol, inverse (Coin-M) markets are not supported
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -7132,7 +7573,7 @@ class bingx extends Exchange {
             $market = $this->market($symbol);
         }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('setPositionMode', $market, $params);
-        if (($subType === 'inverse') || (($market !== null) && ($this->safe_bool($market, 'inverse', false)))) {
+        if (($subType === 'inverse') || (($market !== null) && ($market['inverse']))) {
             throw new NotSupported($this->id . ' setPositionMode() is not supported for inverse swap markets');
         }
         $dualSidePosition = null;
@@ -7166,45 +7607,45 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Order  // spot
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Cancel%20an%20Existing%20Order%20and%20Send%20a%20New%20Orde  // swap
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in, inverse (Coin-M) markets are not supported
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in, inverse (Coin-M) markets are not supported
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->triggerPrice] Trigger $price used for TAKE_STOP_LIMIT, TAKE_STOP_MARKET, TRIGGER_LIMIT, TRIGGER_MARKET order types.
-         * @param {array} [$params->takeProfit] *takeProfit object in $params* containing the triggerPrice at which the attached take profit order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *stopLoss object in $params* containing the triggerPrice at which the attached stop loss order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
+         * @param {string} [$params.triggerPrice] Trigger price used for TAKE_STOP_LIMIT, TAKE_STOP_MARKET, TRIGGER_LIMIT, TRIGGER_MARKET order types.
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->cancelClientOrderID] the user-defined $id of the order to be canceled, 1-40 characters, different orders cannot use the same clientOrderID, only supports a query range of 2 hours
-         * @param {string} [$params->cancelClientOrderId] the client order $id of the order to cancel
-         * @param {string} [$params->cancelRestrictions] cancel orders with specified status, NEW => New order, PENDING => Pending order, PARTIALLY_FILLED => Partially filled
-         * @param {string} [$params->cancelReplaceMode] STOP_ON_FAILURE - if the cancel order fails, it will not continue to place a new order, ALLOW_FAILURE - regardless of whether the cancel order succeeds or fails, it will continue to place a new order
-         * @param {float} [$params->quoteOrderQty] order $amount
-         * @param {string} [$params->newClientOrderId] custom order $id consisting of letters, numbers, and _, 1-40 characters, different orders cannot use the same newClientOrderId.
-         * @param {string} [$params->positionSide] *contract only* position direction, required for single position, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty
-         * @param {string} [$params->reduceOnly] *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode
-         * @param {float} [$params->priceRate] *contract only* for $type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1
-         * @param {string} [$params->workingType] *contract only* StopPrice trigger $price types, MARK_PRICE (default) or CONTRACT_PRICE
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.cancelClientOrderID] the user-defined id of the order to be canceled, 1-40 characters, different orders cannot use the same clientOrderID, only supports a query range of 2 hours
+         * @param {string} [$params.cancelClientOrderId] the client order id of the order to cancel
+         * @param {string} [$params.cancelRestrictions] cancel orders with specified status, NEW: New order, PENDING: Pending order, PARTIALLY_FILLED: Partially filled
+         * @param {string} [$params.cancelReplaceMode] STOP_ON_FAILURE - if the cancel order fails, it will not continue to place a new order, ALLOW_FAILURE - regardless of whether the cancel order succeeds or fails, it will continue to place a new order
+         * @param {float} [$params.quoteOrderQty] order amount
+         * @param {string} [$params.newClientOrderId] custom order id consisting of letters, numbers, and _, 1-40 characters, different orders cannot use the same newClientOrderId.
+         * @param {string} [$params.positionSide] *contract only* position direction, required for single position as BOTH, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty
+         * @param {string} [$params.reduceOnly] *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode
+         * @param {float} [$params.priceRate] *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1
+         * @param {string} [$params.workingType] *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             throw new NotSupported($this->id . ' editOrder() is not supported for inverse swap markets');
         }
         $cancelClientOrderId = $this->safe_string_2($params, 'cancelClientOrderId', 'cancelClientOrderID');
-        $paramsOmitted = $this->omit($params, array( 'cancelClientOrderId', 'cancelClientOrderID' ));
+        $paramsOmitted = $this->omit($params, array('cancelClientOrderId', 'cancelClientOrderID'));
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsOmitted);
         if ($cancelClientOrderId !== null) {
             $cancelClientOrderIdRequest = 'cancelClientOrderId';
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 $cancelClientOrderIdRequest = 'cancelClientOrderID';
             }
             $request[$cancelClientOrderIdRequest] = $cancelClientOrderId;
@@ -7212,7 +7653,7 @@ class bingx extends Exchange {
             $request['cancelOrderId'] = $id;
         }
         $request['cancelReplaceMode'] = $this->safe_string($paramsOmitted, 'cancelReplaceMode', 'STOP_ON_FAILURE');
-        if ($this->safe_bool($market, 'swap', false)) {
+        if ($market['swap']) {
             $response = Async\await($this->swapV1PrivatePostTradeCancelReplace($request));
             //
             //    {
@@ -7268,6 +7709,7 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_order($this->safe_dict($response, 'data', array()), $market);
         } else {
             $response = Async\await($this->spotV1PrivatePostTradeOrderCancelReplace($request));
             //
@@ -7307,9 +7749,8 @@ class bingx extends Exchange {
             //        }
             //    }
             //
+            return $this->parse_order($this->safe_dict($response, 'data', array()), $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function fetch_margin_mode(string $symbol, $params = array()): PromiseInterface {
@@ -7323,9 +7764,9 @@ class bingx extends Exchange {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Query%20Margin%20Type
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Margin%20Type
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the margin mode for
+         * @param {string} $symbol unified symbol of the market to fetch the margin mode for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -7348,6 +7789,7 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_margin_mode($this->safe_dict($response, 'data', array()), $market);
         } else {
             $response = Async\await($this->swapV2PrivateGetTradeMarginType($this->extend($request, $paramsSubType)));
             //
@@ -7359,9 +7801,8 @@ class bingx extends Exchange {
             //         }
             //     }
             //
+            return $this->parse_margin_mode($this->safe_dict($response, 'data', array()), $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_margin_mode($data, $market);
     }
 
     public function parse_margin_mode(array $marginMode, ?array $market = null): array {
@@ -7383,15 +7824,15 @@ class bingx extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Trades%20Endpoints/Query%20Trading%20Commission%20Rate
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Account%20Endpoints/Query%20Trading%20Commission%20Rate
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Query%20Trade%20Commission%20Rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -7400,9 +7841,7 @@ class bingx extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = null;
-        $commission = array();
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $response = Async\await($this->spotV1PrivateGetUserCommissionRate($this->extend($request, $params)));
             //
             //     {
@@ -7416,40 +7855,40 @@ class bingx extends Exchange {
             //     }
             //
             $commission = $this->safe_dict($response, 'data', array());
+            return $this->parse_trading_fee($this->extend(array(), $commission), $market);
+        } elseif ($market['inverse']) {
+            $response = Async\await($this->cswapV1PrivateGetUserCommissionRate($params));
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "timestamp": 1721365261438,
+            //         "data": {
+            //             "takerCommissionRate": "0.0005",
+            //             "makerCommissionRate": "0.0002"
+            //         }
+            //     }
+            //
+            $commission = $this->safe_dict($response, 'data', array());
+            return $this->parse_trading_fee($this->extend(array(), $commission), $market);
         } else {
-            if ($this->safe_bool($market, 'inverse', false)) {
-                $response = Async\await($this->cswapV1PrivateGetUserCommissionRate($params));
-                //
-                //     {
-                //         "code": 0,
-                //         "msg": "",
-                //         "timestamp": 1721365261438,
-                //         "data": {
-                //             "takerCommissionRate": "0.0005",
-                //             "makerCommissionRate": "0.0002"
-                //         }
-                //     }
-                //
-                $commission = $this->safe_dict($response, 'data', array());
-            } else {
-                $response = Async\await($this->swapV2PrivateGetUserCommissionRate($params));
-                //
-                //     {
-                //         "code": 0,
-                //         "msg": "",
-                //         "data": {
-                //             "commission": {
-                //                 "takerCommissionRate": 0.0005,
-                //                 "makerCommissionRate": 0.0002
-                //             }
-                //         }
-                //     }
-                //
-                $data = $this->safe_dict($response, 'data', array());
-                $commission = $this->safe_dict($data, 'commission', array());
-            }
+            $response = Async\await($this->swapV2PrivateGetUserCommissionRate($params));
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "data": {
+            //             "commission": {
+            //                 "takerCommissionRate": 0.0005,
+            //                 "makerCommissionRate": 0.0002
+            //             }
+            //         }
+            //     }
+            //
+            $data = $this->safe_dict($response, 'data', array());
+            $commission = $this->safe_dict($data, 'commission', array());
+            return $this->parse_trading_fee($this->extend(array(), $commission), $market);
         }
-        return $this->parse_trading_fee($this->extend(array(), $commission), $market);
     }
 
     public function parse_trading_fee(array $fee, ?array $market = null): array {
@@ -7472,22 +7911,21 @@ class bingx extends Exchange {
 
     public function custom_encode(array $params): string {
         $sortedParams = $this->keysort($params);
-        $rawKeys = is_array($sortedParams) ? array_keys($sortedParams) : array();
+        $rawKeys = (is_array($sortedParams) ? array_keys($sortedParams) : array());
         $rawKeysLength = count($rawKeys);
         $result = '';
         for ($i = 0; $i < $rawKeysLength; $i++) {
             $key = $rawKeys[$i];
-            $value = $sortedParams[$key];
+            $value = $this->safe_list($sortedParams, $key);
             $pair = $this->safe_string($sortedParams, $key, '');
             $flag = $this->safe_bool($sortedParams, $key);
             if ($flag !== null) {
                 $pair = $flag ? 'true' : 'false';
             }
-            if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
-                $arrStr = null;
+            if ($value !== null) {
+                $arrStr = '';
                 for ($j = 0; $j < count($value); $j++) {
-                    $arrayElement = $value[$j];
-                    $isString = (gettype($arrayElement) === 'string');
+                    $isString = (is_string($value[$j]));
                     $piece = $this->safe_string($value, $j, '');
                     if ($isString) {
                         $piece = '"' . $piece . '"';
@@ -7515,22 +7953,22 @@ class bingx extends Exchange {
 
     private function do_fetch_market_leverage_tiers(string $symbol, $params = array()) {
         /**
-         * retrieve information on the maximum leverage, for different trade sizes for a single $market
+         * retrieve information on the maximum leverage, for different trade sizes for a single market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Position%20and%20Maintenance%20Margin%20Ratio
          *
-         * @param {string} $symbol unified $market $symbol, inverse (Coin-M) markets are not supported
+         * @param {string} $symbol unified market symbol, inverse (Coin-M) markets are not supported
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers() supports swap markets only');
         }
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             throw new NotSupported($this->id . ' fetchMarketLeverageTiers() is not supported for inverse swap markets');
         }
         $request = array(
@@ -7597,7 +8035,8 @@ class bingx extends Exchange {
         $version = $section[1];
         $access = $section[2];
         $isSandbox = $this->safe_bool($this->options, 'sandboxMode', false);
-        $url = $this->implode_hostname($this->urls['api'][$type]);
+        $apiUrls = $this->urls['api'];
+        $url = $this->implode_hostname($apiUrls[$type]);
         if (($isSandbox) && $url === null) {
             throw new NotSupported($this->id . ' does not have a testnet/sandbox URL for ' . $type . ' endpoints');
         }
@@ -7613,8 +8052,8 @@ class bingx extends Exchange {
             $version = $section[2];
             $access = $section[3];
         }
-        $flatAccountPaths = array( 'account/apiPermissions', 'account/apiRestrictions' );
-        if (!$this->in_array($pathValue, $flatAccountPaths)) {
+        $flatAccountPaths = array('account/apiPermissions', 'account/apiRestrictions');
+        if (!in_array($pathValue, $flatAccountPaths, true)) {
             if ($type === 'spot' && $version === 'v3') {
                 $url .= '/api';
             } else {
@@ -7624,7 +8063,9 @@ class bingx extends Exchange {
         $url .= '/' . $version . '/' . $pathValue;
         $requestHeaders = null;
         $requestBody = null;
-        $paramsSorted = $this->keysort($this->extend($this->omit($params, $this->extract_params($pathValue)), array( 'timestamp' => $this->nonce() )));
+        $paramsSorted = $this->keysort($this->extend($this->omit($params, $this->extract_params($pathValue)), array(
+            'timestamp' => $this->nonce(),
+        )));
         if ($access === 'public') {
             if (count($paramsSorted) > 0) {
                 $url .= '?' . $this->urlencode($paramsSorted);
@@ -7647,7 +8088,9 @@ class bingx extends Exchange {
                 'X-SOURCE-KEY' => $this->safe_string($this->options, 'broker', 'CCXT'),
             );
             if ($isJsonContentType) {
-                $requestHeaders = $this->extend($requestHeaders, array( 'Content-Type' => 'application/json' ));
+                $requestHeaders = $this->extend($requestHeaders, array(
+                    'Content-Type' => 'application/json',
+                ));
                 $paramsSorted['signature'] = $signature;
                 $requestBody = $this->json($paramsSorted);
             } else {
@@ -7655,14 +8098,19 @@ class bingx extends Exchange {
                 $url .= '?' . $query . '&' . 'signature=' . $signature;
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         parent::set_sandbox_mode($enable);
         $this->options['sandboxMode'] = $enable;
     }

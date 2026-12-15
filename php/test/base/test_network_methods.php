@@ -39,7 +39,6 @@ function helper_test_network_code_to_id($networks_map) {
     assert($exchange->network_code_to_id('Xyz', 'SAMPLECOIN') === 'Xyz');
 }
 
-
 function helper_test_network_id_to_code($networks_map) {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -67,8 +66,7 @@ function helper_test_network_id_to_code($networks_map) {
     assert($exchange->network_id_to_code('Xyz', 'SAMPLECOIN') === 'Xyz');
 }
 
-
-function helper_test_networkAliases() {
+function helper_test_network_aliases() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
         'options' => array(
@@ -86,16 +84,15 @@ function helper_test_networkAliases() {
         'ARBONE' => 'ARBITRUM',
         'ARBNOVA' => 'ARBITRUM_NOVA',
     );
-    $keys = is_array($aliases) ? array_keys($aliases) : array();
+    $keys = (is_array($aliases) ? array_keys($aliases) : array());
     for ($i = 0; $i < count($keys); $i++) {
         assert($exchange->safe_string($exchange->networkAliases, $keys[$i]) === $aliases[$keys[$i]]);
         // unified codes are never aliases themselves
-        assert(!(is_array($exchange->networkAliases) && array_key_exists($aliases[$keys[$i]], $exchange->networkAliases)));
+        assert(!(is_array($exchange->networkAliases) && array_key_exists($aliases[$keys[$i]] ?? '', $exchange->networkAliases)));
     }
     assert(!(is_array($exchange->networkAliases) && array_key_exists('BTC', $exchange->networkAliases)));
     assert($exchange->network_id_to_code('ETH') === 'ERC20');
 }
-
 
 function test_network_methods() {
     // keyed by alias vs keyed by unified code: both must behave identically
@@ -119,5 +116,5 @@ function test_network_methods() {
     helper_test_network_code_to_id($dict2);
     helper_test_network_id_to_code($dict1);
     helper_test_network_id_to_code($dict2);
-    helper_test_networkAliases();
+    helper_test_network_aliases();
 }

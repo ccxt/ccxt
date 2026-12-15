@@ -14,16 +14,20 @@ function test_index_by() {
         'id' => 'sampleexchange',
     ));
     // Test 1: Basic list of dicts with string key
-    $input1 = [array(
-    'id' => 'a',
-    'val' => 1,
-), array(
-    'id' => 'b',
-    'val' => 2,
-), array(
-    'id' => 'c',
-    'val' => 3,
-)];
+    $input1 = array(
+        array(
+            'id' => 'a',
+            'val' => 1,
+        ),
+        array(
+            'id' => 'b',
+            'val' => 2,
+        ),
+        array(
+            'id' => 'c',
+            'val' => 3,
+        ),
+    );
     $expected1 = array(
         'a' => array(
             'id' => 'a',
@@ -41,13 +45,17 @@ function test_index_by() {
     $result1 = $exchange->index_by($input1, 'id');
     assert_deep_equal($exchange, null, 'testIndexBy', $result1, $expected1);
     // Test 2: Skip elements with None/undefined values
-    $input2 = [array(
-    'id' => 'a',
-    'val' => 1,
-), array(
-    'id' => 'b',
-    'val' => 3,
-)];
+    $input2 = array(
+        array(
+            'id' => 'a',
+            'val' => 1,
+        ),
+        // { 'id': undefined, 'val': 2 }, // todo : misbehaves in some langs
+        array(
+            'id' => 'b',
+            'val' => 3,
+        ),
+    );
     $expected2 = array(
         'a' => array(
             'id' => 'a',
@@ -61,15 +69,19 @@ function test_index_by() {
     $result2 = $exchange->index_by($input2, 'id');
     assert_deep_equal($exchange, null, 'testIndexBy', $result2, $expected2);
     // Test 3: Skip elements missing the key
-    $input3 = [array(
-    'id' => 'a',
-    'val' => 1,
-), array(
-    'val' => 2,
-), array(
-    'id' => 'b',
-    'val' => 3,
-)];
+    $input3 = array(
+        array(
+            'id' => 'a',
+            'val' => 1,
+        ),
+        array(
+            'val' => 2,
+        ),
+        array(
+            'id' => 'b',
+            'val' => 3,
+        ),
+    );
     $expected3 = array(
         'a' => array(
             'id' => 'a',
@@ -83,21 +95,25 @@ function test_index_by() {
     $result3 = $exchange->index_by($input3, 'id');
     assert_deep_equal($exchange, null, 'testIndexBy', $result3, $expected3);
     // Test 4: Empty array
-    $input4 = [];
+    $input4 = array();
     $expected4 = array();
     $result4 = $exchange->index_by($input4, 'id');
     assert_deep_equal($exchange, null, 'testIndexBy', $result4, $expected4);
     // Test 5: Duplicate keys (last one wins)
-    $input5 = [array(
-    'id' => 'a',
-    'val' => 1,
-), array(
-    'id' => 'a',
-    'val' => 2,
-), array(
-    'id' => 'a',
-    'val' => 3,
-)];
+    $input5 = array(
+        array(
+            'id' => 'a',
+            'val' => 1,
+        ),
+        array(
+            'id' => 'a',
+            'val' => 2,
+        ),
+        array(
+            'id' => 'a',
+            'val' => 3,
+        ),
+    );
     $expected5 = array(
         'a' => array(
             'id' => 'a',
@@ -107,16 +123,20 @@ function test_index_by() {
     $result5 = $exchange->index_by($input5, 'id');
     assert_deep_equal($exchange, null, 'testIndexBy', $result5, $expected5);
     // Test 6: Numeric key values
-    $input6 = [array(
-    'code' => 1,
-    'name' => 'one',
-), array(
-    'code' => 2,
-    'name' => 'two',
-), array(
-    'code' => 3,
-    'name' => 'three',
-)];
+    $input6 = array(
+        array(
+            'code' => 1,
+            'name' => 'one',
+        ),
+        array(
+            'code' => 2,
+            'name' => 'two',
+        ),
+        array(
+            'code' => 3,
+            'name' => 'three',
+        ),
+    );
     $expected6 = array(
         '1' => array(
             'code' => 1,
@@ -134,19 +154,25 @@ function test_index_by() {
     $result6 = $exchange->index_by($input6, 'code');
     assert_deep_equal($exchange, null, 'testIndexBy', $result6, $expected6);
     // Test 7: List of arrays with integer key
-    $input7 = [['a', 1], ['b', 2], ['c', 3]];
+    $input7 = array(
+        array('a', 1),
+        array('b', 2),
+        array('c', 3),
+    );
     $expected7 = array(
-        'a' => ['a', 1],
-        'b' => ['b', 2],
-        'c' => ['c', 3],
+        'a' => array('a', 1),
+        'b' => array('b', 2),
+        'c' => array('c', 3),
     );
     $result7 = $exchange->index_by($input7, 0);
     assert_deep_equal($exchange, null, 'testIndexBy', $result7, $expected7);
     // Test 8: Single element
-    $input8 = [array(
-    'id' => 'only',
-    'val' => 42,
-)];
+    $input8 = array(
+        array(
+            'id' => 'only',
+            'val' => 42,
+        ),
+    );
     $expected8 = array(
         'only' => array(
             'id' => 'only',

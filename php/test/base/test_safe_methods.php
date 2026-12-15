@@ -17,20 +17,22 @@ function helper_default_input_dict() {
         'i' => 1,
         'f' => 0.123,
         'bool' => true,
-        'list' => [1, 2, 3],
+        'list' => array(1, 2, 3),
         'dict' => array(
             'a' => 1,
         ),
-        'listOfDicts' => [array(
-    'a' => 1,
-)],
+        'listOfDicts' => array(
+            array(
+                'a' => 1,
+            ),
+        ),
         'str' => 'heLlo',
         'strNumber' => '3',
         'zeroNumeric' => 0,
         'zeroString' => '0',
         'undefined' => null,
         'emptyString' => '',
-        'randomList' => ['Hi', 4],
+        'randomList' => array('Hi', 4),
         'floatNumeric' => 0.123,
         'floatString' => '0.123',
         'longInt' => 123456789012345,
@@ -39,13 +41,12 @@ function helper_default_input_dict() {
     );
 }
 
-
 function test_safe_string() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     // safeString
     assert($exchange->safe_string($input_dict, 'i') === '1', 'safeString failed for integer');
     assert($exchange->safe_string($input_dict, 'f') === '0.123', 'safeString failed for float');
@@ -79,14 +80,14 @@ function test_safe_string() {
     assert($exchange->safe_string_2($input_list, 2, 0) === 'Hi');
     assert($exchange->safe_string_2($input_list, 2, 'emptyString') === null);
     // safeStringN
-    assert($exchange->safe_string_n($input_dict, ['a', 'b', 'i']) === '1');
-    assert($exchange->safe_string_n($input_dict, ['a', 'b', 'f']) === '0.123');
-    assert($exchange->safe_string_n($input_dict, ['a', 'b', 'str']) === 'heLlo');
-    assert($exchange->safe_string_n($input_dict, ['a', 'b', 'strNumber']) === '3');
-    assert($exchange->safe_string_n($input_dict, ['a', 'b', 'emptyString']) === null);
-    assert($exchange->safe_string_n($input_list, [3, 2, 0]) === 'Hi');
+    assert($exchange->safe_string_n($input_dict, array('a', 'b', 'i')) === '1');
+    assert($exchange->safe_string_n($input_dict, array('a', 'b', 'f')) === '0.123');
+    assert($exchange->safe_string_n($input_dict, array('a', 'b', 'str')) === 'heLlo');
+    assert($exchange->safe_string_n($input_dict, array('a', 'b', 'strNumber')) === '3');
+    assert($exchange->safe_string_n($input_dict, array('a', 'b', 'emptyString')) === null);
+    assert($exchange->safe_string_n($input_list, array(3, 2, 0)) === 'Hi');
     // With defaults
-    assert($exchange->safe_string_n($input_dict, ['a', 'b', 'nonexistent'], 'MiXed_Case') === 'MiXed_Case');
+    assert($exchange->safe_string_n($input_dict, array('a', 'b', 'nonexistent'), 'MiXed_Case') === 'MiXed_Case');
     // safeStringLower
     assert($exchange->safe_string_lower($input_dict, 'i') === '1');
     assert($exchange->safe_string_lower($input_dict, 'f') === '0.123');
@@ -106,14 +107,14 @@ function test_safe_string() {
     // With defaults
     assert($exchange->safe_string_lower_2($input_dict, 'a', 'nonexistent', 'MiXed_Case') === 'MiXed_Case');
     // safeStringLowerN
-    assert($exchange->safe_string_lower_n($input_dict, ['a', 'b', 'i']) === '1');
-    assert($exchange->safe_string_lower_n($input_dict, ['a', 'b', 'f']) === '0.123');
-    assert($exchange->safe_string_lower_n($input_dict, ['a', 'b', 'str']) === 'hello');
-    assert($exchange->safe_string_lower_n($input_dict, ['a', 'b', 'emptyString']) === null);
-    assert($exchange->safe_string_lower_n($input_dict, ['a', 'b', 'strNumber']) === '3');
-    assert($exchange->safe_string_lower_n($input_list, [3, 2, 0]) === 'hi');
+    assert($exchange->safe_string_lower_n($input_dict, array('a', 'b', 'i')) === '1');
+    assert($exchange->safe_string_lower_n($input_dict, array('a', 'b', 'f')) === '0.123');
+    assert($exchange->safe_string_lower_n($input_dict, array('a', 'b', 'str')) === 'hello');
+    assert($exchange->safe_string_lower_n($input_dict, array('a', 'b', 'emptyString')) === null);
+    assert($exchange->safe_string_lower_n($input_dict, array('a', 'b', 'strNumber')) === '3');
+    assert($exchange->safe_string_lower_n($input_list, array(3, 2, 0)) === 'hi');
     // With defaults
-    assert($exchange->safe_string_lower_n($input_dict, ['a', 'b', 'nonexistent'], 'MiXed_Case') === 'MiXed_Case');
+    assert($exchange->safe_string_lower_n($input_dict, array('a', 'b', 'nonexistent'), 'MiXed_Case') === 'MiXed_Case');
     // safeStringUpper
     assert($exchange->safe_string_upper($input_dict, 'i') === '1');
     assert($exchange->safe_string_upper($input_dict, 'f') === '0.123');
@@ -133,27 +134,26 @@ function test_safe_string() {
     // With defaults
     assert($exchange->safe_string_upper_2($input_dict, 'a', 'nonexistent', 'MiXed_Case') === 'MiXed_Case');
     // safeStringUpperN
-    assert($exchange->safe_string_upper_n($input_dict, ['a', 'b', 'i']) === '1');
-    assert($exchange->safe_string_upper_n($input_dict, ['a', 'b', 'f']) === '0.123');
-    assert($exchange->safe_string_upper_n($input_dict, ['a', 'b', 'str']) === 'HELLO');
-    assert($exchange->safe_string_upper_n($input_dict, ['a', 'b', 'emptyString']) === null);
-    assert($exchange->safe_string_upper_n($input_dict, ['a', 'b', 'strNumber']) === '3');
-    assert($exchange->safe_string_upper_n($input_list, [3, 2, 0]) === 'HI');
+    assert($exchange->safe_string_upper_n($input_dict, array('a', 'b', 'i')) === '1');
+    assert($exchange->safe_string_upper_n($input_dict, array('a', 'b', 'f')) === '0.123');
+    assert($exchange->safe_string_upper_n($input_dict, array('a', 'b', 'str')) === 'HELLO');
+    assert($exchange->safe_string_upper_n($input_dict, array('a', 'b', 'emptyString')) === null);
+    assert($exchange->safe_string_upper_n($input_dict, array('a', 'b', 'strNumber')) === '3');
+    assert($exchange->safe_string_upper_n($input_list, array(3, 2, 0)) === 'HI');
     // With defaults
-    assert($exchange->safe_string_upper_n($input_dict, ['a', 'b', 'nonexistent'], 'MiXed_Case') === 'MiXed_Case');
+    assert($exchange->safe_string_upper_n($input_dict, array('a', 'b', 'nonexistent'), 'MiXed_Case') === 'MiXed_Case');
 }
-
 
 function test_safe_value() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     $compare_dict = array(
         'a' => 1,
     );
-    $compare_list = [1, 2, 3];
+    $compare_list = array(1, 2, 3);
     // safeValue
     assert($exchange->safe_value($input_dict, 'i') === 1);
     assert($exchange->safe_value($input_dict, 'f') === 0.123);
@@ -175,24 +175,23 @@ function test_safe_value() {
     assert($exchange->safe_value_2($input_dict, 'a', 'strNumber') === '3');
     assert($exchange->safe_value_2($input_list, 2, 0) === 'Hi');
     // safeValueN
-    assert($exchange->safe_value_n($input_dict, ['a', 'b', 'i']) === 1);
-    assert($exchange->safe_value_n($input_dict, ['a', 'b', 'f']) === 0.123);
-    assert($exchange->safe_value_n($input_dict, ['a', 'b', 'bool']) === true);
-    assert(equals($exchange->safe_value_n($input_dict, ['a', 'b', 'list']), $compare_list));
-    $dict_object = $exchange->safe_value_n($input_dict, ['a', 'b', 'dict']);
+    assert($exchange->safe_value_n($input_dict, array('a', 'b', 'i')) === 1);
+    assert($exchange->safe_value_n($input_dict, array('a', 'b', 'f')) === 0.123);
+    assert($exchange->safe_value_n($input_dict, array('a', 'b', 'bool')) === true);
+    assert(equals($exchange->safe_value_n($input_dict, array('a', 'b', 'list')), $compare_list));
+    $dict_object = $exchange->safe_value_n($input_dict, array('a', 'b', 'dict'));
     assert(equals($dict_object, $compare_dict));
-    assert($exchange->safe_value_n($input_dict, ['a', 'b', 'str']) === 'heLlo');
-    assert($exchange->safe_value_n($input_dict, ['a', 'b', 'strNumber']) === '3');
-    assert($exchange->safe_value_n($input_list, [3, 2, 0]) === 'Hi');
+    assert($exchange->safe_value_n($input_dict, array('a', 'b', 'str')) === 'heLlo');
+    assert($exchange->safe_value_n($input_dict, array('a', 'b', 'strNumber')) === '3');
+    assert($exchange->safe_value_n($input_list, array(3, 2, 0)) === 'Hi');
 }
-
 
 function test_safe_dict() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     $compare_dict = array(
         'a' => 1,
     );
@@ -210,25 +209,24 @@ function test_safe_dict() {
     // @ts-expect-error
     assert($exchange->safe_dict_2($input_list, 2, 1) === null);
     // safeDictN
-    $dict_object = $exchange->safe_dict_n($input_dict, ['a', 'b', 'dict']);
+    $dict_object = $exchange->safe_dict_n($input_dict, array('a', 'b', 'dict'));
     assert(equals($dict_object, $compare_dict));
-    $list_object = $exchange->safe_dict_n($input_dict, ['a', 'b', 'list']);
+    $list_object = $exchange->safe_dict_n($input_dict, array('a', 'b', 'list'));
     assert($list_object === null);
-    assert($exchange->safe_dict_n($input_list, [3, 2, 1]) === null);
+    assert($exchange->safe_dict_n($input_list, array(3, 2, 1)) === null);
 }
-
 
 function test_safe_list() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     // safeList
     assert($exchange->safe_list($input_dict, 'dict') === null);
     assert($exchange->safe_list($input_list, 1) === null);
     $array_of_dicts = $exchange->safe_list($input_dict, 'listOfDicts');
-    assert(equals($array_of_dicts[0], array(
+    assert(equals(($array_of_dicts)[0], array(
         'a' => 1,
     )));
     // safeList2
@@ -236,10 +234,9 @@ function test_safe_list() {
     // @ts-expect-error
     assert($exchange->safe_list_2($input_list, 2, 1) === null);
     // safeListN
-    assert($exchange->safe_list_n($input_dict, ['a', 'b', 'dict']) === null);
-    assert($exchange->safe_list_n($input_list, [3, 2, 1]) === null);
+    assert($exchange->safe_list_n($input_dict, array('a', 'b', 'dict')) === null);
+    assert($exchange->safe_list_n($input_list, array(3, 2, 1)) === null);
 }
-
 
 function test_safe_integer() {
     $exchange = new \ccxt\async\Exchange(array(
@@ -247,7 +244,7 @@ function test_safe_integer() {
     ));
     // safeInteger
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     $factor = 10;
     assert($exchange->safe_integer($input_dict, 'i') === 1);
     assert($exchange->safe_integer($input_dict, 'f') === 0);
@@ -259,10 +256,10 @@ function test_safe_integer() {
     assert($exchange->safe_integer_2($input_dict, 'a', 'strNumber') === 3);
     assert($exchange->safe_integer_2($input_list, 2, 1) === 2);
     // safeIntegerN
-    assert($exchange->safe_integer_n($input_dict, ['a', 'b', 'i']) === 1);
-    assert($exchange->safe_integer_n($input_dict, ['a', 'b', 'f']) === 0);
-    assert($exchange->safe_integer_n($input_dict, ['a', 'b', 'strNumber']) === 3);
-    assert($exchange->safe_integer_n($input_list, [3, 2, 1]) === 2);
+    assert($exchange->safe_integer_n($input_dict, array('a', 'b', 'i')) === 1);
+    assert($exchange->safe_integer_n($input_dict, array('a', 'b', 'f')) === 0);
+    assert($exchange->safe_integer_n($input_dict, array('a', 'b', 'strNumber')) === 3);
+    assert($exchange->safe_integer_n($input_list, array(3, 2, 1)) === 2);
     // safeIntegerOmitZero
     assert($exchange->safe_integer_omit_zero($input_dict, 'i') === 1);
     assert($exchange->safe_integer_omit_zero($input_dict, 'f') === null);
@@ -287,21 +284,20 @@ function test_safe_integer() {
     assert($exchange->safe_integer_product_2($input_dict, 'a', 'tiny', 0.000001) === 0);
     assert($exchange->safe_integer_product_2($input_dict, 'a', 'largeInt', 1000) === 1000000000000000000);
     // safeIntegerProductN
-    assert($exchange->safe_integer_product_n($input_dict, ['a', 'b', 'i'], $factor) === 10);
-    assert($exchange->safe_integer_product_n($input_dict, ['a', 'b', 'f'], $factor) === 1); // NB the result is 1
-    assert($exchange->safe_integer_product_n($input_dict, ['a', 'b', 'strNumber'], $factor) === 30);
-    assert($exchange->safe_integer_product_n($input_list, [3, 2, 1], $factor) === 20);
-    assert($exchange->safe_integer_product_n($input_dict, ['a', 'b', 'tiny'], 0.000001) === 0);
-    assert($exchange->safe_integer_product_n($input_dict, ['a', 'b', 'largeInt'], 1000) === 1000000000000000000);
+    assert($exchange->safe_integer_product_n($input_dict, array('a', 'b', 'i'), $factor) === 10);
+    assert($exchange->safe_integer_product_n($input_dict, array('a', 'b', 'f'), $factor) === 1); // NB the result is 1
+    assert($exchange->safe_integer_product_n($input_dict, array('a', 'b', 'strNumber'), $factor) === 30);
+    assert($exchange->safe_integer_product_n($input_list, array(3, 2, 1), $factor) === 20);
+    assert($exchange->safe_integer_product_n($input_dict, array('a', 'b', 'tiny'), 0.000001) === 0);
+    assert($exchange->safe_integer_product_n($input_dict, array('a', 'b', 'largeInt'), 1000) === 1000000000000000000);
 }
-
 
 function test_safe_timestamp() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     // safeTimestamp
     assert($exchange->safe_timestamp($input_dict, 'i') === 1000);
     assert($exchange->safe_timestamp($input_dict, 'f') === 123);
@@ -316,20 +312,19 @@ function test_safe_timestamp() {
     assert($exchange->safe_timestamp_2($input_list, 2, 1) === 2000);
     assert($exchange->safe_timestamp_2($input_dict, 'a', 'largeInt') === 1000000000000000000);
     // safeTimestampN
-    assert($exchange->safe_timestamp_n($input_dict, ['a', 'b', 'i']) === 1000);
-    assert($exchange->safe_timestamp_n($input_dict, ['a', 'b', 'f']) === 123);
-    assert($exchange->safe_timestamp_n($input_dict, ['a', 'b', 'strNumber']) === 3000);
-    assert($exchange->safe_timestamp_n($input_list, [3, 2, 1]) === 2000);
-    assert($exchange->safe_timestamp_n($input_dict, ['a', 'b', 'largeInt']) === 1000000000000000000);
+    assert($exchange->safe_timestamp_n($input_dict, array('a', 'b', 'i')) === 1000);
+    assert($exchange->safe_timestamp_n($input_dict, array('a', 'b', 'f')) === 123);
+    assert($exchange->safe_timestamp_n($input_dict, array('a', 'b', 'strNumber')) === 3000);
+    assert($exchange->safe_timestamp_n($input_list, array(3, 2, 1)) === 2000);
+    assert($exchange->safe_timestamp_n($input_dict, array('a', 'b', 'largeInt')) === 1000000000000000000);
 }
-
 
 function test_safe_float() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     // safeFloat
     // @ts-expect-error
     assert($exchange->safe_float($input_dict, 'i') === floatval(1));
@@ -348,12 +343,12 @@ function test_safe_float() {
     assert($exchange->safe_float_2($input_list, 2, 1) === floatval(2));
     // safeFloatN
     // @ts-expect-error
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'i']) === floatval(1));
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'f']) === 0.123);
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'i')) === floatval(1));
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'f')) === 0.123);
     // @ts-expect-error
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'strNumber']) === floatval(3));
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'strNumber')) === floatval(3));
     // @ts-expect-error
-    assert($exchange->safe_float_n($input_list, [3, 2, 1]) === floatval(2));
+    assert($exchange->safe_float_n($input_list, array(3, 2, 1)) === floatval(2));
     // safeFloat - negative paths (missing key, empty string, non-numeric string, undefined container)
     assert($exchange->safe_float($input_dict, 'nonexistent') === null, 'safeFloat failed for missing key');
     assert($exchange->safe_float($input_dict, 'nonexistent', 5) === 5, 'safeFloat failed for missing key with default');
@@ -370,21 +365,20 @@ function test_safe_float() {
     assert($exchange->safe_float_2($input_dict, 'nonexistent', 'nonexistent2', 9) === 9, 'safeFloat2 failed for missing keys with default');
     assert($exchange->safe_float_2(null, 'i', 'f') === null, 'safeFloat2 failed for undefined container');
     // safeFloatN - negative paths
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'nonexistent']) === null, 'safeFloatN failed for missing keys');
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'emptyString']) === null, 'safeFloatN failed for empty string');
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'str']) === null, 'safeFloatN failed for non-numeric string');
-    assert($exchange->safe_float_n($input_dict, ['a', 'b', 'nonexistent'], 11) === 11, 'safeFloatN failed for missing keys with default');
-    assert($exchange->safe_float_n(null, ['a', 'b', 'i']) === null, 'safeFloatN failed for undefined container');
-    assert($exchange->safe_float_n($input_list, [5, 6]) === null, 'safeFloatN failed for out-of-range list indices');
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'nonexistent')) === null, 'safeFloatN failed for missing keys');
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'emptyString')) === null, 'safeFloatN failed for empty string');
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'str')) === null, 'safeFloatN failed for non-numeric string');
+    assert($exchange->safe_float_n($input_dict, array('a', 'b', 'nonexistent'), 11) === 11, 'safeFloatN failed for missing keys with default');
+    assert($exchange->safe_float_n(null, array('a', 'b', 'i')) === null, 'safeFloatN failed for undefined container');
+    assert($exchange->safe_float_n($input_list, array(5, 6)) === null, 'safeFloatN failed for out-of-range list indices');
 }
-
 
 function test_safe_number() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     // safeNumber
     assert($exchange->safe_number($input_dict, 'i') === $exchange->parse_number(1));
     assert($exchange->safe_number($input_dict, 'f') === $exchange->parse_number(0.123));
@@ -400,10 +394,10 @@ function test_safe_number() {
     assert($exchange->safe_number_2($input_dict, 'a', 'strNumber') === $exchange->parse_number(3));
     assert($exchange->safe_number_2($input_list, 2, 1) === $exchange->parse_number(2));
     // safeNumberN
-    assert($exchange->safe_number_n($input_dict, ['a', 'b', 'i']) === $exchange->parse_number(1));
-    assert($exchange->safe_number_n($input_dict, ['a', 'b', 'f']) === $exchange->parse_number(0.123));
-    assert($exchange->safe_number_n($input_dict, ['a', 'b', 'strNumber']) === $exchange->parse_number(3));
-    assert($exchange->safe_number_n($input_list, [3, 2, 1]) === $exchange->parse_number(2));
+    assert($exchange->safe_number_n($input_dict, array('a', 'b', 'i')) === $exchange->parse_number(1));
+    assert($exchange->safe_number_n($input_dict, array('a', 'b', 'f')) === $exchange->parse_number(0.123));
+    assert($exchange->safe_number_n($input_dict, array('a', 'b', 'strNumber')) === $exchange->parse_number(3));
+    assert($exchange->safe_number_n($input_list, array(3, 2, 1)) === $exchange->parse_number(2));
     // safeNumberOmitZero
     assert($exchange->safe_number_omit_zero($input_dict, 'zeroNumeric') === null);
     assert($exchange->safe_number_omit_zero($input_dict, 'zeroString') === null);
@@ -413,13 +407,12 @@ function test_safe_number() {
     assert($exchange->safe_number_omit_zero($input_dict, 'floatString') !== null);
 }
 
-
 function test_safe_bool() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleex',
     ));
     $input_dict = helper_default_input_dict();
-    $input_list = ['Hi', 2];
+    $input_list = array('Hi', 2);
     // safeBool
     assert($exchange->safe_bool($input_dict, 'bool') === true);
     assert($exchange->safe_bool($input_list, 1) === null);
@@ -427,10 +420,9 @@ function test_safe_bool() {
     assert($exchange->safe_bool_2($input_dict, 'a', 'bool') === true);
     assert($exchange->safe_bool_2($input_list, 2, 1) === null);
     // safeBoolN
-    assert($exchange->safe_bool_n($input_dict, ['a', 'b', 'bool']) === true);
-    assert($exchange->safe_bool_n($input_list, [3, 2, 1]) === null);
+    assert($exchange->safe_bool_n($input_dict, array('a', 'b', 'bool')) === true);
+    assert($exchange->safe_bool_n($input_list, array(3, 2, 1)) === null);
 }
-
 
 function test_cache_safe_calls() {
     $exchange = new \ccxt\async\Exchange(array(
@@ -447,7 +439,7 @@ function test_cache_safe_calls() {
     assert(count($array_cache) > 0);
     // Test cache types - ArrayCacheByTimestamp
     $array_cache_by_timestamp = new ArrayCacheByTimestamp(100);
-    $array_cache_by_timestamp->append([1000, 50000, 1, 2, 3]);
+    $array_cache_by_timestamp->append(array(1000, 50000, 1, 2, 3));
     $array_cache_by_timestamp_data = $exchange->safe_list($array_cache_by_timestamp, 'Data');
     $cache_by_timestamp_data = $array_cache_by_timestamp_data !== null ? $array_cache_by_timestamp_data : $array_cache_by_timestamp;
     assert(count($cache_by_timestamp_data) > 0);
@@ -522,7 +514,6 @@ function test_cache_safe_calls() {
     assert($retrieved_array_cache_by_symbol_by_side_hashmap !== null);
     assert($exchange->safe_value($cache_by_side_map, 'NONEXISTENT') === null);
 }
-
 
 function test_safe_methods() {
     test_safe_string();

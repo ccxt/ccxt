@@ -144,145 +144,397 @@ class paradex extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'bbo/{market}' => array( 'cost' => 1 ),
-                        'bbo/{market}/interactive' => array( 'cost' => 1 ),
-                        'funding/data' => array( 'cost' => 1 ),
-                        'markets' => array( 'cost' => 1 ),
-                        'markets/history' => array( 'cost' => 1 ),
-                        'markets/klines' => array( 'cost' => 1 ),
-                        'markets/settlement-price' => array( 'cost' => 1 ),
-                        'markets/summary' => array( 'cost' => 1 ),
-                        'orderbook/{market}' => array( 'cost' => 1 ),
-                        'orderbook/{market}/impact-price' => array( 'cost' => 1 ),
-                        'orderbook/{market}/interactive' => array( 'cost' => 1 ),
-                        'insurance' => array( 'cost' => 1 ),
-                        'jwks.json' => array( 'cost' => 1 ),
-                        'onboarding' => array( 'cost' => 1 ),
-                        'referrals/config' => array( 'cost' => 1 ),
-                        'staking/balance/history/global' => array( 'cost' => 1 ),
-                        'staking/config' => array( 'cost' => 1 ),
-                        'system/announcements' => array( 'cost' => 1 ),
-                        'system/config' => array( 'cost' => 1 ),
-                        'system/portfolio-margin-config' => array( 'cost' => 1 ),
-                        'system/state' => array( 'cost' => 1 ),
-                        'system/time' => array( 'cost' => 1 ),
-                        'system/volume-tiers' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'vaults' => array( 'cost' => 1 ),
-                        'vaults/analytics' => array( 'cost' => 1 ),
-                        'vaults/balance' => array( 'cost' => 1 ),
-                        'vaults/config' => array( 'cost' => 1 ),
-                        'vaults/history' => array( 'cost' => 1 ),
-                        'vaults/positions' => array( 'cost' => 1 ),
-                        'vaults/summary' => array( 'cost' => 1 ),
-                        'vaults/transfers' => array( 'cost' => 1 ),
-                        'xp/fee-config' => array( 'cost' => 1 ),
-                        'xp/public-transfers' => array( 'cost' => 1 ),
-                        'xp/transfer/{transfer_id}' => array( 'cost' => 1 ),
+                        'bbo/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'bbo/{market}/interactive' => array(
+                            'cost' => 1,
+                        ),
+                        'funding/data' => array(
+                            'cost' => 1,
+                        ),
+                        'markets' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/history' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/settlement-price' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook/{market}/impact-price' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook/{market}/interactive' => array(
+                            'cost' => 1,
+                        ),
+                        'insurance' => array(
+                            'cost' => 1,
+                        ),
+                        'jwks.json' => array(
+                            'cost' => 1,
+                        ),
+                        'onboarding' => array(
+                            'cost' => 1,
+                        ),
+                        'referrals/config' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/balance/history/global' => array(
+                            'cost' => 1,
+                        ),
+                        'staking/config' => array(
+                            'cost' => 1,
+                        ),
+                        'system/announcements' => array(
+                            'cost' => 1,
+                        ),
+                        'system/config' => array(
+                            'cost' => 1,
+                        ),
+                        'system/portfolio-margin-config' => array(
+                            'cost' => 1,
+                        ),
+                        'system/state' => array(
+                            'cost' => 1,
+                        ),
+                        'system/time' => array(
+                            'cost' => 1,
+                        ),
+                        'system/volume-tiers' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/analytics' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/config' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/history' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'vaults/transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'xp/fee-config' => array(
+                            'cost' => 1,
+                        ),
+                        'xp/public-transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'xp/transfer/{transfer_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account' => array( 'cost' => 2.5 ),
-                        'account/compliance' => array( 'cost' => 2.5 ),
-                        'account/history' => array( 'cost' => 2.5 ),
-                        'account/info' => array( 'cost' => 2.5 ),
-                        'account/margin' => array( 'cost' => 2.5 ),
-                        'account/profile' => array( 'cost' => 2.5 ),
-                        'account/settings' => array( 'cost' => 2.5 ),
-                        'account/subaccounts' => array( 'cost' => 2.5 ),
-                        'account/summary' => array( 'cost' => 2.5 ),
-                        'balance' => array( 'cost' => 2.5 ),
-                        'fills' => array( 'cost' => 2.5 ),
-                        'funding/payments' => array( 'cost' => 2.5 ),
-                        'positions' => array( 'cost' => 2.5 ),
-                        'tradebusts' => array( 'cost' => 2.5 ),
-                        'transactions' => array( 'cost' => 2.5 ),
-                        'account/keys/subkeys' => array( 'cost' => 2.5 ),
-                        'account/keys/subkeys/{public_key}' => array( 'cost' => 2.5 ),
-                        'account/tokens' => array( 'cost' => 2.5 ),
-                        'algo/orders' => array( 'cost' => 2.5 ),
-                        'algo/orders-history' => array( 'cost' => 2.5 ),
-                        'algo/orders/{algo_id}' => array( 'cost' => 2.5 ),
-                        'block-trades' => array( 'cost' => 2.5 ),
-                        'block-trades/{block_trade_id}' => array( 'cost' => 2.5 ),
-                        'block-trades/{block_trade_id}/offers' => array( 'cost' => 2.5 ),
-                        'block-trades/{block_trade_id}/offers/{offer_id}' => array( 'cost' => 2.5 ),
-                        'liquidations' => array( 'cost' => 2.5 ),
-                        'orders' => array( 'cost' => 2.5 ),
-                        'orders-history' => array( 'cost' => 2.5 ),
-                        'orders/by_client_id/{client_id}' => array( 'cost' => 2.5 ),
-                        'orders/{order_id}' => array( 'cost' => 2.5 ),
-                        'referrals/qr-code' => array( 'cost' => 2.5 ),
-                        'referrals/summary' => array( 'cost' => 2.5 ),
-                        'rfqs' => array( 'cost' => 2.5 ),
-                        'rfqs/drafts' => array( 'cost' => 2.5 ),
-                        'rfqs/markets' => array( 'cost' => 2.5 ),
-                        'rfqs/{rfq_id}/bbo' => array( 'cost' => 2.5 ),
-                        'staking/balance/history' => array( 'cost' => 2.5 ),
-                        'staking/history' => array( 'cost' => 2.5 ),
-                        'staking/summary' => array( 'cost' => 2.5 ),
-                        'transfers' => array( 'cost' => 2.5 ),
-                        'vaults/account-summary' => array( 'cost' => 2.5 ),
-                        'vaults/mine' => array( 'cost' => 2.5 ),
-                        'xp/account-balance' => array( 'cost' => 2.5 ),
-                        'xp/transfers' => array( 'cost' => 2.5 ),
-                        // 'points_data/{market}/{program}': 1,
+                        'account' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/compliance' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/history' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/info' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/margin' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/profile' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/settings' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/subaccounts' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/summary' => array(
+                            'cost' => 2.5,
+                        ),
+                        'balance' => array(
+                            'cost' => 2.5,
+                        ),
+                        'fills' => array(
+                            'cost' => 2.5,
+                        ),
+                        'funding/payments' => array(
+                            'cost' => 2.5,
+                        ),
+                        'positions' => array(
+                            'cost' => 2.5,
+                        ),
+                        'tradebusts' => array(
+                            'cost' => 2.5,
+                        ),
+                        'transactions' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/keys/subkeys' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/keys/subkeys/{public_key}' => array(
+                            'cost' => 2.5,
+                        ),
+                        'account/tokens' => array(
+                            'cost' => 2.5,
+                        ),
+                        'algo/orders' => array(
+                            'cost' => 2.5,
+                        ),
+                        'algo/orders-history' => array(
+                            'cost' => 2.5,
+                        ),
+                        'algo/orders/{algo_id}' => array(
+                            'cost' => 2.5,
+                        ),
+                        'block-trades' => array(
+                            'cost' => 2.5,
+                        ),
+                        'block-trades/{block_trade_id}' => array(
+                            'cost' => 2.5,
+                        ),
+                        'block-trades/{block_trade_id}/offers' => array(
+                            'cost' => 2.5,
+                        ),
+                        'block-trades/{block_trade_id}/offers/{offer_id}' => array(
+                            'cost' => 2.5,
+                        ),
+                        'liquidations' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders-history' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders/by_client_id/{client_id}' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders/{order_id}' => array(
+                            'cost' => 2.5,
+                        ),
+                        'referrals/qr-code' => array(
+                            'cost' => 2.5,
+                        ),
+                        'referrals/summary' => array(
+                            'cost' => 2.5,
+                        ),
+                        'rfqs' => array(
+                            'cost' => 2.5,
+                        ),
+                        'rfqs/drafts' => array(
+                            'cost' => 2.5,
+                        ),
+                        'rfqs/markets' => array(
+                            'cost' => 2.5,
+                        ),
+                        'rfqs/{rfq_id}/bbo' => array(
+                            'cost' => 2.5,
+                        ),
+                        'staking/balance/history' => array(
+                            'cost' => 2.5,
+                        ),
+                        'staking/history' => array(
+                            'cost' => 2.5,
+                        ),
+                        'staking/summary' => array(
+                            'cost' => 2.5,
+                        ),
+                        'transfers' => array(
+                            'cost' => 2.5,
+                        ),
+                        'vaults/account-summary' => array(
+                            'cost' => 2.5,
+                        ),
+                        'vaults/mine' => array(
+                            'cost' => 2.5,
+                        ),
+                        'xp/account-balance' => array(
+                            'cost' => 2.5,
+                        ),
+                        'xp/transfers' => array(
+                            'cost' => 2.5,
+                        ),
                     ),
                     'post' => array(
-                        'account/compliance' => array( 'cost' => 1 ),
-                        'account/margin/{market}' => array( 'cost' => 1 ),
-                        'account/profile/market_max_slippage/{market}' => array( 'cost' => 1 ),
-                        'account/profile/notifications' => array( 'cost' => 1 ),
-                        'account/profile/notifications/last_seen' => array( 'cost' => 1 ),
-                        'account/profile/referral_code' => array( 'cost' => 1 ),
-                        'account/profile/refresh_inventory' => array( 'cost' => 1 ),
-                        'account/profile/size_currency_display' => array( 'cost' => 1 ),
-                        'account/profile/username' => array( 'cost' => 1 ),
-                        'account/referrer' => array( 'cost' => 1 ),
-                        'account/settings/trading_value_display' => array( 'cost' => 1 ),
-                        'account/paradigm/enable' => array( 'cost' => 1 ),
-                        'account/terminal-token' => array( 'cost' => 1 ),
-                        'account/keys/subkeys/activate' => array( 'cost' => 1 ),
-                        'account/keys/subkeys' => array( 'cost' => 1 ),
-                        'account/tokens' => array( 'cost' => 1 ),
-                        'algo/orders' => array( 'cost' => 1 ),
-                        'auth' => array( 'cost' => 2.5 ),
-                        'block-trades' => array( 'cost' => 1 ),
-                        'block-trades/{block_trade_id}/execute' => array( 'cost' => 1 ),
-                        'block-trades/{block_trade_id}/offers' => array( 'cost' => 1 ),
-                        'block-trades/{block_trade_id}/offers/{offer_id}/execute' => array( 'cost' => 1 ),
-                        'onboarding' => array( 'cost' => 2.5 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
-                        'rfqs' => array( 'cost' => 1 ),
-                        'rfqs/drafts' => array( 'cost' => 1 ),
-                        'rfqs/{rfq_id}/execute' => array( 'cost' => 1 ),
-                        'v2/auth' => array( 'cost' => 2.5 ),
-                        'v2/onboarding' => array( 'cost' => 2.5 ),
-                        'vaults' => array( 'cost' => 1 ),
-                        'xp/transfer' => array( 'cost' => 1 ),
-                        // 'account/profile/max_slippage': 1,
+                        'account/compliance' => array(
+                            'cost' => 1,
+                        ),
+                        'account/margin/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/market_max_slippage/{market}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/notifications' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/notifications/last_seen' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/referral_code' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/refresh_inventory' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/size_currency_display' => array(
+                            'cost' => 1,
+                        ),
+                        'account/profile/username' => array(
+                            'cost' => 1,
+                        ),
+                        'account/referrer' => array(
+                            'cost' => 1,
+                        ),
+                        'account/settings/trading_value_display' => array(
+                            'cost' => 1,
+                        ),
+                        'account/paradigm/enable' => array(
+                            'cost' => 1,
+                        ),
+                        'account/terminal-token' => array(
+                            'cost' => 1,
+                        ),
+                        'account/keys/subkeys/activate' => array(
+                            'cost' => 1,
+                        ),
+                        'account/keys/subkeys' => array(
+                            'cost' => 1,
+                        ),
+                        'account/tokens' => array(
+                            'cost' => 1,
+                        ),
+                        'algo/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'auth' => array(
+                            'cost' => 2.5,
+                        ),
+                        'block-trades' => array(
+                            'cost' => 1,
+                        ),
+                        'block-trades/{block_trade_id}/execute' => array(
+                            'cost' => 1,
+                        ),
+                        'block-trades/{block_trade_id}/offers' => array(
+                            'cost' => 1,
+                        ),
+                        'block-trades/{block_trade_id}/offers/{offer_id}/execute' => array(
+                            'cost' => 1,
+                        ),
+                        'onboarding' => array(
+                            'cost' => 2.5,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
+                        'rfqs' => array(
+                            'cost' => 1,
+                        ),
+                        'rfqs/drafts' => array(
+                            'cost' => 1,
+                        ),
+                        'rfqs/{rfq_id}/execute' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/auth' => array(
+                            'cost' => 2.5,
+                        ),
+                        'v2/onboarding' => array(
+                            'cost' => 2.5,
+                        ),
+                        'vaults' => array(
+                            'cost' => 1,
+                        ),
+                        'xp/transfer' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'account/profile' => array( 'cost' => 1 ),
-                        'account/keys/subkeys/{public_key}' => array( 'cost' => 1 ),
-                        'account/keys/subkeys/{public_key}/allowed-cidrs' => array( 'cost' => 1 ),
-                        'account/tokens/{lookup_id}/allowed-cidrs' => array( 'cost' => 1 ),
-                        'orders/{order_id}' => array( 'cost' => 1 ),
+                        'account/profile' => array(
+                            'cost' => 1,
+                        ),
+                        'account/keys/subkeys/{public_key}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/keys/subkeys/{public_key}/allowed-cidrs' => array(
+                            'cost' => 1,
+                        ),
+                        'account/tokens/{lookup_id}/allowed-cidrs' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'account/keys/subkeys/{public_key}' => array( 'cost' => 1 ),
-                        'account/tokens/{lookup_id}' => array( 'cost' => 1 ),
-                        'algo/orders/{algo_id}' => array( 'cost' => 1 ),
-                        'block-trades/{block_trade_id}' => array( 'cost' => 1 ),
-                        'block-trades/{block_trade_id}/offers/{offer_id}' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
-                        'orders/by_client_id/{client_id}' => array( 'cost' => 1 ),
-                        'orders/{order_id}' => array( 'cost' => 1 ),
-                        'rfqs/drafts/{draft_id}' => array( 'cost' => 1 ),
-                        'rfqs/{rfq_id}' => array( 'cost' => 1 ),
+                        'account/keys/subkeys/{public_key}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/tokens/{lookup_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'algo/orders/{algo_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'block-trades/{block_trade_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'block-trades/{block_trade_id}/offers/{offer_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/by_client_id/{client_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'rfqs/drafts/{draft_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'rfqs/{rfq_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -375,19 +627,19 @@ class paradex extends Exchange {
                     'BATCH_SIZE_OUT_OF_RANGE' => '\\ccxt\\OperationRejected',
                     'ISOLATED_MARKET_ACCOUNT_MISMATCH' => '\\ccxt\\OperationRejected',
                     'POINTS_SUMMARY_NOT_FOUND' => '\\ccxt\\OperationRejected',
-                    '-32700' => '\\ccxt\\BadRequest', // Parse error
-                    '-32600' => '\\ccxt\\BadRequest', // Invalid request
-                    '-32601' => '\\ccxt\\BadRequest', // Method not found
-                    '-32602' => '\\ccxt\\BadRequest', // Invalid parameterss
-                    '-32603' => '\\ccxt\\ExchangeError', // Internal error
-                    '100' => '\\ccxt\\BadRequest', // Method error
-                    '40110' => '\\ccxt\\AuthenticationError', // Malformed Bearer Token
-                    '40111' => '\\ccxt\\AuthenticationError', // Invalid Bearer Token
-                    '40112' => '\\ccxt\\PermissionDenied', // Geo IP blocked
-                    '40300' => '\\ccxt\\PermissionDenied', // Permission denied
-                    '40301' => '\\ccxt\\NotSupported', // SBE encoding required
-                    '42900' => '\\ccxt\\OperationRejected', // Max subscriptions per connection, a retry does not help until a channel is unsubscribed
-                    '42901' => '\\ccxt\\RateLimitExceeded', // Rate limited
+                    '-32700' => '\\ccxt\\BadRequest',
+                    '-32600' => '\\ccxt\\BadRequest',
+                    '-32601' => '\\ccxt\\BadRequest',
+                    '-32602' => '\\ccxt\\BadRequest',
+                    '-32603' => '\\ccxt\\ExchangeError',
+                    '100' => '\\ccxt\\BadRequest',
+                    '40110' => '\\ccxt\\AuthenticationError',
+                    '40111' => '\\ccxt\\AuthenticationError',
+                    '40112' => '\\ccxt\\PermissionDenied',
+                    '40300' => '\\ccxt\\PermissionDenied',
+                    '40301' => '\\ccxt\\NotSupported',
+                    '42900' => '\\ccxt\\OperationRejected',
+                    '42901' => '\\ccxt\\RateLimitExceeded',
                 ),
                 'broad' => array(
                     // INVALID_REQUEST_PARAMETER is shared by every validation failure, its message tells them apart
@@ -397,14 +649,13 @@ class paradex extends Exchange {
                 ),
             ),
             'precisionMode' => TICK_SIZE,
-            'commonCurrencies' => array(
-            ),
+            'commonCurrencies' => array(),
             'options' => array(
-                'paradexAccount' => null, // add {"privateKey": "copy Paradex Private Key from UI", "publicKey": "used when onboard (optional)", "address": "copy Paradex Address from UI"}
+                'paradexAccount' => null,
                 'broker' => 'CCXT',
                 'fetchMarkets' => array(
                     // the venue lists thousands of dated options, drop 'option' to load perpetuals and spot only
-                    'types' => array( 'swap', 'spot', 'option' ),
+                    'types' => array('swap', 'spot', 'option'),
                 ),
             ),
             'features' => array(
@@ -445,7 +696,7 @@ class paradex extends Exchange {
                         'iceberg' => false,
                     ),
                     'createOrders' => array(
-                        'max' => 10, // https://docs.paradex.trade/api/prod/orders/batch
+                        'max' => 10,
                     ),
                     'fetchMyTrades' => array(
                         'marginMode' => false,
@@ -527,7 +778,7 @@ class paradex extends Exchange {
          * @see https://docs.paradex.trade/api/prod/system/get-state
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = $this->publicGetSystemState($params);
         //
@@ -536,8 +787,9 @@ class paradex extends Exchange {
         //     }
         //
         $status = $this->safe_string($response, 'status');
+        $statusValue = ($status === 'ok') ? 'ok' : 'maintenance';
         return array(
-            'status' => ($status === 'ok') ? 'ok' : 'maintenance',
+            'status' => $statusValue,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -547,23 +799,23 @@ class paradex extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all markets for paradex
+         * retrieves data on all markets for paradex
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]|string} [$params->types] the market $types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
-         * @return {array[]} an array of objects representing market $data
+         * @param {string[]|string} [$params.types] the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
+         * @return {array[]} an array of objects representing market data
          */
-        $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $fetchMarketsOptions = $this->options['fetchMarkets'];
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
-        $typesSource = (is_array($params) && array_key_exists('types' ?? '', $params)) ? $params : $fetchMarketsOptions;
-        $types = array( 'swap', 'spot', 'option' );
+        $typesSource = (is_array($params) && array_key_exists('types', $params)) ? $params : $fetchMarketsOptions;
+        $types = array('swap', 'spot', 'option');
         $typesString = $this->safe_string($typesSource, 'types');
         if ($typesString !== null) {
             $types = explode(',', $typesString);
         } else {
-            $typesList = $this->safe_string_list($typesSource, array( 'types' ));
+            $typesList = $this->safe_string_list($typesSource, array('types'));
             if ($typesList !== null) {
                 $types = $typesList;
             }
@@ -784,6 +1036,9 @@ class paradex extends Exchange {
             $isLive = ($expiry === null) || ($expiry === 0) || ($expiry > $now);
             $active = ($tradingMode !== 'RFQ_ONLY') && $isOpen && $isLive;
         }
+        $linear = ($isSpot) ? null : true;
+        $inverse = ($isSpot) ? null : false;
+        $contractSize = ($isSpot) ? null : $this->parse_number('1');
         return $this->safe_market_structure(array(
             'id' => $marketId,
             'symbol' => $symbol,
@@ -801,11 +1056,11 @@ class paradex extends Exchange {
             'option' => $isOption,
             'active' => $active,
             'contract' => !$isSpot,
-            'linear' => ($isSpot) ? null : true,
-            'inverse' => ($isSpot) ? null : false,
+            'linear' => $linear,
+            'inverse' => $inverse,
             'taker' => $takerFee,
             'maker' => $makerFee,
-            'contractSize' => ($isSpot) ? null : $this->parse_number('1'),
+            'contractSize' => $contractSize,
             'expiry' => $expiry,
             'expiryDatetime' => $expireDatetime,
             'strike' => $this->parse_number($strikePrice),
@@ -852,7 +1107,7 @@ class paradex extends Exchange {
         $expiryDate = null;
         $strike = '';
         $optionType = '';
-        if (mb_strpos($symbol, '/') > -1) {
+        if (mb_strpos($symbol, '/') !== false) {
             if ($partsLength !== 4) {
                 throw new BadSymbol($this->id . ' does not have market symbol ' . $symbol);
             }
@@ -890,12 +1145,16 @@ class paradex extends Exchange {
         $datetime = $this->convert_expire_date($expiryDate);
         $timestamp = $this->parse8601($datetime);
         $active = null;
-        if (($timestamp !== null) && ($this->sum($timestamp, 86400000) <= $this->milliseconds())) {
-            $active = false;
+        if ($timestamp !== null) {
+            $nextDay = $this->parse_to_int(($timestamp + 86400000));
+            if ($nextDay <= $this->milliseconds()) {
+                $active = false;
+            }
         }
         $strikeInId = str_replace('.', '_', $strike);
         $idTail = '-' . $strikeInId . '-' . $optionType;
         $symbolTail = '-' . $strike . '-' . $optionType;
+        $optionTypeValue = ($optionType === 'C') ? 'call' : 'put';
         return array(
             'id' => $base . '-' . $quote . '-' . $idDate . $idTail,
             'symbol' => $base . '/' . $quote . ':' . $settle . '-' . $expiryDate . $symbolTail,
@@ -919,7 +1178,7 @@ class paradex extends Exchange {
             'contractSize' => $this->parse_number('1'),
             'expiry' => $timestamp,
             'expiryDatetime' => $datetime,
-            'optionType' => ($optionType === 'C') ? 'call' : 'put',
+            'optionType' => $optionTypeValue,
             'strike' => $this->parse_number($strike),
             'precision' => array(
                 'amount' => null,
@@ -996,13 +1255,13 @@ class paradex extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchTradingFee() requires a symbol argument');
@@ -1041,12 +1300,12 @@ class paradex extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1078,25 +1337,25 @@ class paradex extends Exchange {
         for ($i = 0; $i < count($loadedFees); $i++) {
             $fee = $this->parse_trading_fee($this->extend(array(), $loadedFees[$i]));
             $symbol = $this->safe_string($fee, 'symbol');
-            $result[$symbol] = $fee;
+            $result[($symbol)] = $fee;
         }
         return $result;
     }
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.paradex.trade/api/prod/markets/klines
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {string} [$params->price] "last", "mark", "index" (sent as "underlying"), default is "last"
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.price] "last", "mark", "index" (sent as "underlying"), default is "last"
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1120,14 +1379,14 @@ class paradex extends Exchange {
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
         $hasEnd = ($this->safe_integer($requestUntil, 'end_at') !== null);
-        $paramsOmitted = $this->omit($paramsUntil, array( 'price' ));
+        $paramsOmitted = $this->omit($paramsUntil, array('price'));
         // exchange has undocumented limit slightly above, but 1000 is reliable limit
         $limitResolved = (($limit === null) || ($limit > 1000)) ? 1000 : $limit;
         $windowLength = $this->parse_to_int($duration * ($this->parse_to_int($limitResolved) + 1) * 1000);
         if ($since !== null) {
             $requestUntil['start_at'] = $since;
             // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
-            $barWindowEnd = $this->sum($this->parse_to_int($since), $windowLength - 1);
+            $barWindowEnd = $this->parse_to_int(($since + ($windowLength - 1)));
             $clampedEndAt = $this->safe_integer($requestUntil, 'end_at', $barWindowEnd);
             if (!$hasEnd || ($clampedEndAt > $barWindowEnd)) {
                 $requestUntil['end_at'] = $barWindowEnd;
@@ -1185,9 +1444,9 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1229,7 +1488,7 @@ class paradex extends Exchange {
         /**
          * @ignore
          * the market a markets/summary request asks for, the endpoint takes one market id or ALL, which answers for every market on the venue in megabytes, so a single symbol is asked for by name
-         * @param {string[]|null} $symbols unified market $symbols
+         * @param {string[]|undefined} $symbols unified market symbols
          * @return {string} the market id, or ALL
          */
         if ($symbols !== null) {
@@ -1244,9 +1503,9 @@ class paradex extends Exchange {
     public function filter_loaded_summaries(array $summaries, ?string $marketType = null): array {
         /**
          * @ignore
-         * keeps the markets or markets/summary rows of loaded markets, the endpoints also answer for the USDC collateral and for $market types left out by options.fetchMarkets.types
+         * keeps the markets or markets/summary rows of loaded markets, the endpoints also answer for the USDC collateral and for market types left out by options.fetchMarkets.types
          * @param {array[]} $summaries the results of markets or markets/summary
-         * @param {string} [$marketType] keep this $market type only
+         * @param {string} [$marketType] keep this market type only
          * @return {array[]} the rows of loaded markets
          */
         $result = array();
@@ -1273,13 +1532,13 @@ class paradex extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1374,9 +1633,9 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1396,20 +1655,20 @@ class paradex extends Exchange {
 
     public function fetch_funding_rate(string $symbol, $params = array()): array {
         /**
-         * fetches the current funding $rate
+         * fetches the current funding rate
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-$rate-structure funding $rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marketSymbol = $this->safe_string($market, 'symbol', '');
-        $rates = $this->fetch_funding_rates(array( $marketSymbol ), $params);
+        $marketSymbol = $market['symbol'];
+        $rates = $this->fetch_funding_rates(array($marketSymbol), $params);
         $rate = $this->safe_dict($rates, $marketSymbol);
         if ($rate === null) {
             throw new BadSymbol($this->id . ' fetchFundingRate() could not find a funding rate for ' . $symbol);
@@ -1452,9 +1711,10 @@ class paradex extends Exchange {
         if (($hours !== null) && Precise::string_gt($hours, '0')) {
             $interval = $hours . 'h';
         }
+        $symbol = $funds ? $marketResolved['symbol'] : null;
         return array(
             'info' => $contract,
-            'symbol' => $funds ? $marketResolved['symbol'] : null,
+            'symbol' => $symbol,
             'markPrice' => $this->safe_number($contract, 'mark_price'),
             'indexPrice' => $this->safe_number($contract, 'underlying_price'),
             'interestRate' => null,
@@ -1478,19 +1738,21 @@ class paradex extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.paradex.trade/api/prod/markets/get-$orderbook
+         * @see https://docs.paradex.trade/api/prod/markets/get-orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return, up to 100 per side, default is 20
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->price_tick] aggregate the levels to this price increment, one of the values the $market allows
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.price_tick] aggregate the levels to this price increment, one of the values the market allows
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $request = array( 'market' => $market['id'] );
+        $request = array(
+            'market' => $market['id'],
+        );
         if ($limit !== null) {
             $request['depth'] = min($limit, 100);
         }
@@ -1522,17 +1784,17 @@ class paradex extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.paradex.trade/api/prod/trades/trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $trades for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1573,7 +1835,9 @@ class paradex extends Exchange {
         $trades = $this->safe_list($response, 'results', array());
         $tagged = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $tagged[] = $this->extend($trades[$i], array( 'next' => $this->safe_string($response, 'next') ));
+            $tagged[] = $this->extend($trades[$i], array(
+                'next' => $this->safe_string($response, 'next'),
+            ));
         }
         return $this->parse_trades($tagged, $market, $since, $limit);
     }
@@ -1648,19 +1912,19 @@ class paradex extends Exchange {
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
         /**
-         * retrieves the open $interest of a contract trading pair
+         * retrieves the open interest of a contract trading pair
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open $interest structurearray(@link https://docs.ccxt.com/?id=open-$interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
         }
         $request = array(
@@ -1734,7 +1998,7 @@ class paradex extends Exchange {
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
         $r = $this->safe_string($signature, 'r', '');
         $s = $this->safe_string($signature, 's', '');
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $v = $this->int_to_base16(array_sum(array_filter(array(27, $signature['v']), 'is_numeric')));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . $v;
     }
 
@@ -1775,7 +2039,10 @@ class paradex extends Exchange {
             $domain = $this->prepare_paradex_domain(true);
             $messageTypes = array(
                 'Constant' => array(
-                    array( 'name' => 'action', 'type' => 'string' ),
+                    array(
+                        'name' => 'action',
+                        'type' => 'string',
+                    ),
                 ),
             );
             $message = array(
@@ -1783,11 +2050,7 @@ class paradex extends Exchange {
             );
             $msg = $this->eth_encode_structured_data($domain, $messageTypes, $message);
             $signature = $this->sign_message($msg, $this->privateKey);
-            $account = $this->retrieve_stark_account(
-                $signature,
-                $this->safe_string($systemConfig, 'paraclear_account_hash'),
-                $this->safe_string($systemConfig, 'paraclear_account_proxy_hash')
-            );
+            $account = $this->retrieve_stark_account($signature, $this->safe_string($systemConfig, 'paraclear_account_hash'), $this->safe_string($systemConfig, 'paraclear_account_proxy_hash'));
             $this->options['paradexAccount'] = $account;
         }
         return $this->safe_dict($this->options, 'paradexAccount', array());
@@ -1801,7 +2064,10 @@ class paradex extends Exchange {
         $domain = $this->prepare_paradex_domain();
         $messageTypes = array(
             'Constant' => array(
-                array( 'name' => 'action', 'type' => 'felt' ),
+                array(
+                    'name' => 'action',
+                    'type' => 'felt',
+                ),
             ),
         );
         $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $req, $this->safe_string($account, 'address'));
@@ -1840,11 +2106,26 @@ class paradex extends Exchange {
         $domain = $this->prepare_paradex_domain();
         $messageTypes = array(
             'Request' => array(
-                array( 'name' => 'method', 'type' => 'felt' ),
-                array( 'name' => 'path', 'type' => 'felt' ),
-                array( 'name' => 'body', 'type' => 'felt' ),
-                array( 'name' => 'timestamp', 'type' => 'felt' ),
-                array( 'name' => 'expiration', 'type' => 'felt' ),
+                array(
+                    'name' => 'method',
+                    'type' => 'felt',
+                ),
+                array(
+                    'name' => 'path',
+                    'type' => 'felt',
+                ),
+                array(
+                    'name' => 'body',
+                    'type' => 'felt',
+                ),
+                array(
+                    'name' => 'timestamp',
+                    'type' => 'felt',
+                ),
+                array(
+                    'name' => 'expiration',
+                    'type' => 'felt',
+                ),
             ),
         );
         $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $req, $this->safe_string($account, 'address'));
@@ -1940,7 +2221,7 @@ class paradex extends Exchange {
         $flags = $this->safe_list($order, 'flags');
         $reduceOnly = null;
         if ($flags !== null) {
-            $reduceOnly = $this->in_array('REDUCE_ONLY', $flags);
+            $reduceOnly = in_array('REDUCE_ONLY', $flags, true);
         }
         return $this->safe_order(array(
             'id' => $orderId,
@@ -1979,9 +2260,9 @@ class paradex extends Exchange {
             'IOC' => 'IOC',
             'GTC' => 'GTC',
             'POST_ONLY' => 'PO',
-            'RPI' => 'PO', // retail price improvement orders only rest on the book, the raw instruction stays in info
+            'RPI' => 'PO',
         );
-        return $this->safe_string($timeInForces, $timeInForce);
+        return $this->safe_string($timeInForces, ($timeInForce));
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -2015,7 +2296,7 @@ class paradex extends Exchange {
         return Precise::string_mul($num, '100000000');
     }
 
-    public function encode_time_in_force(?string $timeInForce): ?string {
+    public function encode_time_in_force(string $timeInForce): ?string {
         $timeInForces = array(
             'GTC' => 'GTC',
             'IOC' => 'IOC',
@@ -2045,7 +2326,7 @@ class paradex extends Exchange {
         $request = array(
             'market' => $market['id'],
             'side' => $orderSide,
-            'type' => $orderType, // LIMIT/MARKET/STOP_LIMIT/STOP_MARKET,STOP_LOSS_MARKET,STOP_LOSS_LIMIT,TAKE_PROFIT_MARKET,TAKE_PROFIT_LIMIT
+            'type' => $orderType,
         );
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
         $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
@@ -2077,7 +2358,7 @@ class paradex extends Exchange {
         if (($price !== null) && !$isMarket) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $clientOrderId = $this->safe_string_n($params, array('clOrdID', 'clientOrderId', 'client_order_id'));
         if ($clientOrderId !== null) {
             $request['client_id'] = $clientOrderId;
         }
@@ -2114,11 +2395,22 @@ class paradex extends Exchange {
         }
         $request['size'] = $sizeString;
         if ($reduceOnly === true) {
-            $request['flags'] = array(
-                'REDUCE_ONLY',
-            );
+            $request['flags'] = array('REDUCE_ONLY');
         }
-        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array(
+            'reduceOnly',
+            'reduce_only',
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'post_only',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -2134,26 +2426,49 @@ class paradex extends Exchange {
         if (!$isMarket) {
             $orderPrice = $this->scale_number($this->safe_string($request, 'price'));
         }
+        $encodedMarket = $this->string_to_base16($this->safe_string($request, 'market'));
+        $side = ($this->safe_string($request, 'side') === 'BUY') ? '1' : '2';
         $orderReq = array(
             'timestamp' => $now,
-            'market' => $this->string_to_base16($this->safe_string($request, 'market')),
-            'side' => ($this->safe_string($request, 'side') === 'BUY') ? '1' : '2',
+            'market' => $encodedMarket,
+            'side' => $side,
             'orderType' => $this->string_to_base16($this->safe_string($request, 'type')),
             'size' => $this->scale_number($this->safe_string($request, 'size')),
             'price' => $orderPrice,
         );
         $orderFields = array(
-            array( 'name' => 'timestamp', 'type' => 'felt' ),
-            array( 'name' => 'market', 'type' => 'felt' ),
-            array( 'name' => 'side', 'type' => 'felt' ),
-            array( 'name' => 'orderType', 'type' => 'felt' ),
-            array( 'name' => 'size', 'type' => 'felt' ),
-            array( 'name' => 'price', 'type' => 'felt' ),
+            array(
+                'name' => 'timestamp',
+                'type' => 'felt',
+            ),
+            array(
+                'name' => 'market',
+                'type' => 'felt',
+            ),
+            array(
+                'name' => 'side',
+                'type' => 'felt',
+            ),
+            array(
+                'name' => 'orderType',
+                'type' => 'felt',
+            ),
+            array(
+                'name' => 'size',
+                'type' => 'felt',
+            ),
+            array(
+                'name' => 'price',
+                'type' => 'felt',
+            ),
         );
         $messageTypes = array();
         if ($modify) {
             $orderReq['id'] = $this->safe_string($request, 'id');
-            $orderFields[] = array( 'name' => 'id', 'type' => 'felt' );
+            $orderFields[] = array(
+                'name' => 'id',
+                'type' => 'felt',
+            );
             $messageTypes = array(
                 'ModifyOrder' => $orderFields,
             );
@@ -2174,26 +2489,26 @@ class paradex extends Exchange {
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
          * @see https://docs.paradex.trade/api/prod/orders/new
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fullfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->stopPrice] alias for triggerPrice
-         * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss $order is triggered at, an $amount of 0 closes the whole position
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit $order is triggered at, an $amount of 0 closes the whole position
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "PO" or "RPI" (retail $price improvement), "FOK" and "GTD" are not supported
-         * @param {bool} [$params->postOnly] true or false
-         * @param {bool} [$params->reduceOnly] Ensures that the executed $order does not flip the opened position.
-         * @param {string} [$params->clientOrderId] a unique id for the $order
-         * @param {int} [$params->recvWindow] the number of milliseconds after the signature timestamp the $order is accepted for, the exchange applies its own default when omitted
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {float} [$params.stopPrice] alias for triggerPrice
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at, an amount of 0 closes the whole position
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at, an amount of 0 closes the whole position
+         * @param {string} [$params.timeInForce] "GTC", "IOC", "PO" or "RPI" (retail price improvement), "FOK" and "GTD" are not supported
+         * @param {bool} [$params.postOnly] true or false
+         * @param {bool} [$params.reduceOnly] Ensures that the executed order does not flip the opened position.
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {int} [$params.recvWindow] the number of milliseconds after the signature timestamp the order is accepted for, the exchange applies its own default when omitted
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2241,23 +2556,23 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/orders/modify
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an order in
-         * @param {string} $type 'limit' or a TPSL order $type
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
+         * @param {string} $type 'limit' or a TPSL order type
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, required for limit orders and ignored for $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders and ignored for market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->stopPrice] alias for triggerPrice
-         * @param {float} [$params->triggerPrice] The $price a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] the $price a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price a take profit order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {float} [$params.stopPrice] alias for triggerPrice
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] the price a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price a take profit order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($amount === null) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
         }
-        $isMarket = ($type !== null) && (strtoupper($type) === 'MARKET');
+        $isMarket = ($type !== null) && (strtoupper(($type)) === 'MARKET');
         if (($price === null) && !$isMarket) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires a price argument for limit orders');
         }
@@ -2267,8 +2582,11 @@ class paradex extends Exchange {
         }
         $market = $this->market($symbol);
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        $request = $this->omit($request, array( 'instruction', 'client_id', 'flags', 'recv_window' ));
-        $editRequest = $this->extend($request, array( 'order_id' => $id, 'id' => $id ));
+        $request = $this->omit($request, array('instruction', 'client_id', 'flags', 'recv_window'));
+        $editRequest = $this->extend($request, array(
+            'order_id' => $id,
+            'id' => $id,
+        ));
         $request = $this->sign_order_request($editRequest, true);
         $response = $this->privatePutOrdersOrderId($request);
         //
@@ -2310,13 +2628,13 @@ class paradex extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://docs.paradex.trade/api/prod/orders/batch
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2385,27 +2703,27 @@ class paradex extends Exchange {
          * cancels an open order
          *
          * @see https://docs.paradex.trade/api/prod/orders/cancel
-         * @see https://docs.paradex.trade/api/prod/orders/cancel-by-client-$id
+         * @see https://docs.paradex.trade/api/prod/orders/cancel-by-client-id
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array();
-        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $clientOrderId = $this->safe_string_n($params, array('clOrdID', 'clientOrderId', 'client_order_id'));
         if ($clientOrderId !== null) {
             $request['client_id'] = $clientOrderId;
-            $response = $this->privateDeleteOrdersByClientIdClientId($this->extend($request, $params));
-        } else {
-            $request['order_id'] = $id;
-            $response = $this->privateDeleteOrdersOrderId($this->extend($request, $params));
+            $canceled = $this->privateDeleteOrdersByClientIdClientId($this->extend($request, $params));
+            return $this->parse_order($canceled);
         }
+        $request['order_id'] = $id;
+        $response = $this->privateDeleteOrdersOrderId($this->extend($request, $params));
         //
         // if success, no response...
         //
@@ -2414,22 +2732,22 @@ class paradex extends Exchange {
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
          * @see https://docs.paradex.trade/api/prod/orders/cancel-batch
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol, not used by cancelOrders()
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol, not used by cancelOrders()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] client order $ids
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] client order ids
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $clientOrderIds = $this->safe_list_n($params, array( 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ));
-        $paramsOmitted = $this->omit($params, array( 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ));
+        $clientOrderIds = $this->safe_list_n($params, array('clOrdIDs', 'clientOrderIds', 'client_order_ids'));
+        $paramsOmitted = $this->omit($params, array('clOrdIDs', 'clientOrderIds', 'client_order_ids'));
         $hasOrderIds = ($ids !== null);
         $hasClientOrderIds = ($clientOrderIds !== null);
         if (!$hasOrderIds && !$hasClientOrderIds) {
@@ -2495,13 +2813,13 @@ class paradex extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://docs.paradex.trade/api/prod/orders/cancel-all
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -2518,7 +2836,11 @@ class paradex extends Exchange {
         //
         // if success, no response...
         //
-        return array( $this->safe_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2526,28 +2848,28 @@ class paradex extends Exchange {
          * fetches information on an order made by the user
          *
          * @see https://docs.paradex.trade/api/prod/orders/get
-         * @see https://docs.paradex.trade/api/prod/orders/get-by-client-$id
+         * @see https://docs.paradex.trade/api/prod/orders/get-by-client-id
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array();
-        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-        $paramsOmitted = $this->omit($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $clientOrderId = $this->safe_string_n($params, array('clOrdID', 'clientOrderId', 'client_order_id'));
+        $paramsOmitted = $this->omit($params, array('clOrdID', 'clientOrderId', 'client_order_id'));
         if ($clientOrderId !== null) {
             $request['client_id'] = $clientOrderId;
-            $response = $this->privateGetOrdersByClientIdClientId($this->extend($request, $paramsOmitted));
-        } else {
-            $request['order_id'] = $id;
-            $response = $this->privateGetOrdersOrderId($this->extend($request, $paramsOmitted));
+            $order = $this->privateGetOrdersByClientIdClientId($this->extend($request, $paramsOmitted));
+            return $this->parse_order($order);
         }
+        $request['order_id'] = $id;
+        $response = $this->privateGetOrdersOrderId($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "id": "1718941725080201704028870000",
@@ -2579,18 +2901,18 @@ class paradex extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://docs.paradex.trade/api/prod/orders/get-$orders
+         * @see https://docs.paradex.trade/api/prod/orders/get-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {boolean} [$params->paginate] set to true if you want to fetch $orders with pagination
-         * @param {int} $params->until timestamp in ms of the latest order to fetch
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @param {int} $params.until timestamp in ms of the latest order to fetch
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2652,7 +2974,9 @@ class paradex extends Exchange {
         $paginationCursor = $this->safe_string($response, 'next');
         $ordersLength = count($orders);
         if (($paginationCursor !== null) && ($ordersLength > 0)) {
-            $first = $this->extend($orders[0], array( 'next' => $paginationCursor ));
+            $first = $this->extend($orders[0], array(
+                'next' => $paginationCursor,
+            ));
             $orders[0] = $first;
         }
         return $this->parse_orders($orders, $market, $since, $limit);
@@ -2660,15 +2984,15 @@ class paradex extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://docs.paradex.trade/api/prod/orders/get-open-$orders
+         * @see https://docs.paradex.trade/api/prod/orders/get-open-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2724,7 +3048,7 @@ class paradex extends Exchange {
          * @see https://docs.paradex.trade/api/prod/account/get-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2747,7 +3071,9 @@ class paradex extends Exchange {
     }
 
     public function parse_balance_list(array $response): array {
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($response); $i++) {
             $balance = $this->safe_dict($response, $i, array());
             $currencyId = $this->safe_string($balance, 'token');
@@ -2763,17 +3089,17 @@ class paradex extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://docs.paradex.trade/api/prod/account/list-fills
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2823,20 +3149,22 @@ class paradex extends Exchange {
         $trades = $this->safe_list($response, 'results', array());
         $tagged = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $tagged[] = $this->extend($trades[$i], array( 'next' => $this->safe_string($response, 'next') ));
+            $tagged[] = $this->extend($trades[$i], array(
+                'next' => $this->safe_string($response, 'next'),
+            ));
         }
         return $this->parse_trades($tagged, $market, $since, $limit);
     }
 
     public function fetch_position(string $symbol, $params = array()): array {
         /**
-         * fetch $data on a single position, a closed one included
+         * fetch data on a single position, a closed one included
          *
-         * @see https://docs.paradex.trade/api/prod/account/get-$positions
+         * @see https://docs.paradex.trade/api/prod/account/get-positions
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2854,7 +3182,7 @@ class paradex extends Exchange {
                 $matching[] = $data[$i];
             }
         }
-        $positions = $this->parse_positions($matching, array( $this->safe_string($market, 'symbol', '') ));
+        $positions = $this->parse_positions($matching, array($market['symbol']));
         return $this->safe_dict($positions, 0, array());
     }
 
@@ -2864,9 +3192,9 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/account/get-positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -2956,7 +3284,7 @@ class paradex extends Exchange {
             'entryPrice' => $this->safe_number($position, 'average_entry_price'),
             'markPrice' => null,
             'notional' => $this->parse_number($notionalString),
-            'collateral' => null, // cross margin is held at the account level, the position payload only carries its cost
+            'collateral' => null,
             'unrealizedPnl' => $this->safe_number($position, 'unrealized_pnl'),
             'realizedPnl' => $this->safe_number($position, 'realized_pnl'),
             'side' => $side,
@@ -2973,7 +3301,7 @@ class paradex extends Exchange {
             'leverage' => $this->safe_number($position, 'leverage'),
             'liquidationPrice' => $liquidationPrice,
             'marginRatio' => null,
-            'marginMode' => 'cross', // isolated margin positions live on their own sub-account
+            'marginMode' => 'cross',
             'percentage' => null,
         ));
     }
@@ -2984,12 +3312,12 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/liquidations/get-liquidations
          *
-         * @param {string} [$symbol] unified CCXT $market $symbol
+         * @param {string} [$symbol] unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters
-         * @param {int} [$params->until] timestamp in ms of the latest liquidation
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @param {int} [$params.until] timestamp in ms of the latest liquidation
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -3045,17 +3373,17 @@ class paradex extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $deposits made to an account
+         * fetch all deposits made to an account
          *
          * @see https://docs.paradex.trade/api/prod/transfers/get
          *
-         * @param {string} $code unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -3064,7 +3392,9 @@ class paradex extends Exchange {
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchDeposits', 'paginate', false);
         if ($paginate) {
             // a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
-            $transactions = $this->fetch_paginated_call_cursor('fetchDeposits', $code, $since, null, $this->extend($paramsPaginate, array( 'allKinds' => true )), 'next', 'cursor', null, 100);
+            $transactions = $this->fetch_paginated_call_cursor('fetchDeposits', $code, $since, null, $this->extend($paramsPaginate, array(
+                'allKinds' => true,
+            )), 'next', 'cursor', null, 100);
             $transactionsOfKind = $this->filter_transactions_by_kind($transactions, 'DEPOSIT');
             return $this->filter_by_since_limit($transactionsOfKind, $since, $limit);
         }
@@ -3106,7 +3436,9 @@ class paradex extends Exchange {
         $deposits = array();
         for ($i = 0; $i < count($rows); $i++) {
             if ($allKinds || ($this->safe_string($rows[$i], 'kind') === 'DEPOSIT')) {
-                $withCursor = $this->extend($rows[$i], array( 'next' => $next ));
+                $withCursor = $this->extend($rows[$i], array(
+                    'next' => $next,
+                ));
                 $deposits[] = $withCursor;
             }
         }
@@ -3119,13 +3451,13 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/transfers/get
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch withdrawals for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch withdrawals for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -3134,7 +3466,9 @@ class paradex extends Exchange {
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchWithdrawals', 'paginate', false);
         if ($paginate) {
             // a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
-            $transactions = $this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, null, $this->extend($paramsPaginate, array( 'allKinds' => true )), 'next', 'cursor', null, 100);
+            $transactions = $this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, null, $this->extend($paramsPaginate, array(
+                'allKinds' => true,
+            )), 'next', 'cursor', null, 100);
             $transactionsOfKind = $this->filter_transactions_by_kind($transactions, 'WITHDRAWAL');
             return $this->filter_by_since_limit($transactionsOfKind, $since, $limit);
         }
@@ -3176,7 +3510,9 @@ class paradex extends Exchange {
         $deposits = array();
         for ($i = 0; $i < count($rows); $i++) {
             if ($allKinds || ($this->safe_string($rows[$i], 'kind') === 'WITHDRAWAL')) {
-                $withCursor = $this->extend($rows[$i], array( 'next' => $next ));
+                $withCursor = $this->extend($rows[$i], array(
+                    'next' => $next,
+                ));
                 $deposits[] = $withCursor;
             }
         }
@@ -3189,13 +3525,13 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/transfers/get
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfer structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -3244,7 +3580,9 @@ class paradex extends Exchange {
         $next = $this->safe_string($response, 'next');
         $tagged = array();
         for ($i = 0; $i < count($rows); $i++) {
-            $tagged[] = $this->extend($rows[$i], array( 'next' => $next ));
+            $tagged[] = $this->extend($rows[$i], array(
+                'next' => $next,
+            ));
         }
         return $this->parse_transfers($tagged, $currency, $since, $limit);
     }
@@ -3362,18 +3700,18 @@ class paradex extends Exchange {
             'COMPLETED' => 'ok',
             'FAILED' => 'failed',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function fetch_margin_mode(string $symbol, $params = array()): array {
         /**
-         * fetches the margin mode of a specific $symbol
+         * fetches the margin mode of a specific symbol
          *
          * @see https://docs.paradex.trade/api/prod/account/get-account-margin
          *
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -3411,16 +3749,16 @@ class paradex extends Exchange {
         );
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
          * set margin mode to 'cross' or 'isolated'
          *
          * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->leverage] the rate of $leverage, the current $leverage of the $market is kept when omitted
+         * @param {float} [$params.leverage] the rate of leverage, the current leverage of the market is kept when omitted
          * @return {array} response from the exchange
          */
         $this->check_required_argument('setMarginMode', $symbol, 'symbol');
@@ -3433,7 +3771,7 @@ class paradex extends Exchange {
         $leverage = $leverageOption;
         if ($leverage === null) {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
-            $leverageSymbol = $this->safe_string($market, 'symbol', '');
+            $leverageSymbol = $market['symbol'];
             $currentLeverage = $this->fetch_leverage($leverageSymbol);
             $leverage = $this->safe_integer($currentLeverage, 'longLeverage');
             if ($leverage === null) {
@@ -3450,13 +3788,13 @@ class paradex extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://docs.paradex.trade/api/prod/account/get-account-margin
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         $this->authenticate_rest();
         if ($this->markets === null) {
@@ -3504,16 +3842,16 @@ class paradex extends Exchange {
         return $this->safe_string($modes, $mode, $mode);
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} [$symbol] unified $market $symbol (is mandatory for swap markets)
+         * @param {float} $leverage the rate of leverage
+         * @param {string} [$symbol] unified market symbol (is mandatory for swap markets)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated'
+         * @param {string} [$params.marginMode] 'cross' or 'isolated'
          * @return {array} response from the exchange
          */
         $this->check_required_argument('setLeverage', $symbol, 'symbol');
@@ -3533,13 +3871,13 @@ class paradex extends Exchange {
 
     public function fetch_greeks(string $symbol, $params = array()): array {
         /**
-         * fetches an option contracts $greeks, financial metrics used to measure the factors that affect the price of an options contract
+         * fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $greeks for
+         * @param {string} $symbol unified symbol of the market to fetch greeks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$greeks-structure $greeks structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=greeks-structure greeks structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3594,9 +3932,9 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string[]} [$symbols] unified $symbols of the option markets to fetch greeks for, all options are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the option markets to fetch greeks for, all options are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=greeks-structure greeks structures~ indexed by market symbol
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=greeks-structure greeks structures} indexed by market symbol
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3711,13 +4049,13 @@ class paradex extends Exchange {
 
     public function fetch_option(string $symbol, $params = array()): array {
         /**
-         * fetches option $data that is commonly found in an option $chain
+         * fetches option data that is commonly found in an option chain
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=option-$chain-structure option $chain structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=option-chain-structure option chain structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3767,13 +4105,13 @@ class paradex extends Exchange {
 
     public function fetch_option_chain(string $code, $params = array()): array {
         /**
-         * fetches $data for an underlying asset that is commonly found in an option chain
+         * fetches data for an underlying asset that is commonly found in an option chain
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
          *
          * @param {string} $code base currency to fetch an option chain for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=option-chain-structure option chain structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3861,14 +4199,14 @@ class paradex extends Exchange {
          *
          * @see https://docs.paradex.trade/api/prod/account/get-funding
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->cursor] returns the $next paginated page
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
+         * @param {string} [$params.cursor] returns the next paginated page
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-history-structure funding history structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
@@ -3917,7 +4255,9 @@ class paradex extends Exchange {
         $next = $this->safe_string($response, 'next');
         $tagged = array();
         for ($i = 0; $i < count($results); $i++) {
-            $tagged[] = $this->extend($results[$i], array( 'next' => $next ));
+            $tagged[] = $this->extend($results[$i], array(
+                'next' => $next,
+            ));
         }
         return $this->parse_incomes($tagged, $market, $since, $limit);
     }
@@ -3950,17 +4290,17 @@ class paradex extends Exchange {
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical funding $rate prices
+         * fetches historical funding rate prices
          *
          * @see https://docs.paradex.trade/api/prod/markets/get-funding-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding $rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding $rate to fetch
-         * @param {int} [$limit] the maximum amount of funding $rate structures
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of funding rate structures
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding $rate to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times, back from $until (default now) to $since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times, back from until (default now) to since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3979,7 +4319,7 @@ class paradex extends Exchange {
             list($paginationCalls, $paramsCalls) = $this->handle_option_integer_and_params($paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10);
             $until = $this->safe_integer($paramsCalls, 'until');
             $pageSpan = $this->parse_to_int($paginationCalls * 25000000); // 5000 rows per page * 5000ms rowSpacing
-            $sinceEnd = $this->sum($since, $pageSpan);
+            $sinceEnd = ($since + $pageSpan);
             $endAt = $this->milliseconds();
             if ($sinceEnd < $endAt) {
                 $endAt = $sinceEnd;
@@ -3987,7 +4327,9 @@ class paradex extends Exchange {
             if ($until !== null) {
                 $endAt = $until;
             }
-            $paramsEndAt = $this->extend($this->omit($paramsPaginate, 'until'), array( 'end_at' => $endAt ));
+            $paramsEndAt = $this->extend($this->omit($paramsPaginate, 'until'), array(
+                'end_at' => $endAt,
+            ));
             // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
             $pages = $this->fetch_paginated_call_cursor('fetchFundingRateHistory', $symbol, $since, null, $paramsEndAt, 'next', 'cursor', null, 5000);
             $sortedPages = $this->sort_by($pages, 'timestamp');
@@ -4007,7 +4349,7 @@ class paradex extends Exchange {
             $requestUntil['start_at'] = $since;
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
             // rows and skip since, the range is cut to one page of rows from since
-            $pageWindowEnd = $this->sum($this->parse_to_int($since), $pageSize * $rowSpacing);
+            $pageWindowEnd = $this->parse_to_int(($since + ($pageSize * $rowSpacing)));
             $pageEndAt = $this->safe_integer($requestUntil, 'end_at', $pageWindowEnd);
             if (($this->safe_integer($requestUntil, 'end_at') === null) || ($pageEndAt > $pageWindowEnd)) {
                 $requestUntil['end_at'] = $pageWindowEnd;
@@ -4053,7 +4395,7 @@ class paradex extends Exchange {
             );
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
@@ -4123,9 +4465,19 @@ class paradex extends Exchange {
             //     }
             // }
             $bodyResolved = $privateBody;
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $privateHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodyResolved,
+                'headers' => $privateHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -4180,7 +4532,7 @@ class paradex extends Exchange {
         // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
         if (($errorCode === 'INVALID_REQUEST_PARAMETER') && ($message !== null)) {
             // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
-            if ((mb_strpos($message, 'market') === 0) && (mb_strpos($message, 'does not exist') !== false)) {
+            if (str_starts_with($message, 'market') && (mb_strpos($message, 'does not exist') !== false)) {
                 throw new BadSymbol($feedback);
             }
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
