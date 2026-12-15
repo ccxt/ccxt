@@ -142,12 +142,14 @@ public class WsClient {
     // when missing so Cloudflare-fronted endpoints don't 403 on the bot fingerprint.
     public java.util.Map<String, String> handshakeHeaders;
 
-    // Per-client single-thread executor: serializes handleMessageCallback so that
-    // frames from one connection are processed in arrival order (matches C# Client.cs
-    // Receiving loop). Different WsClients still run in parallel since each owns its
-    // own executor. Virtual-thread factory keeps blocking .join() calls cheap.
+    // One drain per client preserves arrival order without blocking Netty's event loop.
     private final ExecutorService messageExecutor = Executors.newSingleThreadExecutor(
             Thread.ofVirtual().name("ws-msg-", 0).factory());
+    private static final int MAX_DRAIN_BATCH = 1024;
+    private static final Object NULL_MESSAGE = new Object();
+    private final Object inboundLock = new Object();
+    private final java.util.ArrayDeque<Object> inboundQueue = new java.util.ArrayDeque<>();
+    private boolean drainScheduled = false;
 
     /** Grace period before a discarded client's messageExecutor shuts down; overridable in tests. */
     public long executorShutdownDelayMs = 5000;
@@ -508,25 +510,69 @@ public class WsClient {
     }
 
     void onMessage(Object message) {
-        // Any received frame counts as keepalive — many exchanges (lbank,
-        // hashkey, krakenfutures, …) use application-level ping/pong rather
-        // than WS protocol PING/PONG, so onPong() never fires. Without this,
-        // pingLoop kills the connection after `keepAlive * maxPingPongMisses`
-        // ms even though the link is healthy and delivering data.
+        // Any frame counts as keepalive, including application-level ping/pong.
         this.lastPong = System.currentTimeMillis();
-        if (this.handleMessageCallback != null) {
-            // Offload to a per-client single-thread executor: keeps Netty's event loop
-            // unblocked AND preserves frame ordering per connection. Cross-frame races
-            // on shared exchange state (orderbook cache, balance sub-maps, etc.) are
-            // eliminated for same-client traffic.
-            try {
-                messageExecutor.execute(() -> this.processQueuedMessage(message));
-            } catch (java.util.concurrent.RejectedExecutionException e) {
-                // Client already discarded — drop late frames instead of propagating.
-                if (this.verbose) {
-                    System.out.println(getFormattedDate()
-                            + "Dropping frame after executor shutdown: " + this.url);
+        if (this.handleMessageCallback == null) return;
+
+        boolean shouldSchedule = false;
+        synchronized (inboundLock) {
+            if (messageExecutor.isShutdown()) {
+                logDroppedFrame();
+                return;
+            }
+            inboundQueue.addLast(message != null ? message : NULL_MESSAGE);
+            if (!drainScheduled) {
+                drainScheduled = true;
+                shouldSchedule = true;
+            }
+        }
+        if (shouldSchedule) scheduleInboundDrain();
+    }
+
+    private void scheduleInboundDrain() {
+        try {
+            messageExecutor.execute(this::drainInboundQueue);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            synchronized (inboundLock) {
+                inboundQueue.clear();
+                drainScheduled = false;
+            }
+            logDroppedFrame();
+        }
+    }
+
+    private void logDroppedFrame() {
+        if (this.verbose) {
+            System.out.println(getFormattedDate() + "Dropping frame after executor shutdown: " + this.url);
+        }
+    }
+
+    private void drainInboundQueue() {
+        while (true) {
+            Object[] batch;
+            synchronized (inboundLock) {
+                if (inboundQueue.isEmpty()) {
+                    drainScheduled = false;
+                    return;
                 }
+                batch = new Object[Math.min(inboundQueue.size(), MAX_DRAIN_BATCH)];
+                for (int i = 0; i < batch.length; i++) {
+                    batch[i] = inboundQueue.removeFirst();
+                }
+            }
+            // Settle consumers and release the frame lock between bounded snapshots.
+            try {
+                runFrame(() -> {
+                    for (Object message : batch) {
+                        processQueuedMessage(message == NULL_MESSAGE ? null : message);
+                    }
+                });
+            } catch (RuntimeException | Error e) {
+                // A throwing settlement must not strand later batches.
+                scheduleInboundDrain();
+                if (e instanceof Error error) throw error;
+                this.reject(e);
+                return;
             }
         }
     }
@@ -787,7 +833,7 @@ public class WsClient {
             if (this.verbose) {
                 System.out.println(getFormattedDate() + "OnMessage:" + message);
             }
-            this.dispatchMessage(message);
+            this.handleMessageCallback.accept(this, message);
         } catch (Exception e) {
             if (this.verbose) {
                 System.err.println("handleMessage error: " + e.getMessage());
