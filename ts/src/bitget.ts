@@ -2099,6 +2099,20 @@ export default class bitget extends Exchange {
         return (this.safeString (info, 'category') === 'COIN-FUTURES');
     }
 
+    checkCoinFuturesUta (market: Market, uta: boolean, methodName: string) {
+        // private endpoints for COIN-FUTURES markets only exist on the uta (v3) api,
+        // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if ((uta !== true) && this.isCoinFuturesMarket (market)) {
+            throw new NotSupported (this.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
+        }
+    }
+
+    checkCoinFuturesProductTypeUta (productType: Str, uta: boolean, methodName: string) {
+        if ((uta !== true) && (productType === 'COIN-FUTURES')) {
+            throw new NotSupported (this.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
+        }
+    }
+
     async handleUTAAndParams (params: Dict, methodName: Str, defaultValue: boolean = false): Promise<[boolean, Dict]> {
         const [ uta, paramsUta ] = this.handleOptionAndParams (params, methodName, 'uta');
         if (uta !== undefined) {
@@ -4606,7 +4620,7 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         let paramsUTA = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'fetchTradingFee', false);
-        uta = (uta === true) || this.isCoinFuturesMarket (market);
+        this.checkCoinFuturesUta (market, uta, 'fetchTradingFee');
         if (uta === true) {
             let productType: Str = undefined;
             [ productType, paramsUTA ] = this.handleProductTypeAndParams (market, paramsUTA);
@@ -4905,8 +4919,8 @@ export default class bitget extends Exchange {
         const useHistoryEndpointForPagination = this.safeBool (params, 'useHistoryEndpointForPagination', true);
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         const market = this.market (symbol);
-        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsPaginate, 'fetchOHLCV', false);
-        uta = (uta === true) || this.isCoinFuturesMarket (market);
+        const [ utaOption, paramsUTA ] = await this.handleUTAAndParams (paramsPaginate, 'fetchOHLCV', false);
+        const uta = (utaOption === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
@@ -5874,6 +5888,7 @@ export default class bitget extends Exchange {
         const hasTakeProfit = takeProfit !== undefined;
         let response = undefined;
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'createOrder', false);
+        this.checkCoinFuturesUta (market, uta, 'createOrder');
         const isStockOrUta = (isStockSpot || (uta === true));
         if (isStockSpot) {
             if (isTriggerOrder || isStopLossOrTakeProfitTrigger || hasStopLoss || hasTakeProfit || isTrailingPercentOrder) {
@@ -6381,6 +6396,14 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         let paramsUTA = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'createOrders', false);
+        if (uta !== true) {
+            for (let i = 0; i < orders.length; i++) {
+                const orderSymbol = this.safeString (orders[i], 'symbol');
+                if (orderSymbol !== undefined) {
+                    this.checkCoinFuturesUta (this.market (orderSymbol), uta, 'createOrders');
+                }
+            }
+        }
         if (uta === true) {
             return await this.createUtaOrders (orders, paramsUTA);
         }
@@ -6548,6 +6571,7 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         [ productType, paramsOmitted ] = this.handleProductTypeAndParams (market, paramsOmitted);
         [ uta, paramsOmitted ] = await this.handleUTAAndParams (paramsOmitted, 'editOrder', false);
+        this.checkCoinFuturesUta (market, uta, 'editOrder');
         if (uta === true) {
             if (amount !== undefined) {
                 request['qty'] = this.amountToPrecision (symbol, amount);
@@ -6751,6 +6775,7 @@ export default class bitget extends Exchange {
         }
         let uta: boolean = false;
         [ uta, paramsMarginMode ] = await this.handleUTAAndParams (paramsMarginMode, 'cancelOrder', false);
+        this.checkCoinFuturesUta (market, uta, 'cancelOrder');
         const isStockOrUta = (isStockSpot || (uta === true));
         const isPlanOrder = (trigger === true) || trailing;
         const isContract = (market['swap'] === true) || (market['future'] === true);
@@ -6947,6 +6972,7 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         let paramsUTA = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'cancelOrders', false);
+        this.checkCoinFuturesUta (market, uta, 'cancelOrders');
         if (uta === true) {
             return await this.cancelUtaOrders (ids, symbol, paramsUTA);
         }
@@ -7049,6 +7075,7 @@ export default class bitget extends Exchange {
         let response = undefined;
         let uta: boolean = false;
         [ uta, paramsMarginMode ] = await this.handleUTAAndParams (paramsMarginMode, 'cancelAllOrders', false);
+        this.checkCoinFuturesUta (market, uta, 'cancelAllOrders');
         if (uta === true) {
             if (productType === 'SPOT') {
                 if (marginMode !== undefined) {
@@ -7173,6 +7200,7 @@ export default class bitget extends Exchange {
         const paramsOmitted: Dict = (clientOrderId !== undefined) ? this.omit (params, [ 'clientOrderId' ]) : params;
         let response = undefined;
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsOmitted, 'fetchOrder', false);
+        this.checkCoinFuturesUta (market, uta, 'fetchOrder');
         if (uta === true) {
             response = await this.privateUtaGetV3TradeOrderInfo (this.extend (request, paramsUTA));
         } else if (this.safeBool (market, 'spot', false)) {
@@ -7354,6 +7382,7 @@ export default class bitget extends Exchange {
         [ uta, paramsMarginMode ] = await this.handleUTAAndParams (paramsMarginMode, 'fetchOpenOrders', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
+            this.checkCoinFuturesUta (market, uta, 'fetchOpenOrders');
             request['symbol'] = market['id'];
             const defaultType = this.safeString2 (this.options, 'fetchOpenOrders', 'defaultType', 'spot');
             let marketType: Str = defaultType;
@@ -7830,6 +7859,7 @@ export default class bitget extends Exchange {
         let request: Dict = {};
         if (symbol !== undefined) {
             market = this.market (symbol);
+            this.checkCoinFuturesUta (market, uta, 'fetchCanceledAndClosedOrders');
             request['symbol'] = market['id'];
         }
         let marketType: Str = undefined;
@@ -8768,6 +8798,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        this.checkCoinFuturesUta (market, uta, 'fetchMyTrades');
         let request: Dict = {};
         [ request, paramsUTA ] = this.handleUntilOption ('endTime', request, paramsUTA);
         if (since !== undefined) {
@@ -8989,6 +9020,7 @@ export default class bitget extends Exchange {
         };
         let response = undefined;
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchPosition', false);
+        this.checkCoinFuturesUta (market, uta, 'fetchPosition');
         if (uta === true) {
             request['category'] = productType;
             response = await this.privateUtaGetV3PositionCurrentPosition (this.extend (request, paramsUTA));
@@ -9121,6 +9153,12 @@ export default class bitget extends Exchange {
         let isHistory = false;
         let uta: boolean = false;
         [ uta, paramsPaginate ] = await this.handleUTAAndParams (paramsPaginate, 'fetchPositions', false);
+        this.checkCoinFuturesProductTypeUta (productType, uta, 'fetchPositions');
+        if ((uta !== true) && (symbols !== undefined)) {
+            for (let i = 0; i < symbols.length; i++) {
+                this.checkCoinFuturesUta (this.market (symbols[i]), uta, 'fetchPositions');
+            }
+        }
         if (uta === true) {
             request['category'] = productType;
             response = await this.privateUtaGetV3PositionCurrentPosition (this.extend (request, paramsPaginate));
@@ -9729,8 +9767,8 @@ export default class bitget extends Exchange {
         }
         const request: Dict = {};
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
-        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRates', false);
-        uta = (uta === true) || this.isCoinFuturesMarket (market) || ((symbols === undefined) && (productType === 'COIN-FUTURES'));
+        const [ utaOption, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRates', false);
+        const uta = (utaOption === true) || this.isCoinFuturesMarket (market) || ((symbols === undefined) && (productType === 'COIN-FUTURES'));
         const method = 'publicMixGetV2MixMarketTickers';
         const [ methodOption, paramsMethod ] = this.handleOptionStringAndParams (paramsUTA, 'fetchFundingRates', 'method', method);
         let response = undefined;
@@ -9933,6 +9971,7 @@ export default class bitget extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchFundingHistory() requires a symbol argument');
         }
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'fetchFundingHistory', false);
+        this.checkCoinFuturesUta (this.market (symbol), uta, 'fetchFundingHistory');
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (paramsUTA, 'fetchFundingHistory', 'paginate', false);
         if (paginate) {
             if (uta === true) {
@@ -10288,6 +10327,7 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         let response: Dict = {};
         [ uta, paramsProductType ] = await this.handleUTAAndParams (paramsProductType, 'setLeverage', false);
+        this.checkCoinFuturesUta (market, uta, 'setLeverage');
         if (uta === true) {
             if (productType === 'SPOT') {
                 let marginMode: Str = undefined;
@@ -10409,6 +10449,8 @@ export default class bitget extends Exchange {
         let response: Dict = {};
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'setPositionMode', false);
+        this.checkCoinFuturesUta (market, uta, 'setPositionMode');
+        this.checkCoinFuturesProductTypeUta (productType, uta, 'setPositionMode');
         if (uta === true) {
             request['holdMode'] = posMode;
             response = await this.privateUtaPostV3AccountSetHoldMode (this.extend (request, paramsUTA));
@@ -10462,8 +10504,8 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchOpenInterest', false);
-        uta = (uta === true) || this.isCoinFuturesMarket (market);
+        const [ utaOption, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchOpenInterest', false);
+        const uta = (utaOption === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketOpenInterest (this.extend (request, paramsUTA));
@@ -11610,6 +11652,7 @@ export default class bitget extends Exchange {
         let response = undefined;
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'closePosition', false);
+        this.checkCoinFuturesUta (market, uta, 'closePosition');
         if (uta === true) {
             if (side !== undefined) {
                 request['posSide'] = side;
@@ -11679,6 +11722,7 @@ export default class bitget extends Exchange {
         let response = undefined;
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (undefined, params);
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'closeAllPositions', false);
+        this.checkCoinFuturesProductTypeUta (productType, uta, 'closeAllPositions');
         if (uta === true) {
             request['category'] = productType;
             response = await this.privateUtaPostV3TradeClosePositions (this.extend (request, paramsUTA));
@@ -11826,6 +11870,12 @@ export default class bitget extends Exchange {
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, paramsUntil);
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchPositionsHistory', false);
+        this.checkCoinFuturesProductTypeUta (productType, uta, 'fetchPositionsHistory');
+        if ((uta !== true) && (symbols !== undefined)) {
+            for (let i = 0; i < symbols.length; i++) {
+                this.checkCoinFuturesUta (this.market (symbols[i]), uta, 'fetchPositionsHistory');
+            }
+        }
         if (uta === true) {
             requestUntil['category'] = productType;
             response = await this.privateUtaGetV3PositionHistoryPosition (this.extend (requestUntil, paramsUTA));
@@ -12204,8 +12254,8 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingInterval', false);
-        uta = (uta === true) || this.isCoinFuturesMarket (market);
+        const [ utaOption, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingInterval', false);
+        const uta = (utaOption === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             response = await this.publicUtaGetV3MarketCurrentFundRate (this.extend (request, paramsUTA));
             //

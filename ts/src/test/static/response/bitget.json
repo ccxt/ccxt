@@ -367,7 +367,7 @@
                         "uta": true,
                         "type": "swap",
                         "subType": "inverse",
-                        "symbol": "BTCUSD_CM"
+                        "symbol": "XXXUSD_CM"
                     }
                 ],
                 "httpResponse": {
@@ -378,7 +378,7 @@
                         {
                             "makerFeeRate": "0.0002",
                             "takerFeeRate": "0.0006",
-                            "symbol": "BTCUSD_CM"
+                            "symbol": "XXXUSD_CM"
                         }
                     ]
                 },
