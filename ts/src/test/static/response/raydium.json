@@ -4547,6 +4547,43 @@
                     "price": 1.450973,
                     "fee": null
                 }
+            },
+            {
+                "description": "fetchConvertQuote base-out RAY to USDT",
+                "method": "fetchConvertQuote",
+                "input": [
+                    "RAY",
+                    "USDT",
+                    1,
+                    {
+                        "tradeType": "base-out"
+                    }
+                ],
+                "httpResponse": {
+                    "id": "base-out-quote",
+                    "success": true,
+                    "data": {
+                        "inputAmount": "2000000",
+                        "outputAmount": "1000000"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "id": "base-out-quote",
+                        "success": true,
+                        "data": {
+                            "inputAmount": "2000000",
+                            "outputAmount": "1000000"
+                        }
+                    },
+                    "id": "base-out-quote",
+                    "fromCurrency": "RAY",
+                    "fromAmount": 2,
+                    "toCurrency": "USDT",
+                    "toAmount": 1,
+                    "price": 0.5,
+                    "fee": null
+                }
             }
         ],
         "fetchTvl": [
