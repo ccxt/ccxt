@@ -13,7 +13,7 @@ class foxbit extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'foxbit',
             'name' => 'Foxbit',
-            'countries' => array( 'pt-BR' ),
+            'countries' => array('pt-BR'),
             // 300 requests per 10 seconds = 30 requests per second
             // rateLimit = 1000 ms / 30 requests ~= 33.334
             'rateLimit' => 33.334,
@@ -89,46 +89,42 @@ class foxbit extends Exchange {
                     'status' => 'https://metadata-v2.foxbit.com.br/api',
                 ),
                 'www' => 'https://app.foxbit.com.br',
-                'doc' => array(
-                    'https://docs.foxbit.com.br',
-                ),
+                'doc' => array('https://docs.foxbit.com.br'),
             ),
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
                     // https://docs.foxbit.com.br/rest/v3/#tag/API-Codes/Errors
-                    '400' => '\\ccxt\\BadRequest', // Bad request. An unknown error occurred while processing request parameters.
-                    '429' => '\\ccxt\\RateLimitExceeded', // Too many requests. Request limit exceeded. Try again later.
-                    '404' => '\\ccxt\\BadRequest', // Resource not found. A resource was not found while processing the request.
-                    '500' => '\\ccxt\\ExchangeError', // Internal server error. An unknown error occurred while processing the request.
-                    '2001' => '\\ccxt\\AuthenticationError', // Authentication error. Error authenticating request.
-                    '2002' => '\\ccxt\\AuthenticationError', // Invalid signature. The signature for this request is not valid.
-                    '2003' => '\\ccxt\\AuthenticationError', // Invalid access key. Access key missing, invalid or not found.
-                    '2004' => '\\ccxt\\BadRequest', // Invalid timestamp. Invalid or missing timestamp.
-                    '2005' => '\\ccxt\\PermissionDenied', // IP not allowed. The IP address {IP_ADDR} isn't on the trusted list for this API key.
-                    '3001' => '\\ccxt\\PermissionDenied', // Permission denied. Permission denied for this request.
-                    '3002' => '\\ccxt\\PermissionDenied', // KYC required. A greater level of KYC verification is required to proceed with this request.
-                    '3003' => '\\ccxt\\AccountSuspended', // Member disabled. This member is disabled. Please get in touch with our support for more information.
-                    '4001' => '\\ccxt\\BadRequest', // Validation error. A validation error occurred.
-                    '4002' => '\\ccxt\\InsufficientFunds', // Insufficient funds. Insufficient funds to proceed with this request.
-                    '4003' => '\\ccxt\\InvalidOrder', // Quantity below the minimum allowed. Quantity below the minimum allowed to proceed with this request.
-                    '4004' => '\\ccxt\\BadSymbol', // Invalid symbol. The market or asset symbol is invalid or was not found.
-                    '4005' => '\\ccxt\\BadRequest', // Invalid idempotent. Characters allowed are "a-z", "0-9", "_" or "-", and 36 at max. We recommend UUID v4 in lowercase.
-                    '4007' => '\\ccxt\\ExchangeError', // Locked error. There was an error in your allocated balance, please contact us.
-                    '4008' => '\\ccxt\\InvalidOrder', // Cannot submit order. The order cannot be created.
-                    '4009' => '\\ccxt\\PermissionDenied', // Invalid level. The sub-member does not have the required level to create the transaction.
-                    '4011' => '\\ccxt\\RateLimitExceeded', // Too many open orders. You have reached the limit of open orders per market/side.
-                    '4012' => '\\ccxt\\ExchangeError', // Too many simultaneous account operations. We are currently unable to process your balance change due to simultaneous operations on your account. Please retry shortly.
-                    '5001' => '\\ccxt\\ExchangeNotAvailable', // Service unavailable. The requested resource is currently unavailable. Try again later.
-                    '5002' => '\\ccxt\\OnMaintenance', // Service under maintenance. The requested resource is currently under maintenance. Try again later.
-                    '5003' => '\\ccxt\\OnMaintenance', // Market under maintenance. The market is under maintenance. Try again later.
-                    '5004' => '\\ccxt\\InvalidOrder', // Market is not deep enough. The market is not deep enough to complete your request.
-                    '5005' => '\\ccxt\\InvalidOrder', // Price out of range from market. The order price is out of range from market to complete your request.
-                    '5006' => '\\ccxt\\InvalidOrder', // Significant price deviation detected, exceeding acceptable limits. The order price is exceeding acceptable limits from market to complete your request.
+                    '400' => '\\ccxt\\BadRequest',
+                    '429' => '\\ccxt\\RateLimitExceeded',
+                    '404' => '\\ccxt\\BadRequest',
+                    '500' => '\\ccxt\\ExchangeError',
+                    '2001' => '\\ccxt\\AuthenticationError',
+                    '2002' => '\\ccxt\\AuthenticationError',
+                    '2003' => '\\ccxt\\AuthenticationError',
+                    '2004' => '\\ccxt\\BadRequest',
+                    '2005' => '\\ccxt\\PermissionDenied',
+                    '3001' => '\\ccxt\\PermissionDenied',
+                    '3002' => '\\ccxt\\PermissionDenied',
+                    '3003' => '\\ccxt\\AccountSuspended',
+                    '4001' => '\\ccxt\\BadRequest',
+                    '4002' => '\\ccxt\\InsufficientFunds',
+                    '4003' => '\\ccxt\\InvalidOrder',
+                    '4004' => '\\ccxt\\BadSymbol',
+                    '4005' => '\\ccxt\\BadRequest',
+                    '4007' => '\\ccxt\\ExchangeError',
+                    '4008' => '\\ccxt\\InvalidOrder',
+                    '4009' => '\\ccxt\\PermissionDenied',
+                    '4011' => '\\ccxt\\RateLimitExceeded',
+                    '4012' => '\\ccxt\\ExchangeError',
+                    '5001' => '\\ccxt\\ExchangeNotAvailable',
+                    '5002' => '\\ccxt\\OnMaintenance',
+                    '5003' => '\\ccxt\\OnMaintenance',
+                    '5004' => '\\ccxt\\InvalidOrder',
+                    '5005' => '\\ccxt\\InvalidOrder',
+                    '5006' => '\\ccxt\\InvalidOrder',
                 ),
-                'broad' => array(
-                    // todo: add details messages that can be usefull here, like when market is not found
-                ),
+                'broad' => array(),
             ),
             'requiredCredentials' => array(
                 'apiKey' => true,
@@ -138,46 +134,98 @@ class foxbit extends Exchange {
                 'v3' => array(
                     'public' => array(
                         'get' => array(
-                            'currencies' => array( 'cost' => 5 ), // 6 requests per second
-                            'markets' => array( 'cost' => 5 ), // 6 requests per second
-                            'markets/ticker/24hr' => array( 'cost' => 60 ), // 1 request per 2 seconds
-                            'markets/{market}/orderbook' => array( 'cost' => 6 ), // 10 requests per 2 seconds
-                            'markets/{market}/candlesticks' => array( 'cost' => 12 ), // 5 requests per 2 seconds
-                            'markets/{market}/trades/history' => array( 'cost' => 12 ), // 5 requests per 2 seconds
-                            'markets/{market}/ticker/24hr' => array( 'cost' => 15 ), // 4 requests per 2 seconds
-                            'markets/sparkline/{window}' => array( 'cost' => 20 ), // 3 requests per 2 seconds
-                            'travel_rule/operation_reasons' => array( 'cost' => 30 ), // 2 requests per 2 seconds
+                            'currencies' => array(
+                                'cost' => 5,
+                            ),
+                            'markets' => array(
+                                'cost' => 5,
+                            ),
+                            'markets/ticker/24hr' => array(
+                                'cost' => 60,
+                            ),
+                            'markets/{market}/orderbook' => array(
+                                'cost' => 6,
+                            ),
+                            'markets/{market}/candlesticks' => array(
+                                'cost' => 12,
+                            ),
+                            'markets/{market}/trades/history' => array(
+                                'cost' => 12,
+                            ),
+                            'markets/{market}/ticker/24hr' => array(
+                                'cost' => 15,
+                            ),
+                            'markets/sparkline/{window}' => array(
+                                'cost' => 20,
+                            ),
+                            'travel_rule/operation_reasons' => array(
+                                'cost' => 30,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'accounts' => array( 'cost' => 2 ), // 15 requests per second
-                            'accounts/{symbol}/transactions' => array( 'cost' => 60 ), // 1 requests per 2 seconds
-                            'orders' => array( 'cost' => 2 ), // 30 requests per 2 seconds
-                            'orders/by-order-id/{id}' => array( 'cost' => 2 ), // 30 requests per 2 seconds
-                            'trades' => array( 'cost' => 6 ), // 5 orders per second
-                            'deposits/address' => array( 'cost' => 10 ), // 3 requests per second
-                            'deposits' => array( 'cost' => 10 ), // 3 requests per second
-                            'withdrawals' => array( 'cost' => 10 ), // 3 requests per second
-                            'me/fees/trading' => array( 'cost' => 60 ), // 1 requests per 2 seconds
-                            'prime_desk/executions/{quote_id}' => array( 'cost' => 10 ), // 6 requests per 2 seconds
+                            'accounts' => array(
+                                'cost' => 2,
+                            ),
+                            'accounts/{symbol}/transactions' => array(
+                                'cost' => 60,
+                            ),
+                            'orders' => array(
+                                'cost' => 2,
+                            ),
+                            'orders/by-order-id/{id}' => array(
+                                'cost' => 2,
+                            ),
+                            'trades' => array(
+                                'cost' => 6,
+                            ),
+                            'deposits/address' => array(
+                                'cost' => 10,
+                            ),
+                            'deposits' => array(
+                                'cost' => 10,
+                            ),
+                            'withdrawals' => array(
+                                'cost' => 10,
+                            ),
+                            'me/fees/trading' => array(
+                                'cost' => 60,
+                            ),
+                            'prime_desk/executions/{quote_id}' => array(
+                                'cost' => 10,
+                            ),
                         ),
                         'post' => array(
-                            'orders' => array( 'cost' => 2 ), // 30 requests per 2 seconds
-                            'orders/batch' => array( 'cost' => 7.5 ), // 8 requests per 2 seconds
-                            'orders/cancel-replace' => array( 'cost' => 3 ), // 20 requests per 2 seconds
-                            'withdrawals' => array( 'cost' => 10 ), // 3 requests per second
-                            'deposits/{deposit_sn}/travel_rule' => array( 'cost' => 30 ), // 2 requests per 2 seconds
+                            'orders' => array(
+                                'cost' => 2,
+                            ),
+                            'orders/batch' => array(
+                                'cost' => 7.5,
+                            ),
+                            'orders/cancel-replace' => array(
+                                'cost' => 3,
+                            ),
+                            'withdrawals' => array(
+                                'cost' => 10,
+                            ),
+                            'deposits/{deposit_sn}/travel_rule' => array(
+                                'cost' => 30,
+                            ),
                         ),
                         'put' => array(
-                            'orders/cancel' => array( 'cost' => 2 ), // 30 requests per 2 seconds
+                            'orders/cancel' => array(
+                                'cost' => 2,
+                            ),
                         ),
                     ),
                 ),
                 'status' => array(
                     'public' => array(
                         'get' => array(
-                            'status' => array( 'cost' => 30 ), // 1 request per second
+                            'status' => array(
+                                'cost' => 30,
+                            ),
                         ),
                     ),
                 ),
@@ -249,7 +297,7 @@ class foxbit extends Exchange {
                         'marginMode' => false,
                         'triggerPrice' => true,
                         'triggerPriceType' => array(
-                            'last' => true, // foxbit default trigger price type is last, no params will change it
+                            'last' => true,
                             'mark' => false,
                             'index' => false,
                         ),
@@ -269,10 +317,10 @@ class foxbit extends Exchange {
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => array(
-                            'expire_maker' => true, // foxbit prevents self trading by default, no params can change this
-                            'expire_taker' => true, // foxbit prevents self trading by default, no params can change this
-                            'expire_both' => true, // foxbit prevents self trading by default, no params can change this
-                            'none' => true, // foxbit prevents self trading by default, no params can change this
+                            'expire_maker' => true,
+                            'expire_taker' => true,
+                            'expire_both' => true,
+                            'none' => true,
                         ),
                         'trailing' => false,
                         'icebergAmount' => false,
@@ -284,7 +332,7 @@ class foxbit extends Exchange {
                         'marginMode' => false,
                         'limit' => 100,
                         'daysBack' => 90,
-                        'untilDays' => 10000, // high value just to keep clear that there is no range limit, just the limit of the page size
+                        'untilDays' => 10000,
                         'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
@@ -307,7 +355,7 @@ class foxbit extends Exchange {
                         'marginMode' => true,
                         'limit' => 100,
                         'daysBack' => 90,
-                        'untilDays' => 10000, // high value just to keep clear that there is no range limit, just the limit of the page size
+                        'untilDays' => 10000,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -317,7 +365,7 @@ class foxbit extends Exchange {
                         'limit' => 100,
                         'daysBack' => 90,
                         'daysBackCanceled' => 90,
-                        'untilDays' => 10000, // high value just to keep clear that there is no range limit, just the limit of the page size
+                        'untilDays' => 10000,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -447,7 +495,7 @@ class foxbit extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * Retrieves data on all $markets for foxbit.
+         * Retrieves data on all markets for foxbit.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_index
          *
@@ -555,13 +603,13 @@ class foxbit extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * Get last 24 hours ticker information, in real-time, for given $market->
+         * Get last 24 hours ticker information, in real-time, for given market.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -609,13 +657,13 @@ class foxbit extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * Retrieve the ticker $data of all markets.
+         * Retrieve the ticker data of all markets.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -654,7 +702,7 @@ class foxbit extends Exchange {
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Member-Info/operation/MembersController_listTradingFees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by $market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -681,23 +729,24 @@ class foxbit extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * Exports a copy of the order book of a specific $market->
+         * Exports a copy of the order book of a specific market.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_findOrderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return, the maximum is 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
         $defaultLimit = 20;
+        $depth = ($limit === null) ? $defaultLimit : $limit;
         $request = array(
             'market' => $market['id'],
-            'depth' => ($limit === null) ? $defaultLimit : $limit,
+            'depth' => $depth,
         );
         $response = $this->v3PublicGetMarketsMarketOrderbook($this->extend($request, $params));
         //  {
@@ -730,15 +779,15 @@ class foxbit extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * Retrieve the trades of a specific $market->
+         * Retrieve the trades of a specific market.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_publicTrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -769,11 +818,11 @@ class foxbit extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * Fetch historical candlestick data containing the open, high, low, and close price, and the volume of a $market->
+         * Fetch historical candlestick data containing the open, high, low, and close price, and the volume of a market.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_findCandlesticks
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -824,7 +873,7 @@ class foxbit extends Exchange {
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Account/operation/AccountsController_all
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -869,11 +918,11 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_status('ACTIVE', $symbol, $since, $limit, $params);
     }
@@ -884,28 +933,28 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_status('FILLED', $symbol, $since, $limit, $params);
     }
 
     public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches the $canceled $orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a $state of the order listing and is not returned
+         * fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
          *
-         * @param {string} [$symbol] unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for, with $limit the latest $orders after it are returned
-         * @param {int} [$limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each $state
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+         * @param {int} [$limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
-         * @param {int} [$params->page] the page to fetch, only with $params->state, $since a page of each $state is not a page of both
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+         * @param {int} [$params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $state = $this->safe_string($params, 'state');
         if ($state !== null) {
@@ -919,7 +968,7 @@ class foxbit extends Exchange {
         }
         $canceled = $this->fetch_orders_by_status('CANCELED', $symbol, $since, $limit, $params);
         $partiallyCanceled = $this->fetch_orders_by_status('PARTIALLY_CANCELED', $symbol, $since, $limit, $params);
-        $orders = $this->sort_by($this->array_concat($canceled, $partiallyCanceled), 'timestamp');
+        $orders = $this->sort_by(array_merge($canceled, $partiallyCanceled), 'timestamp');
         $pageLimit = $limit;
         if ($pageLimit === null) {
             $pageLimit = 10;
@@ -961,17 +1010,17 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fullfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTC", "FOK", "IOC", "PO"
-         * @param {float} [$params->triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
-         * @param {bool} [$params->postOnly] true or false whether the order is post-only
-         * @param {string} [$params->clientOrderId] a unique identifier for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.timeInForce] "GTC", "FOK", "IOC", "PO"
+         * @param {float} [$params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -979,7 +1028,7 @@ class foxbit extends Exchange {
         $market = $this->market($symbol);
         $typeValue = strtoupper($type);
         if ($typeValue !== 'LIMIT' && $typeValue !== 'MARKET' && $typeValue !== 'STOP_MARKET' && $typeValue !== 'STOP_LIMIT' && $typeValue !== 'INSTANT') {
-            throw new InvalidOrder('Invalid order type => ' . $typeValue . '. Must be one of => limit, market, stop_market, stop_limit, instant.');
+            throw new InvalidOrder('Invalid order type: ' . $typeValue . '. Must be one of: limit, market, stop_market, stop_limit, instant.');
         }
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
         $postOnly = $this->safe_bool($params, 'postOnly', false);
@@ -992,7 +1041,7 @@ class foxbit extends Exchange {
         );
         if ($typeValue === 'STOP_MARKET' || $typeValue === 'STOP_LIMIT') {
             if ($triggerPrice === null) {
-                throw new InvalidOrder('Invalid order type => ' . $typeValue . '. Must have triggerPrice.');
+                throw new InvalidOrder('Invalid order type: ' . $typeValue . '. Must have triggerPrice.');
             }
         }
         if ($timeInForce !== null) {
@@ -1020,7 +1069,7 @@ class foxbit extends Exchange {
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         }
-        $paramsOmitted = $this->omit($params, array( 'timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId'));
         $response = $this->v3PrivatePostOrders($this->extend($request, $paramsOmitted));
         // {
         //     "id": 1234567890,
@@ -1032,13 +1081,13 @@ class foxbit extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/createBatch
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, side, amount, price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1051,7 +1100,7 @@ class foxbit extends Exchange {
             $type = $this->safe_string_upper($order, 'type', '');
             $orderParams = $this->safe_dict($order, 'params', array());
             if ($type !== 'LIMIT' && $type !== 'MARKET' && $type !== 'STOP_MARKET' && $type !== 'STOP_LIMIT' && $type !== 'INSTANT') {
-                throw new InvalidOrder('Invalid order type => ' . $type . '. Must be one of => limit, market, stop_market, stop_limit, instant.');
+                throw new InvalidOrder('Invalid order type: ' . $type . '. Must be one of: limit, market, stop_market, stop_limit, instant.');
             }
             $timeInForce = $this->safe_string_upper($orderParams, 'timeInForce');
             $postOnly = $this->safe_bool($orderParams, 'postOnly', false);
@@ -1063,7 +1112,7 @@ class foxbit extends Exchange {
             );
             if ($type === 'STOP_MARKET' || $type === 'STOP_LIMIT') {
                 if ($triggerPrice === null) {
-                    throw new InvalidOrder('Invalid order type => ' . $type . '. Must have triggerPrice.');
+                    throw new InvalidOrder('Invalid order type: ' . $type . '. Must have triggerPrice.');
                 }
             }
             if ($timeInForce !== null) {
@@ -1072,15 +1121,15 @@ class foxbit extends Exchange {
                 } else {
                     $request['time_in_force'] = $timeInForce;
                 }
-                unset($orderParams['timeInForce']);
+                $orderParams = $this->omit($orderParams, 'timeInForce');
             }
             if ($postOnly) {
                 $request['post_only'] = true;
-                unset($orderParams['postOnly']);
+                $orderParams = $this->omit($orderParams, 'postOnly');
             }
             if ($triggerPrice !== null) {
                 $request['stop_price'] = $this->price_to_precision($symbol, $triggerPrice);
-                unset($orderParams['triggerPrice']);
+                $orderParams = $this->omit($orderParams, 'triggerPrice');
             }
             if ($type === 'INSTANT') {
                 $request['amount'] = $this->price_to_precision($symbol, $this->safe_string($order, 'amount'));
@@ -1092,7 +1141,9 @@ class foxbit extends Exchange {
             }
             $ordersRequests[] = $this->extend($request, $orderParams);
         }
-        $createOrdersRequest = array( 'data' => $ordersRequests );
+        $createOrdersRequest = array(
+            'data' => $ordersRequests,
+        );
         $response = $this->v3PrivatePostOrdersBatch($this->extend($createOrdersRequest, $params));
         // {
         //     "data": [
@@ -1119,10 +1170,10 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_cancel
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1147,13 +1198,13 @@ class foxbit extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * Cancel all open orders or all open orders for a specific $market->
+         * Cancel all open orders or all open orders for a specific market.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_cancel
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market to cancel orders in
+         * @param {string} [$symbol] unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1175,9 +1226,11 @@ class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        return array( $this->safe_order(array(
-            'info' => $response,
-        )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1186,10 +1239,10 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_findByOrderId
          *
-         * @param $id
+         * @param id
          * @param {string} $symbol it is not used in the foxbit API
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1225,13 +1278,13 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->state] Enum => ACTIVE, CANCELED, FILLED, PARTIALLY_CANCELED, PARTIALLY_FILLED
-         * @param {string} [$params->side] Enum => BUY, SELL
-         * @return {Order[]} a $list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.state] Enum: ACTIVE, CANCELED, FILLED, PARTIALLY_CANCELED, PARTIALLY_FILLED
+         * @param {string} [$params.side] Enum: BUY, SELL
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1280,15 +1333,15 @@ class foxbit extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * Trade history queries will only have $data available for the last 3 months, in descending order (most recents trades first).
+         * Trade history queries will only have data available for the last 3 months, in descending order (most recents trades first).
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/TradesController_all
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1330,14 +1383,14 @@ class foxbit extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * Fetch the deposit address for a $currency associated with this account.
+         * Fetch the deposit address for a currency associated with this account.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_depositAddress
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->networkCode] the blockchain network to create a deposit address on
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.networkCode] the blockchain network to create a deposit address on
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1370,11 +1423,11 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposit structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1411,7 +1464,9 @@ class foxbit extends Exchange {
         //     ]
         // }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_transactions($data, $currency, $since, $limit, array( 'type' => 'deposit' ));
+        return $this->parse_transactions($data, $currency, $since, $limit, array(
+            'type' => 'deposit',
+        ));
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1420,11 +1475,11 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawal structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1476,28 +1531,30 @@ class foxbit extends Exchange {
         //     ]
         // }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_transactions($data, $currency, $since, $limit, array( 'type' => 'withdrawal' ));
+        return $this->parse_transactions($data, $currency, $since, $limit, array(
+            'type' => 'withdrawal',
+        ));
     }
 
     public function fetch_transactions(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * Fetch all transactions ($deposits and $withdrawals) made from an account.
+         * Fetch all transactions (deposits and withdrawals) made from an account.
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
          *
-         * @param {string} [$code] unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch transactions for, with $limit the latest transactions after it are returned
-         * @param {int} [$limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of $deposits and of $withdrawals
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint, $params->page is not supported $since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$code] unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+         * @param {int} [$limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->safe_string($params, 'page') !== null) {
             throw new BadRequest($this->id . ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
         }
         $withdrawals = $this->fetch_withdrawals($code, $since, $limit, $params);
         $deposits = $this->fetch_deposits($code, $since, $limit, $params);
-        $allTransactions = $this->array_concat($withdrawals, $deposits);
+        $allTransactions = array_merge($withdrawals, $deposits);
         $result = $this->sort_by($allTransactions, 'timestamp');
         $pageLimit = $limit;
         if ($pageLimit === null) {
@@ -1515,7 +1572,7 @@ class foxbit extends Exchange {
          * @see https://status.foxbit.com/
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = $this->statusPublicGetStatus($params);
         //
@@ -1553,19 +1610,19 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_cancelReplace
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fullfilled, in units of the quote currency, ignored in $market orders, used as stop_price on stop $market orders
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders, used as stop_price on stop market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->check_required_argument('editOrder', $symbol, 'symbol');
         $typeValue = strtoupper($type);
         if ($typeValue !== 'LIMIT' && $typeValue !== 'MARKET' && $typeValue !== 'STOP_MARKET' && $typeValue !== 'INSTANT') {
-            throw new InvalidOrder('Invalid order type => ' . $typeValue . '. Must be one of => LIMIT, MARKET, STOP_MARKET, INSTANT.');
+            throw new InvalidOrder('Invalid order type: ' . $typeValue . '. Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT.');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -1618,12 +1675,12 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_createWithdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1658,7 +1715,9 @@ class foxbit extends Exchange {
         //         "network_code": "ripple"
         //     }
         // }
-        return $this->extend($this->parse_transaction($response, $currency), array( 'type' => 'withdrawal' ));
+        return $this->extend($this->parse_transaction($response, $currency), array(
+            'type' => 'withdrawal',
+        ));
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1667,11 +1726,11 @@ class foxbit extends Exchange {
          *
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Account/operation/AccountsController_getTransactions
          *
-         * @param {string} $code unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entrys to return, default is null
+         * @param {string} $code unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entrys to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2019,7 +2078,7 @@ class foxbit extends Exchange {
             'INTERNAL_TRANSFERING' => 'transfer',
             'OTHERS' => 'transaction',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2101,7 +2160,7 @@ class foxbit extends Exchange {
         $signatureQuery = '';
         if ($method === 'GET') {
             $paramsCopy = $this->extend(array(), $paramsOmitted);
-            $paramKeys = is_array($paramsCopy) ? array_keys($paramsCopy) : array();
+            $paramKeys = (is_array($paramsCopy) ? array_keys($paramsCopy) : array());
             $paramKeysLength = count($paramKeys);
             $lastKeyIndex = $paramKeysLength - 1;
             if ($paramKeysLength > 0) {
@@ -2133,13 +2192,18 @@ class foxbit extends Exchange {
         );
         if ($urlPath === 'private') {
             $this->check_required_credentials();
-            $preHash = (string) $timestamp . $method . $fullPath . $signatureQuery . $bodyToSignature;
+            $preHash = ((string) $timestamp) . $method . $fullPath . $signatureQuery . $bodyToSignature;
             $signature = $this->hmac($this->encode($preHash), $this->encode($this->secret), 'sha256', 'hex');
             $headersValue['X-FB-ACCESS-KEY'] = $this->apiKey;
-            $headersValue['X-FB-ACCESS-TIMESTAMP'] = (string) $timestamp;
+            $headersValue['X-FB-ACCESS-TIMESTAMP'] = ((string) $timestamp);
             $headersValue['X-FB-ACCESS-SIGNATURE'] = $signature;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $headersValue,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -2157,7 +2221,7 @@ class foxbit extends Exchange {
             }
         }
         if ($error !== null) {
-            $feedback = $this->id . ' ' . $message . ' details => ' . $detailsString;
+            $feedback = $this->id . ' ' . $message . ' details: ' . $detailsString;
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $detailsString, $feedback);
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);

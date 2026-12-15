@@ -1,10 +1,10 @@
 import grvtRest from '../grvt.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, Market, Position, Tickers, int } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, Dictionary, List, Market, Position, Tickers, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class grvt extends grvtRest {
     describe(): Dict;
     handleMessage(client: Client, message: Dict): void;
-    subscribeMultiple(messageHashes: string[], request: Dict, rawHashes: string[], publicOrPrivate?: boolean): Promise<any>;
+    subscribeMultiple(messageHashes: string[], request: Dict, rawHashes: string[], publicOrPrivate?: boolean): Promise<unknown>;
     requestId(): int;
     /**
      * @method
@@ -79,9 +79,9 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict | List, market?: Market): OHLCV;
     /**
      * @method
      * @name grvt#watchOrderBook

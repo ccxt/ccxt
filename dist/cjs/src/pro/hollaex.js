@@ -139,7 +139,7 @@ class hollaex extends hollaex$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'trade' + ':' + marketId;
         const trades = await this.watchPublic(messageHash, params);
@@ -170,16 +170,15 @@ class hollaex extends hollaex$1["default"] {
         const market = this.safeMarket(marketId);
         const marketIdValue = this.safeString(market, 'id', '');
         const symbol = this.safeString(market, 'symbol', '');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList(message, 'data', []);
         const parsedTrades = this.parseTrades(data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
-            stored.append(this.safeDict(parsedTrades, i));
+            stored.append(parsedTrades[i]);
         }
         if (channel !== undefined) {
             const messageHash = channel + ':' + marketIdValue;
@@ -206,7 +205,7 @@ class hollaex extends hollaex$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString(market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
@@ -260,7 +259,7 @@ class hollaex extends hollaex$1["default"] {
             stored.append(parsed);
             const symbol = this.safeString(trade, 'symbol');
             const market = this.market(symbol);
-            const marketId = this.safeString(market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -295,7 +294,7 @@ class hollaex extends hollaex$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString(market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
@@ -387,7 +386,7 @@ class hollaex extends hollaex$1["default"] {
             stored.append(parsed);
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
-            const marketId = this.safeString(market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -456,7 +455,7 @@ class hollaex extends hollaex$1["default"] {
         client.resolve(this.balance, messageHash);
     }
     async watchPublic(messageHash, params = {}) {
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const request = {
             'op': 'subscribe',
             'args': [messageHash],
@@ -475,7 +474,7 @@ class hollaex extends hollaex$1["default"] {
             // that would trigger a new connection on each received message
             this.options['ws-expires'] = expires;
         }
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         const auth = 'CONNECT' + '/stream' + expires;
         const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
         const authParams = {
@@ -604,17 +603,21 @@ class hollaex extends hollaex$1["default"] {
             this.handlePong(client, message);
             return;
         }
-        const methods = {
-            'trade': this.handleTrades,
-            'orderbook': this.handleOrderBook,
-            'order': this.handleOrder,
-            'wallet': this.handleBalance,
-            'usertrade': this.handleMyTrades,
-        };
         const topic = this.safeString(message, 'topic');
-        const method = this.safeValue(methods, topic);
-        if (method !== undefined) {
-            method.call(this, client, message);
+        if (topic === 'trade') {
+            this.handleTrades(client, message);
+        }
+        else if (topic === 'orderbook') {
+            this.handleOrderBook(client, message);
+        }
+        else if (topic === 'order') {
+            this.handleOrder(client, message);
+        }
+        else if (topic === 'wallet') {
+            this.handleBalance(client, message);
+        }
+        else if (topic === 'usertrade') {
+            this.handleMyTrades(client, message);
         }
     }
     ping(client) {

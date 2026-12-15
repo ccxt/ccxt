@@ -13,24 +13,24 @@ function test_load_markets($exchange, $skipped_properties) {
     $method = 'loadMarkets';
     $markets = $exchange->load_markets();
     assert($exchange->is_dictionary($exchange->markets), '.markets is not a dict');
-    assert(gettype($exchange->symbols) === 'array' && array_is_list($exchange->symbols), '.symbols is not an array');
+    assert((gettype($exchange->symbols) === 'array' && array_is_list($exchange->symbols)), '.symbols is not an array');
     $symbols_length = count($exchange->symbols);
     assert($exchange->markets !== null, '.markets is undefined');
-    $market_keys = is_array($exchange->markets) ? array_keys($exchange->markets) : array();
+    $market_keys = (is_array($exchange->markets) ? array_keys($exchange->markets) : array());
     $market_keys_length = count($market_keys);
     assert($symbols_length > 0, '.symbols count <= 0 (less than or equal to zero)');
     assert($market_keys_length > 0, '.markets objects keys length <= 0 (less than or equal to zero)');
     assert($symbols_length === $market_keys_length, 'number of .symbols is not equal to the number of .markets');
     $markets_dict = $exchange->extend($markets, array());
-    $market_values = is_array($markets_dict) ? array_values($markets_dict) : array();
+    $market_values = (is_array($markets_dict) ? array_values($markets_dict) : array());
     for ($i = 0; $i < count($market_values); $i++) {
         $market_item = $exchange->safe_dict($market_values, $i, array());
         test_market($exchange, $skipped_properties, $method, $market_item);
     }
     // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
-    $market_types = ['spot', 'swap', 'future', 'option', 'index'];
-    $collected_types = [];
-    $all_markets = is_array($exchange->markets) ? array_values($exchange->markets) : array();
+    $market_types = array('spot', 'swap', 'future', 'option', 'index');
+    $collected_types = array();
+    $all_markets = (is_array($exchange->markets) ? array_values($exchange->markets) : array());
     for ($i = 0; $i < count($all_markets); $i++) {
         $market = $exchange->safe_dict($all_markets, $i, array());
         if (!$exchange->in_array($market['type'], $collected_types)) {
@@ -46,7 +46,7 @@ function test_load_markets($exchange, $skipped_properties) {
             // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
             // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
             // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
-            $is_known_exception = (is_array($skipped_properties) && array_key_exists($m_type, $skipped_properties));
+            $is_known_exception = (is_array($skipped_properties) && array_key_exists($m_type ?? '', $skipped_properties));
             assert(!$exchange->in_array($m_type, $collected_types) || $is_known_exception, 'exchange.has[' . $m_type . '] is false, but markets of type ' . $m_type . ' were found in exchange.markets');
         }
     }

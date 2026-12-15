@@ -50,8 +50,9 @@ export default class bitopro extends bitoproRest {
         });
     }
 
-    async watchPublic (path: string, messageHash: string, marketId: string) {
-        const wsUrl = this.safeString (this.urls['ws'], 'public');
+    async watchPublic (path: string, messageHash: string, marketId: string): Promise<unknown> {
+        const wsUrls: Dict = this.urls['ws'];
+        const wsUrl: Str = wsUrls['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
         }
@@ -79,7 +80,7 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'ORDER_BOOK' + ':' + symbolValue;
         const marketIdValue: string = this.safeString (market, 'id', '');
         let limitSuffix = '';
@@ -90,11 +91,11 @@ export default class bitopro extends bitoproRest {
             }
         }
         const endPart: string = marketIdValue + limitSuffix;
-        const orderbook: WsOrderBook = await this.watchPublic ('order-books', messageHash, endPart);
+        const orderbook = await this.watchPublic ('order-books', messageHash, endPart) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "ORDER_BOOK",
@@ -120,10 +121,7 @@ export default class bitopro extends bitoproRest {
         const market = this.safeMarket (marketId, undefined, '_');
         const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
-        }
+        const orderbook = this.orderBook ({});
         const timestamp = this.safeInteger (message, 'timestamp');
         const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'price', 'amount');
         orderbook.reset (snapshot);
@@ -149,16 +147,18 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'TRADE' + ':' + symbolValue;
         const marketIdValue: string = this.safeString (market, 'id', '');
-        const trades = await this.watchPublic ('trades', messageHash, marketIdValue);
-        const cacheRead = this.getCacheRead (trades, symbolValue, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
+        const trades = await this.watchPublic ('trades', messageHash, marketIdValue) as ArrayCache;
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "TRADE",
@@ -184,16 +184,15 @@ export default class bitopro extends bitoproRest {
         const event = this.safeString (message, 'event');
         const rawData = this.safeList (message, 'data', []);
         const trades = this.parseTrades (rawData, market);
-        let tradesCache = this.safeValue (this.trades, symbol);
-        if (tradesCache === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesCache = new ArrayCache (limit);
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const tradesBySymbol: Dict = this.extend ({}, this.trades);
+        const tradesCache: ArrayCache = tradesBySymbol[symbol];
         for (let i = 0; i < trades.length; i++) {
-            const trade = trades[i];
-            tradesCache.append (trade);
+            tradesCache.append (trades[i]);
         }
-        this.trades[symbol] = tradesCache;
         if (event !== undefined) {
             const messageHash = event + ':' + symbol;
             client.resolve (tradesCache, messageHash);
@@ -219,22 +218,25 @@ export default class bitopro extends bitoproRest {
         let messageHash = 'USER_TRADE';
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const symbolValue: string = this.safeString (market, 'symbol', '');
+            const symbolValue: string = market['symbol'];
             messageHash = messageHash + ':' + symbolValue;
         }
-        const wsUrl = this.safeString (this.urls['ws'], 'private');
+        const wsUrls: Dict = this.urls['ws'];
+        const wsUrl: Str = wsUrls['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchMyTrades() has no private websocket url');
         }
         const url = wsUrl + '/' + 'user-trades';
         this.authenticate (url);
         const trades: ArrayCache = await this.watch (url, messageHash, undefined, messageHash);
-        const cacheRead = this.getCacheRead (trades, symbol, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbol, limit);
+        }
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "USER_TRADE",
@@ -375,13 +377,13 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'TICKER' + ':' + symbolValue;
         const marketIdValue: string = this.safeString (market, 'id', '');
-        return await this.watchPublic ('tickers', messageHash, marketIdValue);
+        return await this.watchPublic ('tickers', messageHash, marketIdValue) as Ticker;
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "TICKER",
@@ -420,7 +422,7 @@ export default class bitopro extends bitoproRest {
         }
     }
 
-    authenticate (url: string) {
+    authenticate (url: string): void {
         if ((this.clients !== undefined) && (url in this.clients)) {
             return;
         }
@@ -441,8 +443,8 @@ export default class bitopro extends bitoproRest {
         };
         // this.options = this.extend (defaultOptions, this.options);
         this.extendExchangeOptions (defaultOptions);
-        const wsOptions = this.safeDict (this.options, 'ws', {});
-        const wsInnerOptions = this.safeDict (wsOptions, 'options', {});
+        const wsOptions: Dict = this.options['ws'];
+        const wsInnerOptions: Dict = this.safeDict (wsOptions, 'options', {});
         const originalHeaders = this.safeDict (wsInnerOptions, 'headers');
         const headers: Dict = {
             'X-BITOPRO-API': 'ccxt',
@@ -470,7 +472,8 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const messageHash = 'ACCOUNT_BALANCE';
-        const wsUrl = this.safeString (this.urls['ws'], 'private');
+        const wsUrls: Dict = this.urls['ws'];
+        const wsUrl: Str = wsUrls['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchBalance() has no private websocket url');
         }
@@ -479,7 +482,7 @@ export default class bitopro extends bitoproRest {
         return await this.watch (url, messageHash, undefined, messageHash);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "ACCOUNT_BALANCE",
@@ -518,7 +521,7 @@ export default class bitopro extends bitoproRest {
             const balance = this.safeDict (data, currency, {});
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['total'] = this.safeString (balance, 'amount');
             if (code !== undefined) {
@@ -529,18 +532,18 @@ export default class bitopro extends bitoproRest {
         client.resolve (this.balance, event);
     }
 
-    override handleMessage (client: Client, message: Dict) {
-        const methods: Dict = {
-            'TRADE': this.handleTrade,
-            'TICKER': this.handleTicker,
-            'ORDER_BOOK': this.handleOrderBook,
-            'ACCOUNT_BALANCE': this.handleBalance,
-            'USER_TRADE': this.handleMyTrade,
-        };
+    override handleMessage (client: Client, message: Dict): void {
         const event = this.safeString (message, 'event');
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
-            method.call (this, client, message);
+        if (event === 'TRADE') {
+            this.handleTrade (client, message);
+        } else if (event === 'TICKER') {
+            this.handleTicker (client, message);
+        } else if (event === 'ORDER_BOOK') {
+            this.handleOrderBook (client, message);
+        } else if (event === 'ACCOUNT_BALANCE') {
+            this.handleBalance (client, message);
+        } else if (event === 'USER_TRADE') {
+            this.handleMyTrade (client, message);
         }
     }
 }

@@ -64,12 +64,12 @@ export default class hollaex extends hollaexRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
-    watchPublic(messageHash: string, params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, params?: Dict): Promise<any>;
+    watchPublic(messageHash: string, params?: Dict): Promise<unknown>;
+    watchPrivate(messageHash: string, params?: Dict): Promise<unknown>;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
 }

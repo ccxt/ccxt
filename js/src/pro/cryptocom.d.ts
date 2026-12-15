@@ -1,6 +1,7 @@
 import cryptocomRest from '../cryptocom.js';
-import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market, List, NullableList, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class cryptocom extends cryptocomRest {
     describe(): Dict;
     pong(client: Client, message: Dict): Promise<void>;
@@ -28,7 +29,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {int} [params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name cryptocom#watchOrderBookForSymbols
@@ -54,9 +55,9 @@ export default class cryptocom extends cryptocomRest {
      * @param {int} [params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
+    handleDelta(bookside: OrderBookSide, delta: NullableList): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     handleOrderBook(client: Client, message: Dict): void;
     /**
      * @method
@@ -79,7 +80,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name cryptocom#watchTradesForSymbols
@@ -101,7 +102,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -134,7 +135,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name cryptocom#watchTickers
@@ -154,7 +155,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleTicker(client: Client, message: Dict): void;
     parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
@@ -192,7 +193,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -219,7 +220,7 @@ export default class cryptocom extends cryptocomRest {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
-    setPositionsCache(client: Client, type: any, symbols?: Strings): void;
+    setPositionsCache(client: Client, type: Strings, symbols?: Strings): void;
     loadPositionsSnapshot(client: Client, messageHash: string): Promise<void>;
     handlePositions(client: Client, message: Dict): void;
     /**
@@ -285,15 +286,15 @@ export default class cryptocom extends cryptocomRest {
      */
     cancelAllOrdersWs(symbol?: Str, params?: Dict): Promise<Order[]>;
     handleCancelAllOrders(client: Client, message: Dict): void;
-    watchPublic(messageHash: Str, params?: Dict): Promise<any>;
-    watchPublicMultiple(messageHashes: string[], topics: string[], params?: Dict): Promise<any>;
-    unWatchPublicMultiple(topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], topics: string[], params?: Dict, subExtend?: Dict): Promise<any>;
-    watchPrivateRequest(nonce: number, params?: Dict): Promise<any>;
-    watchPrivateSubscribe(messageHash: Str, params?: Dict): Promise<any>;
+    watchPublic(messageHash: Str, params?: Dict): Promise<unknown>;
+    watchPublicMultiple(messageHashes: string[], topics: string[], params?: Dict): Promise<unknown>;
+    unWatchPublicMultiple(topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], topics: string[], params?: Dict, subExtend?: Dict): Promise<unknown>;
+    watchPrivateRequest(nonce: int, params?: Dict): Promise<unknown>;
+    watchPrivateSubscribe(messageHash: Str, params?: Dict): Promise<unknown>;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleSubscribe(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
     handlePing(client: Client, message: Dict): void;
     handleAuthenticate(client: Client, message: Dict): void;
     handleUnsubscribe(client: Client, message: Dict): void;

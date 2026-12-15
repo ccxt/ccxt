@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # Hyperliquid order priority fees
@@ -55,32 +57,33 @@ async def example():
         })
         print(post_only_order)
         # one fee for a whole batch, every order must be of the same kind
-        orders = await exchange.create_orders([{
-    'symbol': symbol,
-    'type': 'limit',
-    'side': 'buy',
-    'amount': amount,
-    'price': last * 0.94,
-    'params': {
-        'postOnly': True,
-    },
-}, {
-    'symbol': symbol,
-    'type': 'limit',
-    'side': 'buy',
-    'amount': amount,
-    'price': last * 0.93,
-    'params': {
-        'postOnly': True,
-    },
-}], {
+        orders = await exchange.create_orders([
+            {
+                'symbol': symbol,
+                'type': 'limit',
+                'side': 'buy',
+                'amount': amount,
+                'price': last * 0.94,
+                'params': {
+                    'postOnly': True,
+                },
+            },
+            {
+                'symbol': symbol,
+                'type': 'limit',
+                'side': 'buy',
+                'amount': amount,
+                'price': last * 0.93,
+                'params': {
+                    'postOnly': True,
+                },
+            },
+        ], {
             'priorityFee': priority_fee,
         })
         print(orders)
     except Exception as e:
         print(str(e))
-
     await exchange.close()
-
 
 asyncio.run(example())

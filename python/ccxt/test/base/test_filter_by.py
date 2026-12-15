@@ -19,31 +19,45 @@ def test_filter_by():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    sample_array = [{
-    'foo': 'a',
-}, {
-    'foo': None,
-}, {
-    'foo': 'b',
-}, {
-    'foo': 'a',
-    'bar': 'b',
-}, {
-    'foo': 'c',
-}, {
-    'foo': 'd',
-}, {
-    'foo': 'b',
-}, {
-    'foo': 'c',
-}, {
-    'foo': 'c',
-}]
+    sample_array = [
+        {
+            'foo': 'a',
+        },
+        {
+            'foo': None,
+        },
+        {
+            'foo': 'b',
+        },
+        # { }, todo : bugs in py
+        {
+            'foo': 'a',
+            'bar': 'b',
+        },
+        {
+            'foo': 'c',
+        },
+        {
+            'foo': 'd',
+        },
+        {
+            'foo': 'b',
+        },
+        {
+            'foo': 'c',
+        },
+        {
+            'foo': 'c',
+        },
+    ]
     current_value = exchange.filter_by(sample_array, 'foo', 'a')
-    stored_value = [{
-    'foo': 'a',
-}, {
-    'foo': 'a',
-    'bar': 'b',
-}]
+    stored_value = [
+        {
+            'foo': 'a',
+        },
+        {
+            'foo': 'a',
+            'bar': 'b',
+        },
+    ]
     test_shared_methods.assert_deep_equal(exchange, None, 'testFilterBy', current_value, stored_value)

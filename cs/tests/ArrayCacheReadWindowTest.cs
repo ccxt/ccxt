@@ -5,6 +5,12 @@ namespace Tests;
 
 public partial class BaseTest
 {
+    private static Dictionary<string, object> readWindow(BaseCache cache, object symbol = null, long? limit = null)
+    {
+        var count = cache.getLimitAndSnapshot(symbol, limit, out var rows);
+        return new Dictionary<string, object>() { { "data", rows }, { "limit", count } };
+    }
+
     private interface CacheReadProbe
     {
         Action BeforeFilter { get; set; }
@@ -27,11 +33,11 @@ public partial class BaseTest
     {
         public Action BeforeFilter { get; set; }
 
-        public override Task<object> authenticate(string? url, IDictionary<string, object>? parameters = null)
+        public override Task<bool> authenticate(string? url, IDictionary<string, object>? parameters = null)
         {
             // The already-connected transport is a stub; no credentials or
             // authentication request are needed for the private watch test.
-            return Task.FromResult<object>(true);
+            return Task.FromResult(true);
         }
 
         public override List<T> filterBySymbolSinceLimit<T>(IList<T> array, string? symbol = null, long? since = null, long? limit = null, bool? tail = null)
@@ -58,7 +64,7 @@ public partial class BaseTest
 
     private class CacheReadPolymarket : ccxt.prediction.polymarket
     {
-        public BaseCache Cache;
+        public ArrayCacheByOutcomeById Cache;
         public Action BeforeFilter;
 
         public override Task loadApiCredentials() => Task.CompletedTask;
@@ -68,10 +74,10 @@ public partial class BaseTest
             return Task.FromResult<IDictionary<string, object>>(new Dictionary<string, object>() { { "outcome", outcomeSymbol } });
         }
 
-        public override Task<object> subscribeUserChannel(string? messageHash, IDictionary<string, object> parameters = null)
+        public override Task<ArrayCacheByOutcomeById> subscribeUserChannel(string? messageHash, IDictionary<string, object> parameters = null)
         {
             // A resolved subscription supplies the cache without opening a socket.
-            return Task.FromResult<object>(Cache);
+            return Task.FromResult(Cache);
         }
 
         public override List<T> filterByOutcomeSinceLimit<T>(IList<T> array, string? outcome = null, long? since = null, long? limit = null, bool? tail = null)
@@ -139,8 +145,6 @@ public partial class BaseTest
                 { "symbol", "BTC/USDT" }, { "outcome", "event:YES" },
                 { "side", timestamp % 2 == 0 ? "sell" : "buy" },
             };
-        var exchange = new ccxt.pro.binance();
-        exchange.newUpdates = true;
         object scope = scoped ? (kind == "outcomes" ? "event:YES" : "BTC/USDT") : null;
         cache.append(row(1));
         using var rowsPublished = new ManualResetEventSlim(false);
@@ -158,7 +162,7 @@ public partial class BaseTest
             Assert(rowsPublished.Wait(TimeSpan.FromSeconds(5)), "writer did not publish its rows");
             reader = Task.Factory.StartNew(() => {
                 readStarted.Set();
-                return exchange.getCacheRead(cache, scope);
+                return readWindow(cache, scope);
             }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             Assert(readStarted.Wait(TimeSpan.FromSeconds(5)), "cache reader did not start");
             returnedBeforeCounts = await Task.WhenAny(reader, Task.Delay(100)) == reader;
@@ -173,7 +177,7 @@ public partial class BaseTest
         Assert(!returnedBeforeCounts, kind + " read mixed a new row publication with old counters");
         Assert(Convert.ToInt64(window["limit"]) == 2 && ((IList<object>)window["data"]).Count == 2, kind + " read did not capture the complete update window");
         cache.append(row(3));
-        var next = exchange.getCacheRead(cache, scope);
+        var next = readWindow(cache, scope);
         Assert(Convert.ToInt64(next["limit"]) == 1, kind + " next window replayed an update consumed during publication");
     }
 
@@ -293,7 +297,7 @@ public partial class BaseTest
                 return (await task.WaitAsync(TimeSpan.FromSeconds(15))).Select(order => order.id).ToArray();
             }
             var candles = exchange.WatchOHLCV("BTC/USDT", "1m");
-            client.resolve(("BTC/USDT", "1m", (ArrayCacheByTimestamp)cache), messageHash);
+            client.resolve(new List<object>() { "BTC/USDT", "1m", cache }, messageHash);
             return (await candles.WaitAsync(TimeSpan.FromSeconds(15))).Select(candle => candle.timestamp.ToString()).ToArray();
         }
         var first = await readOnce();
@@ -374,16 +378,16 @@ public partial class BaseTest
         var cache = new ArrayCache(4);
         cache.append(cacheTrade("a1", 1));
         cache.append(cacheTrade("b1", 2, "ETH/USDT"));
-        var btc = exchange.getCacheRead(cache, "BTC/USDT");
-        var all = exchange.getCacheRead(cache);
+        var btc = readWindow(cache, "BTC/USDT");
+        var all = readWindow(cache);
         Assert(Convert.ToInt64(btc["limit"]) == 1, "symbol read must count its own updates");
         Assert(Convert.ToInt64(all["limit"]) == 2, "symbol read must not consume the global scope");
         cache.append(cacheTrade("a2", 3));
         cache.append(cacheTrade("b2", 4, "ETH/USDT"));
         Assert(((IList<object>)all["data"]).Count == 2, "returned rows must not grow with the live cache");
-        var nextBtc = exchange.getCacheRead(cache, "BTC/USDT");
-        var nextAll = exchange.getCacheRead(cache);
-        var eth = exchange.getCacheRead(cache, "ETH/USDT", 1);
+        var nextBtc = readWindow(cache, "BTC/USDT");
+        var nextAll = readWindow(cache);
+        var eth = readWindow(cache, "ETH/USDT", 1);
         Assert(Convert.ToInt64(nextBtc["limit"]) == 1, "next symbol read must exclude already counted updates");
         Assert(Convert.ToInt64(nextAll["limit"]) == 2, "next global read must retain both new updates");
         Assert(Convert.ToInt64(eth["limit"]) == 1, "explicit limit must be preserved");
@@ -392,7 +396,7 @@ public partial class BaseTest
         cache.clear();
         Assert(((IList<object>)nextAll["data"]).Count == 4, "clear must not change a captured row list");
         cache.append(cacheTrade("a2", 3));
-        var redelivery = exchange.getCacheRead(cache, "BTC/USDT");
+        var redelivery = readWindow(cache, "BTC/USDT");
         Assert(Convert.ToInt64(redelivery["limit"]) == 1, "a second append of a trade ID is a new venue delivery");
     }
 
@@ -404,8 +408,8 @@ public partial class BaseTest
         var order = cacheTrade("a1", 1);
         orders.append(order);
         orders.append(cacheTrade("a2", 2));
-        var first = exchange.getCacheRead(orders, "BTC/USDT");
-        var sameWindow = exchange.getCacheRead(orders, "BTC/USDT");
+        var first = readWindow(orders, "BTC/USDT");
+        var sameWindow = readWindow(orders, "BTC/USDT");
         Assert(Convert.ToInt64(sameWindow["limit"]) == 2, "repeated reads before append must retain the existing window semantics");
         var update = cacheTrade("a1", 3);
         orders.append(update);
@@ -413,7 +417,7 @@ public partial class BaseTest
         Assert(ReferenceEquals(rows[0], order), "snapshot must preserve keyed order identity");
         Assert((string)((IDictionary<string, object>)rows[1])["id"] == "a2", "an order update must not reorder an earlier snapshot");
         Assert(Convert.ToInt64(order["timestamp"]) == 3, "returned keyed rows must remain live references");
-        var next = exchange.getCacheRead(orders, "BTC/USDT");
+        var next = readWindow(orders, "BTC/USDT");
         Assert(Convert.ToInt64(next["limit"]) == 1, "updating an existing ID must start the next window");
         var filtered = exchange.filterBySymbolSinceLimit((IList<object>)next["data"], "BTC/USDT", null, (long?)next["limit"], true);
         Assert(filtered.Count == 1 && ReferenceEquals(filtered[0], order), "updated order must be returned once in the next read");
@@ -421,9 +425,9 @@ public partial class BaseTest
         var candles = new ArrayCacheByTimestamp(3);
         var candle = new List<object>() { 1, 1.0, 2.0, 0.5, 1.5, 10.0 };
         candles.append(candle);
-        var initial = exchange.getCacheRead(candles);
+        var initial = readWindow(candles);
         candles.append(new List<object>() { 1, 1.0, 3.0, 0.5, 2.5, 20.0 });
-        var changed = exchange.getCacheRead(candles);
+        var changed = readWindow(candles);
         Assert(ReferenceEquals(((IList<object>)initial["data"])[0], candle), "snapshot must preserve candle identity");
         Assert(Convert.ToDouble(candle[4]) == 2.5, "existing candle references must observe in-place updates");
         Assert(Convert.ToInt64(changed["limit"]) == 1, "updating the same timestamp must count in the next window");

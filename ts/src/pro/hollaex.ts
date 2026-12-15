@@ -73,11 +73,11 @@ export default class hollaex extends hollaexRest {
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'orderbook' + ':' + marketId;
-        const orderbook: WsOrderBook = await this.watchPublic (messageHash, params);
+        const orderbook = await this.watchPublic (messageHash, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"orderbook",
@@ -143,16 +143,18 @@ export default class hollaex extends hollaexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'trade' + ':' + marketId;
-        const trades = await this.watchPublic (messageHash, params);
-        const cacheRead = this.getCacheRead (trades, symbolValue, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
+        const trades = await this.watchPublic (messageHash, params) as ArrayCache;
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "trade",
@@ -173,16 +175,15 @@ export default class hollaex extends hollaexRest {
         const market = this.safeMarket (marketId);
         const marketIdValue = this.safeString (market, 'id', '');
         const symbol = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
         const parsedTrades = this.parseTrades (data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
-            stored.append (this.safeDict (parsedTrades, i));
+            stored.append (parsedTrades[i]);
         }
         if (channel !== undefined) {
             const messageHash = channel + ':' + marketIdValue;
@@ -210,17 +211,19 @@ export default class hollaex extends hollaexRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
-        const trades = await this.watchPrivate (messageHash, params);
-        const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
+        const trades = await this.watchPrivate (messageHash, params) as ArrayCache;
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleMyTrades (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         // {
         //     "topic":"usertrade",
@@ -263,7 +266,7 @@ export default class hollaex extends hollaexRest {
             stored.append (parsed);
             const symbol = this.safeString (trade, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -299,17 +302,19 @@ export default class hollaex extends hollaexRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
-        const orders = await this.watchPrivate (messageHash, params);
-        const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
+        const orders = await this.watchPrivate (messageHash, params) as ArrayCacheBySymbolById;
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = orders.getLimit (symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleOrder (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         //     {
         //         "topic": "order",
@@ -369,7 +374,7 @@ export default class hollaex extends hollaexRest {
         //
         const channel = this.safeString (message, 'topic');
         const dataDict = this.safeDict (message, 'data');
-        let rawOrders = this.safeList (message, 'data', []);
+        let rawOrders: Dict[] = this.safeList (message, 'data', []);
         if (dataDict !== undefined) {
             rawOrders = [ dataDict ];
         }
@@ -390,7 +395,7 @@ export default class hollaex extends hollaexRest {
             stored.append (parsed);
             const symbol = this.safeString (order, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -417,10 +422,10 @@ export default class hollaex extends hollaexRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         const messageHash = 'wallet';
-        return await this.watchPrivate (messageHash, params);
+        return await this.watchPrivate (messageHash, params) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "wallet",
@@ -449,7 +454,7 @@ export default class hollaex extends hollaexRest {
             const parts = key.split ('_');
             const currencyId = this.safeString (parts, 0);
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.safeDict (this.balance, code, this.account ());
+            const account: Dict = this.safeDict (this.balance, code, this.account ());
             const second = this.safeString (parts, 1);
             const freeOrTotal = (second === 'available') ? 'free' : 'total';
             account[freeOrTotal] = this.safeString (data, key);
@@ -461,8 +466,8 @@ export default class hollaex extends hollaexRest {
         client.resolve (this.balance, messageHash);
     }
 
-    async watchPublic (messageHash: string, params: Dict = {}) {
-        const url: Str = this.safeString (this.urls['api'], 'ws');
+    async watchPublic (messageHash: string, params: Dict = {}): Promise<unknown> {
+        const url: Str = this.urls['api']['ws'];
         const request: Dict = {
             'op': 'subscribe',
             'args': [ messageHash ],
@@ -471,7 +476,7 @@ export default class hollaex extends hollaexRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
-    async watchPrivate (messageHash: string, params: Dict = {}) {
+    async watchPrivate (messageHash: string, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         let expires: string = this.safeString (this.options, 'ws-expires', '');
         if (expires === '') {
@@ -482,7 +487,7 @@ export default class hollaex extends hollaexRest {
             // that would trigger a new connection on each received message
             this.options['ws-expires'] = expires;
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const auth = 'CONNECT' + '/stream' + expires;
         const signature = this.hmac (this.encode (auth), this.encode (this.secret), sha256);
         const authParams: Dict = {
@@ -518,7 +523,7 @@ export default class hollaex extends hollaexRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // pong
         //
@@ -612,17 +617,17 @@ export default class hollaex extends hollaexRest {
             this.handlePong (client, message);
             return;
         }
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'orderbook': this.handleOrderBook,
-            'order': this.handleOrder,
-            'wallet': this.handleBalance,
-            'usertrade': this.handleMyTrades,
-        };
         const topic = this.safeString (message, 'topic');
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
-            method.call (this, client, message);
+        if (topic === 'trade') {
+            this.handleTrades (client, message);
+        } else if (topic === 'orderbook') {
+            this.handleOrderBook (client, message);
+        } else if (topic === 'order') {
+            this.handleOrder (client, message);
+        } else if (topic === 'wallet') {
+            this.handleBalance (client, message);
+        } else if (topic === 'usertrade') {
+            this.handleMyTrades (client, message);
         }
     }
 
@@ -636,12 +641,12 @@ export default class hollaex extends hollaexRest {
         return message;
     }
 
-    override onError (client: Client, error: any) {
+    override onError (client: Client, error: unknown): void {
         this.options['ws-expires'] = undefined;
         super.onError (client, error);
     }
 
-    override onClose (client: Client, error: any) {
+    override onClose (client: Client, error: unknown): void {
         this.options['ws-expires'] = undefined;
         super.onClose (client, error);
     }

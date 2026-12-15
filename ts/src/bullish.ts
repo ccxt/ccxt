@@ -4,7 +4,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/bullish.js';
 import { AuthenticationError, ArgumentsRequired, BadRequest, BadSymbol, DuplicateOrderId, ExchangeError, InvalidAddress, InvalidNonce, InvalidOrder, InsufficientFunds, MarketClosed, NotSupported, OperationRejected, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeInterface, Int, int, FundingRateHistory, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, OpenInterest, NullableDict, Endpoint } from './base/types.js';
+import { Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeInterface, Int, int, FundingRateHistory, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, OpenInterest, NullableDict, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -850,7 +850,7 @@ export default class bullish extends Exchange {
                 }
             }
         }
-        const tradingFees: Dict = this.safeDict (this.fees, 'trading', {});
+        const tradingFees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -1038,9 +1038,9 @@ export default class bullish extends Exchange {
             request['symbol'] = market['id'];
         }
         const clientOrderId = this.safeString (params, 'clientOrderId');
-        let response: List;
         if (clientOrderId !== undefined) {
-            response = await this.privateGetV1TradesClientOrderIdClientOrderId (this.extend (request, params));
+            const response = await this.privateGetV1TradesClientOrderIdClientOrderId (this.extend (request, params));
+            return this.parseTrades (response, market, since, limit);
         } else {
             const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
             if (paginate) {
@@ -1071,9 +1071,9 @@ export default class bullish extends Exchange {
             //         }, ...
             //     ]
             //
-            response = await this.privateGetV1HistoryTrades (this.extend (request, paramsSinceAndUntil));
+            const response = await this.privateGetV1HistoryTrades (this.extend (request, paramsSinceAndUntil));
+            return this.parseTrades (response, market, since, limit);
         }
-        return this.parseTrades (response, market, since, limit);
     }
 
     /**
@@ -1316,7 +1316,7 @@ export default class bullish extends Exchange {
         }, marketResolved);
     }
 
-    override async safeDeterministicCall (method: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, timeframe: Str = undefined, params: Dict = {}) {
+    override async safeDeterministicCall (method: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, timeframe: Str = undefined, params: Dict = {}): Promise<List> {
         const [ maxRetries, paramsMaxRetries ] = this.handleOptionIntegerAndParams (params, method, 'maxRetries', 3);
         if ((method !== 'fetchOHLCV') && (method !== 'fetchFundingRateHistory') && (method !== 'fetchTrades')) {
             throw new NotSupported (this.id + ' safeDeterministicCall() does not support the ' + method + ' method');
@@ -1421,7 +1421,7 @@ export default class bullish extends Exchange {
         return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 'createdAtTimestamp'),
             this.safeNumber (ohlcv, 'open'),
@@ -1457,7 +1457,7 @@ export default class bullish extends Exchange {
             return await this.fetchPaginatedCallDynamic ('fetchFundingRateHistory', symbol, since, limit, paramsPagination, maxLimit) as FundingRateHistory[];
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchFundingRateHistory() supports swap markets only');
         }
         const request: Dict = {
@@ -1493,7 +1493,7 @@ export default class bullish extends Exchange {
                 'datetime': datetime,
             });
         }
-        return this.filterBySymbolSinceLimit (this.sortBy (rates, 'timestamp'), this.safeString (market, 'symbol'), since, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (this.sortBy (rates, 'timestamp'), market['symbol'], since, limit) as FundingRateHistory[];
     }
 
     /**
@@ -1536,7 +1536,6 @@ export default class bullish extends Exchange {
             request['_pageSize'] = this.getClosestLimit (limit);
         }
         const [ methodResolved, paramsMethod ] = this.handleOptionStringAndParams (paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders');
-        let response: List = [];
         if (methodResolved === 'privateGetV2Orders') {
             //
             //     [
@@ -1567,13 +1566,14 @@ export default class bullish extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateGetV2Orders (this.extend (request, paramsMethod));
+            const response = await this.privateGetV2Orders (this.extend (request, paramsMethod));
+            return this.parseOrders (response, market, since, limit);
         } else if (methodResolved === 'privateGetV2HistoryOrders') {
-            response = await this.privateGetV2HistoryOrders (this.extend (request, paramsMethod));
+            const response = await this.privateGetV2HistoryOrders (this.extend (request, paramsMethod));
+            return this.parseOrders (response, market, since, limit);
         } else {
             throw new BadRequest (this.id + ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"');
         }
-        return this.parseOrders (response, market, since, limit);
     }
 
     handlePaginationParams (method: string, since: Int = undefined, params: Dict = {}): Dict {
@@ -2009,7 +2009,8 @@ export default class bullish extends Exchange {
         //     }
         //
         const marketId = this.safeString (order, 'symbol');
-        const marketResolved: Market = this.safeMarket ((market === undefined) ? marketId : undefined, market);
+        const marketIdArg = (market === undefined) ? marketId : undefined;
+        const marketResolved: Market = this.safeMarket (marketIdArg, market);
         const symbol = this.safeSymbol (marketId, marketResolved);
         const id = this.safeString (order, 'orderId');
         const timestamp = this.safeInteger (order, 'createdAtTimestamp');
@@ -2450,7 +2451,7 @@ export default class bullish extends Exchange {
             // some currencies have multiple networks
             if (network === undefined) {
                 // use default network if not specified and multiple are available
-                network = this.safeString (this.safeDict (this.options, 'defaultNetworks', {}), code, this.safeString (this.options, 'defaultNetwork'));
+                network = this.safeString (this.options['defaultNetworks'], code, this.safeString (this.options, 'defaultNetwork'));
             }
             if (network !== undefined) {
                 // find the entry that matches the network or return first entry if not found and user did not specify a network
@@ -2548,7 +2549,7 @@ export default class bullish extends Exchange {
             const balance = this.safeDict (rows, i);
             const symbol = this.safeString (balance, 'assetSymbol');
             const code = this.safeCurrencyCode (symbol);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'availableQuantity');
             account['used'] = this.safeString (balance, 'lockedQuantity');
             if (code !== undefined) {
@@ -2872,7 +2873,7 @@ export default class bullish extends Exchange {
         return this.parseBorrowRateHistory (response, code, since, limit);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined): Dict {
+    override parseBorrowRate (info: unknown, currency: Currency = undefined): Dict {
         //
         //     {
         //         "assetId": "1",
@@ -3077,7 +3078,7 @@ export default class bullish extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns response from exchange
      */
-    override async signIn (params: Dict = {}) {
+    override async signIn (params: Dict = {}): Promise<string> {
         const response = await this.privateGetV1UsersHmacLogin (params);
         //
         //     {
@@ -3107,7 +3108,7 @@ export default class bullish extends Exchange {
         }
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

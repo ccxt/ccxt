@@ -6,22 +6,20 @@
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.binance import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidNonce
-from ccxt.base.decimal_to_precision import ROUND
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, ROUND, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -68,36 +66,74 @@ class binance(PredictionExchange, ImplicitAPI):
                     'sapi': 'https://api.binance.com/sapi/v1/w3w/wallet/prediction',
                 },
                 'www': 'https://www.binance.com/en/markets/prediction',
-                'doc': [
-                    'https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading',
-                ],
+                'doc': ['https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading'],
             },
             'api': {
                 'sapi': {
                     'private': {
                         'get': {
-                            'category/list': {'cost': 200},
-                            'market/list': {'cost': 200},
-                            'market/search': {'cost': 200},
-                            'market/detail': {'cost': 200},
-                            'order-book': {'cost': 200},
-                            'order-book/last-trade-price': {'cost': 200},
-                            'wallet/list': {'cost': 200},
-                            'balance/payment-options': {'cost': 200},
-                            'quota/limit/status': {'cost': 200},
-                            'pnl/portfolio': {'cost': 200},
-                            'pnl/query': {'cost': 200},
-                            'position/list': {'cost': 200},
-                            'position/filter': {'cost': 200},
-                            'position/token': {'cost': 200},
-                            'position/settled-history': {'cost': 200},
-                            'order/list': {'cost': 200},
-                            'order/history': {'cost': 200},
+                            'category/list': {
+                                'cost': 200,
+                            },
+                            'market/list': {
+                                'cost': 200,
+                            },
+                            'market/search': {
+                                'cost': 200,
+                            },
+                            'market/detail': {
+                                'cost': 200,
+                            },
+                            'order-book': {
+                                'cost': 200,
+                            },
+                            'order-book/last-trade-price': {
+                                'cost': 200,
+                            },
+                            'wallet/list': {
+                                'cost': 200,
+                            },
+                            'balance/payment-options': {
+                                'cost': 200,
+                            },
+                            'quota/limit/status': {
+                                'cost': 200,
+                            },
+                            'pnl/portfolio': {
+                                'cost': 200,
+                            },
+                            'pnl/query': {
+                                'cost': 200,
+                            },
+                            'position/list': {
+                                'cost': 200,
+                            },
+                            'position/filter': {
+                                'cost': 200,
+                            },
+                            'position/token': {
+                                'cost': 200,
+                            },
+                            'position/settled-history': {
+                                'cost': 200,
+                            },
+                            'order/list': {
+                                'cost': 200,
+                            },
+                            'order/history': {
+                                'cost': 200,
+                            },
                         },
                         'post': {
-                            'trade/get-quote': {'cost': 200},
-                            'trade/place-order-bundle': {'cost': 200},
-                            'trade/batch-cancel': {'cost': 200},
+                            'trade/get-quote': {
+                                'cost': 200,
+                            },
+                            'trade/place-order-bundle': {
+                                'cost': 200,
+                            },
+                            'trade/batch-cancel': {
+                                'cost': 200,
+                            },
                         },
                     },
                 },
@@ -111,19 +147,19 @@ class binance(PredictionExchange, ImplicitAPI):
                     'tierBased': False,
                     'percentage': True,
                     'maker': 0,
-                    'taker': 0.02,  # default feeRateBps of 200 applied per order
+                    'taker': 0.02,
                 },
             },
             'exceptions': {
                 'exact': {
                     '-1003': RateLimitExceeded,
-                    '-1021': InvalidNonce,  # timestamp outside recvWindow
-                    '-1022': AuthenticationError,  # invalid signature
-                    '-1102': BadRequest,  # mandatory parameter missing
+                    '-1021': InvalidNonce,
+                    '-1022': AuthenticationError,
+                    '-1102': BadRequest,
                     '-1121': BadSymbol,
-                    '-2008': AuthenticationError,  # invalid api-key id
-                    '-2014': AuthenticationError,  # api-key format invalid
-                    '-2015': PermissionDenied,  # invalid key, ip or permissions
+                    '-2008': AuthenticationError,
+                    '-2014': AuthenticationError,
+                    '-2015': PermissionDenied,
                     '-2010': InsufficientFunds,
                 },
                 'broad': {
@@ -134,9 +170,9 @@ class binance(PredictionExchange, ImplicitAPI):
             'options': {
                 'defaultVendor': 'PREDICT_FUN',
                 'fetchOutcomeSearchLimit': 10,
-                'maxFetchEventsResults': 25,   # cap on topics fetched canonically when the caller gives no limit
-                'marketsPageLimit': 100,       # market/list page size
-                'maxFetchMarketsLimit': 200,   # cap on topics collected by an unscoped fetchMarkets
+                'maxFetchEventsResults': 25,
+                'marketsPageLimit': 100,
+                'maxFetchMarketsLimit': 200,
                 'loadAllOutcomes': False,
                 # the market listing is bounded (maxFetchEventsResults), so an unscoped
                 # fetchEvents pages a capped listing instead of requiring a search scope
@@ -158,10 +194,10 @@ class binance(PredictionExchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.query]: a single search query resolved against the market search endpoint
-        :param str[] [params.queries]: multiple search queries(alternative to query)
-        :param str [params.l1Category]: filter the listing by a level-1 category id(see the category/list endpoint)
+        :param str[] [params.queries]: multiple search queries (alternative to query)
+        :param str [params.l1Category]: filter the listing by a level-1 category id (see the category/list endpoint)
         :param str [params.l2Category]: filter the listing by a level-2 category id
-        :param int [params.limit]: for an unscoped listing(no query), the max number of topics to collect(defaults to options.maxFetchMarketsLimit, 200)
+        :param int [params.limit]: for an unscoped listing (no query), the max number of topics to collect (defaults to options.maxFetchMarketsLimit, 200)
         :returns dict[]: an array of objects representing market data
         """
         queries = self.parse_search_queries(params)
@@ -195,13 +231,13 @@ class binance(PredictionExchange, ImplicitAPI):
 
     async def fetch_raw_topics(self, maxTopics: Int, rest: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         pages the market/list endpoint and returns up to `maxTopics` raw market topics
 
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#list-prediction-markets
 
-        :param int maxTopics: stop collecting once self many topics are gathered
-        :param dict [rest]: extra params forwarded verbatim to the listing endpoint(l1Category, l2Category, sortBy, orderBy)
+        :param int maxTopics: stop collecting once this many topics are gathered
+        :param dict [rest]: extra params forwarded verbatim to the listing endpoint (l1Category, l2Category, sortBy, orderBy)
         :returns dict[]: raw market topic objects
         """
         maxTopicsOption = self.safe_integer(self.options, 'maxFetchMarketsLimit', 200)
@@ -214,7 +250,7 @@ class binance(PredictionExchange, ImplicitAPI):
             pageLimit = self.parse_to_int(pageLimitOption)
         collected = []
         offset = 0
-        while(True):
+        while True:
             collectedLength = len(collected)
             remaining = self.parse_to_int(maxTopicsResolved - collectedLength)
             reqLimit = remaining if (remaining < pageLimit) else pageLimit
@@ -264,13 +300,13 @@ class binance(PredictionExchange, ImplicitAPI):
             hasMore = self.safe_bool(response, 'hasMore', False)
             if (not hasMore) or (pageTopicsLength < reqLimit):
                 break
-            offset = self.sum(offset, pageTopicsLength)
+            offset = (offset + pageTopicsLength)
         return collected
 
     async def fetch_raw_topic_detail(self, topicId: str, params: dict = {}) -> dict:
         """
- @ignore
-        fetches a single raw market topic(with nested markets and outcome tokens) by its id
+        @ignore
+        fetches a single raw market topic (with nested markets and outcome tokens) by its id
         :param str topicId: the marketTopicId
         :param dict [params]: extra params forwarded verbatim to the detail endpoint
         :returns dict: the raw market topic object
@@ -282,8 +318,8 @@ class binance(PredictionExchange, ImplicitAPI):
 
     async def complete_raw_topics(self, rawTopics: list[dict]) -> list[dict]:
         """
- @ignore
-        ensures each raw topic carries fully-populated nested markets(with outcome token ids), fetching the topic detail when the listing/search payload omitted them
+        @ignore
+        ensures each raw topic carries fully-populated nested markets (with outcome token ids), fetching the topic detail when the listing/search payload omitted them
         :param dict[] rawTopics: raw market topic objects
         :returns dict[]: raw market topic objects with usable nested markets
         """
@@ -310,22 +346,22 @@ class binance(PredictionExchange, ImplicitAPI):
 
     async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         """
-        fetches prediction-market events(market topics); the call must be scoped by query/queries/tags, eventId, or an l1Category/l2Category listing filter
+        fetches prediction-market events (market topics); the call must be scoped by query/queries/tags, eventId, or an l1Category/l2Category listing filter
 
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.query]: a free-text search resolved against the semantic market search endpoint
-        :param str[] [params.queries]: multiple free-text searches(alternative to query)
-        :param str[] [params.tags]: treated as additional free-text searches(binance has no tag taxonomy)
+        :param str[] [params.queries]: multiple free-text searches (alternative to query)
+        :param str[] [params.tags]: treated as additional free-text searches (binance has no tag taxonomy)
         :param str [params.eventId]: a marketTopicId, fetched directly via the detail endpoint
         :param str [params.l1Category]: scope the listing server-side by a level-1 category id
         :param str [params.l2Category]: scope the listing server-side by a level-2 category id
         :param int [params.limit]: the maximum number of events to return
-        :param str [params.sort]: 'volume' | 'liquidity' | 'newest'(client-side)
-        :param str [params.status]: 'active' | 'closed' | 'all'(client-side)
-        :param str [params.sortBy]: sort events by server side('RECOMMENDED' | 'VOLUME' | 'PARTICIPANTS' | 'CREATED_TIME' | 'END_DATE'), works when no queries and eventId provided
-        :param str [params.orderBy]: order events by server side('ASC' | 'DESC'), works when no queries and eveitId provided
+        :param str [params.sort]: 'volume' | 'liquidity' | 'newest' (client-side)
+        :param str [params.status]: 'active' | 'closed' | 'all' (client-side)
+        :param str [params.sortBy]: sort events by server side ('RECOMMENDED' | 'VOLUME' | 'PARTICIPANTS' | 'CREATED_TIME' | 'END_DATE'), works when no queries and eventId provided
+        :param str [params.orderBy]: order events by server side ('ASC' | 'DESC'), works when no queries and eveitId provided
         :returns dict[]: a list of [prediction event structures](https://docs.ccxt.com/#/?id=prediction-event-structure)
         """
         allowUnscopedFetchEvents = self.safe_bool(self.options, 'allowUnscopedFetchEvents', False)
@@ -348,7 +384,17 @@ class binance(PredictionExchange, ImplicitAPI):
         fetchCap = self.safe_integer(self.options, 'maxFetchEventsResults', 100)
         if userLimit is not None:
             fetchCap = userLimit
-        rest = self.omit(paramsOmitted, ['status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category'])
+        rest = self.omit(paramsOmitted, [
+            'status',
+            'limit',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'tags',
+            'l1Category',
+            'l2Category',
+        ])
         eventId = self.safe_string(paramsOmitted, 'eventId')
         l1Category = self.safe_string(paramsOmitted, 'l1Category')
         l2Category = self.safe_string(paramsOmitted, 'l2Category')
@@ -356,10 +402,12 @@ class binance(PredictionExchange, ImplicitAPI):
             self.markets = self.create_safe_dictionary()
         rawTopics = []
         if allQueriesLength > 0:
-            rawTopics = await self.fetch_events_by_query(allQueries, fetchCap, rest)
+            matches = await self.fetch_events_by_query(allQueries, fetchCap, rest)
+            for i in range(0, len(matches)):
+                rawTopics.append(matches[i])
         elif eventId is not None:
             detail = await self.fetch_raw_topic_detail(eventId, rest)
-            rawTopics = [detail]
+            rawTopics.append(detail)
         else:
             listingRequest = {}
             if l1Category is not None:
@@ -381,7 +429,9 @@ class binance(PredictionExchange, ImplicitAPI):
                     postOmitKeys.append('sort')
                     postOmitKeys.append('sortBy')
             listed = await self.fetch_raw_topics(fetchCap, self.extend(listingRequest, rest))
-            rawTopics = await self.complete_raw_topics(listed)
+            topics = await self.complete_raw_topics(listed)
+            for i in range(0, len(topics)):
+                rawTopics.append(topics[i])
         rawTopicsLength = len(rawTopics)
         result = []
         for i in range(0, rawTopicsLength):
@@ -404,7 +454,7 @@ class binance(PredictionExchange, ImplicitAPI):
 
     async def fetch_events_by_query(self, queries: list[str], limit: Int, rest: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         resolves free-text queries through the semantic market search endpoint, then completes the matched topics with their outcome tokens
 
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#market-search
@@ -453,12 +503,12 @@ class binance(PredictionExchange, ImplicitAPI):
         capped = collected
         collectedLength = len(collected)
         if collectedLength > limitResolved:
-            capped = self.array_slice(collected, 0, limitResolved)
+            capped = collected[0:limitResolved]
         return await self.complete_raw_topics(capped)
 
     async def fetch_event(self, id: str, params: dict = {}) -> PredictionEvent:
         """
-        fetches a single prediction-market event(market topic) by its marketTopicId
+        fetches a single prediction-market event (market topic) by its marketTopicId
 
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
 
@@ -466,13 +516,15 @@ class binance(PredictionExchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
         """
-        events = await self.fetch_events(self.extend({'eventId': id}, params))
+        events = await self.fetch_events(self.extend({
+            'eventId': id,
+        }, params))
         return self.safe_dict(events, 0)
 
     def parse_event(self, rawTopic: dict) -> dict:
         """
- @ignore
-        parses a raw binance market topic(with nested markets) into the unified event shape
+        @ignore
+        parses a raw binance market topic (with nested markets) into the unified event shape
         :param dict rawTopic: the raw market topic object
         :returns dict: an event structure
         """
@@ -525,10 +577,11 @@ class binance(PredictionExchange, ImplicitAPI):
         resolved = None
         if status is not None:
             resolved = (status == 'RESOLVED') or (status == 'SETTLED')
+        eventSlug = self.shorten_slug(slug) if (slug is not None) else None
         return {
             'id': topicId,
             'slug': slug,
-            'event': self.shorten_slug(slug) if (slug is not None) else None,
+            'event': eventSlug,
             'title': title,
             'description': self.safe_string(rawTopic, 'description'),
             'markets': marketsList,
@@ -548,10 +601,10 @@ class binance(PredictionExchange, ImplicitAPI):
 
     def parse_topic_market(self, rawMarket: dict, rawTopic: dict) -> Market:
         """
- @ignore
+        @ignore
         parses one nested market of a market topic into the unified market shape, building its outcome tokens
         :param dict rawMarket: the nested market object
-        :param dict rawTopic: the enclosing raw market topic(carries slug/vendor/fees/dates)
+        :param dict rawTopic: the enclosing raw market topic (carries slug/vendor/fees/dates)
         :returns dict: a market structure
         """
         #
@@ -591,7 +644,7 @@ class binance(PredictionExchange, ImplicitAPI):
         decimalPrecision = self.safe_string(rawMarket, 'decimalPrecision', '2')
         pricePrecision = self.parse_number(self.parse_precision(decimalPrecision))
         precision = {
-            'amount': 0.01,  # always be 2
+            'amount': 0.01,
             'price': pricePrecision,
         }
         volume = self.safe_number(rawMarket, 'tradeVolume')
@@ -604,7 +657,8 @@ class binance(PredictionExchange, ImplicitAPI):
             rawOutcome = self.safe_dict(rawOutcomes, oi)
             label = self.safe_string_upper(rawOutcome, 'name')
             tokenId = self.safe_string(rawOutcome, 'tokenId')
-            outcomeHandle = marketSymbol + ':' + label
+            labelStr = label if (label is not None) else ''
+            outcomeHandle = marketSymbol + ':' + labelStr
             price = self.safe_string(rawOutcome, 'price')
             winnerRaw = None
             settleFractionRaw = None
@@ -683,10 +737,22 @@ class binance(PredictionExchange, ImplicitAPI):
             'feeSide': 'get',
             'precision': precision,
             'limits': {
-                'leverage': {'min': 1, 'max': 1},
-                'amount': {'min': None, 'max': None},
-                'price': {'min': 0.01, 'max': 0.99},
-                'cost': {'min': 1.5, 'max': None},  # MARKET quotes require amountIn of at least ~1.5 USDT
+                'leverage': {
+                    'min': 1,
+                    'max': 1,
+                },
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'price': {
+                    'min': 0.01,
+                    'max': 0.99,
+                },
+                'cost': {
+                    'min': 1.5,
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': self.extend(rawMarket, {
@@ -723,7 +789,7 @@ class binance(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_ticker(self, raw: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
+        @ignore
         parses a last-trade-price response into a unified ticker object; the venue quotes the market's primary (YES) token, so a NO outcome mirrors as 1 - price
         :param dict raw: the raw last-trade-price object
         :param dict [market]: the outcome object the ticker belongs to
@@ -882,7 +948,7 @@ class binance(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_order(self, order: dict, outcomeObj: Market = None) -> PredictionOrder:
         """
- @ignore
+        @ignore
         parses a raw binance prediction order object into a unified order object
         :param dict order: the raw order object
         :param dict [outcomeObj]: the ourtome the order belongs to
@@ -922,8 +988,9 @@ class binance(PredictionExchange, ImplicitAPI):
             outcome = self.safe_string_upper(order, 'outcome')
             market = self.safe_market(marketId)
             marketName = self.safe_string(market, 'market', marketId)
-            outcomeKey = marketName + ':' + outcome
-            outcomeObjResolved = self.safe_outcome(outcomeKey)
+            if (marketName is not None) and (outcome is not None):
+                outcomeKey = marketName + ':' + outcome
+                outcomeObjResolved = self.safe_outcome(outcomeKey)
         side = self.safe_string_lower(order, 'side')
         timestamp = self.safe_integer(order, 'createTime')
         return self.safe_prediction_order({
@@ -958,9 +1025,6 @@ class binance(PredictionExchange, ImplicitAPI):
         statuses = {
             'OPENING': 'open',
             'FILLED': 'closed',
-            # 'canceled': 'canceled',
-            # 'rejected': 'rejected',
-            # 'marginCanceled': 'canceled',
         }
         if status is None:
             return None
@@ -977,12 +1041,12 @@ class binance(PredictionExchange, ImplicitAPI):
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-active-orders
 
         :param str [outcome]: filter by outcome
-        :param int [since]: only return orders updated since self timestamp in ms
+        :param int [since]: only return orders updated since this timestamp in ms
         :param int [limit]: max number of orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tradeSide]: Filter by trade side. Enum: BUY, SELL
         :param str [params.l1Category]: Filter by level-1 category
-        :param boolean [params.paginate]: *spot only* default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: *spot only* default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         paginate = False
@@ -1053,14 +1117,14 @@ class binance(PredictionExchange, ImplicitAPI):
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-order-history
 
         :param str [outcome]: filter by outcome
-        :param int [since]: only return orders updated since self timestamp in ms
+        :param int [since]: only return orders updated since this timestamp in ms
         :param int [limit]: max number of orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.orderType]: Filter by order type. Enum: MARKET, LIMIT
         :param str [params.l1Category]: Filter by level-1 category
         :param str [params.status]: Filter by order status
         :param str [params.until]: end timestamp in ms
-        :param boolean [params.paginate]: *spot only* default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: *spot only* default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         paginate = False
@@ -1244,7 +1308,7 @@ class binance(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_position(self, position: dict, outcomeObj: Market = None) -> PredictionPosition:
         """
- @ignore
+        @ignore
         parses a spot balance entry for an outcome token into a unified position object
         :param dict position: the raw balance entry
         :param dict [outcomeObj]: the ourtome the position belongs to
@@ -1256,8 +1320,9 @@ class binance(PredictionExchange, ImplicitAPI):
             outcome = self.safe_string_upper(position, 'outcomeName')
             market = self.safe_market(marketId)
             marketName = self.safe_string(market, 'market', marketId)
-            outcomeKey = marketName + ':' + outcome
-            outcomeObjResolved = self.safe_outcome(outcomeKey)
+            if (marketName is not None) and (outcome is not None):
+                outcomeKey = marketName + ':' + outcome
+                outcomeObjResolved = self.safe_outcome(outcomeKey)
         timestamp = self.safe_integer(position, 'createdTime')
         totalCost = self.parse_number(self.safe_string(position, 'totalCost'))
         return self.safe_prediction_position({
@@ -1297,14 +1362,14 @@ class binance(PredictionExchange, ImplicitAPI):
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-order-history
 
         :param str [outcome]: filter by outcome
-        :param int [since]: only return orders updated since self timestamp in ms
+        :param int [since]: only return orders updated since this timestamp in ms
         :param int [limit]: max number of orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.orderType]: Filter by order type. Enum: MARKET, LIMIT
         :param str [params.l1Category]: Filter by level-1 category
         :param str [params.status]: Filter by order status
         :param str [params.until]: end timestamp in ms
-        :param boolean [params.paginate]: *spot only* default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: *spot only* default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         paginate = False
@@ -1377,7 +1442,7 @@ class binance(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_trade(self, trade: dict, outcomeObj: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses a single binance fill into a unified trade object
         :param dict trade: the raw fill object
         :param dict [outcomeObj]: the outcome the trade belongs to
@@ -1416,8 +1481,9 @@ class binance(PredictionExchange, ImplicitAPI):
             outcome = self.safe_string_upper(trade, 'outcome')
             market = self.safe_market(marketId)
             marketName = self.safe_string(market, 'market', marketId)
-            outcomeKey = marketName + ':' + outcome
-            outcomeObjResolved = self.safe_outcome(outcomeKey)
+            if (marketName is not None) and (outcome is not None):
+                outcomeKey = marketName + ':' + outcome
+                outcomeObjResolved = self.safe_outcome(outcomeKey)
         timestamp = self.safe_integer(trade, 'createTime')
         filled = self.safe_string(trade, 'filledShareQty')
         cost = self.safe_string(trade, 'filledUsdtAmount')
@@ -1497,10 +1563,10 @@ class binance(PredictionExchange, ImplicitAPI):
 
         :param dict [request]: request to the exchange API endpoint
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.chainId]: Chain ID. Default 56(BSC)
+        :param str [params.chainId]: Chain ID. Default 56 (BSC)
         :param integer [params.feeRateBps]: Fee rate in basis points. Default 200, range 1–10000
         :param str [params.fundingSource]: Funding source. Enum: MPC, CEX. Default MPC
-        :param str [params.fundTransferAmount]: Auto-transfer amount before order(wei). Must be > 0 if provided
+        :param str [params.fundTransferAmount]: Auto-transfer amount before order (wei). Must be > 0 if provided
         :returns dict: a quote
         """
         response = await self.sapiPrivatePostTradeGetQuote(self.extend(request, params))
@@ -1535,7 +1601,7 @@ class binance(PredictionExchange, ImplicitAPI):
         #
         return response
 
-    def price_to_precision(self, outcome: Str, price: object) -> str:
+    def price_to_precision(self, outcome: Str, price: Num | Str) -> str:
         market = self.market(outcome)
         prec = self.safe_number(self.safe_dict(market, 'precision', {}), 'price', 0.0001)
         decimals = 4
@@ -1543,7 +1609,7 @@ class binance(PredictionExchange, ImplicitAPI):
             decimals = self.precision_from_string(self.number_to_string(prec))
         return self.decimal_to_precision(price, ROUND, decimals, DECIMAL_PLACES, self.paddingMode)
 
-    def amount_to_precision(self, outcome: Str, amount: object) -> str:
+    def amount_to_precision(self, outcome: Str, amount: Num | Str) -> str:
         market = self.market(outcome)
         prec = self.safe_number(self.safe_dict(market, 'precision', {}), 'amount', 0.01)
         decimals = 2
@@ -1562,12 +1628,12 @@ class binance(PredictionExchange, ImplicitAPI):
         :param str type: 'limit' or 'market'
         :param str side: 'buy' or 'sell'
         :param float amount: quantity of outcome tokens
-        :param float [price]: limit price(0–1 range for prediction markets)
+        :param float [price]: limit price (0–1 range for prediction markets)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: Must match orderType: FOK for MARKET, GTC for LIMIT
-        :param str [params.slippage]: slippage for market orders(default 5%)
+        :param str [params.slippage]: slippage for market orders (default 5%)
         :param str [params.fundingSource]: Funding source. Enum: MPC, CEX. Default MPC
-        :param str [params.fundTransferAmount]: Auto-transfer amount before order(wei). Must be > 0 if provided
+        :param str [params.fundTransferAmount]: Auto-transfer amount before order (wei). Must be > 0 if provided
         :param str [params.accountType]: Payment account type. Enum: SPOT, FUNDING
         :param str [params.feeRateBps]: Payment account type. Enum: SPOT, FUNDING
         :param str [params.cost]: Buy prediction market with USDT cost, only for buy side
@@ -1607,9 +1673,8 @@ class binance(PredictionExchange, ImplicitAPI):
                 feeRateBps = self.safe_string(params, 'feeRateBps', '200')
                 if typeUpper == 'LIMIT':
                     feeRateBps = '0'
-                else:
-                    if price is None:
-                        raise ArgumentsRequired(self.id + ' createOrder requires price for ' + side + ' order')
+                elif price is None:
+                    raise ArgumentsRequired(self.id + ' createOrder requires price for ' + side + ' order')
                 feeRate = Precise.string_div(feeRateBps, '10000')
                 minPrice = Precise.string_min(priceStr, Precise.string_sub('1', priceStr))
                 fee = Precise.string_mul(Precise.string_mul(feeRate, minPrice), amountStr)
@@ -1655,7 +1720,7 @@ class binance(PredictionExchange, ImplicitAPI):
             'trades': [],
         }, market)
 
-    async def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}):
+    async def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}) -> PredictionOrder:
         """
         create a market order by providing the symbol, side and cost
 
@@ -1694,7 +1759,7 @@ class binance(PredictionExchange, ImplicitAPI):
         https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#batch-cancel-orders
 
         :param str[] ids: order ids
-        :param str [outcome]: unified outcome(required)
+        :param str [outcome]: unified outcome (required)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1756,7 +1821,7 @@ class binance(PredictionExchange, ImplicitAPI):
             orders.append(self.safe_prediction_order(order))
         return orders
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         errorCode = self.safe_string(response, 'code')
@@ -1768,21 +1833,20 @@ class binance(PredictionExchange, ImplicitAPI):
             raise ExchangeError(feedback)
         return None
 
-    def sign(self, path: str, api: list[str] = ['sapi'], method: str = 'GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['sapi'], method: str = 'GET', params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds the request URL and attaches the standard binance SAPI HMAC-SHA256 signature — every prediction endpoint is signed
         :param str path: the endpoint path
-        :param string|str[] [api]: the api group and access level
+        :param str|str[] [api]: the api group and access level
         :param str [method]: HTTP method
         :param dict [params]: request parameters
         :returns dict: a dictionary with url, method, body and headers
         """
         apiGroup = api[0]
-        baseUrls = self.safe_dict(self.urls, 'api', {})
-        baseUrl = self.safe_string(baseUrls, apiGroup, '')
+        baseUrl = self.safe_string(self.urls['api'], apiGroup, '')
         if baseUrl == '':
-            baseUrl = self.safe_string(baseUrls, 'sapi', '')
+            baseUrl = self.urls['api']['sapi']
         url = baseUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         self.check_required_credentials()
@@ -1806,4 +1870,9 @@ class binance(PredictionExchange, ImplicitAPI):
         else:
             bodyValue = querystring
             headersValue['Content-Type'] = 'application/x-www-form-urlencoded'
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersValue,
+        }

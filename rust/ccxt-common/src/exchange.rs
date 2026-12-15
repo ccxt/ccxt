@@ -287,6 +287,15 @@ pub trait DerivedExchange {
     fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, response: Value, request_headers: Option<&HashMap<String, Value>>, request_body: Option<&str>) -> Option<bool> {
         self.derived_parent_mut().and_then(|p| DerivedExchange::handle_errors(p, code, reason, url, method, headers, body, response, request_headers, request_body))
     }
+    // ── sandbox ───────────────────────────────────────────────────────────
+    /// `setSandboxMode` — typed like `ExchangeBase::set_sandbox_mode`, whose dispatch hands the call here. Venues override
+    /// it (okx also sets `options.sandboxMode` and the `x-simulated-trading` header; bitget sets only the option), and
+    /// `after_construct` calls it for a `sandbox` config, so without this slot only the base body ran. The default is the
+    /// parent's override, else the base body.
+    fn set_sandbox_mode(&mut self, enabled: bool) -> Result<()> where Self: crate::exchange_generated::ExchangeBase {
+        if let Some(p) = self.derived_parent_mut() { return DerivedExchange::set_sandbox_mode(p, enabled); }
+        crate::exchange_generated::ExchangeBase::set_sandbox_mode_non_virtual(self, enabled)
+    }
 }
 
 // `Internals` no longer holds raw pointers, so `Send`/`Sync` are auto-derived
@@ -1491,7 +1500,7 @@ impl Exchange {
     pub fn iso8601(&self, ts: impl crate::value::ScalarArg) -> Value {
         let n = match ts.scalar() {
             crate::value::ScalarRef::Num(Value::Int(n)) => n,
-            crate::value::ScalarRef::Num(Value::Float(f)) => f as i64,
+            crate::value::ScalarRef::Num(Value::Float(f)) if f.is_finite() && f >= 0.0 => f as i64,
             crate::value::ScalarRef::Str(s) => match s.parse::<i64>() { Ok(v) => v, Err(_) => return Value::Null },
             _ => return Value::Null,
         };
@@ -2051,10 +2060,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             }
         }
         let __json_t0 = std::time::Instant::now();
-        let json = match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(j)  => Value::from(j),
-            Err(_) => Value::Null,
-        };
+        let json = crate::json_decoder::decode(&text).unwrap_or(Value::Null);
         timings_add(0, 0, __json_t0.elapsed().as_nanos() as u64);
         // Venues also report failures in a 2xx body, so every response goes through
         // the derived handle_errors; a Null result falls back to httpExceptions.
@@ -2308,7 +2314,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         <Self as crate::exchange_generated::ExchangeBase>::describe(self)
     }
     fn super_set_sandbox_mode(&mut self, enabled: bool) {
-        crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, enabled));
+        crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode_non_virtual(self, enabled));
     }
     fn super_safe_market(&self, id: Option<&str>, market: Option<&crate::types::Market>, delim: Value, market_type: Value) -> crate::types::Market {
         <Self as crate::exchange_generated::ExchangeBase>::safe_market(self, id, market, &[delim, market_type])
@@ -3533,6 +3539,38 @@ mod digest_dispatch_tests {
         assert_eq!(hex_decode("abc"), None);
         assert_eq!(hex_decode("zz"), None);
         assert_eq!(hex_decode(""), Some(vec![]));
+    }
+}
+
+#[cfg(test)]
+mod numeric_input_tests {
+    use super::{BaseCore, Exchange};
+    use crate::exchange_generated::ExchangeBase;
+    use crate::Value;
+
+    #[test]
+    fn nearest_ceiling_preserves_json_number_kind() {
+        let ex = BaseCore::new(Exchange::default());
+        let sizes = Value::from(vec![Value::Float(0.5), Value::Int(10), Value::Int(50)]);
+        for (requested, expected) in [(0, "0.5"), (9, "10"), (50, "50"), (51, "50")] {
+            let selected = ex.find_nearest_ceiling(sizes.clone(), Value::Int(requested));
+            assert_eq!(ex.json_str(&selected), expected);
+        }
+    }
+
+    #[test]
+    fn utc_formatters_accept_finite_float_milliseconds() {
+        let ex = Exchange::default();
+        for ts in [Value::Int(1_700_000_000_000), Value::Float(1_700_000_000_000.75)] {
+            assert_eq!(ex.yyyymmdd(ts.clone(), &[Value::from("")]).as_str(), Some("20231114"));
+            assert_eq!(ex.yymmdd(ts.clone(), &[]).as_str(), Some("231114"));
+            assert_eq!(ex.ymdhms(ts.clone(), &[]).as_str(), Some("2023-11-14 22:13:20"));
+            assert_eq!(ex.iso8601(&ts).as_str(), Some("2023-11-14T22:13:20.000Z"));
+        }
+        for ts in [Value::Float(f64::NAN), Value::Float(f64::INFINITY)] {
+            assert_eq!(ex.ymd(ts.clone(), &[]), Value::Null);
+            assert_eq!(ex.iso8601(&ts), Value::Null);
+        }
     }
 }
 

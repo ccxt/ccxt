@@ -6,12 +6,13 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use ccxt\NotSupported;
 use ccxt\ChecksumError;
+use ccxt\ArgumentsRequired;
+use ccxt\NetworkError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -138,13 +139,13 @@ class binance extends \ccxt\async\binance {
             'options' => array(
                 'returnRateLimits' => false,
                 'streamLimits' => array(
-                    'spot' => 50, // max 1024
-                    'margin' => 50, // max 1024
-                    'linear' => 50, // max 200
-                    'inverse' => 50, // max 200
+                    'spot' => 50,
+                    'margin' => 50,
+                    'linear' => 50,
+                    'inverse' => 50,
                     'stock' => 50,
-                    'option' => 50, // max 200
-                    'optionMarket' => 50, // max 200
+                    'option' => 50,
+                    'optionMarket' => 50,
                 ),
                 'subscriptionLimitByStream' => array(
                     'spot' => 200,
@@ -166,18 +167,18 @@ class binance extends \ccxt\async\binance {
                 'ordersLimit' => 1000,
                 'OHLCVLimit' => 1000,
                 'requestId' => $this->create_safe_dictionary(),
-                'watchOrderBookLimit' => 1000, // default limit
+                'watchOrderBookLimit' => 1000,
                 'watchTrades' => array(
-                    'name' => 'trade', // 'trade' or 'aggTrade'
+                    'name' => 'trade',
                 ),
                 'watchTicker' => array(
-                    'name' => 'ticker', // ticker or miniTicker or ticker_<window_size>
+                    'name' => 'ticker',
                 ),
                 'watchTickers' => array(
-                    'name' => 'miniTicker', // miniTicker or ticker_<window_size>
+                    'name' => 'miniTicker',
                 ),
                 'watchOHLCV' => array(
-                    'name' => 'kline', // or indexPriceKline or markPriceKline (coin-m futures)
+                    'name' => 'kline',
                 ),
                 'watchOrderBook' => array(
                     'maxRetries' => 3,
@@ -188,19 +189,19 @@ class binance extends \ccxt\async\binance {
                     'lastAuthenticatedTime' => 0,
                 ),
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => false, // or true
-                    'awaitBalanceSnapshot' => true, // whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot' => false,
+                    'awaitBalanceSnapshot' => true,
                 ),
                 'watchLiquidationsForSymbols' => array(
                     'defaultType' => 'swap',
                 ),
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
-                'wallet' => 'wb', // wb = wallet balance, cw = cross balance
-                'listenKeyRefreshRate' => 1200000, // 20 mins
-                'stockListenKeyRefreshRate' => 1200000, // 20 mins
+                'wallet' => 'wb',
+                'listenKeyRefreshRate' => 1200000,
+                'stockListenKeyRefreshRate' => 1200000,
                 'ws' => array(
                     'cost' => 5,
                 ),
@@ -210,7 +211,7 @@ class binance extends \ccxt\async\binance {
                     '24hrTicker' => 'ticker',
                     '24hrMiniTicker' => 'miniTicker',
                     'markPriceUpdate' => 'markPrice',
-                    'markPrice' => 'markPrice', // eOptions mark price event type
+                    'markPrice' => 'markPrice',
                     // rolling window tickers
                     '1hTicker' => 'ticker_1h',
                     '4hTicker' => 'ticker_4h',
@@ -222,59 +223,78 @@ class binance extends \ccxt\async\binance {
     }
 
     public function request_id(string $url): int {
-        $options = $this->safe_dict($this->options, 'requestId', array());
-        $previousValue = $this->safe_integer($options, $url, 0);
-        $newValue = $this->sum($previousValue, 1);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        $this->lock_id();
+        $previousIds = $this->safe_dict($this->options, 'requestId', array());
+        $previousValue = $this->safe_integer($previousIds, $url, 0);
+        $newValue = ($previousValue + 1);
+        $options = $this->extend($previousIds, array());
         $options[$url] = $newValue;
         $this->options['requestId'] = $options;
+        $this->unlock_id();
         return $newValue;
     }
 
     public function is_spot_url(Client $client): bool {
-        return (mb_strpos($client->url, '/stream') > -1) || (mb_strpos($client->url, 'demo-stream') > -1);
+        return (mb_strpos($client->url, '/stream') !== false) || (mb_strpos($client->url, 'demo-stream') !== false);
     }
 
     public function stream(?string $type, ?string $subscriptionHash, ?int $numSubscriptions = 1): string {
-        $streamBySubscriptionsHash = $this->safe_dict($this->options, 'streamBySubscriptionsHash', array());
-        $stream = $this->safe_string($streamBySubscriptionsHash, $subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        $assignedStreams = $this->safe_dict($this->options, 'streamBySubscriptionsHash', array());
+        $stream = $this->safe_string($assignedStreams, $subscriptionHash);
         if ($stream === null) {
+            $limitReached = false;
+            $this->lock_id();
+            // read again: another thread may have assigned it while this one waited for the lock
+            $previousStreams = $this->safe_dict($this->options, 'streamBySubscriptionsHash', array());
+            $existingIndex = $this->safe_integer($previousStreams, $subscriptionHash, -1);
             $previousStreamIndex = $this->safe_integer($this->options, 'streamIndex', -1);
-            $streamLimits = $this->safe_dict($this->options, 'streamLimits');
+            $streamLimits = $this->options['streamLimits'];
             $streamLimit = $this->safe_integer($streamLimits, $type, 50);
             $streamIndex = $previousStreamIndex + 1;
-            $normalizedIndex = fmod($streamIndex, $streamLimit);
-            $this->options['streamIndex'] = $streamIndex;
+            $newIndex = fmod($streamIndex, $streamLimit);
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            $reusedIndex = fmod($existingIndex, $streamLimit);
+            $normalizedIndex = ($existingIndex < 0) ? $newIndex : $reusedIndex;
+            if ($existingIndex < 0) {
+                $this->options['streamIndex'] = $streamIndex;
+                $newStream = $this->number_to_string($normalizedIndex);
+                if ($subscriptionHash !== null) {
+                    $streamBySubscriptionsHash = $this->extend($previousStreams, array());
+                    $streamBySubscriptionsHash[$subscriptionHash] = $newStream;
+                    $this->options['streamBySubscriptionsHash'] = $streamBySubscriptionsHash;
+                }
+                $previousSubscriptions = $this->safe_dict($this->options, 'numSubscriptionsByStream', array());
+                $subscriptionsByStream = $this->safe_integer($previousSubscriptions, $newStream, 0);
+                $newNumSubscriptions = $subscriptionsByStream + $numSubscriptions;
+                $subscriptionLimitByStream = $this->safe_integer($this->options['subscriptionLimitByStream'], $type, 200);
+                if ($newNumSubscriptions > $subscriptionLimitByStream) {
+                    $limitReached = true;
+                } else {
+                    $numSubscriptionsByStream = $this->extend($previousSubscriptions, array());
+                    $numSubscriptionsByStream[$newStream] = $newNumSubscriptions;
+                    $this->options['numSubscriptionsByStream'] = $numSubscriptionsByStream;
+                }
+            }
             $stream = $this->number_to_string($normalizedIndex);
-            if ($subscriptionHash !== null) {
-                $streamBySubscriptionsHash[$subscriptionHash] = $stream;
-                $this->options['streamBySubscriptionsHash'] = $streamBySubscriptionsHash;
-            }
-            $subscriptionsByStreams = $this->safe_dict($this->options, 'numSubscriptionsByStream');
-            if ($subscriptionsByStreams === null) {
-                $this->options['numSubscriptionsByStream'] = $this->create_safe_dictionary();
-            }
-            $subscriptionsByStream = $this->safe_integer($this->options['numSubscriptionsByStream'], $stream, 0);
-            $newNumSubscriptions = $subscriptionsByStream . $numSubscriptions;
-            $subscriptionLimitByStream = $this->safe_integer($this->options['subscriptionLimitByStream'], $type, 200);
-            if ($newNumSubscriptions > $subscriptionLimitByStream) {
+            $this->unlock_id();
+            if ($limitReached) {
                 throw new BadRequest($this->id . ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
-            $numSubscriptionsByStream = $this->safe_dict($this->options, 'numSubscriptionsByStream', array());
-            $numSubscriptionsByStream[$stream] = $newNumSubscriptions;
-            $this->options['numSubscriptionsByStream'] = $numSubscriptionsByStream;
         }
         return $stream;
     }
 
     public function get_ws_url(string $type, string $category): string {
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
         if (($type === 'option') || ($type === 'optionMarket') || ($type === 'optionPrivate')) {
             // eOptions urls are stored as full public/market/private paths, no category rewrite needed,
             // see https://github.com/ccxt/ccxt/pull/27982 and https://github.com/ccxt/ccxt/issues/26333
-            return $this->safe_string($wsUrls, $type, '');
+            return $this->safe_string($this->urls['api']['ws'], $type, '');
         }
-        $baseUrl = $this->safe_string($wsUrls, $type, '');
+        $baseUrl = $this->safe_string($this->urls['api']['ws'], $type, '');
         if ($type === 'linear') {
             // skip URL manipulation for proxied/bridge URLs (contain an embedded protocol)
             // const firstProtocol = baseUrl.indexOf ('://');
@@ -289,7 +309,7 @@ class binance extends \ccxt\async\binance {
             // only rewrite when the URL ends with exactly "/ws"
             // this avoids matching "/wss", "/ws-api", "/ws-fapi/v1", etc.
             if (str_ends_with($baseUrl, '/ws')) {
-                $prefix = mb_substr($baseUrl, 0, strlen($baseUrl) - 3 - 0);
+                $prefix = mb_substr($baseUrl, 0, strlen($baseUrl) - 3);
                 return $prefix . '/' . $category . '/ws';
             }
             return $baseUrl;
@@ -311,9 +331,7 @@ class binance extends \ccxt\async\binance {
         if ($type === 'linear') {
             return $this->get_ws_url('linear', 'private') . '?listenKey=' . $listenKey;
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsUrl = $this->safe_string($wsUrls, $type);
+        $wsUrl = $this->safe_string($this->urls['api']['ws'], $type);
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' getPrivateWsUrl() has no websocket url for this market type');
         }
@@ -321,9 +339,7 @@ class binance extends \ccxt\async\binance {
     }
 
     public function get_stock_ws_url(?string $streamType = 'market'): string {
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $baseUrl = $this->safe_string($wsUrls, 'stock', '');
+        $baseUrl = $this->safe_string($this->urls['api']['ws'], 'stock', '');
         if ($streamType === 'combined') {
             return str_replace('/ws', '/stream', $baseUrl);
         }
@@ -347,22 +363,30 @@ class binance extends \ccxt\async\binance {
         return $stockSymbol . '/' . $quote;
     }
 
-    public function watch_stock_market_stream(array $streams, array $messageHashes, $params = array()) {
+    public function watch_stock_market_stream(array $streams, array $messageHashes, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_stock_market_stream(...))($streams, $messageHashes, $params);
     }
 
     private function do_watch_stock_market_stream(array $streams, array $messageHashes, $params = array()) {
         /**
          * @ignore
-         * $subscribe to the tokenized stock market data stream
-         * @param {string[]} $streams stream names to $subscribe to
+         * subscribe to the tokenized stock market data stream
+         * @param {string[]} $streams stream names to subscribe to
          * @param {string[]} $messageHashes message hashes to listen to
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array} the raw stream subscription response
          */
         $url = $this->get_stock_ws_url('market');
         $requestId = $this->request_id($url);
-        $query = $this->omit($params, array( 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ));
+        $query = $this->omit($params, array(
+            'stock',
+            'name',
+            'callerMethodName',
+            'type',
+            'subType',
+            'symbol',
+            'timeframe',
+        ));
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $streams,
@@ -387,13 +411,13 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Liquidation-Order-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#market-liquidation-order-streams
          *
-         * @param {string} $symbol unified CCXT market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an array of {@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure liquidation structures}
          */
-        return Async\await($this->watch_liquidations_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_liquidations_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_liquidations_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -404,10 +428,10 @@ class binance extends \ccxt\async\binance {
         /**
          * watch the public liquidations of a trading pair
          *
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/All-Market-Liquidation-Order-Streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/All-Market-Liquidation-Order-Streams
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Liquidation-Order-Streams
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Liquidation-Order-Streams
          *
-         * @param {string[]} $symbols list of unified $market $symbols
+         * @param {string[]} $symbols list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -466,7 +490,7 @@ class binance extends \ccxt\async\binance {
         return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_liquidation(Client $client, array $message) {
+    public function handle_liquidation(Client $client, array $message): void {
         //
         // future
         //    {
@@ -517,8 +541,10 @@ class binance extends \ccxt\async\binance {
         }
         $cache = $this->liquidations;
         $cache->append($liquidation);
-        $client->resolve(array( $liquidation ), 'liquidations');
-        $client->resolve(array( $liquidation ), 'liquidations::' . $symbol);
+        $client->resolve(array($liquidation), 'liquidations');
+        if ($symbol !== null) {
+            $client->resolve(array($liquidation), 'liquidations::' . $symbol);
+        }
     }
 
     public function parse_ws_liquidation(array $liquidation, ?array $market = null): array {
@@ -626,13 +652,13 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update // deprecated
          * @see https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-order-update
          *
-         * @param {string} $symbol unified CCXT market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an array of {@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure liquidation structures}
          */
-        return Async\await($this->watch_my_liquidations_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_my_liquidations_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_my_liquidations_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -648,7 +674,7 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/user-data-streams/Event-Order-Update // deprecated
          * @see https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/user-data-streams#event-order-update
          *
-         * @param {string[]} $symbols list of unified $market $symbols
+         * @param {string[]} $symbols list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -659,7 +685,7 @@ class binance extends \ccxt\async\binance {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $market = $this->get_market_from_symbols($symbolsNormalized);
-        $messageHashes = array( 'myLiquidations' );
+        $messageHashes = array('myLiquidations');
         if (!$this->is_empty($symbolsNormalized)) {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $symbol = $symbolsNormalized[$i];
@@ -671,18 +697,21 @@ class binance extends \ccxt\async\binance {
         // subType from params, so a bare authenticate would re-derive from
         // options.defaultType and seed a different bucket than the listenKey
         // read below indexes - the derive-first shape watchBalance uses
-        Async\await($this->authenticate($this->extend(array( 'type' => $type, 'subType' => $subType ), $paramsValue)));
+        Async\await($this->authenticate($this->extend(array(
+            'type' => $type,
+            'subType' => $subType,
+        ), $paramsValue)));
         $optionsType = $this->safe_dict($this->options, $type, array());
         $listenKey = $this->safe_string($optionsType, 'listenKey');
         $url = $this->get_private_ws_url($type, $listenKey);
-        $newLiquidations = Async\await($this->watch_multiple($url, $messageHashes, null, array( $type )));
+        $newLiquidations = Async\await($this->watch_multiple($url, $messageHashes, null, array($type)));
         if ($this->newUpdates) {
             return $newLiquidations;
         }
         return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit);
     }
 
-    public function handle_my_liquidation(Client $client, array $message) {
+    public function handle_my_liquidation(Client $client, array $message): void {
         //
         //    {
         //        "s":"BTCUSDT",              // Symbol
@@ -741,8 +770,8 @@ class binance extends \ccxt\async\binance {
         }
         $cache = $this->myLiquidations;
         $cache->append($liquidation);
-        $client->resolve(array( $liquidation ), 'myLiquidations');
-        $client->resolve(array( $liquidation ), 'myLiquidations::' . $symbol);
+        $client->resolve(array($liquidation), 'myLiquidations');
+        $client->resolve(array($liquidation), 'myLiquidations::' . $symbol);
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -766,17 +795,18 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         //
         // todo add support for <levels>-snapshots (depth): <symbol>@depth<levels>[@100ms], levels 5/10/20
         // https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md#partial-book-depth-streams
         // sync recipe differs between spot and futures (stream/snapshot urls, delta caching/merging, U/u/pu continuity check):
         // https://binance-docs.github.io/apidocs/spot/en/#how-to-manage-a-local-order-book-correctly and https://binance-docs.github.io/apidocs/futures/en/#how-to-manage-a-local-order-book-correctly
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -789,33 +819,34 @@ class binance extends \ccxt\async\binance {
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#partial-book-depth-streams
          * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Partial-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Diff-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#diff-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Diff-Book-Depth-Streams-RPI // deprecated
-         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#$rpi-diff-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Partial-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams-RPI // deprecated
+         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#rpi-diff-book-depth-streams
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#partial-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Diff-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->rpi] *future only* set to true to use the RPI endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.rpi] *future only* set to true to use the RPI endpoint
+         * @param {string} [$params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, true);
         $firstMarket = $this->market($symbolsNormalized[0]);
-        $type = $this->safe_string($firstMarket, 'type', '');
-        if ($this->safe_bool($firstMarket, 'option', false)) {
+        $type = $firstMarket['type'];
+        if ($firstMarket['option']) {
             $type = 'option';
-        } elseif ($this->safe_bool($firstMarket, 'contract', false)) {
-            $type = ($this->safe_bool($firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } elseif ($firstMarket['contract']) {
+            $type = ($firstMarket['linear']) ? 'linear' : 'inverse';
         }
         $name = 'depth';
         $streamHash = 'multipleOrderbook';
@@ -826,12 +857,12 @@ class binance extends \ccxt\async\binance {
             }
             $streamHash .= '::' . implode(',', $symbolsNormalized);
         }
-        list($watchOrderBookRateOption, $paramsRate) = $this->handle_option_string_and_params($params, 'watchOrderBookForSymbols', 'watchOrderBookRate', '100');
-        $watchOrderBookRate = $watchOrderBookRateOption;
+        $rateSuffix = $this->get_order_book_rate_suffix($params, $type);
+        $paramsRate = $this->omit($params, 'watchOrderBookRate');
         list($rpi, $paramsRpi) = $this->handle_option_bool_and_params($paramsRate, 'watchOrderBookForSymbols', 'rpi', false);
         if ($rpi && $type === 'linear') {
             $name = 'rpiDepth';
-            $watchOrderBookRate = $this->number_to_string(500);
+            $rateSuffix = '@500ms';
         }
         $subParams = array();
         $messageHashes = array();
@@ -842,10 +873,7 @@ class binance extends \ccxt\async\binance {
             $messageHashes[] = 'orderbook::' . $symbol;
             $subscribeHashes[] = 'orderbook::' . $symbol;
             $subscriptionHash = $this->safe_string($market, 'lowercaseId', '') . '@' . $name;
-            if ($watchOrderBookRate === null) {
-                throw new ArgumentsRequired($this->id . ' watchOrderBookForSymbols() watchOrderBookRate is required');
-            }
-            $symbolHash = $subscriptionHash . '@' . $watchOrderBookRate . 'ms';
+            $symbolHash = $subscriptionHash . $rateSuffix;
             $subParams[] = $symbolHash;
         }
         $messageHashesLength = count($messageHashes);
@@ -857,7 +885,7 @@ class binance extends \ccxt\async\binance {
             'id' => $requestId,
         );
         $subscription = array(
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'name' => $name,
             'symbols' => $symbolsNormalized,
             'method' => array($this, 'handle_order_book_subscription'),
@@ -867,6 +895,25 @@ class binance extends \ccxt\async\binance {
         );
         $orderbook = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsRpi), $subscribeHashes, $subscription));
         return $orderbook->limit();
+    }
+
+    public function get_order_book_rate_suffix(array $params, string $marketType): string {
+        /**
+         * @ignore
+         * builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+         * @param {array} $params extra parameters specific to the exchange API endpoint
+         * @param {string} $marketType spot, linear, inverse or option
+         * @return {string} an empty string or a speed like 100ms prefixed with the at sign
+         */
+        $rate = $this->safe_string($this->options, 'watchOrderBookRate');
+        if (is_array($params) && array_key_exists('watchOrderBookRate', $params)) {
+            $rate = $this->safe_string($params, 'watchOrderBookRate');
+        }
+        $isFutures = ($marketType === 'linear') || ($marketType === 'inverse');
+        if (($rate === null) || ($isFutures && ($rate === '250'))) {
+            return '';
+        }
+        return '@' . $rate . 'ms';
     }
 
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -879,36 +926,38 @@ class binance extends \ccxt\async\binance {
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#partial-book-depth-streams
          * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Partial-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#partial-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Diff-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/public#diff-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Partial-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Partial-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#partial-book-depth-streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Diff-Book-Depth-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Diff-Book-Depth-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, true);
         $firstMarket = $this->market($symbolsNormalized[0]);
-        $type = $this->safe_string($firstMarket, 'type', '');
-        if ($this->safe_bool($firstMarket, 'option', false)) {
+        $type = $firstMarket['type'];
+        if ($firstMarket['option']) {
             $type = 'option';
-        } elseif ($this->safe_bool($firstMarket, 'contract', false)) {
-            $type = ($this->safe_bool($firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } elseif ($firstMarket['contract']) {
+            $type = ($firstMarket['linear']) ? 'linear' : 'inverse';
         }
         $name = 'depth';
         $streamHash = 'multipleOrderbook';
         if ($symbolsNormalized !== null) {
             $streamHash .= '::' . implode(',', $symbolsNormalized);
         }
-        $watchOrderBookRate = $this->safe_string($this->options, 'watchOrderBookRate', '100');
+        $rateSuffix = $this->get_order_book_rate_suffix($params, $type);
+        $paramsRate = $this->omit($params, 'watchOrderBookRate');
         $subParams = array();
         $subMessageHashes = array();
         $messageHashes = array();
@@ -918,7 +967,7 @@ class binance extends \ccxt\async\binance {
             $subMessageHashes[] = 'orderbook::' . $symbol;
             $messageHashes[] = 'unsubscribe:orderbook:' . $symbol;
             $subscriptionHash = $this->safe_string($market, 'lowercaseId', '') . '@' . $name;
-            $symbolHash = $subscriptionHash . '@' . $watchOrderBookRate . 'ms';
+            $symbolHash = $subscriptionHash . $rateSuffix;
             $subParams[] = $symbolHash;
         }
         $messageHashesLength = count($subMessageHashes);
@@ -931,13 +980,13 @@ class binance extends \ccxt\async\binance {
         );
         $subscription = array(
             'unsubscribe' => true,
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'symbols' => $symbolsNormalized,
             'subMessageHashes' => $subMessageHashes,
             'messageHashes' => $messageHashes,
             'topic' => 'orderbook',
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes, $subscription));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsRate), $messageHashes, $subscription));
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
@@ -961,9 +1010,10 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
     public function fetch_order_book_ws(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -977,10 +1027,10 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#order-book
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/websocket-api/Order-Book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -996,15 +1046,12 @@ class binance extends \ccxt\async\binance {
         if ($marketType !== 'linear') {
             throw new BadRequest($this->id . ' fetchOrderBookWs only supports swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $marketType);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $marketType);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchOrderBookWs', 'returnRateLimits', false);
         $payload['returnRateLimits'] = $returnRateLimits;
         $paramsOmitted = $this->omit($paramsReturnRateLimits, 'test');
@@ -1017,12 +1064,14 @@ class binance extends \ccxt\async\binance {
             'method' => array($this, 'handle_fetch_order_book'),
         );
         $snapshot = Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
-        $symbolEntry = array( 'symbol' => $market['symbol'] );
+        $symbolEntry = array(
+            'symbol' => $market['symbol'],
+        );
         $orderbook = $this->order_book($this->extend($snapshot, $symbolEntry));
         return $orderbook;
     }
 
-    public function handle_fetch_order_book(Client $client, array $message) {
+    public function handle_fetch_order_book(Client $client, array $message): void {
         //
         //    {
         //        "id":"51e2affb-0aba-4821-ba75-f2625006eb43",
@@ -1054,11 +1103,11 @@ class binance extends \ccxt\async\binance {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function fetch_order_book_snapshot(Client $client, mixed $message, mixed $subscription) {
+    public function fetch_order_book_snapshot(Client $client, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_fetch_order_book_snapshot(...))($client, $message, $subscription);
     }
 
-    private function do_fetch_order_book_snapshot(Client $client, mixed $message, mixed $subscription) {
+    private function do_fetch_order_book_snapshot(Client $client, array $message, array $subscription) {
         $symbol = $this->safe_string($subscription, 'symbol', '');
         $messageHash = 'orderbook::' . $symbol;
         try {
@@ -1070,11 +1119,11 @@ class binance extends \ccxt\async\binance {
             // todo: this is a synch blocking call - make it async
             // default 100, max 1000, valid limits 5, 10, 20, 50, 100, 500, 1000
             $snapshot = Async\await($this->fetch_rest_order_book_safe($symbol, $limit, $params));
-            if ($this->safe_value($this->orderbooks, $symbol) === null) {
+            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            $orderbook = $this->safe_value($this->orderbooks, $symbol);
+            $orderbook = $this->orderbooks[$symbol];
             $orderbook->reset($snapshot);
             // unroll the accumulated deltas
             $messages = $orderbook->cache;
@@ -1125,19 +1174,19 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_float($delta, 0);
         $amount = $this->safe_float($delta, 1);
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $this->safe_list($deltas, $i));
         }
     }
 
-    public function handle_order_book_message(Client $client, array $message, mixed $orderbook) {
+    public function handle_order_book_message(Client $client, array $message, mixed $orderbook): mixed {
         $u = $this->safe_integer($message, 'u');
         $this->handle_deltas($orderbook['asks'], $this->safe_list($message, 'a', array()));
         $this->handle_deltas($orderbook['bids'], $this->safe_list($message, 'b', array()));
@@ -1148,7 +1197,7 @@ class binance extends \ccxt\async\binance {
         return $orderbook;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -1268,11 +1317,11 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, array $subscription) {
+    public function handle_order_book_subscription(Client $client, array $message, array $subscription): void {
         $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
         // const messageHash = this.safeString (subscription, 'messageHash');
         $symbolOfSubscription = $this->safe_string($subscription, 'symbol'); // watchOrderBook
-        $symbols = $this->safe_list($subscription, 'symbols', array( $symbolOfSubscription )); // watchOrderBookForSymbols
+        $symbols = $this->safe_list($subscription, 'symbols', array($symbolOfSubscription)); // watchOrderBookForSymbols
         $limit = $this->safe_integer($subscription, 'limit', $defaultLimit);
         // handle list of symbols
         for ($i = 0; $i < count($symbols); $i++) {
@@ -1283,7 +1332,9 @@ class binance extends \ccxt\async\binance {
             $orderbook = $this->orderbooks[$symbol];
             $orderbook['nonce'] = null;
             $orderbook->cache = array();
-            $symbolSubscription = $this->extend($subscription, array( 'symbol' => $symbol ));
+            $symbolSubscription = $this->extend($subscription, array(
+                'symbol' => $symbol,
+            ));
             // fetch the snapshot in a separate async call
             $this->spawn(array($this, 'fetch_order_book_snapshot'), $client, $message, $symbolSubscription);
         }
@@ -1299,8 +1350,8 @@ class binance extends \ccxt\async\binance {
         $id = $this->safe_string($message, 'id');
         $subscriptionsById = $this->index_by($client->subscriptions, 'id');
         $subscription = $this->safe_dict($subscriptionsById, $id, array());
-        $method = $this->safe_value($subscription, 'method');
-        if ($method !== null) {
+        if (is_array($subscription) && array_key_exists('method', $subscription)) {
+            $method = ($subscription['method']);
             $method($client, $message, $subscription);
         }
         $isUnSubMessage = $this->safe_bool($subscription, 'unsubscribe', false);
@@ -1310,8 +1361,8 @@ class binance extends \ccxt\async\binance {
         return $message;
     }
 
-    public function handle_un_subscription(Client $client, array $subscription) {
-        $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
+    public function handle_un_subscription(Client $client, array $subscription): void {
+        $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
         if ($messageHashes !== null) {
             for ($j = 0; $j < count($messageHashes); $j++) {
@@ -1329,21 +1380,21 @@ class binance extends \ccxt\async\binance {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-$trades
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-$trades
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Aggregate-Trade-Streams // deprecated
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#aggregate-trade-streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Aggregate-Trade-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the $name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1360,12 +1411,12 @@ class binance extends \ccxt\async\binance {
         list($name, $paramsName) = $this->handle_option_string_and_params($params, 'watchTradesForSymbols', 'name', 'trade');
         $paramsOmitted = $this->omit($paramsName, 'callerMethodName');
         $firstMarket = $this->market($symbolsNormalized[0]);
-        $type = $this->safe_string($firstMarket, 'type', '');
+        $type = $firstMarket['type'];
         $isOption = $firstMarket['option'];
         if ($isOption === true) {
             $type = 'option';
-        } elseif ($this->safe_bool($firstMarket, 'contract', false)) {
-            $type = ($this->safe_bool($firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } elseif ($firstMarket['contract']) {
+            $type = ($firstMarket['linear']) ? 'linear' : 'inverse';
         }
         $messageHashes = array();
         $subscribeHashes = array();
@@ -1429,15 +1480,15 @@ class binance extends \ccxt\async\binance {
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Aggregate-Trade-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#aggregate-trade-streams
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Aggregate-Trade-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the $name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1454,12 +1505,12 @@ class binance extends \ccxt\async\binance {
         list($name, $paramsName) = $this->handle_option_string_and_params($params, 'watchTradesForSymbols', 'name', 'trade');
         $paramsOmitted = $this->omit($paramsName, 'callerMethodName');
         $firstMarket = $this->market($symbolsNormalized[0]);
-        $type = $this->safe_string($firstMarket, 'type', '');
+        $type = $firstMarket['type'];
         $isOption = $firstMarket['option'];
         if ($isOption === true) {
             $type = 'option';
-        } elseif ($this->safe_bool($firstMarket, 'contract', false)) {
-            $type = ($this->safe_bool($firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } elseif ($firstMarket['contract']) {
+            $type = ($firstMarket['linear']) ? 'linear' : 'inverse';
         }
         $subMessageHashes = array();
         $subParams = array();
@@ -1502,7 +1553,7 @@ class binance extends \ccxt\async\binance {
         );
         $subscription = array(
             'unsubscribe' => true,
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'subMessageHashes' => $subMessageHashes,
             'messageHashes' => $messageHashes,
             'symbols' => $symbolsNormalized,
@@ -1526,12 +1577,12 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1540,7 +1591,7 @@ class binance extends \ccxt\async\binance {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#aggregate-trades
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
@@ -1549,15 +1600,15 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Aggregate-Trade-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#aggregate-trade-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $params['callerMethodName'] = 'watchTrades';
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -1731,7 +1782,7 @@ class binance extends \ccxt\async\binance {
         ));
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         // the trade streams push raw trade information in real-time
         // each trade has a unique buyer and seller
         $marketId = $this->safe_string($message, 's');
@@ -1746,13 +1797,12 @@ class binance extends \ccxt\async\binance {
         $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade::' . $symbol;
         $trade = $this->parse_ws_trade($message, $market);
-        $tradesArray = $this->safe_value($this->trades, $symbol);
-        if ($tradesArray === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesArray = new ArrayCache($limit);
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesArray = $this->trades[$symbol];
         $tradesArray->append($trade);
-        $this->trades[$symbol] = $tradesArray;
         $client->resolve($tradesArray, $messageHash);
     }
 
@@ -1762,29 +1812,29 @@ class binance extends \ccxt\async\binance {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
          * @see https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#kline-stream
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] set to true to use stocks $market streams
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
+         * @param {boolean} [$params.stock] set to true to use stocks market streams
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         list($stock, $paramsStock) = $this->handle_option_bool_and_params($params, 'watchOHLCV', 'stock', false);
         if ($stock === true) {
             if (($timeframe !== '5m') && ($timeframe !== '1h') && ($timeframe !== '1d') && ($timeframe !== '1w') && ($timeframe !== '1M')) {
@@ -1793,33 +1843,35 @@ class binance extends \ccxt\async\binance {
             $paramsStock['stock'] = true;
         }
         $paramsStock['callerMethodName'] = 'watchOHLCV';
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbolValue, $timeframe ) ), $since, $limit, $paramsStock));
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbolValue, $timeframe),
+        ), $since, $limit, $paramsStock));
         $bySymbol = $result[$symbolValue];
         return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
          * @see https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#kline-stream
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified $symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] set to true to use stocks $market streams
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that $timezone instead of UTC, example '+08:00'
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {boolean} [$params.stock] set to true to use stocks market streams
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1855,13 +1907,13 @@ class binance extends \ccxt\async\binance {
         $symbols = $this->get_list_from_array_index($symbolsAndTimeframes, 0);
         $marketSymbols = $this->market_symbols($symbols, null, false, false, true);
         $firstMarket = $this->market($marketSymbols[0]);
-        $type = $this->safe_string($firstMarket, 'type', '');
+        $type = $firstMarket['type'];
         $wsUrlType = $type;
-        if ($this->safe_bool($firstMarket, 'option', false)) {
+        if ($firstMarket['option']) {
             $type = 'option';
             $wsUrlType = 'optionMarket'; // eOptions klines are served from /market/ws
-        } elseif ($this->safe_bool($firstMarket, 'contract', false)) {
-            $type = ($this->safe_bool($firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } elseif ($firstMarket['contract']) {
+            $type = ($firstMarket['linear']) ? 'linear' : 'inverse';
             $wsUrlType = $type;
         }
         $isSpot = ($type === 'spot');
@@ -1891,8 +1943,8 @@ class binance extends \ccxt\async\binance {
                 $utcSuffix = $suffix;
             }
             $rawHashes[] = $marketId . '@' . $klineType . '_' . $interval . $utcSuffix;
-            $messageHashes[] = 'ohlcv::' . $this->safe_string($market, 'symbol', '') . '::' . $timeframeString;
-            $subscribeHashes[] = 'ohlcv::' . $this->safe_string($market, 'symbol', '') . '::' . $timeframeString;
+            $messageHashes[] = 'ohlcv::' . $market['symbol'] . '::' . $timeframeString;
+            $subscribeHashes[] = 'ohlcv::' . $market['symbol'] . '::' . $timeframeString;
         }
         $url = $this->get_ws_url($wsUrlType, $this->get_future_ws_category($klineType)) . '/' . $this->stream($wsUrlType, 'multipleOHLCV');
         $requestId = $this->request_id($url);
@@ -1921,17 +1973,17 @@ class binance extends \ccxt\async\binance {
 
     private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified $symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that $timezone instead of UTC, example '+08:00'
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1941,13 +1993,13 @@ class binance extends \ccxt\async\binance {
         $symbols = $this->get_list_from_array_index($symbolsAndTimeframes, 0);
         $marketSymbols = $this->market_symbols($symbols, null, false, false, true);
         $firstMarket = $this->market($marketSymbols[0]);
-        $type = $this->safe_string($firstMarket, 'type', '');
+        $type = $firstMarket['type'];
         $wsUrlType = $type;
-        if ($this->safe_bool($firstMarket, 'option', false)) {
+        if ($firstMarket['option']) {
             $type = 'option';
             $wsUrlType = 'optionMarket'; // eOptions klines are served from /market/ws
-        } elseif ($this->safe_bool($firstMarket, 'contract', false)) {
-            $type = ($this->safe_bool($firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } elseif ($firstMarket['contract']) {
+            $type = ($firstMarket['linear']) ? 'linear' : 'inverse';
             $wsUrlType = $type;
         }
         $isSpot = ($type === 'spot');
@@ -1977,8 +2029,8 @@ class binance extends \ccxt\async\binance {
                 $utcSuffix = $suffix;
             }
             $rawHashes[] = $marketId . '@' . $klineType . '_' . $interval . $utcSuffix;
-            $subMessageHashes[] = 'ohlcv::' . $this->safe_string($market, 'symbol', '') . '::' . $timeframeString;
-            $messageHashes[] = 'unsubscribe::ohlcv::' . $this->safe_string($market, 'symbol', '') . '::' . $timeframeString;
+            $subMessageHashes[] = 'ohlcv::' . $market['symbol'] . '::' . $timeframeString;
+            $messageHashes[] = 'unsubscribe::ohlcv::' . $market['symbol'] . '::' . $timeframeString;
         }
         $url = $this->get_ws_url($wsUrlType, $this->get_future_ws_category($klineType)) . '/' . $this->stream($wsUrlType, 'multipleOHLCV');
         $requestId = $this->request_id($url);
@@ -1989,7 +2041,7 @@ class binance extends \ccxt\async\binance {
         );
         $subscribe = array(
             'unsubscribe' => true,
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'symbols' => $symbols,
             'symbolsAndTimeframes' => $symbolsAndTimeframes,
             'subMessageHashes' => $subMessageHashes,
@@ -2006,30 +2058,32 @@ class binance extends \ccxt\async\binance {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
-         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#kline-candlestick-streams
-         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-$market-streams/Kline-Candlestick-Streams // deprecated
+         * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#kline-candlestick-streams
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $params['callerMethodName'] = 'watchOHLCV';
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbolValue, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbolValue, $timeframe),
+        ), $params));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "e": "kline",
@@ -2081,7 +2135,7 @@ class binance extends \ccxt\async\binance {
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
         // coin-margined contracts count "v" in contracts, "q" is the base asset volume that fetchOHLCV returns
-        $inverse = $this->safe_bool($market, 'inverse');
+        $inverse = $market['inverse'];
         $volumeKey = ($inverse === true) ? 'q' : 'v';
         $parsed = array(
             $this->safe_integer($kline, 't'),
@@ -2091,19 +2145,19 @@ class binance extends \ccxt\async\binance {
             $this->safe_float($kline, 'c'),
             $this->safe_float($kline, $volumeKey),
         );
-        $messageHash = 'ohlcv::' . $symbol . '::' . $unifiedTimeframe;
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $unifiedTimeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($symbol !== null && $unifiedTimeframe !== null) {
-                $this->ohlcvs[$symbol][$unifiedTimeframe] = $stored;
+        if ($unifiedTimeframe !== null) {
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($unifiedTimeframe ?? '', $symbolOhlcvs))) {
+                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$unifiedTimeframe] = new ArrayCacheByTimestamp($limit);
             }
+            $stored = $this->ohlcvs[$symbol][$unifiedTimeframe];
+            $stored->append($parsed);
+            $messageHash = 'ohlcv::' . $symbol . '::' . $unifiedTimeframe;
+            $resolveData = array($symbol, $unifiedTimeframe, $stored);
+            $client->resolve($resolveData, $messageHash);
         }
-        $stored->append($parsed);
-        $resolveData = array( $symbol, $unifiedTimeframe, $stored );
-        $client->resolve($resolveData, $messageHash);
     }
 
     public function fetch_ticker_ws(string $symbol, $params = array()): PromiseInterface {
@@ -2112,12 +2166,12 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_ticker_ws(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] $method to use can be $ticker->price or $ticker->book
-         * @param {boolean} [$params->returnRateLimits] return the rate limits for the exchange
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.method] method to use can be ticker.price or ticker.book
+         * @param {boolean} [$params.returnRateLimits] return the rate limits for the exchange
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2130,15 +2184,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'linear') {
             throw new BadRequest($this->id . ' fetchTickerWs only supports swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         $subscription = array(
             'method' => array($this, 'handle_ticker_ws'),
         );
@@ -2161,19 +2212,19 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_ohlcv_ws(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * query historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * query historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#klines
          *
-         * @param {string} $symbol unified $symbol of the $market to query OHLCV data for
+         * @param {string} $symbol unified symbol of the market to query OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} $since timestamp in ms of the earliest candle to fetch
          * @param {int} $limit the maximum amount of candles to fetch
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} $params->until timestamp in ms of the earliest candle to fetch
+         * @param {int} $params.until timestamp in ms of the earliest candle to fetch
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} $params->timeZone default=0 (UTC)
+         * @param {string} $params.timeZone default=0 (UTC)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -2184,15 +2235,12 @@ class binance extends \ccxt\async\binance {
         if ($marketType !== 'spot' && $marketType !== 'linear') {
             throw new BadRequest($this->id . ' fetchOHLCVWs only supports spot or swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $marketType);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $marketType);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchOHLCVWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
@@ -2221,7 +2269,7 @@ class binance extends \ccxt\async\binance {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
     }
 
-    public function handle_fetch_ohlcv(Client $client, array $message) {
+    public function handle_fetch_ohlcv(Client $client, array $message): void {
         //
         //    {
         //        "id": "1dbbeb56-8eea-466a-8f6e-86bdcfa2fc0b",
@@ -2268,28 +2316,31 @@ class binance extends \ccxt\async\binance {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-$symbol-mini-ticker-stream
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-$tickers-stream
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-symbol-mini-ticker-stream
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-tickers-stream
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
-         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-$symbol-ticker-streams
+         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-symbol-ticker-streams
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
-         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-$symbol-ticker-streams
+         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-symbol-ticker-streams
          * @see https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/market-streams#price-stream
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] set to true to use the stocks aggregated price stream
-         * @param {string} [$params->name] stream to use can be ticker or miniTicker
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] set to true to use the stocks aggregated price stream
+         * @param {string} [$params.name] stream to use can be ticker or miniTicker
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $this->extend($params, array( 'callerMethodName' => 'watchTicker' ))));
-        return $this->safe_value($tickers, $symbolValue);
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $this->extend($params, array(
+            'callerMethodName' => 'watchTicker',
+        ))));
+        $ticker = $this->safe_dict($tickers, $symbolValue);
+        return $ticker;
     }
 
     public function watch_mark_price(string $symbol, $params = array()): PromiseInterface {
@@ -2303,17 +2354,20 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_mark_prices(array( $symbolValue ), $this->extend($params, array( 'callerMethodName' => 'watchMarkPrice' ))));
-        return $this->safe_value($tickers, $symbolValue);
+        $tickers = Async\await($this->watch_mark_prices(array($symbolValue), $this->extend($params, array(
+            'callerMethodName' => 'watchMarkPrice',
+        ))));
+        $ticker = $this->safe_dict($tickers, $symbolValue);
+        return $ticker;
     }
 
     public function watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
@@ -2329,8 +2383,8 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         // for now watchmarkPrice uses the same messageHash as watchTicker
         // so it's impossible to watch both at the same time
@@ -2363,8 +2417,8 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] set to true to use the stocks price stream
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] set to true to use the stocks price stream
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         // a routed call (watchTicker > watchTickers) reads its options under the caller's name, the first
         // option lookup would consume callerMethodName, so it is resolved once for both lookups below
@@ -2375,7 +2429,7 @@ class binance extends \ccxt\async\binance {
                 throw new ArgumentsRequired($this->id . ' watchTickers() with stock stream requires symbols');
             }
             $stockSymbols = $this->market_symbols($symbols, null, false, false, true);
-            $stockResult = Async\await($this->watch_stock_market_stream(array( 'price' ), array( 'stock:price' ), $paramsStock));
+            $stockResult = Async\await($this->watch_stock_market_stream(array('price'), array('stock:price'), $paramsStock));
             if ($this->newUpdates) {
                 return $stockResult;
             }
@@ -2411,7 +2465,7 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         // same channel lookup as watchTickers, so that the stream that was subscribed is the one that is unsubscribed
         list($channelName, $paramsName) = $this->handle_option_string_and_params($params, 'watchTickers', 'name', 'miniTicker');
@@ -2434,7 +2488,7 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         list($channelName, $paramsName) = $this->handle_option_string_and_params($params, 'watchMarkPrices', 'name', 'markPrice');
         if ($this->markets === null) {
@@ -2454,11 +2508,11 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Mark-Price-Stream // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#mark-price-stream
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return Async\await($this->un_watch_mark_prices(array( $symbol ), $params));
+        return Async\await($this->un_watch_mark_prices(array($symbol), $params));
     }
 
     public function un_watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
@@ -2467,15 +2521,15 @@ class binance extends \ccxt\async\binance {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unWatches best bid & ask for $symbols
+         * unWatches best bid & ask for symbols
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-book-ticker-streams
          * @see https://developers.binance.com/docs/derivatives/options-trading/websocket-market-streams/Bookticker // deprecated
          * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-options/api/ws-streams/public#individual-symbol-book-ticker-streams
          *
-         * @param {string[]} [$symbols] unified $symbols
+         * @param {string[]} [$symbols] unified symbols
          * @param {array} [$params] extra parameters
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         return Async\await($this->watch_multi_ticker_helper('unWatchBidsAsks', 'bookTicker', $symbols, $params, true));
     }
@@ -2488,21 +2542,23 @@ class binance extends \ccxt\async\binance {
         /**
          * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-$symbol-mini-ticker-stream
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#individual-symbol-mini-ticker-stream
          * @see https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#all-market-mini-tickers-stream
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
-         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-$symbol-ticker-streams
+         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market#individual-symbol-ticker-streams
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Market-Mini-Tickers-Stream
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/Individual-Symbol-Ticker-Streams // deprecated
-         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-$symbol-ticker-streams
+         * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#individual-symbol-ticker-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         // read the channel under watchTicker's options, the stream watchTicker subscribed
-        return Async\await($this->un_watch_tickers(array( $symbol ), $this->extend($params, array( 'callerMethodName' => 'watchTicker' ))));
+        return Async\await($this->un_watch_tickers(array($symbol), $this->extend($params, array(
+            'callerMethodName' => 'watchTicker',
+        ))));
     }
 
     public function watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
@@ -2511,7 +2567,7 @@ class binance extends \ccxt\async\binance {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#symbol-order-book-ticker
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/websocket-market-streams/All-Book-Tickers-Stream
@@ -2520,8 +2576,8 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] set to true to use stocks quote streams
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.stock] set to true to use stocks quote streams
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2553,12 +2609,14 @@ class binance extends \ccxt\async\binance {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
     }
 
-    public function watch_multi_ticker_helper(string $methodName, string $channelName, ?array $symbols = null, $params = array(), bool $isUnsubscribe = false) {
+    public function watch_multi_ticker_helper(string $methodName, string $channelName, ?array $symbols = null, $params = array(), bool $isUnsubscribe = false): PromiseInterface {
         return Async\async(self::do_watch_multi_ticker_helper(...))($methodName, $channelName, $symbols, $params, $isUnsubscribe);
     }
 
     private function do_watch_multi_ticker_helper(string $methodName, string $channelName, ?array $symbols = null, $params = array(), bool $isUnsubscribe = false) {
-        $channel = $this->safe_string(array( 'name' => $channelName ), 'name', '');
+        $channel = $this->safe_string(array(
+            'name' => $channelName,
+        ), 'name', '');
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -2587,9 +2645,9 @@ class binance extends \ccxt\async\binance {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             // eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
             $rawMarketType = ($isOptionMarkPrice) ? 'optionMarket' : 'option';
-        } elseif ($this->isLinear($marketType, $subType)) {
+        } elseif ($this->is_linear($marketType, $subType)) {
             $rawMarketType = 'linear';
-        } elseif ($this->isInverse($marketType, $subType)) {
+        } elseif ($this->is_inverse($marketType, $subType)) {
             $rawMarketType = 'inverse';
         } elseif ($marketType === 'spot') {
             $rawMarketType = 'spot';
@@ -2599,7 +2657,7 @@ class binance extends \ccxt\async\binance {
         // eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)
         // so only the subscription arg changes — channel stays as-is to keep messageHashes aligned
         $isOptionTicker = ($marketType === 'option' && !$isMarkPrice && !$isBidAsk);
-        if ($isMarkPrice && !$this->in_array($marketType, array( 'swap', 'future', 'option' ))) {
+        if ($isMarkPrice && ($marketType !== 'swap') && ($marketType !== 'future') && ($marketType !== 'option')) {
             throw new NotSupported($this->id . ' ' . $methodName . '() does not support ' . $marketType . ' markets yet');
         }
         $subscriptionArgs = array();
@@ -2651,41 +2709,39 @@ class binance extends \ccxt\async\binance {
                     $subscriptionArgs[] = $this->safe_string($market, 'lowercaseId', '') . '@' . $channel . $suffix;
                 }
             }
-        } else {
-            if ($marketType === 'option') {
-                $underlying = $this->safe_string_lower($paramsSubType, 'underlying');
-                if ($underlying === null) {
-                    throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires either symbols or params["underlying"] for eOptions');
-                }
-                if ($isOptionTicker) {
-                    // eOptions tickers are per underlying+expiry: <underlying>@optionTicker@<YYMMDD>
-                    $expirationDate = $this->safe_string($paramsSubType, 'expirationDate');
-                    if ($expirationDate === null) {
-                        throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires params["expirationDate"] (e.g. "260227") for eOptions tickers when no symbols are provided');
-                    }
-                    $subscriptionArgs[] = $underlying . '@optionTicker@' . $expirationDate;
-                } else {
-                    // isOptionMarkPrice: one stream covers all contracts for the underlying
-                    $subscriptionArgs[] = $underlying . '@optionMarkPrice';
-                }
-                $messageHashes[] = $unifiedPrefix . 's:' . $channel;
-                $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
-            } elseif ($isBidAsk) {
-                if ($marketType === 'spot') {
-                    throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires symbols for this channel for spot markets');
-                }
-                $subscriptionArgs[] = '!' . $channel;
-                $messageHashes[] = $unifiedPrefix . 's:' . $channel;
-                $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
-            } elseif ($isMarkPrice) {
-                $subscriptionArgs[] = '!' . $channel . '@arr' . $suffix;
-                $messageHashes[] = $unifiedPrefix . 's:' . $channel;
-                $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
-            } else {
-                $subscriptionArgs[] = '!' . $channel . '@arr';
-                $messageHashes[] = $unifiedPrefix . 's:' . $channel;
-                $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
+        } elseif ($marketType === 'option') {
+            $underlying = $this->safe_string_lower($paramsSubType, 'underlying');
+            if ($underlying === null) {
+                throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires either symbols or params["underlying"] for eOptions');
             }
+            if ($isOptionTicker) {
+                // eOptions tickers are per underlying+expiry: <underlying>@optionTicker@<YYMMDD>
+                $expirationDate = $this->safe_string($paramsSubType, 'expirationDate');
+                if ($expirationDate === null) {
+                    throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires params["expirationDate"] (e.g. "260227") for eOptions tickers when no symbols are provided');
+                }
+                $subscriptionArgs[] = $underlying . '@optionTicker@' . $expirationDate;
+            } else {
+                // isOptionMarkPrice: one stream covers all contracts for the underlying
+                $subscriptionArgs[] = $underlying . '@optionMarkPrice';
+            }
+            $messageHashes[] = $unifiedPrefix . 's:' . $channel;
+            $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
+        } elseif ($isBidAsk) {
+            if ($marketType === 'spot') {
+                throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires symbols for this channel for spot markets');
+            }
+            $subscriptionArgs[] = '!' . $channel;
+            $messageHashes[] = $unifiedPrefix . 's:' . $channel;
+            $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
+        } elseif ($isMarkPrice) {
+            $subscriptionArgs[] = '!' . $channel . '@arr' . $suffix;
+            $messageHashes[] = $unifiedPrefix . 's:' . $channel;
+            $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
+        } else {
+            $subscriptionArgs[] = '!' . $channel . '@arr';
+            $messageHashes[] = $unifiedPrefix . 's:' . $channel;
+            $unsubscribeMessageHashes[] = 'unsubscribe::' . $channel;
         }
         $streamHash = $channelName;
         if ($symbolsNormalized !== null) {
@@ -2694,10 +2750,17 @@ class binance extends \ccxt\async\binance {
         $url = $this->get_ws_url($rawMarketType, $this->get_future_ws_category($channel)) . '/' . $this->stream($rawMarketType, $streamHash);
         $requestId = $this->request_id($url);
         $request = array(
-            'method' => $isUnsubscribe ? 'UNSUBSCRIBE' : 'SUBSCRIBE',
+            'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
             'id' => $requestId,
         );
+        if ($isUnsubscribe) {
+            $request = array(
+                'method' => 'UNSUBSCRIBE',
+                'params' => $subscriptionArgs,
+                'id' => $requestId,
+            );
+        }
         $hashes = $messageHashes;
         $subscription = array(
             'id' => $requestId,
@@ -2705,7 +2768,7 @@ class binance extends \ccxt\async\binance {
         if ($isUnsubscribe) {
             $subscription = array(
                 'unsubscribe' => true,
-                'id' => (string) $requestId,
+                'id' => ((string) $requestId),
                 'subMessageHashes' => $messageHashes,
                 'messageHashes' => $unsubscribeMessageHashes,
                 'symbols' => $symbolsNormalized,
@@ -2717,7 +2780,7 @@ class binance extends \ccxt\async\binance {
         // wait on the batch hash so the resolved value is the full dict of new tickers
         $waitHashes = $hashes;
         if ($isOptionMarkPrice && !$isUnsubscribe) {
-            $waitHashes = array( $unifiedPrefix . 's:' . $channel );
+            $waitHashes = array($unifiedPrefix . 's:' . $channel);
         }
         $result = Async\await($this->watch_multiple($url, $waitHashes, $this->deep_extend($request, $paramsSubType), $hashes, $subscription));
         if ($isUnsubscribe) {
@@ -2831,7 +2894,7 @@ class binance extends \ccxt\async\binance {
             $timestamp = $this->safe_integer_2($message, 'E', 'time');
         } else {
             // take the timestamp of the closing price for candlestick streams
-            $timestamp = $this->safe_integer_n($message, array( 'C', 'E', 'time' ));
+            $timestamp = $this->safe_integer_n($message, array('C', 'E', 'time'));
         }
         $market = $this->safe_market($marketId, null, null, $marketType);
         $last = $this->safe_string_2($message, 'c', 'price');
@@ -2841,7 +2904,7 @@ class binance extends \ccxt\async\binance {
         // carries `w`, so a miniTicker uses the contract size.
         $baseVolume = $this->safe_string($message, 'v');
         $quoteVolume = $this->safe_string($message, 'q');
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             $contracts = $baseVolume;
             $baseVolume = $quoteVolume;
             $weightedAverage = $this->safe_string($message, 'w');
@@ -2865,7 +2928,7 @@ class binance extends \ccxt\async\binance {
             'open' => $this->safe_string($message, 'o'),
             'close' => $last,
             'last' => $last,
-            'previousClose' => $this->safe_string($message, 'x'), // previous day close
+            'previousClose' => $this->safe_string($message, 'x'),
             'change' => $this->safe_string($message, 'p'),
             'percentage' => $this->safe_string($message, 'P'),
             'average' => null,
@@ -2875,7 +2938,7 @@ class binance extends \ccxt\async\binance {
         ), $market);
     }
 
-    public function handle_ticker_ws(Client $client, array $message) {
+    public function handle_ticker_ws(Client $client, array $message): void {
         //
         // ticker.price
         //    {
@@ -2908,7 +2971,7 @@ class binance extends \ccxt\async\binance {
         $client->resolve($ticker, $messageHash);
     }
 
-    public function handle_bids_asks(Client $client, mixed $message) {
+    public function handle_bids_asks(Client $client, mixed $message): void {
         //
         // arrives one symbol dict or array of symbol dicts
         //
@@ -2924,7 +2987,7 @@ class binance extends \ccxt\async\binance {
         $this->handle_tickers_and_bids_asks($client, $message, 'bidasks');
     }
 
-    public function handle_tickers(Client $client, mixed $message) {
+    public function handle_tickers(Client $client, mixed $message): void {
         //
         // arrives one symbol dict or array of symbol dicts
         //
@@ -2957,11 +3020,11 @@ class binance extends \ccxt\async\binance {
         $this->handle_tickers_and_bids_asks($client, $message, 'tickers');
     }
 
-    public function handle_mark_prices(Client $client, mixed $message) {
+    public function handle_mark_prices(Client $client, mixed $message): void {
         $this->handle_tickers_and_bids_asks($client, $message, 'markPrices');
     }
 
-    public function handle_tickers_and_bids_asks(Client $client, mixed $message, string $methodType) {
+    public function handle_tickers_and_bids_asks(Client $client, mixed $message, string $methodType): void {
         $isBidAsk = ($methodType === 'bidasks');
         $isMarkPrice = ($methodType === 'markPrices');
         $unifiedPrefix = null;
@@ -2975,13 +3038,9 @@ class binance extends \ccxt\async\binance {
         $channelName = null;
         $batchMessageHash = '';
         $resolvedMessageHashes = array();
-        $rawTickers = array();
+        $frames = array($message);
+        $rawTickers = $this->safe_list($frames, 0, $frames);
         $newTickers = array();
-        if ((gettype($message) === 'array' && array_keys($message) === array_keys(array_keys($message)))) {
-            $rawTickers = $message;
-        } else {
-            $rawTickers[] = $message;
-        }
         for ($i = 0; $i < count($rawTickers); $i++) {
             $ticker = $this->safe_dict($rawTickers, $i);
             $event = $this->safe_string($ticker, 'e');
@@ -3009,7 +3068,7 @@ class binance extends \ccxt\async\binance {
                 $tickerMarketType = $this->safe_string($tickerMarketById, 'type');
             }
             $parsedTicker = $this->parse_ws_ticker($ticker, $tickerMarketType);
-            $symbol = $this->safe_string($parsedTicker, 'symbol');
+            $symbol = $parsedTicker['symbol'];
             if ($symbol !== null) {
                 $newTickers[$symbol] = $parsedTicker;
             }
@@ -3017,10 +3076,8 @@ class binance extends \ccxt\async\binance {
                 if ($symbol !== null) {
                     $this->bidsasks[$symbol] = $parsedTicker;
                 }
-            } else {
-                if ($symbol !== null) {
-                    $this->tickers[$symbol] = $parsedTicker;
-                }
+            } elseif ($symbol !== null) {
+                $this->tickers[$symbol] = $parsedTicker;
             }
             $batchMessageHash = $unifiedPrefix . 's:' . $channelName;
             if ($symbol !== null) {
@@ -3036,7 +3093,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function sign_params($params = array()) {
+    public function sign_params($params = array()): array {
         $this->check_required_credentials();
         $defaultRecvWindow = $this->safe_integer($this->options, 'recvWindow');
         if ($defaultRecvWindow !== null) {
@@ -3053,11 +3110,12 @@ class binance extends \ccxt\async\binance {
         $extendedParams = $this->keysort($extendedParams);
         $query = $this->rawencode($extendedParams);
         $signature = null;
-        if (mb_strpos($this->secret, 'PRIVATE KEY') > -1) {
-            if (strlen($this->secret) > 120) {
-                $signature = $this->rsa($query, $this->secret, 'sha256');
+        if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
+            $privateKey = $this->secret;
+            if (strlen($privateKey) > 120) {
+                $signature = $this->rsa($query, $privateKey, 'sha256');
             } else {
-                $signature = $this->eddsa($this->encode($query), $this->secret, 'ed25519');
+                $signature = $this->eddsa($this->encode($query), $privateKey, 'ed25519');
             }
         } else {
             $signature = $this->hmac($this->encode($query), $this->encode($this->secret), 'sha256');
@@ -3066,7 +3124,7 @@ class binance extends \ccxt\async\binance {
         return $extendedParams;
     }
 
-    public function ensure_user_data_stream_ws_subscribe_signature(string $marketType = 'spot') {
+    public function ensure_user_data_stream_ws_subscribe_signature(string $marketType = 'spot'): PromiseInterface {
         return Async\async(self::do_ensure_user_data_stream_ws_subscribe_signature(...))($marketType);
     }
 
@@ -3075,21 +3133,16 @@ class binance extends \ccxt\async\binance {
          * watches best bid & ask for symbols
          * @param {string} [$marketType] only supports 'spot'
          *
-         * @see array(@link https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/user-data-stream-requests#subscribe-to-user-data-stream-through-signature-$subscription-user_data Binance User Data Stream Documentation)
+         * @see {@link https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/user-data-stream-requests#subscribe-to-user-data-stream-through-signature-subscription-user_data Binance User Data Stream Documentation}
          *
-         * @return Promise<number> The $subscription ID for the user data stream
+         * @return Promise<void>
          */
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $marketType);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $marketType);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $client = $this->client($url);
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         if ($accountType === $marketType) {
             return;
         }
@@ -3102,7 +3155,7 @@ class binance extends \ccxt\async\binance {
             return;
         }
         $requestId = $this->request_id($url);
-        $requestHash = (string) $requestId;
+        $requestHash = ((string) $requestId);
         $message = array(
             'id' => $requestHash,
             'method' => 'userDataStream.subscribe.signature',
@@ -3127,7 +3180,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function handle_user_data_stream_subscribe(Client $client, array $message) {
+    public function handle_user_data_stream_subscribe(Client $client, array $message): void {
         //
         //   {
         //     "id": 1,
@@ -3138,9 +3191,7 @@ class binance extends \ccxt\async\binance {
         //   }
         //
         $messageHash = $this->safe_string($message, 'id');
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         $result = $this->safe_dict($message, 'result', array());
         $subscriptionId = $this->safe_integer($result, 'subscriptionId');
         if ($subscriptionId === null) {
@@ -3153,28 +3204,25 @@ class binance extends \ccxt\async\binance {
         $client->resolve($message, $messageHash);
     }
 
-    public function ensure_user_data_stream_ws_subscribe_listen_token(string $marketType, $params = array()) {
+    public function ensure_user_data_stream_ws_subscribe_listen_token(string $marketType, $params = array()): PromiseInterface {
         return Async\async(self::do_ensure_user_data_stream_ws_subscribe_listen_token(...))($marketType, $params);
     }
 
     private function do_ensure_user_data_stream_ws_subscribe_listen_token(string $marketType, $params = array()) {
         /**
-         * subscribes to user data stream using $listenToken (for margin)
-         * @param {string} $marketType - the market type ($e->g., 'margin')
-         * @param {array} $params - extra parameters specific to the $request
-         * @param {string} [$params->symbol] - required for isolated margin
-         * @param {boolean} [$params->isIsolated] - whether it is isolated margin
-         * @param {number} [$params->validity] - $validity in milliseconds, default 24 hours, max 24 hours
+         * subscribes to user data stream using listenToken (for margin)
+         * @param {string} $marketType - the market type (e.g., 'margin')
+         * @param {array} $params - extra parameters specific to the request
+         * @param {string} [$params.symbol] - required for isolated margin
+         * @param {boolean} [$params.isIsolated] - whether it is isolated margin
+         * @param {number} [$params.validity] - validity in milliseconds, default 24 hours, max 24 hours
          *
-         * @see array(@link https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-api/user-data-stream Binance User Data Stream Documentation) // deprecated
-         * @see array(@link https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/user-data-streams Binance User Data Stream Documentation)
+         * @see {@link https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-api/user-data-stream Binance User Data Stream Documentation} // deprecated
+         * @see {@link https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/user-data-streams Binance User Data Stream Documentation}
          *
          * @return Promise<void>
          */
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, 'spot');
+        $url = $this->urls['api']['ws']['ws-api']['spot'];
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -3220,7 +3268,7 @@ class binance extends \ccxt\async\binance {
                 $expirationTime = $this->safe_integer($response, 'expirationTime');
                 // Step 2: Subscribe to user data stream via WebSocket API
                 $requestId = $this->request_id($url);
-                $requestHash = (string) $requestId;
+                $requestHash = ((string) $requestId);
                 $message = array(
                     'id' => $requestHash,
                     'method' => 'userDataStream.subscribe.listenToken',
@@ -3246,7 +3294,9 @@ class binance extends \ccxt\async\binance {
                 if ($expirationTime !== null) {
                     $renewalTime = $expirationTime - $time - 60000; // Renew 1 minute before expiration
                     if ($renewalTime > 0) {
-                        $extendedParams = $this->extend($params, array( 'type' => $marketType ));
+                        $extendedParams = $this->extend($params, array(
+                            'type' => $marketType,
+                        ));
                         $this->delay($renewalTime, array($this, 'renew_listen_token'), $extendedParams);
                     }
                 }
@@ -3261,7 +3311,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function renew_listen_token($params = array()) {
+    public function renew_listen_token($params = array()): PromiseInterface {
         return Async\async(self::do_renew_listen_token(...))($params);
     }
 
@@ -3284,7 +3334,44 @@ class binance extends \ccxt\async\binance {
         Async\await($this->ensure_user_data_stream_ws_subscribe_listen_token($type, $renewParams));
     }
 
-    public function authenticate($params = array()) {
+    public function request_listen_key(string $type, bool $isPortfolioMargin, array $params): PromiseInterface {
+        return Async\async(self::do_request_listen_key(...))($type, $isPortfolioMargin, $params);
+    }
+
+    private function do_request_listen_key(string $type, bool $isPortfolioMargin, array $params) {
+        if ($type === 'stock') {
+            $stockResponse = Async\await($this->sapiPostEquityListenKey($this->omit($params, array(
+                'stock',
+                'name',
+                'callerMethodName',
+                'type',
+                'subType',
+                'symbol',
+                'timeframe',
+            ))));
+            return $stockResponse;
+        }
+        if ($isPortfolioMargin === true) {
+            $portfolioResponse = Async\await($this->papiPostListenKey($params));
+            return $portfolioResponse;
+        }
+        if ($type === 'linear') {
+            $linearResponse = Async\await($this->fapiPrivatePostListenKey($params));
+            return $linearResponse;
+        }
+        if ($type === 'inverse') {
+            $inverseResponse = Async\await($this->dapiPrivatePostListenKey($params));
+            return $inverseResponse;
+        }
+        if ($type === 'option') {
+            $optionResponse = Async\await($this->eapiPrivatePostListenKey($params));
+            return $optionResponse;
+        }
+        $streamResponse = Async\await($this->publicPostUserDataStream($params));
+        return $streamResponse;
+    }
+
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -3345,22 +3432,7 @@ class binance extends \ccxt\async\binance {
             // that the trailing suspension point below would panic on
             $future = $client->reusableFuture($messageHash);
             try {
-                $response = null;
-                if ($isStock) {
-                    $requestParams = $this->omit($paramsOmitted, array( 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ));
-                    $response = Async\await($this->sapiPostEquityListenKey($requestParams));
-                } elseif ($isPortfolioMargin) {
-                    $response = Async\await($this->papiPostListenKey($paramsOmitted));
-                } elseif ($type === 'linear') {
-                    $response = Async\await($this->fapiPrivatePostListenKey($paramsOmitted));
-                } elseif ($type === 'inverse') {
-                    $response = Async\await($this->dapiPrivatePostListenKey($paramsOmitted));
-                } elseif ($type === 'option') {
-                    $response = Async\await($this->eapiPrivatePostListenKey($paramsOmitted));
-                } else {
-                    $response = Async\await($this->publicPostUserDataStream($paramsOmitted));
-                }
-                $listenKey = $this->safe_string($response, 'listenKey');
+                $listenKey = $this->safe_string(Async\await($this->request_listen_key($type, $isPortfolioMargin, $paramsOmitted)), 'listenKey');
                 if ($listenKey === null) {
                     // reject the flight BEFORE any cache write: a hollow 200
                     // otherwise caches an empty credential AND stamps
@@ -3378,9 +3450,14 @@ class binance extends \ccxt\async\binance {
                 // dict literal nested inside a delay argument
                 $delayParams = $paramsOmitted;
                 if ($isStock) {
-                    $delayParams = $this->extend($paramsOmitted, array( 'type' => 'stock', 'defaultType' => 'stock' ));
+                    $delayParams = $this->extend($paramsOmitted, array(
+                        'type' => 'stock',
+                        'defaultType' => 'stock',
+                    ));
                 } elseif ($isPortfolioMargin) {
-                    $delayParams = $this->extend($paramsOmitted, array( 'portfolioMargin' => true ));
+                    $delayParams = $this->extend($paramsOmitted, array(
+                        'portfolioMargin' => true,
+                    ));
                 }
                 $this->delay($listenKeyRefreshRate, array($this, 'keep_alive_listen_key'), $delayParams);
                 // settle the flight: client.resolve () removes the future from
@@ -3396,7 +3473,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function keep_alive_listen_key($params = array()) {
+    public function keep_alive_listen_key($params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($params);
     }
 
@@ -3414,9 +3491,9 @@ class binance extends \ccxt\async\binance {
             // subType alone and would flip 'stock' to 'linear' - the stock branch
             // below would never run, and the bucket lookup would renew the
             // FUTURES listen key while the stock key silently expires
-            if ($this->isLinear($type, $subType)) {
+            if ($this->is_linear($type, $subType)) {
                 $type = 'linear';
-            } elseif ($this->isInverse($type, $subType)) {
+            } elseif ($this->is_inverse($type, $subType)) {
                 $type = 'inverse';
             }
         }
@@ -3435,13 +3512,13 @@ class binance extends \ccxt\async\binance {
             return;
         }
         $request = array();
-        $paramsOmitted = $this->omit($paramsPortfolioMargin, array( 'type', 'symbol' ));
+        $paramsOmitted = $this->omit($paramsPortfolioMargin, array('type', 'symbol'));
         $time = $this->milliseconds();
         try {
             if ($isStock) {
                 // the equity endpoint is create-or-renew: with an active key this
                 // POST extends the validity of that same key
-                $requestParams = $this->omit($paramsOmitted, array( 'stock', 'name', 'callerMethodName', 'subType', 'timeframe' ));
+                $requestParams = $this->omit($paramsOmitted, array('stock', 'name', 'callerMethodName', 'subType', 'timeframe'));
                 Async\await($this->sapiPostEquityListenKey($requestParams));
             } elseif ($isPortfolioMargin) {
                 Async\await($this->papiPutListenKey($this->extend($request, $paramsOmitted)));
@@ -3474,7 +3551,7 @@ class binance extends \ccxt\async\binance {
                 $url = $this->get_private_ws_url($urlType, $cachedListenKey);
             }
             $client = $this->client($url);
-            $messageHashes = is_array($client->futures) ? array_keys($client->futures) : array();
+            $messageHashes = $this->find_message_hashes($client, '');
             for ($i = 0; $i < count($messageHashes); $i++) {
                 $messageHash = $messageHashes[$i];
                 $client->reject($error, $messageHash);
@@ -3490,7 +3567,12 @@ class binance extends \ccxt\async\binance {
             'lastAuthenticatedTime' => $time,
         ));
         // whether or not to schedule another listenKey keepAlive request
-        $clients = is_array($this->clients) ? array_values($this->clients) : array();
+        $registry = $this->clients;
+        if (!$this->is_dictionary($registry)) {
+            return;
+        }
+        $clientsByUrl = $this->extend(array(), $registry);
+        $clients = (is_array($clientsByUrl) ? array_values($clientsByUrl) : array());
         $refreshRateKey = 'listenKeyRefreshRate';
         if ($isStock) {
             $refreshRateKey = 'stockListenKeyRefreshRate';
@@ -3499,14 +3581,18 @@ class binance extends \ccxt\async\binance {
         $delayParams = $paramsOmitted;
         if ($isStock) {
             // params had type omitted above - restore it so the next cycle routes back here
-            $delayParams = $this->extend($paramsOmitted, array( 'type' => 'stock' ));
+            $delayParams = $this->extend($paramsOmitted, array(
+                'type' => 'stock',
+            ));
         } elseif ($isPortfolioMargin) {
-            $delayParams = $this->extend($paramsOmitted, array( 'portfolioMargin' => true ));
+            $delayParams = $this->extend($paramsOmitted, array(
+                'portfolioMargin' => true,
+            ));
         }
         for ($i = 0; $i < count($clients); $i++) {
             $clientEntry = $this->safe_dict($clients, $i);
             $clientSubscriptions = $this->safe_dict($clientEntry, 'subscriptions', array());
-            $subscriptionKeys = is_array($clientSubscriptions) ? array_keys($clientSubscriptions) : array();
+            $subscriptionKeys = (is_array($clientSubscriptions) ? array_keys($clientSubscriptions) : array());
             for ($j = 0; $j < count($subscriptionKeys); $j++) {
                 $subscribeType = $subscriptionKeys[$j];
                 if ($subscribeType === $type) {
@@ -3517,11 +3603,11 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function set_balance_cache(Client $client, string $type, bool $isPortfolioMargin = false) {
+    public function set_balance_cache(Client $client, string $type, bool $isPortfolioMargin = false): void {
         if ((is_array($client->subscriptions) && array_key_exists($type ?? '', $client->subscriptions)) && (is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             return;
         }
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         if ($fetchBalanceSnapshot) {
             $messageHash = $type . ':fetchBalanceSnapshot';
@@ -3534,7 +3620,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type, bool $isPortfolioMargin) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type, bool $isPortfolioMargin): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type, $isPortfolioMargin);
     }
 
@@ -3549,9 +3635,9 @@ class binance extends \ccxt\async\binance {
         $this->balance[$type] = $this->extend($response, $this->safe_dict($this->balance, $type, array()));
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
-            $future = $this->safe_value($client->futures, $messageHash);
+            $future = $client->futures[$messageHash];
             $future->resolve();
-            $client->resolve($this->balance[$type], $type . ':balance');
+            $client->resolve($this->safe_dict($this->balance, $type), $type . ':balance');
         }
     }
 
@@ -3568,11 +3654,11 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/account/websocket-api
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->type] 'spot', 'margin', 'swap', 'future', 'savings' or 'funding', use $params->subType 'inverse' for COIN-M
-         * @param {string|null} [$params->marginMode] 'cross' or 'isolated', for margin trading, uses $this->options.defaultMarginMode if not passed, defaults to null/None/null
-         * @param {string[]|null} [$params->symbols] unified market symbols, only used in isolated margin mode
-         * @param {string|null} [$params->method] $method to use. Can be account.balance, account.status, v2/account.balance or v2/account.status
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string|undefined} [$params.type] 'spot', 'margin', 'swap', 'future', 'savings' or 'funding', use params.subType 'inverse' for COIN-M
+         * @param {string|undefined} [$params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
+         * @param {string[]|undefined} [$params.symbols] unified market symbols, only used in isolated margin mode
+         * @param {string|undefined} [$params.method] method to use. Can be account.balance, account.status, v2/account.balance or v2/account.status
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3581,15 +3667,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot' && $type !== 'linear' && $type !== 'inverse') {
             throw new BadRequest($this->id . ' fetchBalanceWs only supports spot or swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchBalanceWs', 'returnRateLimits', false);
         $payload = array(
             'returnRateLimits' => $returnRateLimits,
@@ -3609,7 +3692,7 @@ class binance extends \ccxt\async\binance {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
     }
 
-    public function handle_balance_ws(Client $client, array $message) {
+    public function handle_balance_ws(Client $client, array $message): void {
         //
         //
         $messageHash = $this->safe_string($message, 'id');
@@ -3617,15 +3700,15 @@ class binance extends \ccxt\async\binance {
         if ($result === null) {
             // account.balance
             $rawBalance = $this->safe_list($message, 'result', array());
-            $client->resolve($this->parseBalanceList($rawBalance), $messageHash);
+            $client->resolve($this->parse_balance_list($rawBalance), $messageHash);
             return;
         }
         // account.status
         $assets = $this->safe_list($result, 'assets', array());
-        $client->resolve($this->parseBalanceList($assets), $messageHash);
+        $client->resolve($this->parse_balance_list($assets), $messageHash);
     }
 
-    public function handle_account_status_ws(Client $client, array $message) {
+    public function handle_account_status_ws(Client $client, array $message): void {
         //
         // spot
         //    {
@@ -3674,7 +3757,7 @@ class binance extends \ccxt\async\binance {
         //
         $messageHash = $this->safe_string($message, 'id');
         $result = $this->safe_dict($message, 'result', array());
-        $parsedBalances = $this->parseBalanceCustom($result);
+        $parsedBalances = $this->parse_balance_custom($result);
         $client->resolve($parsedBalances, $messageHash);
     }
 
@@ -3688,11 +3771,11 @@ class binance extends \ccxt\async\binance {
          *
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/websocket-api/Position-Information
          *
-         * @param {string} $symbol unified market $symbol of the market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
-        return Async\await($this->fetch_positions_ws(array( $symbol ), $params));
+        return Async\await($this->fetch_positions_ws(array($symbol), $params));
     }
 
     public function fetch_positions_ws(?array $symbols = null, $params = array()): PromiseInterface {
@@ -3706,11 +3789,11 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/websocket-api/Position-Information
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/trade/websocket-api/Position-Information
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->returnRateLimits] set to true to return rate limit informations, defaults to false.
-         * @param {string|null} [$params->method] $method to use. Can be account.position or v2/account.position
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {boolean} [$params.returnRateLimits] set to true to return rate limit informations, defaults to false.
+         * @param {string|undefined} [$params.method] method to use. Can be account.position or v2/account.position
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3722,7 +3805,7 @@ class binance extends \ccxt\async\binance {
             $symbolsLength = count($symbolsNormalized);
             if ($symbolsLength === 1) {
                 $market = $this->market($symbolsNormalized[0]);
-                $payload['symbol'] = $this->safe_string($market, 'id');
+                $payload['symbol'] = $market['id'];
             }
         }
         $type = $this->get_market_type('fetchPositionsWs', $market, $params);
@@ -3734,15 +3817,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'linear' && $type !== 'inverse') {
             throw new BadRequest($this->id . ' fetchPositionsWs only supports swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchPositionsWs', 'returnRateLimits', false);
         $payload['returnRateLimits'] = $returnRateLimits;
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsReturnRateLimits, 'fetchPositionsWs', 'method', 'account.position');
@@ -3758,7 +3838,7 @@ class binance extends \ccxt\async\binance {
         return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_positions_ws(Client $client, array $message) {
+    public function handle_positions_ws(Client $client, array $message): void {
         //
         //    {
         //        id: '1',
@@ -3810,8 +3890,8 @@ class binance extends \ccxt\async\binance {
         /**
          * watch balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->portfolioMargin] set to true if you would like to watch the balance of a portfolio margin account
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {boolean} [$params.portfolioMargin] set to true if you would like to watch the balance of a portfolio margin account
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3821,16 +3901,16 @@ class binance extends \ccxt\async\binance {
         // options.watchBalance.type seeds one bucket while the read below
         // indexes another - the same derive-first shape watchOrders uses
         list($type, $subType, $paramsValue) = $this->resolve_auth_type('watchBalance', null, $params);
-        Async\await($this->authenticate($this->extend(array( 'type' => $type, 'subType' => $subType ), $paramsValue)));
+        Async\await($this->authenticate($this->extend(array(
+            'type' => $type,
+            'subType' => $subType,
+        ), $paramsValue)));
         $isPortfolioMargin = $this->handle_option_bool_and_params_2($paramsValue, 'watchBalance', 'papi', 'portfolioMargin', false)[0];
         $url = '';
         $urlType = $type;
         if ($type === 'spot' || $type === 'margin') {
             // route to WebSocket API connection where the user data stream is subscribed
-            $urlsApi = $this->safe_dict($this->urls, 'api', array());
-            $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-            $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-            $url = $this->safe_string($wsApiDict, 'spot', '');
+            $url = $this->urls['api']['ws']['ws-api']['spot'];
         } else {
             if ($isPortfolioMargin) {
                 $urlType = 'papi';
@@ -3847,7 +3927,7 @@ class binance extends \ccxt\async\binance {
         $client = $this->client($url);
         $this->set_balance_cache($client, $type, $isPortfolioMargin);
         $this->set_positions_cache($client, $type, null, $isPortfolioMargin);
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         $awaitBalanceSnapshot = $this->safe_bool($options, 'awaitBalanceSnapshot', true);
         if (($fetchBalanceSnapshot) && ($awaitBalanceSnapshot)) {
@@ -3857,7 +3937,7 @@ class binance extends \ccxt\async\binance {
         return Async\await($this->watch($url, $messageHash, null, $type));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // sent upon a balance update not related to orders
         //
@@ -3925,11 +4005,10 @@ class binance extends \ccxt\async\binance {
         //
         $wallet = $this->safe_string($this->options, 'wallet', 'wb'); // cw for cross wallet
         // each account is connected to a different endpoint
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         $messageHash = $accountType . ':balance';
-        if ($this->balance[$accountType] === null) {
+        $accountBalance = $this->safe_dict($this->balance, $accountType);
+        if ($accountBalance === null) {
             $this->balance[$accountType] = array();
         }
         $balance = $this->safe_dict($this->balance, $accountType, array());
@@ -3973,7 +4052,19 @@ class binance extends \ccxt\async\binance {
         $balance['timestamp'] = $timestamp;
         $balance['datetime'] = $this->iso8601($timestamp);
         $this->balance[$accountType] = $this->safe_balance($balance);
-        $client->resolve($this->balance[$accountType], $messageHash);
+        $client->resolve($this->safe_dict($this->balance, $accountType), $messageHash);
+    }
+
+    public function get_account_type_from_client(Client $client): string {
+        /**
+         * @ignore
+         * each user data stream client holds exactly one account type among its subscriptions, this returns it
+         * @param {Client} $client the websocket client of the user data stream
+         * @return {string} the account type (spot, margin, linear, inverse or option) or an empty string
+         */
+        $subscriptions = $client->subscriptions;
+        $subscriptionsKeys = (is_array($subscriptions) ? array_keys($subscriptions) : array());
+        return $this->get_account_type_from_subscriptions($subscriptionsKeys);
     }
 
     public function get_account_type_from_subscriptions(array $subscriptions): string {
@@ -3998,8 +4089,8 @@ class binance extends \ccxt\async\binance {
         // stock keepalive fixes
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params($methodName, $market, $paramsMarketType);
-        $linear = $this->isLinear($marketType, $subType);
-        $inverse = $this->isInverse($marketType, $subType);
+        $linear = $this->is_linear($marketType, $subType);
+        $inverse = $this->is_inverse($marketType, $subType);
         $type = ($marketType !== null) ? $marketType : 'spot';
         if ($type !== 'option' && $type !== 'stock') {
             if ($linear) {
@@ -4010,17 +4101,17 @@ class binance extends \ccxt\async\binance {
         }
         // sites consuming every element unpack this; the two that skip subType
         // index it positionally instead, so no receiver is declared-but-unread
-        return array( $type, $subType, $paramsSubType );
+        return array($type, $subType, $paramsSubType);
     }
 
-    public function get_market_type(string $method, array $market, $params = array()): string {
+    public function get_market_type(string $method, ?array $market, $params = array()): string {
         $type = null;
         $paramsMarketType = array();
         list($type, $paramsMarketType) = $this->handle_market_type_and_params($method, $market, $params);
         $subType = $this->handle_sub_type_and_params($method, $market, $paramsMarketType)[0];
-        if ($this->isLinear($type, $subType)) {
+        if ($this->is_linear($type, $subType)) {
             $type = 'linear';
-        } elseif ($this->isInverse($type, $subType)) {
+        } elseif ($this->is_inverse($type, $subType)) {
             $type = 'inverse';
         }
         return $type;
@@ -4039,15 +4130,15 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/trade/websocket-api
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/websocket-api/New-Algo-Order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float|null} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float|undefined} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} $params->test $test order, default false
-         * @param {boolean} $params->returnRateLimits set to true to return rate limit information, default false
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {boolean} $params.test test order, default false
+         * @param {boolean} $params.returnRateLimits set to true to return rate limit information, default false
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4057,23 +4148,22 @@ class binance extends \ccxt\async\binance {
         if ($marketType !== 'spot' && $marketType !== 'linear' && $marketType !== 'inverse') {
             throw new BadRequest($this->id . ' createOrderWs only supports spot or swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $marketType);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $marketType);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         $sor = $this->safe_bool_2($params, 'sor', 'SOR', false);
         $paramsOmitted = $this->omit($params, 'sor', 'SOR');
-        $isConditional = $this->isConditionalOrder($paramsOmitted);
-        if (($this->safe_bool($market, 'inverse', false)) && $isConditional) {
+        $isConditional = $this->is_conditional_order($paramsOmitted);
+        if (($market['inverse']) && $isConditional) {
             throw new NotSupported($this->id . ' createOrderWs() does not support conditional orders for inverse markets, the exchange only accepts them through the REST API, use createOrder() instead');
         }
         $isAlgoOrder = ($market['linear'] === true) && (($market['swap'] === true) || ($market['future'] === true)) && $isConditional;
-        $payload = $this->create_order_request($symbol, $type, $side, $amount, $price, $this->extend($paramsOmitted, array( 'isAlgoOrder' => $isAlgoOrder )));
+        $payload = $this->create_order_request($symbol, $type, $side, $amount, $price, $this->extend($paramsOmitted, array(
+            'isAlgoOrder' => $isAlgoOrder,
+        )));
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($paramsOmitted, 'createOrderWs', 'returnRateLimits', false);
         $payload['returnRateLimits'] = $returnRateLimits;
         $test = $this->safe_bool($paramsReturnRateLimits, 'test', false);
@@ -4102,7 +4192,7 @@ class binance extends \ccxt\async\binance {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
     }
 
-    public function handle_order_ws(Client $client, array $message) {
+    public function handle_order_ws(Client $client, array $message): void {
         //
         //    {
         //        "id": 1,
@@ -4156,7 +4246,7 @@ class binance extends \ccxt\async\binance {
         $client->resolve($order, $messageHash);
     }
 
-    public function handle_orders_ws(Client $client, array $message) {
+    public function handle_orders_ws(Client $client, array $message): void {
         //
         //    {
         //        "id": 1,
@@ -4212,14 +4302,14 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/websocket-api/Modify-Order
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/trade/websocket-api/Modify-Order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float|null} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float|undefined} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4229,36 +4319,43 @@ class binance extends \ccxt\async\binance {
         if ($marketType !== 'spot' && $marketType !== 'linear' && $marketType !== 'inverse') {
             throw new BadRequest($this->id . ' editOrderWs only supports spot or swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $marketType);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $marketType);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         $isSwap = ($marketType === 'linear' || $marketType === 'inverse');
         $payload = array();
         if ($marketType === 'spot') {
-            $payload = $this->editSpotOrderRequest($id, $symbol, $type, $side, $amount, $price, $params);
+            $payload = $this->edit_spot_order_request($id, $symbol, $type, $side, $amount, $price, $params);
         } else {
-            $payload = $this->editContractOrderRequest($id, $symbol, $type, $side, $amount, $price, $params);
+            $payload = $this->edit_contract_order_request($id, $symbol, $type, $side, $amount, $price, $params);
         }
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'editOrderWs', 'returnRateLimits', false);
-        $payloadWithLimits = $this->extend($payload, array( 'returnRateLimits' => $returnRateLimits ));
+        $payloadWithLimits = $this->extend($payload, array(
+            'returnRateLimits' => $returnRateLimits,
+        ));
+        $signedParams = $this->sign_params($this->extend($payloadWithLimits, $paramsReturnRateLimits));
         $message = array(
             'id' => $messageHash,
-            'method' => ($isSwap) ? 'order.modify' : 'order.cancelReplace',
-            'params' => $this->sign_params($this->extend($payloadWithLimits, $paramsReturnRateLimits)),
+            'method' => 'order.cancelReplace',
+            'params' => $signedParams,
         );
+        if ($isSwap) {
+            $message = array(
+                'id' => $messageHash,
+                'method' => 'order.modify',
+                'params' => $signedParams,
+            );
+        }
         $subscription = array(
             'method' => array($this, 'handle_edit_order_ws'),
         );
         return Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
     }
 
-    public function handle_edit_order_ws(Client $client, array $message) {
+    public function handle_edit_order_ws(Client $client, array $message): void {
         //
         // spot
         //    {
@@ -4360,6 +4457,7 @@ class binance extends \ccxt\async\binance {
         $messageHash = $this->safe_string($message, 'id');
         $result = $this->safe_dict($message, 'result', array());
         $newSpotOrder = $this->safe_dict($result, 'newOrderResponse');
+        $order = null;
         if ($newSpotOrder !== null) {
             $order = $this->parse_order($this->extend(array(), $newSpotOrder));
         } else {
@@ -4381,12 +4479,12 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/trade/websocket-api/Cancel-Order
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/websocket-api/Cancel-Algo-Order
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $market $symbol, default is null
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->cancelRestrictions] Supported values => ONLY_NEW - Cancel will succeed if the order status is NEW. ONLY_PARTIALLY_FILLED - Cancel will succeed if order status is PARTIALLY_FILLED.
-         * @param {boolean} [$params->trigger] set to true if you would like to cancel a conditional order
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @param {string|undefined} [$params.cancelRestrictions] Supported values: ONLY_NEW - Cancel will succeed if the order status is NEW. ONLY_PARTIALLY_FILLED - Cancel will succeed if order status is PARTIALLY_FILLED.
+         * @param {boolean} [$params.trigger] set to true if you would like to cancel a conditional order
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4396,22 +4494,19 @@ class binance extends \ccxt\async\binance {
         }
         $market = $this->market($symbol);
         $type = $this->get_market_type('cancelOrderWs', $market, $params);
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'cancelOrderWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
             'returnRateLimits' => $returnRateLimits,
         );
-        $isConditional = $this->safe_bool_n($paramsReturnRateLimits, array( 'stop', 'trigger', 'conditional' ));
-        $clientOrderId = $this->safe_string_n($paramsReturnRateLimits, array( 'clientAlgoId', 'origClientOrderId', 'clientOrderId' ));
+        $isConditional = $this->safe_bool_n($paramsReturnRateLimits, array('stop', 'trigger', 'conditional'));
+        $clientOrderId = $this->safe_string_n($paramsReturnRateLimits, array('clientAlgoId', 'origClientOrderId', 'clientOrderId'));
         $shouldUseAlgoOrder = ($market['linear'] === true) && (($market['swap'] === true) || ($market['future'] === true)) && ($isConditional === true);
         if ($clientOrderId !== null) {
             if ($shouldUseAlgoOrder) {
@@ -4419,14 +4514,12 @@ class binance extends \ccxt\async\binance {
             } else {
                 $payload['origClientOrderId'] = $clientOrderId;
             }
+        } elseif ($shouldUseAlgoOrder) {
+            $payload['algoId'] = $this->number_to_string($id);
         } else {
-            if ($shouldUseAlgoOrder) {
-                $payload['algoId'] = $this->number_to_string($id);
-            } else {
-                $payload['orderId'] = $this->number_to_string($id);
-            }
+            $payload['orderId'] = $this->number_to_string($id);
         }
-        $paramsOmitted = $this->omit($paramsReturnRateLimits, array( 'origClientOrderId', 'clientOrderId', 'stop', 'trigger', 'conditional' ));
+        $paramsOmitted = $this->omit($paramsReturnRateLimits, array('origClientOrderId', 'clientOrderId', 'stop', 'trigger', 'conditional'));
         $message = array(
             'id' => $messageHash,
             'method' => 'order.cancel',
@@ -4447,13 +4540,13 @@ class binance extends \ccxt\async\binance {
 
     private function do_cancel_all_orders_ws(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests#cancel-open-orders-trade
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market to cancel orders in
+         * @param {string} [$symbol] unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrdersWs() requires a symbol argument');
@@ -4466,15 +4559,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot') {
             throw new BadRequest($this->id . ' cancelAllOrdersWs only supports spot markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'cancelAllOrdersWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
@@ -4503,10 +4593,10 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/websocket-api/Query-Order
          * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/trade/websocket-api/Query-Order
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4519,15 +4609,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot' && $type !== 'linear' && $type !== 'inverse') {
             throw new BadRequest($this->id . ' fetchOrderWs only supports spot or swap markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchOrderWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
@@ -4556,19 +4643,19 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests#order-lists
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int|null} [$since] the earliest time in ms to fetch $orders for
-         * @param {int|null} [$limit] the maximum number of order structures to retrieve
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int|undefined} [$since] the earliest time in ms to fetch orders for
+         * @param {int|undefined} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->orderId] order id to begin at
-         * @param {int} [$params->startTime] earliest time in ms to retrieve $orders for
-         * @param {int} [$params->endTime] latest time in ms to retrieve $orders for
-         * @param {int} [$params->limit] the maximum number of order structures to retrieve
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.orderId] order id to begin at
+         * @param {int} [$params.startTime] earliest time in ms to retrieve orders for
+         * @param {int} [$params.endTime] latest time in ms to retrieve orders for
+         * @param {int} [$params.limit] the maximum number of order structures to retrieve
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4581,15 +4668,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot') {
             throw new BadRequest($this->id . ' fetchOrdersWs only supports spot markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchOrdersWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
@@ -4613,15 +4697,15 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_closed_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch closed $orders
+         * fetch closed orders
          *
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests#$order-lists
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests#order-lists
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $orders = Async\await($this->fetch_orders_ws($symbol, $since, $limit, $params));
         $closedOrders = array();
@@ -4640,15 +4724,15 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_open_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests#current-open-$orders-user_data
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests#current-open-orders-user_data
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int|null} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int|null} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int|undefined} [$since] the earliest time in ms to fetch open orders for
+         * @param {int|undefined} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4658,15 +4742,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot') {
             throw new BadRequest($this->id . ' fetchOpenOrdersWs only supports spot markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchOpenOrdersWs', 'returnRateLimits', false);
         $payload = array(
             'returnRateLimits' => $returnRateLimits,
@@ -4692,7 +4773,7 @@ class binance extends \ccxt\async\binance {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/user-data-stream#order-update
          * @see https://developers.binance.com/docs/margin_trading/trade-data-stream/Event-Order-Update
@@ -4702,14 +4783,14 @@ class binance extends \ccxt\async\binance {
          * @see https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/user-data-streams#event-algo-order-update
          * @see https://developers.binance.com/en/docs/catalog/advanced-trading-stocks-trading/api/ws-streams/user-streams#order-report-stream
          *
-         * @param {string} $symbol unified $market $symbol of the $market the $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market the orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stock] set to true to use stocks user data streams
-         * @param {string|null} [$params->marginMode] 'cross' or 'isolated', for spot margin
-         * @param {boolean} [$params->portfolioMargin] set to true if you would like to watch portfolio margin account $orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.stock] set to true to use stocks user data streams
+         * @param {string|undefined} [$params.marginMode] 'cross' or 'isolated', for spot margin
+         * @param {boolean} [$params.portfolioMargin] set to true if you would like to watch portfolio margin account orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4718,7 +4799,9 @@ class binance extends \ccxt\async\binance {
         if ($stock) {
             // literal on top: a stray type in the caller params must not override
             // the forced stock, the removed authenticateStock ignored it entirely
-            Async\await($this->authenticate($this->extend($paramsStock, array( 'type' => 'stock' ))));
+            Async\await($this->authenticate($this->extend($paramsStock, array(
+                'type' => 'stock',
+            ))));
             $stockOptions = $this->safe_dict($this->options, 'stock', array());
             $stockListenKey = $this->safe_string($stockOptions, 'listenKey');
             if ($stockListenKey === null) {
@@ -4733,10 +4816,18 @@ class binance extends \ccxt\async\binance {
             }
             $stockRequest = array(
                 'method' => 'SUBSCRIBE',
-                'params' => array( $stockStreamName ),
+                'params' => array($stockStreamName),
                 'id' => $stockRequestId,
             );
-            $stockQuery = $this->omit($paramsStock, array( 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ));
+            $stockQuery = $this->omit($paramsStock, array(
+                'stock',
+                'name',
+                'callerMethodName',
+                'type',
+                'subType',
+                'symbol',
+                'timeframe',
+            ));
             $stockSubscribe = array(
                 'id' => $stockRequestId,
             );
@@ -4755,7 +4846,11 @@ class binance extends \ccxt\async\binance {
             $messageHash = 'orders:' . $this->symbol($symbol);
         }
         list($type, $subType, $paramsValue) = $this->resolve_auth_type('watchOrders', $market, $paramsStock);
-        $paramsExtended = $this->extend($paramsValue, array( 'type' => $type, 'symbol' => $symbolResolved, 'subType' => $subType )); // needed inside authenticate for isolated margin
+        $paramsExtended = $this->extend($paramsValue, array(
+            'type' => $type,
+            'symbol' => $symbolResolved,
+            'subType' => $subType,
+        )); // needed inside authenticate for isolated margin
         Async\await($this->authenticate($paramsExtended));
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('watchOrders', $paramsExtended);
         $urlType = $type;
@@ -4766,10 +4861,7 @@ class binance extends \ccxt\async\binance {
         $url = '';
         if ($type === 'spot' || $type === 'margin') {
             // route orders to ws-api user data stream
-            $urlsApi = $this->safe_dict($this->urls, 'api', array());
-            $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-            $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-            $url = $this->safe_string($wsApiDict, 'spot', '');
+            $url = $this->urls['api']['ws']['ws-api']['spot'];
         } else {
             if ($isPortfolioMargin) {
                 $urlType = 'papi';
@@ -4964,7 +5056,7 @@ class binance extends \ccxt\async\binance {
                 'timestamp' => $stockTimestamp,
                 'datetime' => $this->iso8601($stockTimestamp),
                 'lastUpdateTimestamp' => $stockLastUpdateTimestamp,
-                'type' => $this->parseOrderTypeByMarket($this->safe_string_lower($order, 'o'), 'spot'),
+                'type' => $this->parse_order_type_by_market($this->safe_string_lower($order, 'o'), 'spot'),
                 'timeInForce' => null,
                 'postOnly' => null,
                 'reduceOnly' => null,
@@ -5024,10 +5116,10 @@ class binance extends \ccxt\async\binance {
         if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
-        $stopPrice = $this->omit_zero($this->safe_string_n($order, array( 'P', 'sp', 'tp' )));
+        $stopPrice = $this->omit_zero($this->safe_string_n($order, array('P', 'sp', 'tp')));
         $orderType = $this->safe_string_lower($order, 'o');
         // stop types are also sent for plain trigger orders, only the take profit types identify the price unambiguously
-        $isTakeProfitType = $this->in_array($orderType, array( 'take_profit', 'take_profit_market', 'take_profit_limit' ));
+        $isTakeProfitType = in_array($orderType, array('take_profit', 'take_profit_market', 'take_profit_limit'), true);
         $takeProfitPrice = $isTakeProfitType ? $stopPrice : null;
         $timeInForce = $this->safe_string($order, 'f');
         if ($timeInForce === 'GTX') {
@@ -5044,7 +5136,7 @@ class binance extends \ccxt\async\binance {
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => $lastTradeTimestamp,
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
-            'type' => $this->parseOrderTypeByMarket($orderType, $marketType),
+            'type' => $this->parse_order_type_by_market($orderType, $marketType),
             'timeInForce' => $timeInForce,
             'postOnly' => $postOnly,
             'reduceOnly' => $this->safe_bool($order, 'R'),
@@ -5056,7 +5148,7 @@ class binance extends \ccxt\async\binance {
             'amount' => $this->safe_string($order, 'q'),
             'cost' => $this->safe_string($order, 'Z'),
             'average' => $this->safe_string($order, 'ap'),
-            'filled' => $this->safe_string_2($order, 'z', 'aq'), // aq: ALGO_UPDATE executed quantity
+            'filled' => $this->safe_string_2($order, 'z', 'aq'),
             'remaining' => null,
             'status' => $status,
             'fee' => $fee,
@@ -5064,7 +5156,7 @@ class binance extends \ccxt\async\binance {
         ));
     }
 
-    public function handle_order_update(Client $client, array $message) {
+    public function handle_order_update(Client $client, array $message): void {
         //
         // spot
         //
@@ -5204,7 +5296,9 @@ class binance extends \ccxt\async\binance {
         $orderValue = $this->safe_dict($message, 'o', $message);
         if (($e === 'ALGO_UPDATE') && ($this->safe_integer($orderValue, 'T') === null)) {
             // keep the outer event time, the algo payload carries no timestamps
-            $algoOrder = $this->extend($orderValue, array( 'T' => $this->safe_integer($message, 'T') ));
+            $algoOrder = $this->extend($orderValue, array(
+                'T' => $this->safe_integer($message, 'T'),
+            ));
             $this->handle_my_trade($client, $algoOrder);
             $this->handle_order($client, $algoOrder);
             $this->handle_my_liquidation($client, $algoOrder);
@@ -5215,7 +5309,7 @@ class binance extends \ccxt\async\binance {
         $this->handle_my_liquidation($client, $orderValue);
     }
 
-    public function handle_stock_price(Client $client, array $message) {
+    public function handle_stock_price(Client $client, array $message): void {
         //
         //     {
         //         "rates": [
@@ -5258,7 +5352,7 @@ class binance extends \ccxt\async\binance {
         $client->resolve($tickers, 'stock:price');
     }
 
-    public function handle_stock_quote(Client $client, array $message) {
+    public function handle_stock_quote(Client $client, array $message): void {
         $stockSymbol = $this->safe_string($message, 's');
         $symbol = $this->get_stock_unified_symbol($stockSymbol, 'USDC');
         if ($symbol === null) {
@@ -5280,7 +5374,7 @@ class binance extends \ccxt\async\binance {
         $client->resolve($parsed, 'stock:quote:' . $quoteSymbol);
     }
 
-    public function handle_options_order_update(Client $client, array $message) {
+    public function handle_options_order_update(Client $client, array $message): void {
         //
         // eOptions ORDER_TRADE_UPDATE: "o" is an array of orders (not a dict like futures)
         //
@@ -5379,11 +5473,11 @@ class binance extends \ccxt\async\binance {
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * watch all open positions
-         * @param {string[]|null} $symbols list of unified $market $symbols
-         * @param {number} [$since] $since timestamp
-         * @param {number} [$limit] $limit
+         * @param {string[]|undefined} $symbols list of unified market symbols
+         * @param {number} [$since] since timestamp
+         * @param {number} [$limit] limit
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->portfolioMargin] set to true if you would like to watch positions in a portfolio margin account
+         * @param {boolean} [$params.portfolioMargin] set to true if you would like to watch positions in a portfolio margin account
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
         if ($this->markets === null) {
@@ -5437,7 +5531,7 @@ class binance extends \ccxt\async\binance {
         $this->set_positions_cache($client, $type, $symbolsNormalized, $isPortfolioMargin);
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
         $awaitPositionsSnapshot = $this->handle_option('watchPositions', 'awaitPositionsSnapshot', true);
-        $cache = $this->safe_value($this->positionsByType, $type);
+        $cache = (is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType)) ? $this->positionsByType[$type] : null;
         if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && ($cache === null)) {
             $snapshot = Async\await($client->future($type . ':fetchPositionsSnapshot'));
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
@@ -5449,7 +5543,7 @@ class binance extends \ccxt\async\binance {
         return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, string $type, ?array $symbols = null, bool $isPortfolioMargin = false) {
+    public function set_positions_cache(Client $client, string $type, ?array $symbols = null, bool $isPortfolioMargin = false): void {
         if ($type === 'spot') {
             return;
         }
@@ -5477,7 +5571,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, string $type, bool $isPortfolioMargin) {
+    public function load_positions_snapshot(Client $client, string $messageHash, string $type, bool $isPortfolioMargin): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $type, $isPortfolioMargin);
     }
 
@@ -5492,12 +5586,12 @@ class binance extends \ccxt\async\binance {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        $currentClient = $this->safe_value($this->clients, $client->url);
-        if ($currentClient !== $client) {
+        $clients = (is_array($this->clients) ? array_values($this->clients) : array());
+        if (!in_array($client, $clients, true)) {
             return;
         }
-        $this->positionsByType[$type] = new ArrayCacheBySymbolBySide();
-        $cache = $this->positionsByType[$type];
+        $cache = new ArrayCacheBySymbolBySide();
+        $this->positionsByType[$type] = $cache;
         for ($i = 0; $i < count($positions); $i++) {
             $position = $positions[$i];
             $contracts = $this->safe_number($position, 'contracts', 0);
@@ -5507,13 +5601,13 @@ class binance extends \ccxt\async\binance {
         }
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
-            $future = $this->safe_value($client->futures, $messageHash);
+            $future = $client->futures[$messageHash];
             $future->resolve($cache);
             $client->resolve($cache, $type . ':position');
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         e: 'ACCOUNT_UPDATE',
@@ -5543,9 +5637,7 @@ class binance extends \ccxt\async\binance {
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         if (!(is_array($this->positionsByType) && array_key_exists($accountType ?? '', $this->positionsByType))) {
             $this->positionsByType[$accountType] = new ArrayCacheBySymbolBySide();
         }
@@ -5685,17 +5777,17 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_my_trades_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/account-requests#account-trade-history-user_data
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int|null} [$since] the earliest time in ms to fetch $trades for
-         * @param {int|null} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int|undefined} [$since] the earliest time in ms to fetch trades for
+         * @param {int|undefined} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->endTime] the latest time in ms to fetch $trades for
-         * @param {int} [$params->fromId] first trade Id to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.endTime] the latest time in ms to fetch trades for
+         * @param {int} [$params.fromId] first trade Id to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5708,15 +5800,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot' && $type !== 'linear') {
             throw new BadRequest($this->id . ' fetchMyTradesWs does not support ' . $type . ' markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchMyTradesWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
@@ -5750,18 +5839,18 @@ class binance extends \ccxt\async\binance {
 
     private function do_fetch_trades_ws(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-$trades
+         * @see https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/market-data-requests#recent-trades
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve, default=500, max=1000
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve, default=500, max=1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {int} [$params->fromId] trade ID to begin at
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.fromId] trade ID to begin at
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5771,15 +5860,12 @@ class binance extends \ccxt\async\binance {
         if ($type !== 'spot' && $type !== 'linear') {
             throw new BadRequest($this->id . ' fetchTradesWs does not support ' . $type . ' markets');
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-        $url = $this->safe_string($wsApiDict, $type);
+        $url = $this->safe_string($this->urls['api']['ws']['ws-api'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $requestId = $this->request_id($url);
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         list($returnRateLimits, $paramsReturnRateLimits) = $this->handle_option_bool_and_params($params, 'fetchTradesWs', 'returnRateLimits', false);
         $payload = array(
             'symbol' => $this->market_id($symbol),
@@ -5800,7 +5886,7 @@ class binance extends \ccxt\async\binance {
         return $this->filter_by_since_limit($trades, $since, $limit);
     }
 
-    public function handle_trades_ws(Client $client, array $message) {
+    public function handle_trades_ws(Client $client, array $message): void {
         //
         // fetchMyTradesWs
         //
@@ -5858,13 +5944,13 @@ class binance extends \ccxt\async\binance {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->portfolioMargin] set to true if you would like to watch $trades in a portfolio margin account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.portfolioMargin] set to true if you would like to watch trades in a portfolio margin account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5881,10 +5967,16 @@ class binance extends \ccxt\async\binance {
         if (($symbolResolved !== null) && ($market !== null)) {
             $symbolString = $this->symbol($symbol);
             $messageHash = $messageHash . ':' . $symbolString;
-            $symbolParams = array( 'type' => $market['type'], 'symbol' => $symbolResolved );
+            $symbolParams = array(
+                'type' => $market['type'],
+                'symbol' => $symbolResolved,
+            );
         }
         $paramsSymbol = $this->extend($paramsAuth, $symbolParams);
-        Async\await($this->authenticate($this->extend(array( 'type' => $type, 'subType' => $subType ), $paramsSymbol)));
+        Async\await($this->authenticate($this->extend(array(
+            'type' => $type,
+            'subType' => $subType,
+        ), $paramsSymbol)));
         $urlType = $type; // we don't change type because the listening key is different
         if ($type === 'margin') {
             $urlType = 'spot'; // spot-margin shares the same stream as regular spot
@@ -5893,10 +5985,7 @@ class binance extends \ccxt\async\binance {
         $isPortfolioMargin = $portfolioMarginAndParams[0];
         $url = '';
         if ($type === 'spot' || $type === 'margin') {
-            $urlsApi = $this->safe_dict($this->urls, 'api', array());
-            $wsApiUrls = $this->safe_dict($urlsApi, 'ws', array());
-            $wsApiDict = $this->safe_dict($wsApiUrls, 'ws-api', array());
-            $url = $this->safe_string($wsApiDict, 'spot', '');
+            $url = $this->urls['api']['ws']['ws-api']['spot'];
         } else {
             if ($isPortfolioMargin) {
                 $urlType = 'papi';
@@ -5921,14 +6010,14 @@ class binance extends \ccxt\async\binance {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         $messageHash = 'myTrades';
         $executionType = $this->safe_string($message, 'x');
         if ($executionType === 'TRADE') {
             $trade = $this->parse_ws_trade($message);
             $orderId = $this->safe_string($trade, 'order');
             $tradeFee = $this->extend(array(), $this->safe_dict($trade, 'fee', array()));
-            $symbol = $this->safe_string($trade, 'symbol');
+            $symbol = $trade['symbol'];
             if ($orderId !== null && $tradeFee !== null && $symbol !== null) {
                 $cachedOrders = $this->orders;
                 if ($cachedOrders !== null) {
@@ -5944,7 +6033,7 @@ class binance extends \ccxt\async\binance {
                             for ($i = 0; $i < count($fees); $i++) {
                                 $orderFee = $this->extend(array(), $fees[$i]);
                                 if ($insertNewFeeCurrency && $this->safe_string($orderFee, 'currency') === $this->safe_string($tradeFee, 'currency')) {
-                                    $feeCost = $this->sum($tradeFee['cost'], $orderFee['cost']);
+                                    $feeCost = array_sum(array_filter(array($tradeFee['cost'], $orderFee['cost']), 'is_numeric'));
                                     $feeCostString = $this->currency_to_precision($this->safe_string($tradeFee, 'currency'), $feeCost);
                                     if ($feeCostString === null) {
                                         $feeCostString = '0';
@@ -5960,7 +6049,7 @@ class binance extends \ccxt\async\binance {
                             $order['fees'] = $newFees;
                         } elseif ($fee !== null) {
                             if ($this->safe_string($fee, 'currency') === $this->safe_string($tradeFee, 'currency')) {
-                                $feeCost = $this->sum($fee['cost'], $tradeFee['cost']);
+                                $feeCost = array_sum(array_filter(array($fee['cost'], $tradeFee['cost']), 'is_numeric'));
                                 $feeCostString = $this->currency_to_precision($this->safe_string($tradeFee, 'currency'), $feeCost);
                                 if ($feeCostString === null) {
                                     $feeCostString = '0';
@@ -5971,7 +6060,7 @@ class binance extends \ccxt\async\binance {
                             } elseif ($this->safe_string($fee, 'currency') === null) {
                                 $order['fee'] = $tradeFee;
                             } else {
-                                $order['fees'] = array( $fee, $tradeFee );
+                                $order['fees'] = array($fee, $tradeFee);
                                 $order['fee'] = null;
                             }
                         } else {
@@ -5988,8 +6077,6 @@ class binance extends \ccxt\async\binance {
                         // assignment reaches the cached row (and is a no-op
                         // in the reference-semantics runtimes)
                         $orders[$orderId] = $order;
-                        // don't append twice cause it breaks newUpdates mode
-                        // this order already exists in the cache
                     }
                 }
             }
@@ -6000,11 +6087,13 @@ class binance extends \ccxt\async\binance {
             $myTrades = $this->myTrades;
             $myTrades->append($trade);
             $client->resolve($this->myTrades, $messageHash);
-            $client->resolve($this->myTrades, 'myTrades:' . $symbol);
+            if ($symbol !== null) {
+                $client->resolve($this->myTrades, 'myTrades:' . $symbol);
+            }
         }
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         $parsed = $this->parse_ws_order($message);
         $symbol = $this->safe_string($parsed, 'symbol');
         $orderId = $this->safe_string($parsed, 'id');
@@ -6017,7 +6106,7 @@ class binance extends \ccxt\async\binance {
             $orders = $this->safe_dict($cachedOrders->hashmap, $symbol, array());
             $order = $this->safe_dict($orders, $orderId);
             if ($order !== null) {
-                $fee = $this->safe_value($order, 'fee');
+                $fee = $this->safe_dict($order, 'fee');
                 if ($fee !== null) {
                     $parsed['fee'] = $fee;
                 }
@@ -6025,7 +6114,7 @@ class binance extends \ccxt\async\binance {
                 if ($fees !== null) {
                     $parsed['fees'] = $fees;
                 }
-                $parsed['trades'] = $this->safe_value($order, 'trades');
+                $parsed['trades'] = $this->safe_list($order, 'trades');
                 $timestamp = $this->safe_integer($parsed, 'timestamp');
                 if ($timestamp === null) {
                     $parsed['timestamp'] = $this->safe_integer($order, 'timestamp');
@@ -6040,12 +6129,12 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function handle_acount_update(Client $client, array $message) {
+    public function handle_acount_update(Client $client, array $message): void {
         $this->handle_balance($client, $message);
         $this->handle_positions($client, $message);
     }
 
-    public function handle_options_account_update(Client $client, array $message) {
+    public function handle_options_account_update(Client $client, array $message): void {
         //
         // BALANCE_POSITION_UPDATE (options user data stream)
         //
@@ -6069,7 +6158,8 @@ class binance extends \ccxt\async\binance {
         //
         // --- balance ---
         $accountType = 'option';
-        if ($this->balance[$accountType] === null) {
+        $accountBalance = $this->safe_dict($this->balance, $accountType);
+        if ($accountBalance === null) {
             $this->balance[$accountType] = array();
         }
         $balance = $this->safe_dict($this->balance, $accountType, array());
@@ -6119,7 +6209,7 @@ class binance extends \ccxt\async\binance {
         $client->resolve($newPositions, $accountType . ':positions');
     }
 
-    public function handle_ws_error(Client $client, array $message) {
+    public function handle_ws_error(Client $client, array $message): void {
         //
         //    {
         //        "error": {
@@ -6142,11 +6232,12 @@ class binance extends \ccxt\async\binance {
             // private endpoint uses id as messageHash
             $client->reject($e, $id);
             // public endpoint stores messageHash in subscriptions
-            $subscriptionKeys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+            $subscriptionsByHash = $client->subscriptions;
+            $subscriptionKeys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
             for ($i = 0; $i < count($subscriptionKeys); $i++) {
                 $subscriptionHash = $subscriptionKeys[$i];
-                $subscriptionId = $this->safe_string($client->subscriptions[$subscriptionHash], 'id');
-                $subscription = $this->safe_string($client->subscriptions[$subscriptionHash], 'subscription');
+                $subscriptionId = $this->safe_string($subscriptionsByHash[$subscriptionHash], 'id');
+                $subscription = $this->safe_string($subscriptionsByHash[$subscriptionHash], 'subscription');
                 if ($id === $subscriptionId) {
                     $client->reject($e, $subscriptionHash);
                     if ($subscription !== null) {
@@ -6167,7 +6258,7 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function handle_event_stream_terminated(Client $client, array $message) {
+    public function handle_event_stream_terminated(Client $client, array $message): void {
         //
         //    {
         //        e: 'eventStreamTerminated',
@@ -6175,9 +6266,7 @@ class binance extends \ccxt\async\binance {
         //    }
         //
         $event = $this->safe_string($message, 'e');
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         if ($event === 'eventStreamTerminated') {
             unset($client->subscriptions[$accountType]);
             $error = new ExchangeError($this->id . ' user data event stream terminated ' . $this->json($message));
@@ -6185,7 +6274,42 @@ class binance extends \ccxt\async\binance {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_listen_key_expired(Client $client, array $message): void {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        $accountType = $this->get_account_type_from_client($client);
+        if ($accountType !== '') {
+            unset($client->subscriptions[$accountType]);
+            $options = $this->safe_dict($this->options, $accountType, array());
+            $this->options[$accountType] = $this->extend($options, array(
+                'listenKey' => null,
+                'lastAuthenticatedTime' => 0,
+            ));
+        }
+        $error = new NetworkError($this->id . ' user data stream listenKey expired ' . $this->json($message));
+        $client->reset($error);
+    }
+
+    public function handle_list_message(Client $client, array $message): void {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        $first = $this->safe_dict($message, 0, array());
+        $event = $this->safe_string($first, 'e');
+        $tickerEvents = array('1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker');
+        if (($event === 'markPriceUpdate') || ($event === 'markPrice')) {
+            $this->handle_mark_prices($client, $message);
+        } elseif (in_array($event, $tickerEvents, true)) {
+            $this->handle_tickers($client, $message);
+        }
+    }
+
+    public function handle_message(Client $client, array $message): void {
         // eOptions combined stream endpoints (/public/stream, /market/stream) wrap events as:
         //   { "stream": "<streamName>", "data": { "e": "...", ... } }
         $streamWrapper = $this->safe_string($message, 'stream');
@@ -6204,10 +6328,10 @@ class binance extends \ccxt\async\binance {
         }
         // user subscription wraps message in subscriptionId and event
         $id = $this->safe_string($messageValue, 'id');
-        $subscriptions = $this->safe_dict($client->subscriptions, $id);
-        $method = $this->safe_value($subscriptions, 'method');
-        if ($method !== null) {
-            $method($client, $messageValue);
+        $subscriptions = $this->safe_dict($client->subscriptions, $id, array());
+        if (is_array($subscriptions) && array_key_exists('method', $subscriptions)) {
+            $subscriptionMethod = $subscriptions['method'];
+            $subscriptionMethod($client, $messageValue);
             return;
         }
         // handle other APIs
@@ -6235,7 +6359,7 @@ class binance extends \ccxt\async\binance {
             'markPriceUpdate' => array($this, 'handle_mark_prices'),
             'markPriceUpdate@arr' => array($this, 'handle_mark_prices'),
             'markPrice@arr' => array($this, 'handle_mark_prices'),
-            'bookTicker' => array($this, 'handle_bids_asks'), // there is no "bookTicker@arr" endpoint
+            'bookTicker' => array($this, 'handle_bids_asks'),
             'outboundAccountPosition' => array($this, 'handle_balance'),
             'balanceUpdate' => array($this, 'handle_balance'),
             'ACCOUNT_UPDATE' => array($this, 'handle_acount_update'),
@@ -6246,18 +6370,17 @@ class binance extends \ccxt\async\binance {
             'ALGO_UPDATE' => array($this, 'handle_order_update'),
             'forceOrder' => array($this, 'handle_liquidation'),
             'eventStreamTerminated' => array($this, 'handle_event_stream_terminated'),
+            'listenKeyExpired' => array($this, 'handle_listen_key_expired'),
             'externalLockUpdate' => array($this, 'handle_balance'),
         );
         $event = $this->safe_string($messageValue, 'e');
-        if ((gettype($messageValue) === 'array' && array_keys($messageValue) === array_keys(array_keys($messageValue)))) {
+        if (gettype($messageValue) === 'array' && array_is_list($messageValue)) {
             $arrayMessage = $this->safe_dict($messageValue, 0);
             $arrayEvent = $this->safe_string($arrayMessage, 'e', '');
             $event = $arrayEvent . '@arr';
         }
-        $method = $this->safe_value($methods, $event);
-        if ($method === null) {
-            $requestId = $this->safe_string($messageValue, 'id');
-            if ($requestId !== null) {
+        if (($event === null) || !(is_array($methods) && array_key_exists($event ?? '', $methods))) {
+            if ($id !== null) {
                 $this->handle_subscription_status($client, $messageValue);
                 return;
             }
@@ -6276,6 +6399,7 @@ class binance extends \ccxt\async\binance {
                 $this->handle_bids_asks($client, $messageValue);
             }
         } else {
+            $method = $methods[$event];
             $method($client, $messageValue);
         }
     }

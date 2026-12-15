@@ -6,16 +6,16 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.hollaex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import OrderImmediatelyFillable
-from ccxt.base.errors import NetworkError
+from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, Int, Market, Num, Order, OrderBook, OrderBooks, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderImmediatelyFillable
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import NetworkError
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -137,46 +137,108 @@ class hollaex(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'health': {'cost': 1},
-                        'constants': {'cost': 1},
-                        'kit': {'cost': 1},
-                        'tiers': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'orderbook': {'cost': 1},
-                        'orderbooks': {'cost': 1},
-                        'trades': {'cost': 1},
-                        'chart': {'cost': 1},
-                        'charts': {'cost': 1},
-                        'minicharts': {'cost': 1},
-                        'oracle/prices': {'cost': 1},
-                        'quick-trade': {'cost': 1},
+                        'health': {
+                            'cost': 1,
+                        },
+                        'constants': {
+                            'cost': 1,
+                        },
+                        'kit': {
+                            'cost': 1,
+                        },
+                        'tiers': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'orderbook': {
+                            'cost': 1,
+                        },
+                        'orderbooks': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'chart': {
+                            'cost': 1,
+                        },
+                        'charts': {
+                            'cost': 1,
+                        },
+                        'minicharts': {
+                            'cost': 1,
+                        },
+                        'oracle/prices': {
+                            'cost': 1,
+                        },
+                        'quick-trade': {
+                            'cost': 1,
+                        },
                         # TradingView
-                        'udf/config': {'cost': 1},
-                        'udf/history': {'cost': 1},
-                        'udf/symbols': {'cost': 1},
+                        'udf/config': {
+                            'cost': 1,
+                        },
+                        'udf/history': {
+                            'cost': 1,
+                        },
+                        'udf/symbols': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'user': {'cost': 1},
-                        'user/balance': {'cost': 1},
-                        'user/deposits': {'cost': 1},
-                        'user/withdrawals': {'cost': 1},
-                        'user/withdrawal/fee': {'cost': 1},
-                        'subaccounts': {'cost': 1},
-                        'user/trades': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'order': {'cost': 1},
+                        'user': {
+                            'cost': 1,
+                        },
+                        'user/balance': {
+                            'cost': 1,
+                        },
+                        'user/deposits': {
+                            'cost': 1,
+                        },
+                        'user/withdrawals': {
+                            'cost': 1,
+                        },
+                        'user/withdrawal/fee': {
+                            'cost': 1,
+                        },
+                        'subaccounts': {
+                            'cost': 1,
+                        },
+                        'user/trades': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'order': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'user/withdrawal': {'cost': 1},
-                        'subaccount/transfer': {'cost': 1},
-                        'order': {'cost': 1},
+                        'user/withdrawal': {
+                            'cost': 1,
+                        },
+                        'subaccount/transfer': {
+                            'cost': 1,
+                        },
+                        'order': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'order/all': {'cost': 1},
-                        'order': {'cost': 1},
+                        'order/all': {
+                            'cost': 1,
+                        },
+                        'order': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -188,8 +250,8 @@ class hollaex(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': False,
@@ -210,7 +272,7 @@ class hollaex(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'limit': 100,
                         'daysBack': 100000,
-                        'untilDays': 100000,  # todo implement
+                        'untilDays': 100000,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
@@ -229,8 +291,8 @@ class hollaex(Exchange, ImplicitAPI):
                     'fetchOrders': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -238,15 +300,15 @@ class hollaex(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'daysBackCanceled': 1,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': 100000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
                     },
                     'fetchOHLCV': {
-                        'limit': 1000,  # todo: no limit in request
+                        'limit': 1000,
                     },
                 },
                 'swap': {
@@ -272,7 +334,7 @@ class hollaex(Exchange, ImplicitAPI):
                     'Invalid token': AuthenticationError,
                     'Order not found': OrderNotFound,
                     'Insufficient balance': InsufficientFunds,
-                    'Error 1001 - Order rejected. Order could not be submitted as self order was set to a post only order.': OrderImmediatelyFillable,
+                    'Error 1001 - Order rejected. Order could not be submitted as this order was set to a post only order.': OrderImmediatelyFillable,
                 },
                 'exact': {
                     '400': BadRequest,
@@ -398,8 +460,8 @@ class hollaex(Exchange, ImplicitAPI):
             market = self.safe_dict(pairs, key)
             baseId = self.safe_string(market, 'pair_base')
             quoteId = self.safe_string(market, 'pair_2')
-            upperBaseId = baseId.upper()
-            upperQuoteId = quoteId.upper()
+            upperBaseId = (baseId).upper()
+            upperQuoteId = (quoteId).upper()
             baseCode = self.common_currency_code(upperBaseId)
             quoteCode = self.common_currency_code(upperQuoteId)
             result.append({
@@ -592,12 +654,12 @@ class hollaex(Exchange, ImplicitAPI):
 
     def fetch_order_books(self, symbols: Strings = None, limit: Int = None, params: dict = {}) -> OrderBooks:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data for multiple markets
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
 
         https://apidocs.hollaex.com/#orderbooks
 
-        :param str[]|None symbols: not used by fetchOrderBooks()
-        :param int [limit]: not used by fetchOrderBooks()
+        :param str[]|None symbols: not used by fetchOrderBooks ()
+        :param int [limit]: not used by fetchOrderBooks ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbol
         """
@@ -616,7 +678,7 @@ class hollaex(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://apidocs.hollaex.com/#orderbook
 
@@ -716,7 +778,7 @@ class hollaex(Exchange, ImplicitAPI):
         #
         return self.parse_tickers(response, symbolsNormalized)
 
-    def parse_tickers(self, tickers: object, symbols: Strings = None, params: dict = {}) -> Tickers:
+    def parse_tickers(self, tickers: dict | list, symbols: Strings = None, params: dict = {}) -> Tickers:
         result = {}
         tickersDict = self.extend({}, tickers)
         keys = list(tickersDict.keys())
@@ -945,7 +1007,7 @@ class hollaex(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(max 500)
+        :param int [limit]: the maximum amount of candles to fetch (max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
@@ -988,7 +1050,7 @@ class hollaex(Exchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "time":"2020-03-02T20:00:00.000Z",
@@ -1018,8 +1080,7 @@ class hollaex(Exchange, ImplicitAPI):
         }
         if self.currencies_by_id is None:
             raise ExchangeError(self.id + ' currencies not loaded')
-        currenciesById = self.currencies_by_id
-        currencyIds = list(currenciesById.keys())
+        currencyIds = list(self.currencies_by_id.keys())
         for i in range(0, len(currencyIds)):
             currencyId = self.safe_string(currencyIds, i, '')
             code = self.safe_currency_code(currencyId)
@@ -1116,7 +1177,7 @@ class hollaex(Exchange, ImplicitAPI):
         https://apidocs.hollaex.com/#get-order
 
         :param str id: order id
-        :param str symbol: not used by fetchOpenOrder()
+        :param str symbol: not used by fetchOpenOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1244,18 +1305,7 @@ class hollaex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = None
-        request = {
-            # 'symbol': market['id'],
-            # 'side': 'buy', // 'sell'
-            # 'status': 'new', // 'filled', 'pfilled', 'canceled'
-            # 'open': true,
-            # 'limit': limit, // default 50, max 100
-            # 'page': 1,
-            # 'order_by': 'created_at', // id, ...
-            # 'order': 'asc', // 'desc'
-            # 'start_date': this.iso8601 (since),
-            # 'end_date': this.iso8601 (this.milliseconds ()),
-        }
+        request = {}
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
@@ -1303,7 +1353,7 @@ class hollaex(Exchange, ImplicitAPI):
             'filled': 'closed',
             'canceled': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1394,8 +1444,6 @@ class hollaex(Exchange, ImplicitAPI):
             'side': side,
             'size': self.amount_to_precision(symbol, amount),
             'type': type,
-            # 'stop': parseFloat (this.priceToPrecision (symbol, stopPrice)),
-            # 'meta': {}, // other options such as post_only
         }
         triggerPrice = self.safe_number_n(params, ['triggerPrice', 'stopPrice', 'stop'])
         meta = self.safe_dict(params, 'meta', {})
@@ -1407,7 +1455,9 @@ class hollaex(Exchange, ImplicitAPI):
         if triggerPrice is not None:
             request['stop'] = self.price_to_precision(symbol, triggerPrice)
         if postOnly:
-            request['meta'] = {'post_only': True}
+            request['meta'] = {
+                'post_only': True,
+            }
         paramsOmitted = self.omit(params, ['postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stop'])
         response = self.privatePostOrder(self.extend(request, paramsOmitted))
         #
@@ -1517,15 +1567,7 @@ class hollaex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'symbol': market['id'],
-            # 'limit': 50, // default 50, max 100
-            # 'page': 1, // page of data to retrieve
-            # 'order_by': 'timestamp', // field to order data
-            # 'order': 'asc', // asc or desc
-            # 'start_date': 123, // starting date of queried data
-            # 'end_date': 321, // ending date of queried data
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1662,15 +1704,7 @@ class hollaex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'currency': currency['id'],
-            # 'limit': 50, // default 50, max 100
-            # 'page': 1, // page of data to retrieve
-            # 'order_by': 'timestamp', // field to order data
-            # 'order': 'asc', // asc or desc
-            # 'start_date': 123, // starting date of queried data
-            # 'end_date': 321, // ending date of queried data
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -1768,15 +1802,7 @@ class hollaex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'currency': currency['id'],
-            # 'limit': 50, // default 50, max 100
-            # 'page': 1, // page of data to retrieve
-            # 'order_by': 'timestamp', // field to order data
-            # 'order': 'asc', // asc or desc
-            # 'start_date': 123, // starting date of queried data
-            # 'end_date': 321, // ending date of queried data
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -1949,7 +1975,7 @@ class hollaex(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         #    "bch":{
         #        "id":4,
@@ -1994,7 +2020,10 @@ class hollaex(Exchange, ImplicitAPI):
         networks = {}
         allowWithdrawal = self.safe_bool(fee, 'allow_withdrawal', False)
         if allowWithdrawal:
-            result['withdraw'] = {'fee': self.safe_number(fee, 'withdrawal_fee'), 'percentage': False}
+            result['withdraw'] = {
+                'fee': self.safe_number(fee, 'withdrawal_fee'),
+                'percentage': False,
+            }
         withdrawalFees = self.safe_dict(fee, 'withdrawal_fees')
         if withdrawalFees is not None:
             keys = list(withdrawalFees.keys())
@@ -2071,9 +2100,9 @@ class hollaex(Exchange, ImplicitAPI):
         if (method == 'GET') or (method == 'DELETE'):
             if len(query) > 0:
                 requestPath += '?' + self.urlencode(query)
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + requestPath
         requestBody = None
         requestHeaders = None
@@ -2081,7 +2110,7 @@ class hollaex(Exchange, ImplicitAPI):
             self.check_required_credentials()
             timeoutMs = self.parse_to_int(self.timeout)
             defaultExpires = self.safe_integer_2(self.options, 'api-expires', 'expires', self.parse_to_int(timeoutMs / 1000))
-            expires = self.sum(self.seconds(), defaultExpires)
+            expires = (self.seconds() + defaultExpires)
             expiresString = self.number_to_string(expires)
             auth = method + requestPath + expiresString
             requestHeaders = {
@@ -2097,9 +2126,14 @@ class hollaex(Exchange, ImplicitAPI):
             requestHeaders['api-signature'] = signature
         bodyResult = requestBody
         headersResult = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         # { "message": "Invalid token" }
         if response is None:
             return None

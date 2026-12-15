@@ -19,7 +19,6 @@ function test_encode() {
     assert($decoded === $input, 'decoded should be equal to input, got ' . $decoded . ' instead of ' . $input);
 }
 
-
 function test_decode() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -29,7 +28,6 @@ function test_decode() {
     $decoded = $exchange->decode($encoded);
     assert($decoded === $input, 'decoded should be equal to input, got ' . $decoded . ' instead of ' . $input);
 }
-
 
 function test_encode_decode() {
     test_encode();

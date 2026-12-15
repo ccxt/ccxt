@@ -69,6 +69,10 @@ abstract class Exchange extends _Exchange {
         return this.request ('derivatives/market_hours/{market_symbol}/', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
+    publicGetMarginTiers (params = {}): Promise<List> {
+        return this.request ('margin_tiers/', [ 'public' ], 'GET', params, { 'cost': 1 });
+    }
+
     privateGetTravelRuleContacts (params = {}): Promise<List> {
         return this.request ('travel_rule/contacts/', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
@@ -89,6 +93,18 @@ abstract class Exchange extends _Exchange {
         return this.request ('travel_rule/address_verification/', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
+    privateGetTravelRuleContactsContactUuid (params = {}): Promise<Dict> {
+        return this.request ('travel_rule/contacts/{contact_uuid}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetTravelRuleSatoshiTest (params = {}): Promise<List> {
+        return this.request ('travel_rule/satoshi_test/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetTravelRuleSatoshiTestSatoshiTestUid (params = {}): Promise<Dict> {
+        return this.request ('travel_rule/satoshi_test/{satoshi_test_uid}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
     privateGetCryptoTransactionsDeposits (params = {}): Promise<List> {
         return this.request ('crypto-transactions/deposits/', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
@@ -106,7 +122,51 @@ abstract class Exchange extends _Exchange {
     }
 
     privateGetTradeHistoryPair (params = {}): Promise<List> {
-        return this.request ('trade_history/{pair}', [ 'private' ], 'GET', params, { 'cost': 1 });
+        return this.request ('trade_history/{pair}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetMyMarkets (params = {}): Promise<List> {
+        return this.request ('my_markets/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetOpenPositions (params = {}): Promise<List> {
+        return this.request ('open_positions/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetOpenPositionsMarketSymbol (params = {}): Promise<List> {
+        return this.request ('open_positions/{market_symbol}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetPositionStatusPositionId (params = {}): Promise<Dict> {
+        return this.request ('position_status/{position_id}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetPositionHistory (params = {}): Promise<List> {
+        return this.request ('position_history/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetPositionHistoryMarketSymbol (params = {}): Promise<List> {
+        return this.request ('position_history/{market_symbol}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetPositionSettlementTransactions (params = {}): Promise<List> {
+        return this.request ('position_settlement_transactions/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetPositionSettlementTransactionsTransactionId (params = {}): Promise<List> {
+        return this.request ('position_settlement_transactions/{transaction_id}/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetMarginInfo (params = {}): Promise<Dict> {
+        return this.request ('margin_info/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetLeverageSettings (params = {}): Promise<List> {
+        return this.request ('leverage_settings/', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
+    privateGetCollateralCurrencies (params = {}): Promise<List> {
+        return this.request ('collateral_currencies/', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
     privatePostAccountBalances (params = {}): Promise<List> {
@@ -145,12 +205,20 @@ abstract class Exchange extends _Exchange {
         return this.request ('crypto-transactions/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
+    privatePostCryptoTransactionsDepositsDepositId (params = {}): Promise<Dict | List> {
+        return this.request ('crypto-transactions/deposits/{deposit_id}/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
     privatePostCryptoTransactionsDepositsDepositIdReject (params = {}): Promise<Dict> {
         return this.request ('crypto-transactions/deposits/{deposit_id}/reject/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
     privatePostOpenOrder (params = {}): Promise<Dict> {
         return this.request ('open_order', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostOpenOrders (params = {}): Promise<List> {
+        return this.request ('open_orders/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
     privatePostOpenOrdersAll (params = {}): Promise<List> {
@@ -222,7 +290,7 @@ abstract class Exchange extends _Exchange {
     }
 
     privatePostFeesTradingMarketSymbol (params = {}): Promise<Dict> {
-        return this.request ('fees/trading/{market_symbol}', [ 'private' ], 'POST', params, { 'cost': 1 });
+        return this.request ('fees/trading/{market_symbol}/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
     privatePostFeesWithdrawal (params = {}): Promise<List> {
@@ -257,6 +325,38 @@ abstract class Exchange extends _Exchange {
         return this.request ('liquidation_address/info/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
+    privatePostInstantConvertAddressNew (params = {}): Promise<Dict> {
+        return this.request ('instant_convert_address/new/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostInstantConvertAddressInfo (params = {}): Promise<Dict> {
+        return this.request ('instant_convert_address/info/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostClosePosition (params = {}): Promise<Dict> {
+        return this.request ('close_position/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostClosePositions (params = {}): Promise<Dict> {
+        return this.request ('close_positions/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostAdjustPositionCollateral (params = {}): Promise<Dict | List> {
+        return this.request ('adjust_position_collateral/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostCollateralChangeImpact (params = {}): Promise<Dict> {
+        return this.request ('collateral_change_impact/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostEstimatedOrderImpact (params = {}): Promise<Dict> {
+        return this.request ('estimated_order_impact/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostLeverageSettings (params = {}): Promise<Dict> {
+        return this.request ('leverage_settings/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
     privatePostBtcUnconfirmed (params = {}): Promise<Dict> {
         return this.request ('btc_unconfirmed/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
@@ -279,6 +379,14 @@ abstract class Exchange extends _Exchange {
 
     privatePostAccountOrderData (params = {}): Promise<List> {
         return this.request ('account_order_data/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostCurrencyWithdrawal (params = {}): Promise<Dict> {
+        return this.request ('{currency}_withdrawal/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostCurrencyAddress (params = {}): Promise<Dict> {
+        return this.request ('{currency}_address/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
     privatePostBtcWithdrawal (params = {}): Promise<Dict> {
@@ -933,6 +1041,14 @@ abstract class Exchange extends _Exchange {
         return this.request ('travel_rule/contacts/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
+    privatePostTravelRuleAddresses (params = {}): Promise<Dict> {
+        return this.request ('travel_rule/addresses/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
+    privatePostTravelRuleSatoshiTest (params = {}): Promise<Dict> {
+        return this.request ('travel_rule/satoshi_test/', [ 'private' ], 'POST', params, { 'cost': 1 });
+    }
+
     privatePostTravelRuleUtxoXpubRegistrations (params = {}): Promise<Dict> {
         return this.request ('travel_rule/utxo/xpub_registrations/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
@@ -950,7 +1066,7 @@ abstract class Exchange extends _Exchange {
     }
 
     privatePostEarnUnsubscribe (params = {}): Promise<Dict> {
-        return this.request ('earn/unsubscribe', [ 'private' ], 'POST', params, { 'cost': 1 });
+        return this.request ('earn/unsubscribe/', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
     privatePostWecanWithdrawal (params = {}): Promise<Dict> {

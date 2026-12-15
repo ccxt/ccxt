@@ -9,23 +9,17 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchOrderBooks(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchOrderBooks".into());
-    let mut symbols: Value = exchange.symbols();
+    let mut method = Value::Str("fetchOrderBooks".into());
+    let mut symbols = exchange.symbols();
     assert!((symbols != Value::Null));
-    let symbol: Option<String> = symbols.as_array().and_then(|__arr| __arr.get(0)).and_then(Value::as_str).map(str::to_owned);
-    let orderBooks: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::from(vec![symbol.map(Value::from).unwrap_or(Value::Null)])]).await;
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), orderBooks.clone()]);
-    let orderBookKeys: Value = Value::Array(orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    assert!(Value::Int(orderBookKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (orderBookKeys.len() as i64) } {
-        let symbolInner: Value = orderBookKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&orderBooks, &symbolInner, &[]), symbolInner.clone());
-    }
+    let mut symbol = symbols.read(&Value::Int(0i64));
+    let mut orderBooks = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol.clone()])]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[method.clone(), orderBooks.clone()]);
+    let mut orderBookKeys = orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    assert!(((orderBookKeys.len() as i64) > 0i64));
+    for i in 0i64..(orderBookKeys.len() as i64) {
+        let mut symbolInner = orderBookKeys.get(i as usize).cloned().unwrap_or(Value::Null);
+        testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&orderBooks, symbolInner.clone(), &[]), symbolInner.clone());
     }
     return Value::Bool(true);
-
-    Value::Null
 }

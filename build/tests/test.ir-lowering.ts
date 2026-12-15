@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { lowerSourceFile } from '../ir/lower.js';
+import { createInMemoryIRProgram, createIRProgram } from '../ir/program.js';
+import { GoPrinter } from '../ir/printers/go.js';
+import { JavaPrinter } from '../ir/printers/java.js';
+import { CSharpPrinter } from '../ir/printers/csharp.js';
+import { RustPrinter } from '../ir/printers/rust.js';
+import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
+
+function declaration(body: readonly IRStmt[], name: string) {
+    const stmt = body.find(s => s.kind === 'varDecl' && s.name === name);
+    assert.ok(stmt?.kind === 'varDecl' && stmt.init, name);
+    return stmt;
+}
+
+test('conditional expressions retain dynamic arms and nullable integers', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Int = number | undefined;
+        type Dict = Record<string, any>;
+        type NullableDict = Dict | undefined;
+        class Exchange {
+            demo(raw: any, dict: Dict, parsed: NullableDict, n: Int, flag: boolean) {
+                const response = (parsed !== undefined) ? parsed : raw;
+                const reversed = flag ? raw : dict;
+                const dynamic = raw ?? dict;
+                const fallback = parsed ?? raw;
+                const known = dict ?? raw;
+                const empty = undefined ?? dict;
+                const maybe = flag ? 1 : n;
+                const resolved = n ?? 1;
+                const min = Math.min(n, 500);
+                const max = Math.max(1000, n);
+                const mixed = Math.min(n, 1.5);
+                const power = Math.pow(2, -1);
+            }
+        }`);
+    const body = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0].body;
+    const type = (name: string) => declaration(body, name).init!.type;
+    for (const name of ['response', 'reversed', 'dynamic', 'fallback']) {
+        assert.equal(type(name).kind, 'any', name);
+    }
+    assert.equal(declaration(body, 'response').varType.kind, 'any');
+    assert.equal(type('known').kind, 'dict');
+    assert.equal(type('empty').kind, 'dict');
+    assert.deepEqual(type('maybe'), irNullable(IR_INT));
+    for (const name of ['resolved', 'min', 'max']) {
+        assert.deepEqual(type(name), IR_INT, name);
+    }
+    assert.deepEqual(type('mixed'), IR_FLOAT);
+    assert.deepEqual(type('power'), IR_FLOAT);
+});
+
+test('bitbank candle window and resolved timestamp stay integral', () => {
+    const file = 'ts/src/bitbank.ts';
+    const { program, checker } = createIRProgram([file]);
+    const mod = lowerSourceFile(program.getSourceFile(file)!, checker, { strict: true });
+    const body = mod.classes[0].methods.find(m => m.name === 'fetchOHLCV')!.body;
+    for (const name of ['duration', 'windowLimit', 'windowMs', 'sinceResolved']) {
+        const stmt = declaration(body, name);
+        assert.deepEqual(stmt.varType, IR_INT, name);
+        assert.deepEqual(stmt.init!.type, IR_INT, name);
+    }
+    assert.deepEqual(declaration(body, 'limitResolved').init!.type, irNullable(IR_INT));
+});
+
+test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and Java', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Bool = boolean | undefined;
+        interface MarketInterface { spot: boolean; linear: Bool; }
+        class Exchange {
+            demo(market: MarketInterface): boolean {
+                const isSpot: boolean = market['spot'];
+                if (market['spot'] && market['linear']) {
+                    return isSpot;
+                }
+                return false;
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const goOut = new GoPrinter().printModule(mod);
+    assert.match(goOut, /var isSpot bool = \*this\.SafeBool\(market, "spot", false\)/);
+    assert.match(goOut, /\*this\.SafeBool\(market, "linear", false\)/);
+    const javaOut = new JavaPrinter().printModule(mod);
+    assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("spot"\)/);
+    assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
+});
+
+test('C# printCompare coerces string/bool dictGet operands against typed or dictGet peers', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Str = string | undefined;
+        type Bool = boolean | undefined;
+        interface MarketInterface { id: Str; type: string; linear: Bool; }
+        class Exchange {
+            demo(market: MarketInterface, other: MarketInterface, rowId: Str, flag: Bool): boolean {
+                return (rowId === market['id']) && (market['type'] !== other['type']) && (market['linear'] === flag);
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const csOut = new CSharpPrinter().printModule(mod);
+    assert.match(csOut, /rowId == \(\(string\)/);
+    assert.match(csOut, /\(\(string\).* != \(\(string\)/);
+    assert.match(csOut, /\(\(bool\?\).* == flag/);
+});
+
+test('Rust dictLit preallocates IndexMap capacity for large literals and safeTrade', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        class Exchange {
+            safeTrade(trade: Dict, market?: any): Dict { return trade; }
+            demo(market: any): Dict {
+                const small: Dict = { 'a': 1, 'b': 2, 'c': 3 };
+                const nested: Dict = {
+                    'a': 1, 'b': 2, 'c': 3, 'd': 4,
+                    'e': { 'q': 1, 'r': 2, 's': 3, 't': 4 },
+                };
+                return this.safeTrade({ 'id': '1', 'price': 2, 'amount': 3, 'fee': small }, market);
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const rustOut = new RustPrinter().printModule(mod);
+    assert.match(rustOut, /IndexMap::new\(\)/);
+    assert.match(rustOut, /IndexMap::with_capacity\(5\)/);
+    assert.match(rustOut, /IndexMap::with_capacity\(4\)/);
+    assert.match(rustOut, /IndexMap::with_capacity\(6\)/);
+});

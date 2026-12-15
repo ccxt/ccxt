@@ -3675,6 +3675,7 @@ fetches level 3 information on open orders with bid (buy) and ask (sell) prices,
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 **Supported exchanges:**
+[bitfinex](/exchanges/bitfinex.md#fetchl3orderbook)
 [blockchaincom](/exchanges/blockchaincom.md#fetchl3orderbook)
 
 ---
@@ -4703,6 +4704,7 @@ retrieves the open interest of a contract trading pair
 [pacifica](/exchanges/pacifica.md#fetchopeninterest)
 [paradex](/exchanges/paradex.md#fetchopeninterest)
 [phemex](/exchanges/phemex.md#fetchopeninterest)
+[poloniex](/exchanges/poloniex.md#fetchopeninterest)
 [polymarket](/exchanges/polymarket.md#fetchopeninterest)
 [weex](/exchanges/weex.md#fetchopeninterest)
 [woofipro](/exchanges/woofipro.md#fetchopeninterest)

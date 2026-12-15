@@ -11,18 +11,13 @@ public abstract class BaseCache : SlimConcurrentList<object>
 
     public abstract void append(object item);
 
-    public Dictionary<string, object> getLimitAndSnapshot(object symbol, Int64? limit)
+    public Int64? getLimitAndSnapshot(object symbol, Int64? limit, out IList<object> rows)
     {
-        // append() uses this same lock for both the update counters and the rows.
-        // The immutable row publication alone is not enough: its corresponding
-        // counters and the caller's consumption watermark must advance together.
         lock (this.cacheReadLock)
         {
-            var limitResolved = this.getLimit(symbol, limit);
-            return new Dictionary<string, object>() {
-                { "data", this.ToArray() },
-                { "limit", limitResolved },
-            };
+            var count = this.getLimit(symbol, limit);
+            rows = this.ToArray();
+            return count;
         }
     }
 

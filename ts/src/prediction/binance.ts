@@ -3,7 +3,7 @@ import { Precise } from '../base/Precise.js';
 import { TRUNCATE, ROUND, DECIMAL_PLACES } from '../base/functions/number.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InvalidNonce, PermissionDenied, RateLimitExceeded, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound } from '../base/errors.js';
-import type { OrderSide, OrderType, Int, int, Str, Dict, Bool, List, Strings, Num, Market, PredictionOrderBook, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, fetchEventsParams, Balances, PredictionPosition, PredictionTrade, Endpoint, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Dict, Bool, List, Strings, Num, Market, PredictionOutcome, PredictionOrderBook, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, fetchEventsParams, BalanceAccount, Balances, PredictionPosition, PredictionTrade, Endpoint, NullableDict } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -154,11 +154,11 @@ export default class binance extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const queriesLength = queries.length;
         if (queriesLength > 0) {
             const eventParams = this.omit (params, [ 'limit' ]);
-            const events = await this.fetchEvents (eventParams);
+            const events: PredictionEvent[] = await this.fetchEvents (eventParams);
             const eventsLength = events.length;
             const queryMarkets: Market[] = [];
             for (let ei = 0; ei < eventsLength; ei++) {
@@ -172,8 +172,8 @@ export default class binance extends Exchange {
         }
         const maxMarkets = this.safeInteger (params, 'limit', this.safeInteger (this.options, 'maxFetchMarketsLimit', 200));
         const rest = this.omit (params, [ 'query', 'queries', 'limit' ]);
-        const rawTopics = await this.fetchRawTopics (maxMarkets, rest);
-        const parsedEvents: any[] = [];
+        const rawTopics: Dict[] = await this.fetchRawTopics (maxMarkets, rest);
+        const parsedEvents: Dict[] = [];
         const flatMarkets: Market[] = [];
         const rawTopicsLength = rawTopics.length;
         for (let i = 0; i < rawTopicsLength; i++) {
@@ -345,7 +345,7 @@ export default class binance extends Exchange {
         if (!allowUnscopedFetchEvents) {
             this.requireEventQuery (params);
         }
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         // binance has no tag taxonomy — resolve requested tags through the semantic search too
         const tags = this.safeList (params, 'tags', []);
         const tagsLength = tags.length;
@@ -372,12 +372,15 @@ export default class binance extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        let rawTopics: Dict[] = [];
+        const rawTopics: Dict[] = [];
         if (allQueriesLength > 0) {
-            rawTopics = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
+            const matches: Dict[] = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
+            for (let i = 0; i < matches.length; i++) {
+                rawTopics.push (matches[i]);
+            }
         } else if (eventId !== undefined) {
             const detail = await this.fetchRawTopicDetail (eventId, rest);
-            rawTopics = [ detail ];
+            rawTopics.push (detail);
         } else {
             const listingRequest: Dict = {};
             if (l1Category !== undefined) {
@@ -404,10 +407,13 @@ export default class binance extends Exchange {
                 }
             }
             const listed = await this.fetchRawTopics (fetchCap, this.extend (listingRequest, rest));
-            rawTopics = await this.completeRawTopics (listed);
+            const topics: Dict[] = await this.completeRawTopics (listed);
+            for (let i = 0; i < topics.length; i++) {
+                rawTopics.push (topics[i]);
+            }
         }
         const rawTopicsLength = rawTopics.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let i = 0; i < rawTopicsLength; i++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
             result.push (parsedEvent);
@@ -458,7 +464,7 @@ export default class binance extends Exchange {
                 'query': this.safeString (queries, qi),
             };
             request['topK'] = limitResolved;
-            const response = await this.sapiPrivateGetMarketSearch (this.extend (request, rest));
+            const response: List = await this.sapiPrivateGetMarketSearch (this.extend (request, rest));
             //
             //     [
             //         {
@@ -544,7 +550,7 @@ export default class binance extends Exchange {
         //     }
         //
         const rawMarkets: Dict[] = this.safeList (rawTopic, 'markets', []);
-        const marketsList: any[] = [];
+        const marketsList: Market[] = [];
         let anyActive = false;
         const rawMarketsLength = rawMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
@@ -568,10 +574,11 @@ export default class binance extends Exchange {
         if (status !== undefined) {
             resolved = (status === 'RESOLVED') || (status === 'SETTLED');
         }
+        const eventSlug = (slug !== undefined) ? this.shortenSlug (slug) : undefined;
         return {
             'id': topicId,
             'slug': slug,
-            'event': (slug !== undefined) ? this.shortenSlug (slug) : undefined,
+            'event': eventSlug,
             'title': title,
             'description': this.safeString (rawTopic, 'description'),
             'markets': marketsList,
@@ -644,14 +651,15 @@ export default class binance extends Exchange {
         const volume = this.safeNumber (rawMarket, 'tradeVolume');
         const liquidity = this.safeNumber (rawMarket, 'liquidity');
         const rawOutcomes: Dict[] = this.safeList (rawMarket, 'outcomes', []);
-        const outcomes: any[] = [];
-        let resolvedOutcomeRaw = undefined;
+        const outcomes: PredictionOutcome[] = [];
+        let resolvedOutcomeRaw: Str = undefined;
         const rawOutcomesLength = rawOutcomes.length;
         for (let oi = 0; oi < rawOutcomesLength; oi++) {
             const rawOutcome = this.safeDict (rawOutcomes, oi);
             const label = this.safeStringUpper (rawOutcome, 'name');
             const tokenId = this.safeString (rawOutcome, 'tokenId');
-            const outcomeHandle = marketSymbol + ':' + label;
+            const labelStr = (label !== undefined) ? label : '';
+            const outcomeHandle = marketSymbol + ':' + labelStr;
             const price = this.safeString (rawOutcome, 'price');
             let winnerRaw: Bool = undefined;
             let settleFractionRaw: Int = undefined;
@@ -770,7 +778,7 @@ export default class binance extends Exchange {
         //
         //     { "marketId": 5567895, "lastTradePrice": "0.52" }
         //
-        return this.parsePredictionTicker (response, outcomeObj as any);
+        return this.parsePredictionTicker (response, outcomeObj);
     }
 
     /**
@@ -866,7 +874,7 @@ export default class binance extends Exchange {
                 response = await this.sapiPrivateGetOrderBookLastTradePrice (this.extend (request, params));
                 responsesByMarketId[marketId] = response;
             }
-            const ticker = this.parsePredictionTicker (this.extend ({}, response), outcomeObj as any);
+            const ticker = this.parsePredictionTicker (this.extend ({}, response), outcomeObj);
             const symbolKey = this.safeString (ticker, 'outcome', outcomes[i]);
             result[symbolKey] = ticker;
         }
@@ -939,7 +947,7 @@ export default class binance extends Exchange {
             const accountType = this.safeString (balance, 'accountType');
             if (accountType === type) {
                 const free = this.safeString (balance, 'availableBalanceDisplay');
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = free;
                 result['USDT'] = account;
             }
@@ -991,8 +999,10 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (order, 'outcome');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            const outcomeKey: string = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome (outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey: string = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome (outcomeKey);
+            }
         }
         const side = this.safeStringLower (order, 'side');
         const timestamp = this.safeInteger (order, 'createTime');
@@ -1074,7 +1084,7 @@ export default class binance extends Exchange {
         if (offSet > 0) {
             request['offset'] = offSet;
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1157,7 +1167,7 @@ export default class binance extends Exchange {
         if (offSet > 0) {
             request['offset'] = offSet;
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1295,7 +1305,7 @@ export default class binance extends Exchange {
         if (outcomes === undefined) {
             return this.parsePredictionPositions (data);
         }
-        const positions = this.parsePredictionPositions (data);
+        const positions: PredictionPosition[] = this.parsePredictionPositions (data);
         const filtered: PredictionPosition[] = [];
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {
@@ -1319,7 +1329,7 @@ export default class binance extends Exchange {
      */
     override async fetchPosition (outcome: string, params: Dict = {}): Promise<PredictionPosition> {
         const request: Dict = {};
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1353,8 +1363,10 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (position, 'outcomeName');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            const outcomeKey: string = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome (outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey: string = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome (outcomeKey);
+            }
         }
         const timestamp = this.safeInteger (position, 'createdTime');
         const totalCost = this.parseNumber (this.safeString (position, 'totalCost'));
@@ -1422,7 +1434,7 @@ export default class binance extends Exchange {
         if (offSet > 0) {
             request['offset'] = offSet;
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1524,15 +1536,17 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (trade, 'outcome');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            const outcomeKey: string = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome (outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey: string = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome (outcomeKey);
+            }
         }
         const timestamp = this.safeInteger (trade, 'createTime');
         const filled = this.safeString (trade, 'filledShareQty');
         const cost = this.safeString (trade, 'filledUsdtAmount');
         const price = this.safeString (trade, 'price');
         const orderType = this.safeStringLower (trade, 'orderType');
-        let fee = undefined;
+        let fee: NullableDict = undefined;
         if ((orderType === 'market') && (cost !== undefined) && (price !== undefined) && (filled !== undefined)) {
             // buys pay cost above price*filled, sells receive proceeds net of the fee —
             // either way the fee is the absolute difference
@@ -1652,7 +1666,7 @@ export default class binance extends Exchange {
         return response;
     }
 
-    override priceToPrecision (outcome: Str, price: any): string {
+    override priceToPrecision (outcome: Str, price: Num | Str): string {
         const market = this.market (outcome);
         const prec = this.safeNumber (this.safeDict (market, 'precision', {}), 'price', 0.0001);
         let decimals = 4;
@@ -1662,7 +1676,7 @@ export default class binance extends Exchange {
         return this.decimalToPrecision (price, ROUND, decimals, DECIMAL_PLACES, this.paddingMode);
     }
 
-    override amountToPrecision (outcome: Str, amount: any): string {
+    override amountToPrecision (outcome: Str, amount: Num | Str): string {
         const market = this.market (outcome);
         const prec = this.safeNumber (this.safeDict (market, 'precision', {}), 'amount', 0.01);
         let decimals = 2;
@@ -1695,7 +1709,7 @@ export default class binance extends Exchange {
      */
     override async createOrder (outcome: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         // markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
         // is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
         const marketSymbol = this.safeString (outcomeObj, 'market') as string;
@@ -1795,7 +1809,7 @@ export default class binance extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    async createMarketOrderWithCost (symbol: string, side: OrderSide, cost: number, params: Dict = {}) {
+    async createMarketOrderWithCost (symbol: string, side: OrderSide, cost: number, params: Dict = {}): Promise<PredictionOrder> {
         const req = {
             'cost': cost,
         };
@@ -1829,7 +1843,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     override async cancelOrders (ids: string[], outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1893,7 +1907,7 @@ export default class binance extends Exchange {
         return orders;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -1919,12 +1933,11 @@ export default class binance extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    override sign (path: string, api: string[] = [ 'sapi' ], method: string = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'sapi' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiGroup: string = api[0];
-        const baseUrls: Dict = this.safeDict (this.urls, 'api', {});
-        let baseUrl: string = this.safeString (baseUrls, apiGroup, '');
+        let baseUrl: string = this.safeString (this.urls['api'], apiGroup, '');
         if (baseUrl === '') {
-            baseUrl = this.safeString (baseUrls, 'sapi', '');
+            baseUrl = this.urls['api']['sapi'];
         }
         let url = baseUrl + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
@@ -1941,10 +1954,10 @@ export default class binance extends Exchange {
         const cleanQuery = bracketedQuery.replaceAll ('%5D', ']');
         const signature = this.hmac (this.encode (cleanQuery), this.encode (this.secret), sha256);
         const querystring = cleanQuery + '&signature=' + signature;
-        const headersValue: any = {
+        const headersValue: Dict = {
             'X-MBX-APIKEY': this.apiKey,
         };
-        let bodyValue: any = undefined;
+        let bodyValue: Str = undefined;
         if ((method === 'GET') || (method === 'DELETE')) {
             url = url + '?' + querystring;
         } else {

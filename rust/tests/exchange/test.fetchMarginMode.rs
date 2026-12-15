@@ -9,10 +9,8 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchMarginMode(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchMarginMode".into());
-    let marginMode: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_mode", vec![symbol]).await;
-    testMarginMode(exchange.clone(), skippedProperties, method, marginMode);
+    let mut method = Value::Str("fetchMarginMode".into());
+    let mut marginMode = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_mode", vec![symbol.clone()]).await;
+    testMarginMode(exchange.clone(), skippedProperties.clone(), method.clone(), marginMode.clone());
     return Value::Bool(true);
-
-    Value::Null
 }

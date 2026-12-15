@@ -17,9 +17,9 @@ function test_fetch_order_books($exchange, $skipped_properties) {
         $symbols = $exchange->symbols;
         assert($symbols !== null, $exchange->id . ' ' . $method . ' requires exchange.symbols to be loaded');
         $symbol = $symbols[0];
-        $order_books = \React\Async\await($exchange->fetch_order_books([$symbol]));
+        $order_books = Async\await($exchange->fetch_order_books(array($symbol)));
         assert_dictionary_response($exchange, $method, $order_books);
-        $order_book_keys = is_array($order_books) ? array_keys($order_books) : array();
+        $order_book_keys = (is_array($order_books) ? array_keys($order_books) : array());
         assert(count($order_book_keys) > 0, $exchange->id . ' ' . $method . ' returned 0 length data');
         for ($i = 0; $i < count($order_book_keys); $i++) {
             $symbol_inner = $order_book_keys[$i];

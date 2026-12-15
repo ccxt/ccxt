@@ -9,10 +9,8 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchTicker(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchTicker".into());
-    let ticker: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ticker", vec![symbol.clone()]).await;
-    testTicker(exchange.clone(), skippedProperties, method, ticker, symbol);
+    let mut method = Value::Str("fetchTicker".into());
+    let mut ticker = crate::live_dispatch::dispatch(&mut exchange, "fetch_ticker", vec![symbol.clone()]).await;
+    testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker.clone(), symbol.clone());
     return Value::Bool(true);
-
-    Value::Null
 }

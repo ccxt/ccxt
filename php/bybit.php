@@ -13,11 +13,11 @@ class bybit extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bybit',
             'name' => 'Bybit',
-            'countries' => array( 'VG' ), // British Virgin Islands
+            'countries' => array('VG'),
             'version' => 'v5',
             'userAgent' => null,
             'rateLimit' => 20,
-            'hostname' => 'bybit.com', // bybit.com, bytick.com, bybit.nl, bybit.com.hk
+            'hostname' => 'bybit.com',
             'pro' => true,
             'certified' => true,
             'has' => array(
@@ -77,7 +77,7 @@ class bybit extends Exchange {
                 'fetchDepositWithdrawFee' => 'emulated',
                 'fetchDepositWithdrawFees' => true,
                 'fetchFundingHistory' => true,
-                'fetchFundingRate' => 'emulated', // emulated in exchange
+                'fetchFundingRate' => 'emulated',
                 'fetchFundingRateHistory' => true,
                 'fetchFundingRates' => true,
                 'fetchGreeks' => true,
@@ -186,518 +186,1420 @@ class bybit extends Exchange {
                 'public' => array(
                     'get' => array(
                         // spot
-                        'spot/v3/public/symbols' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/depth' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/depth/merged' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/trades' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/kline' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/ticker/24hr' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/ticker/price' => array( 'cost' => 1 ),
-                        'spot/v3/public/quote/ticker/bookTicker' => array( 'cost' => 1 ),
-                        'spot/v3/public/server-time' => array( 'cost' => 1 ),
-                        'spot/v3/public/infos' => array( 'cost' => 1 ),
-                        'spot/v3/public/margin-product-infos' => array( 'cost' => 1 ),
-                        'spot/v3/public/margin-ensure-tokens' => array( 'cost' => 1 ),
+                        'spot/v3/public/symbols' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/depth/merged' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/kline' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/ticker/24hr' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/quote/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/server-time' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/infos' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/margin-product-infos' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/v3/public/margin-ensure-tokens' => array(
+                            'cost' => 1,
+                        ),
                         // data
-                        'v3/public/time' => array( 'cost' => 1 ),
-                        'contract/v3/public/copytrading/symbol/list' => array( 'cost' => 1 ),
+                        'v3/public/time' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/public/copytrading/symbol/list' => array(
+                            'cost' => 1,
+                        ),
                         // derivative
-                        'derivatives/v3/public/order-book/L2' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/kline' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/tickers' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/instruments-info' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/mark-price-kline' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/index-price-kline' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/funding/history-funding-rate' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/risk-limit/list' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/delivery-price' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/recent-trade' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/open-interest' => array( 'cost' => 1 ),
-                        'derivatives/v3/public/insurance' => array( 'cost' => 1 ),
+                        'derivatives/v3/public/order-book/L2' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/kline' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/instruments-info' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/mark-price-kline' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/index-price-kline' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/funding/history-funding-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/risk-limit/list' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/delivery-price' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/recent-trade' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/open-interest' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/v3/public/insurance' => array(
+                            'cost' => 1,
+                        ),
                         // v5
-                        'v5/announcements/index' => array( 'cost' => 5 ), // 10/s = 1000 / (20 * 5)
-                        'v5/system/status' => array( 'cost' => 5 ),
+                        'v5/announcements/index' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/system/status' => array(
+                            'cost' => 5,
+                        ),
                         // market
-                        'v5/market/time' => array( 'cost' => 5 ),
-                        'v5/market/kline' => array( 'cost' => 5 ),
-                        'v5/market/mark-price-kline' => array( 'cost' => 5 ),
-                        'v5/market/index-price-kline' => array( 'cost' => 5 ),
-                        'v5/market/premium-index-price-kline' => array( 'cost' => 5 ),
-                        'v5/market/instruments-info' => array( 'cost' => 5 ),
-                        'v5/market/orderbook' => array( 'cost' => 5 ),
-                        'v5/market/rpi_orderbook' => array( 'cost' => 5 ),
-                        'v5/market/full_orderbook' => array( 'cost' => 5 ),
-                        'v5/market/tickers' => array( 'cost' => 5 ),
-                        'v5/market/funding/history' => array( 'cost' => 5 ),
-                        'v5/market/recent-trade' => array( 'cost' => 5 ),
-                        'v5/market/open-interest' => array( 'cost' => 5 ),
-                        'v5/market/historical-volatility' => array( 'cost' => 5 ),
-                        'v5/market/insurance' => array( 'cost' => 5 ),
-                        'v5/market/risk-limit' => array( 'cost' => 5 ),
-                        'v5/market/delivery-price' => array( 'cost' => 5 ),
-                        'v5/market/new-delivery-price' => array( 'cost' => 5 ),
-                        'v5/market/account-ratio' => array( 'cost' => 5 ),
-                        'v5/market/index-price-components' => array( 'cost' => 5 ),
-                        'v5/market/price-limit' => array( 'cost' => 5 ),
-                        'v5/market/adlAlert' => array( 'cost' => 5 ),
-                        'v5/market/fee-group-info' => array( 'cost' => 5 ),
+                        'v5/market/time' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/kline' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/mark-price-kline' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/index-price-kline' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/premium-index-price-kline' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/instruments-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/orderbook' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/rpi_orderbook' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/full_orderbook' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/tickers' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/funding/history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/recent-trade' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/open-interest' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/historical-volatility' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/insurance' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/risk-limit' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/delivery-price' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/new-delivery-price' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/account-ratio' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/index-price-components' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/price-limit' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/adlAlert' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/market/fee-group-info' => array(
+                            'cost' => 5,
+                        ),
                         // spot leverage token
-                        'v5/spot-lever-token/info' => array( 'cost' => 5 ),
-                        'v5/spot-lever-token/reference' => array( 'cost' => 5 ),
+                        'v5/spot-lever-token/info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-lever-token/reference' => array(
+                            'cost' => 5,
+                        ),
                         // spot margin trade
-                        'v5/spot-margin-trade/data' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/collateral' => array( 'cost' => 5 ),
-                        'v5/spot-cross-margin-trade/data' => array( 'cost' => 5 ),
-                        'v5/spot-cross-margin-trade/pledge-token' => array( 'cost' => 5 ),
-                        'v5/spot-cross-margin-trade/borrow-token' => array( 'cost' => 5 ),
+                        'v5/spot-margin-trade/data' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/collateral' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-cross-margin-trade/data' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-cross-margin-trade/pledge-token' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-cross-margin-trade/borrow-token' => array(
+                            'cost' => 5,
+                        ),
                         // crypto loan
-                        'v5/crypto-loan/collateral-data' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/loanable-data' => array( 'cost' => 5 ),
+                        'v5/crypto-loan/collateral-data' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/loanable-data' => array(
+                            'cost' => 5,
+                        ),
                         // crypto loan (new)
-                        'v5/crypto-loan-common/loanable-data' => array( 'cost' => 5 ),
-                        'v5/crypto-loan-common/collateral-data' => array( 'cost' => 5 ),
-                        'v5/crypto-loan-fixed/supply-order-quote' => array( 'cost' => 5 ),
-                        'v5/crypto-loan-fixed/borrow-order-quote' => array( 'cost' => 5 ),
+                        'v5/crypto-loan-common/loanable-data' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan-common/collateral-data' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan-fixed/supply-order-quote' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan-fixed/borrow-order-quote' => array(
+                            'cost' => 5,
+                        ),
                         // institutional lending
-                        'v5/ins-loan/product-infos' => array( 'cost' => 5 ),
-                        'v5/ins-loan/ensure-tokens-convert' => array( 'cost' => 5 ),
+                        'v5/ins-loan/product-infos' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/ensure-tokens-convert' => array(
+                            'cost' => 5,
+                        ),
                         // earn
-                        'v5/earn/product' => array( 'cost' => 5 ),
+                        'v5/earn/product' => array(
+                            'cost' => 5,
+                        ),
                         // spot-x
-                        'v5/spot-x/launchpool/project/list' => array( 'cost' => 5 ),
-                        'v5/spot-x/puzzle/project/list' => array( 'cost' => 5 ),
-                        'v5/spot-x/token-splash/project/list' => array( 'cost' => 5 ),
+                        'v5/spot-x/launchpool/project/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-x/puzzle/project/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-x/token-splash/project/list' => array(
+                            'cost' => 5,
+                        ),
                         // event trading
-                        'v5/event/instruments-info' => array( 'cost' => 5 ),
-                        'v5/event/orderbook' => array( 'cost' => 5 ),
+                        'v5/event/instruments-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/event/orderbook' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'v5/market/instruments-info' => array( 'cost' => 5 ),
+                        'v5/market/instruments-info' => array(
+                            'cost' => 5,
+                        ),
                         // Legacy inverse swap
-                        'v2/private/wallet/fund/records' => array( 'cost' => 25 ), // 120 per minute = 2 per second => cost = 50 / 2 = 25
+                        'v2/private/wallet/fund/records' => array(
+                            'cost' => 25,
+                        ),
                         // spot
-                        'spot/v3/private/order' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/open-orders' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/history-orders' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/my-trades' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/account' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/reference' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/record' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/cross-margin-orders' => array( 'cost' => 10 ),
-                        'spot/v3/private/cross-margin-account' => array( 'cost' => 10 ),
-                        'spot/v3/private/cross-margin-loan-info' => array( 'cost' => 10 ),
-                        'spot/v3/private/cross-margin-repay-history' => array( 'cost' => 10 ),
-                        'spot/v3/private/margin-loan-infos' => array( 'cost' => 10 ),
-                        'spot/v3/private/margin-repaid-infos' => array( 'cost' => 10 ),
-                        'spot/v3/private/margin-ltv' => array( 'cost' => 10 ),
+                        'spot/v3/private/order' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/open-orders' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/history-orders' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/my-trades' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/account' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/reference' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/record' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/cross-margin-orders' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/cross-margin-account' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/cross-margin-loan-info' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/cross-margin-repay-history' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/margin-loan-infos' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/margin-repaid-infos' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/margin-ltv' => array(
+                            'cost' => 10,
+                        ),
                         // account
-                        'asset/v3/private/transfer/inter-transfer/list/query' => array( 'cost' => 50 ), // 60 per minute = 1 per second => cost = 50 / 1 = 50
-                        'asset/v3/private/transfer/sub-member/list/query' => array( 'cost' => 50 ),
-                        'asset/v3/private/transfer/sub-member-transfer/list/query' => array( 'cost' => 50 ),
-                        'asset/v3/private/transfer/universal-transfer/list/query' => array( 'cost' => 25 ),
-                        'asset/v3/private/coin-info/query' => array( 'cost' => 25 ), // 2/s
-                        'asset/v3/private/deposit/address/query' => array( 'cost' => 10 ),
-                        'contract/v3/private/copytrading/order/list' => array( 'cost' => 30 ), // 100 req/min = 1000 / (20 * 30) = 1.66666666667/s
-                        'contract/v3/private/copytrading/position/list' => array( 'cost' => 40 ), // 75 req/min = 1000 / (20 * 40) = 1.25/s
-                        'contract/v3/private/copytrading/wallet/balance' => array( 'cost' => 25 ), // 120 req/min = 1000 / (20 * 25) = 2/s
-                        'contract/v3/private/position/limit-info' => array( 'cost' => 25 ), // 120 per minute = 2 per second => cost = 50 / 2 = 25
-                        'contract/v3/private/order/unfilled-orders' => array( 'cost' => 1 ),
-                        'contract/v3/private/order/list' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/list' => array( 'cost' => 1 ),
-                        'contract/v3/private/execution/list' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/closed-pnl' => array( 'cost' => 1 ),
-                        'contract/v3/private/account/wallet/balance' => array( 'cost' => 1 ),
-                        'contract/v3/private/account/fee-rate' => array( 'cost' => 1 ),
-                        'contract/v3/private/account/wallet/fund-records' => array( 'cost' => 1 ),
+                        'asset/v3/private/transfer/inter-transfer/list/query' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/private/transfer/sub-member/list/query' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/private/transfer/sub-member-transfer/list/query' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/private/transfer/universal-transfer/list/query' => array(
+                            'cost' => 25,
+                        ),
+                        'asset/v3/private/coin-info/query' => array(
+                            'cost' => 25,
+                        ),
+                        'asset/v3/private/deposit/address/query' => array(
+                            'cost' => 10,
+                        ),
+                        'contract/v3/private/copytrading/order/list' => array(
+                            'cost' => 30,
+                        ),
+                        'contract/v3/private/copytrading/position/list' => array(
+                            'cost' => 40,
+                        ),
+                        'contract/v3/private/copytrading/wallet/balance' => array(
+                            'cost' => 25,
+                        ),
+                        'contract/v3/private/position/limit-info' => array(
+                            'cost' => 25,
+                        ),
+                        'contract/v3/private/order/unfilled-orders' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/order/list' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/list' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/execution/list' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/closed-pnl' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/account/wallet/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/account/fee-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/account/wallet/fund-records' => array(
+                            'cost' => 1,
+                        ),
                         // derivative
-                        'unified/v3/private/order/unfilled-orders' => array( 'cost' => 1 ),
-                        'unified/v3/private/order/list' => array( 'cost' => 1 ),
-                        'unified/v3/private/position/list' => array( 'cost' => 1 ),
-                        'unified/v3/private/execution/list' => array( 'cost' => 1 ),
-                        'unified/v3/private/delivery-record' => array( 'cost' => 1 ),
-                        'unified/v3/private/settlement-record' => array( 'cost' => 1 ),
-                        'unified/v3/private/account/wallet/balance' => array( 'cost' => 1 ),
-                        'unified/v3/private/account/transaction-log' => array( 'cost' => 1 ),
-                        'unified/v3/private/account/borrow-history' => array( 'cost' => 1 ),
-                        'unified/v3/private/account/borrow-rate' => array( 'cost' => 1 ),
-                        'unified/v3/private/account/info' => array( 'cost' => 1 ),
-                        'user/v3/private/frozen-sub-member' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/query-sub-members' => array( 'cost' => 5 ), // 10/s
-                        'user/v3/private/query-api' => array( 'cost' => 5 ), // 10/s
-                        'user/v3/private/get-member-type' => array( 'cost' => 1 ),
-                        'asset/v3/private/transfer/transfer-coin/list/query' => array( 'cost' => 50 ),
-                        'asset/v3/private/transfer/account-coin/balance/query' => array( 'cost' => 50 ),
-                        'asset/v3/private/transfer/account-coins/balance/query' => array( 'cost' => 25 ),
-                        'asset/v3/private/transfer/asset-info/query' => array( 'cost' => 50 ),
-                        'asset/v3/public/deposit/allowed-deposit-list/query' => array( 'cost' => 0.17 ), // 300/s
-                        'asset/v3/private/deposit/record/query' => array( 'cost' => 10 ),
-                        'asset/v3/private/withdraw/record/query' => array( 'cost' => 10 ),
+                        'unified/v3/private/order/unfilled-orders' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/order/list' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/position/list' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/execution/list' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/delivery-record' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/settlement-record' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/account/wallet/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/account/transaction-log' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/account/borrow-history' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/account/borrow-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'unified/v3/private/account/info' => array(
+                            'cost' => 1,
+                        ),
+                        'user/v3/private/frozen-sub-member' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/query-sub-members' => array(
+                            'cost' => 5,
+                        ),
+                        'user/v3/private/query-api' => array(
+                            'cost' => 5,
+                        ),
+                        'user/v3/private/get-member-type' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/v3/private/transfer/transfer-coin/list/query' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/private/transfer/account-coin/balance/query' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/private/transfer/account-coins/balance/query' => array(
+                            'cost' => 25,
+                        ),
+                        'asset/v3/private/transfer/asset-info/query' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/public/deposit/allowed-deposit-list/query' => array(
+                            'cost' => 0.17,
+                        ),
+                        'asset/v3/private/deposit/record/query' => array(
+                            'cost' => 10,
+                        ),
+                        'asset/v3/private/withdraw/record/query' => array(
+                            'cost' => 10,
+                        ),
                         // v5
                         // trade
-                        'v5/order/realtime' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/order/history' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/order/spot-borrow-check' => array( 'cost' => 1 ), // 50/s = 1000 / (20 * 1)
+                        'v5/order/realtime' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/spot-borrow-check' => array(
+                            'cost' => 1,
+                        ),
                         // position
-                        'v5/position/list' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/execution/list' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/position/closed-pnl' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/position/get-closed-positions' => array( 'cost' => 5 ),
-                        'v5/position/move-history' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/position/symbol-info' => array( 'cost' => 5 ),
+                        'v5/position/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/execution/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/closed-pnl' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/get-closed-positions' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/move-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/symbol-info' => array(
+                            'cost' => 5,
+                        ),
                         // pre-upgrade
-                        'v5/pre-upgrade/order/history' => array( 'cost' => 5 ),
-                        'v5/pre-upgrade/execution/list' => array( 'cost' => 5 ),
-                        'v5/pre-upgrade/position/closed-pnl' => array( 'cost' => 5 ),
-                        'v5/pre-upgrade/account/transaction-log' => array( 'cost' => 5 ),
-                        'v5/pre-upgrade/asset/delivery-record' => array( 'cost' => 5 ),
-                        'v5/pre-upgrade/asset/settlement-record' => array( 'cost' => 5 ),
+                        'v5/pre-upgrade/order/history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/pre-upgrade/execution/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/pre-upgrade/position/closed-pnl' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/pre-upgrade/account/transaction-log' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/pre-upgrade/asset/delivery-record' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/pre-upgrade/asset/settlement-record' => array(
+                            'cost' => 5,
+                        ),
                         // account
-                        'v5/account/wallet-balance' => array( 'cost' => 1 ),
-                        'v5/account/borrow-history' => array( 'cost' => 1 ),
-                        'v5/account/instruments-info' => array( 'cost' => 1 ),
-                        'v5/account/collateral-info' => array( 'cost' => 1 ),
-                        'v5/account/option-asset-info' => array( 'cost' => 1 ),
-                        'v5/asset/coin-greeks' => array( 'cost' => 1 ),
-                        'v5/account/fee-rate' => array( 'cost' => 10 ), // 5/s = 1000 / (20 * 10)
-                        'v5/account/info' => array( 'cost' => 5 ),
-                        'v5/account/transaction-log' => array( 'cost' => 1.66 ), // 30/s = 50 / 30
-                        'v5/account/contract-transaction-log' => array( 'cost' => 1 ), // deprecated
-                        'v5/account/query-dcp-info' => array( 'cost' => 5 ),
-                        'v5/account/user-setting-config' => array( 'cost' => 5 ),
-                        'v5/account/pay-info' => array( 'cost' => 5 ),
-                        'v5/account/trade-info-for-analysis' => array( 'cost' => 5 ),
-                        'v5/account/smp-group' => array( 'cost' => 1 ),
-                        'v5/account/mmp-state' => array( 'cost' => 5 ),
-                        'v5/account/withdrawal' => array( 'cost' => 5 ),
+                        'v5/account/wallet-balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/borrow-history' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/instruments-info' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/collateral-info' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/option-asset-info' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/asset/coin-greeks' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/fee-rate' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/account/info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/transaction-log' => array(
+                            'cost' => 1.66,
+                        ),
+                        'v5/account/contract-transaction-log' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/query-dcp-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/user-setting-config' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/pay-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/trade-info-for-analysis' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/smp-group' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/account/mmp-state' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/withdrawal' => array(
+                            'cost' => 5,
+                        ),
                         // asset
-                        'v5/asset/asset-overview' => array( 'cost' => 5 ),
-                        'v5/asset/exchange/query-coin-list' => array( 'cost' => 0.5 ), // 100/s => cost = 50 / 100 = 0.5
-                        'v5/asset/exchange/convert-result-query' => array( 'cost' => 0.5 ), // 100/s => cost = 50 / 100 = 0.5
-                        'v5/asset/exchange/query-convert-history' => array( 'cost' => 0.5 ), // 100/s => cost = 50 / 100 = 0.5
-                        'v5/asset/exchange/order-record' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/asset/fundinghistory' => array( 'cost' => 5 ),
-                        'v5/asset/portfolio-margin' => array( 'cost' => 5 ),
-                        'v5/asset/total-members-assets' => array( 'cost' => 5 ),
-                        'v5/asset/delivery-record' => array( 'cost' => 5 ),
-                        'v5/asset/settlement-record' => array( 'cost' => 5 ),
-                        'v5/asset/transfer/query-asset-info' => array( 'cost' => 50 ), // deprecated, 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-account-coins-balance' => array( 'cost' => 25 ), // 2/s => cost = 50 / 2 = 25
-                        'v5/asset/transfer/query-account-coin-balance' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-transfer-coin-list' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-inter-transfer-list' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-sub-member-list' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-universal-transfer-list' => array( 'cost' => 25 ), // 2/s => cost = 50 / 2 = 25
-                        'v5/asset/deposit/query-allowed-list' => array( 'cost' => 5 ),
-                        'v5/asset/deposit/query-record' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/query-sub-member-record' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/query-internal-record' => array( 'cost' => 5 ),
-                        'v5/asset/deposit/query-address' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/query-sub-member-address' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/coin/query-info' => array( 'cost' => 28 ), // should be 25 but exceeds ratelimit unless the weight is 28 or higher
-                        'v5/asset/withdraw/query-address' => array( 'cost' => 10 ),
-                        'v5/asset/withdraw/query-record' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/withdraw/withdrawable-amount' => array( 'cost' => 5 ),
-                        'v5/asset/withdraw/vasp/list' => array( 'cost' => 5 ),
-                        'v5/asset/covert/small-balance-list' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/asset/covert/small-balance-history' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/asset/convert/small-balance-list' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/asset/convert/small-balance-history' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/fiat/query-coin-list' => array( 'cost' => 5 ),
-                        'v5/fiat/reference-price' => array( 'cost' => 5 ),
-                        'v5/fiat/trade-query' => array( 'cost' => 5 ),
-                        'v5/fiat/query-trade-history' => array( 'cost' => 5 ),
-                        'v5/fiat/balance-query' => array( 'cost' => 5 ),
+                        'v5/asset/asset-overview' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/exchange/query-coin-list' => array(
+                            'cost' => 0.5,
+                        ),
+                        'v5/asset/exchange/convert-result-query' => array(
+                            'cost' => 0.5,
+                        ),
+                        'v5/asset/exchange/query-convert-history' => array(
+                            'cost' => 0.5,
+                        ),
+                        'v5/asset/exchange/order-record' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/fundinghistory' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/portfolio-margin' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/total-members-assets' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/delivery-record' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/settlement-record' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/transfer/query-asset-info' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/transfer/query-account-coins-balance' => array(
+                            'cost' => 25,
+                        ),
+                        'v5/asset/transfer/query-account-coin-balance' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/transfer/query-transfer-coin-list' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/transfer/query-inter-transfer-list' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/transfer/query-sub-member-list' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/transfer/query-universal-transfer-list' => array(
+                            'cost' => 25,
+                        ),
+                        'v5/asset/deposit/query-allowed-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/deposit/query-record' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/deposit/query-sub-member-record' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/deposit/query-internal-record' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/deposit/query-address' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/deposit/query-sub-member-address' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/coin/query-info' => array(
+                            'cost' => 28,
+                        ),
+                        'v5/asset/withdraw/query-address' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/withdraw/query-record' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/withdraw/withdrawable-amount' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/withdraw/vasp/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/covert/small-balance-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/covert/small-balance-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/convert/small-balance-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/convert/small-balance-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/fiat/query-coin-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/fiat/reference-price' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/fiat/trade-query' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/fiat/query-trade-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/fiat/balance-query' => array(
+                            'cost' => 5,
+                        ),
+                        // compliance (tm-onchain appeal)
+                        'v5/compliance/appeal/list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/compliance/appeal/detail' => array(
+                            'cost' => 5,
+                        ),
                         // user
-                        'v5/user/query-sub-members' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/user/query-api' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/user/sub-apikeys' => array( 'cost' => 5 ),
-                        'v5/user/get-member-type' => array( 'cost' => 5 ),
-                        'v5/user/aff-customer-info' => array( 'cost' => 5 ),
-                        'v5/user/del-submember' => array( 'cost' => 5 ),
-                        'v5/user/submembers' => array( 'cost' => 5 ),
-                        'v5/user/escrow_sub_members' => array( 'cost' => 5 ),
-                        'v5/user/invitation/referrals' => array( 'cost' => 5 ),
-                        'v5/user/invitation/code' => array( 'cost' => 5 ),
+                        'v5/user/query-sub-members' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/query-api' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/sub-apikeys' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/get-member-type' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/aff-customer-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/del-submember' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/submembers' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/escrow_sub_members' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/invitation/referrals' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/user/invitation/code' => array(
+                            'cost' => 5,
+                        ),
                         // affilate
-                        'v5/affiliate/aff-user-list' => array( 'cost' => 5 ),
-                        'v5/affiliate/affiliate-sub-list' => array( 'cost' => 5 ),
+                        'v5/affiliate/aff-user-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/affiliate/affiliate-sub-list' => array(
+                            'cost' => 5,
+                        ),
                         // spot leverage token
-                        'v5/spot-lever-token/order-record' => array( 'cost' => 1 ), // 50/s => cost = 50 / 50 = 1
+                        'v5/spot-lever-token/order-record' => array(
+                            'cost' => 1,
+                        ),
                         // spot margin trade
-                        'v5/spot-margin-trade/flexible-available-inventory' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/fixed-available-inventory' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/interest-rate-history' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/state' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/max-borrowable' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/position-tiers' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/coinstate' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/currency-data' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/fixedborrow-contract-info' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/fixedborrow-order-info' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/fixedborrow-order-quote' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/liability' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/repayment-available-amount' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/get-auto-repay-mode' => array( 'cost' => 5 ),
-                        'v5/spot-cross-margin-trade/loan-info' => array( 'cost' => 1 ), // 50/s => cost = 50 / 50 = 1
-                        'v5/spot-cross-margin-trade/account' => array( 'cost' => 1 ), // 50/s => cost = 50 / 50 = 1
-                        'v5/spot-cross-margin-trade/orders' => array( 'cost' => 1 ), // 50/s => cost = 50 / 50 = 1
-                        'v5/spot-cross-margin-trade/repay-history' => array( 'cost' => 1 ), // 50/s => cost = 50 / 50 = 1
+                        'v5/spot-margin-trade/flexible-available-inventory' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/fixed-available-inventory' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/interest-rate-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/state' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/max-borrowable' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/position-tiers' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/coinstate' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/currency-data' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/fixedborrow-contract-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/fixedborrow-order-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/fixedborrow-order-quote' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/liability' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/repayment-available-amount' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/get-auto-repay-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-cross-margin-trade/loan-info' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/spot-cross-margin-trade/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/spot-cross-margin-trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/spot-cross-margin-trade/repay-history' => array(
+                            'cost' => 1,
+                        ),
                         // crypto loan
-                        'v5/crypto-loan/borrowable-collateralisable-number' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/ongoing-orders' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/repayment-history' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/borrow-history' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/max-collateral-amount' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/adjustment-history' => array( 'cost' => 5 ),
+                        'v5/crypto-loan/borrowable-collateralisable-number' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/ongoing-orders' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/repayment-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/borrow-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/max-collateral-amount' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/adjustment-history' => array(
+                            'cost' => 5,
+                        ),
                         // crypto loan (new)
-                        'v5/crypto-loan-common/max-collateral-amount' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-common/adjustment-history' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-common/position' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-flexible/ongoing-coin' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-flexible/borrow-history' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-flexible/repayment-history' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/borrow-contract-info' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/supply-contract-info' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/borrow-order-info' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/renew-info' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/supply-order-info' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/repayment-history' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-fixed/available-inventory' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-flexible/available-inventory' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-common/max-collateral-amount' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-common/adjustment-history' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-common/position' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-flexible/ongoing-coin' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-flexible/borrow-history' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-flexible/repayment-history' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/borrow-contract-info' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/supply-contract-info' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/borrow-order-info' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/renew-info' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/supply-order-info' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/repayment-history' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-fixed/available-inventory' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-flexible/available-inventory' => array(
+                            'cost' => 10,
+                        ),
                         // institutional lending
-                        'v5/ins-loan/product-infos' => array( 'cost' => 5 ),
-                        'v5/ins-loan/ensure-tokens' => array( 'cost' => 5 ), // deprecated
-                        'v5/ins-loan/ensure-tokens-convert' => array( 'cost' => 5 ),
-                        'v5/ins-loan/loan-order' => array( 'cost' => 5 ),
-                        'v5/ins-loan/repaid-history' => array( 'cost' => 5 ),
-                        'v5/ins-loan/ltv' => array( 'cost' => 5 ), // deprecated
-                        'v5/ins-loan/ltv-convert' => array( 'cost' => 5 ),
-                        'v5/ins-loan/coin-delta-amount' => array( 'cost' => 5 ),
+                        'v5/ins-loan/product-infos' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/ensure-tokens' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/ensure-tokens-convert' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/loan-order' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/repaid-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/ltv' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/ltv-convert' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/coin-delta-amount' => array(
+                            'cost' => 5,
+                        ),
                         // c2c lending
-                        'v5/lending/info' => array( 'cost' => 5 ), // deprecated
-                        'v5/lending/history-order' => array( 'cost' => 5 ), // deprecated
-                        'v5/lending/account' => array( 'cost' => 5 ), // deprecated
+                        'v5/lending/info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/lending/history-order' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/lending/account' => array(
+                            'cost' => 5,
+                        ),
                         // broker
-                        'v5/broker/earning-record' => array( 'cost' => 5 ), // deprecated
-                        'v5/broker/earnings-info' => array( 'cost' => 5 ),
-                        'v5/broker/account-info' => array( 'cost' => 5 ),
-                        'v5/broker/asset/query-sub-member-deposit-record' => array( 'cost' => 10 ),
+                        'v5/broker/earning-record' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/broker/earnings-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/broker/account-info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/broker/asset/query-sub-member-deposit-record' => array(
+                            'cost' => 10,
+                        ),
                         // earn
-                        'v5/earn/product' => array( 'cost' => 5 ),
-                        'v5/earn/order' => array( 'cost' => 5 ),
-                        'v5/earn/position' => array( 'cost' => 5 ),
-                        'v5/earn/yield' => array( 'cost' => 5 ),
-                        'v5/earn/hourly-yield' => array( 'cost' => 5 ),
+                        'v5/earn/product' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/earn/order' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/earn/position' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/earn/yield' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/earn/hourly-yield' => array(
+                            'cost' => 5,
+                        ),
                         // event trading
-                        'v5/event/order-realtime' => array( 'cost' => 5 ),
-                        'v5/event/order-list' => array( 'cost' => 5 ),
-                        'v5/event/positions' => array( 'cost' => 5 ),
-                        'v5/event/trades' => array( 'cost' => 5 ),
-                        'v5/event/settlements' => array( 'cost' => 5 ),
+                        'v5/event/order-realtime' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/event/order-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/event/positions' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/event/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/event/settlements' => array(
+                            'cost' => 5,
+                        ),
                         // spot-x
-                        'v5/spot-x/launchpool/user/current-staking' => array( 'cost' => 5 ),
-                        'v5/spot-x/token-splash/user/activity-params' => array( 'cost' => 5 ),
+                        'v5/spot-x/launchpool/user/current-staking' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-x/token-splash/user/activity-params' => array(
+                            'cost' => 5,
+                        ),
                         // rfq
-                        'v5/rfq/rfq-detail-list' => array( 'cost' => 5 ),
+                        'v5/rfq/rfq-detail-list' => array(
+                            'cost' => 5,
+                        ),
                         // alpha prediction market
-                        'v5/alpha/prediction/engine-status' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/pay-token-list' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/sports/timeline-stages' => array( 'cost' => 5 ),
+                        'v5/alpha/prediction/engine-status' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/pay-token-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/sports/timeline-stages' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'post' => array(
                         // spot
-                        'spot/v3/private/order' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/cancel-order' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/cancel-orders' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/cancel-orders-by-ids' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/purchase' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/redeem' => array( 'cost' => 2.5 ),
-                        'spot/v3/private/cross-margin-loan' => array( 'cost' => 10 ),
-                        'spot/v3/private/cross-margin-repay' => array( 'cost' => 10 ),
+                        'spot/v3/private/order' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/cancel-order' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/cancel-orders' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/cancel-orders-by-ids' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/purchase' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/redeem' => array(
+                            'cost' => 2.5,
+                        ),
+                        'spot/v3/private/cross-margin-loan' => array(
+                            'cost' => 10,
+                        ),
+                        'spot/v3/private/cross-margin-repay' => array(
+                            'cost' => 10,
+                        ),
                         // account
-                        'asset/v3/private/transfer/inter-transfer' => array( 'cost' => 150 ), // 20 per minute = 0.333 per second => cost = 50 / 0.3333 = 150
-                        'asset/v3/private/withdraw/create' => array( 'cost' => 300 ),
-                        'asset/v3/private/withdraw/cancel' => array( 'cost' => 50 ),
-                        'asset/v3/private/transfer/sub-member-transfer' => array( 'cost' => 150 ),
-                        'asset/v3/private/transfer/transfer-sub-member-save' => array( 'cost' => 150 ),
-                        'asset/v3/private/transfer/universal-transfer' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/create-sub-member' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/create-sub-api' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/update-api' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/delete-api' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/update-sub-api' => array( 'cost' => 10 ), // 5/s
-                        'user/v3/private/delete-sub-api' => array( 'cost' => 10 ), // 5/s
+                        'asset/v3/private/transfer/inter-transfer' => array(
+                            'cost' => 150,
+                        ),
+                        'asset/v3/private/withdraw/create' => array(
+                            'cost' => 300,
+                        ),
+                        'asset/v3/private/withdraw/cancel' => array(
+                            'cost' => 50,
+                        ),
+                        'asset/v3/private/transfer/sub-member-transfer' => array(
+                            'cost' => 150,
+                        ),
+                        'asset/v3/private/transfer/transfer-sub-member-save' => array(
+                            'cost' => 150,
+                        ),
+                        'asset/v3/private/transfer/universal-transfer' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/create-sub-member' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/create-sub-api' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/update-api' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/delete-api' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/update-sub-api' => array(
+                            'cost' => 10,
+                        ),
+                        'user/v3/private/delete-sub-api' => array(
+                            'cost' => 10,
+                        ),
                         // contract
-                        'contract/v3/private/copytrading/order/create' => array( 'cost' => 30 ), // 100 req/min = 1000 / (20 * 30) = 1.66666666667/s
-                        'contract/v3/private/copytrading/order/cancel' => array( 'cost' => 30 ),
-                        'contract/v3/private/copytrading/order/close' => array( 'cost' => 30 ),
-                        'contract/v3/private/copytrading/position/close' => array( 'cost' => 40 ), // 75 req/min = 1000 / (20 * 40) = 1.25/s
-                        'contract/v3/private/copytrading/position/set-leverage' => array( 'cost' => 40 ),
-                        'contract/v3/private/copytrading/wallet/transfer' => array( 'cost' => 25 ), // 120 req/min = 1000 / (20 * 25) = 2/s
-                        'contract/v3/private/copytrading/order/trading-stop' => array( 'cost' => 2.5 ),
-                        'contract/v3/private/order/create' => array( 'cost' => 1 ),
-                        'contract/v3/private/order/cancel' => array( 'cost' => 1 ),
-                        'contract/v3/private/order/cancel-all' => array( 'cost' => 1 ),
-                        'contract/v3/private/order/replace' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/set-auto-add-margin' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/switch-isolated' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/switch-mode' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/switch-tpsl-mode' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/set-leverage' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/trading-stop' => array( 'cost' => 1 ),
-                        'contract/v3/private/position/set-risk-limit' => array( 'cost' => 1 ),
-                        'contract/v3/private/account/setMarginMode' => array( 'cost' => 1 ),
+                        'contract/v3/private/copytrading/order/create' => array(
+                            'cost' => 30,
+                        ),
+                        'contract/v3/private/copytrading/order/cancel' => array(
+                            'cost' => 30,
+                        ),
+                        'contract/v3/private/copytrading/order/close' => array(
+                            'cost' => 30,
+                        ),
+                        'contract/v3/private/copytrading/position/close' => array(
+                            'cost' => 40,
+                        ),
+                        'contract/v3/private/copytrading/position/set-leverage' => array(
+                            'cost' => 40,
+                        ),
+                        'contract/v3/private/copytrading/wallet/transfer' => array(
+                            'cost' => 25,
+                        ),
+                        'contract/v3/private/copytrading/order/trading-stop' => array(
+                            'cost' => 2.5,
+                        ),
+                        'contract/v3/private/order/create' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/order/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/order/cancel-all' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/order/replace' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/set-auto-add-margin' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/switch-isolated' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/switch-mode' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/switch-tpsl-mode' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/set-leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/trading-stop' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/position/set-risk-limit' => array(
+                            'cost' => 1,
+                        ),
+                        'contract/v3/private/account/setMarginMode' => array(
+                            'cost' => 1,
+                        ),
                         // derivative
-                        'unified/v3/private/order/create' => array( 'cost' => 30 ), // 100 req/min (shared) = 1000 / (20 * 30) = 1.66666666667/s
-                        'unified/v3/private/order/replace' => array( 'cost' => 30 ),
-                        'unified/v3/private/order/cancel' => array( 'cost' => 30 ),
-                        'unified/v3/private/order/create-batch' => array( 'cost' => 30 ),
-                        'unified/v3/private/order/replace-batch' => array( 'cost' => 30 ),
-                        'unified/v3/private/order/cancel-batch' => array( 'cost' => 30 ),
-                        'unified/v3/private/order/cancel-all' => array( 'cost' => 30 ),
-                        'unified/v3/private/position/set-leverage' => array( 'cost' => 2.5 ),
-                        'unified/v3/private/position/tpsl/switch-mode' => array( 'cost' => 2.5 ),
-                        'unified/v3/private/position/set-risk-limit' => array( 'cost' => 2.5 ),
-                        'unified/v3/private/position/trading-stop' => array( 'cost' => 2.5 ),
-                        'unified/v3/private/account/upgrade-unified-account' => array( 'cost' => 2.5 ),
-                        'unified/v3/private/account/setMarginMode' => array( 'cost' => 2.5 ),
+                        'unified/v3/private/order/create' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/order/replace' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/order/cancel' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/order/create-batch' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/order/replace-batch' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/order/cancel-batch' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/order/cancel-all' => array(
+                            'cost' => 30,
+                        ),
+                        'unified/v3/private/position/set-leverage' => array(
+                            'cost' => 2.5,
+                        ),
+                        'unified/v3/private/position/tpsl/switch-mode' => array(
+                            'cost' => 2.5,
+                        ),
+                        'unified/v3/private/position/set-risk-limit' => array(
+                            'cost' => 2.5,
+                        ),
+                        'unified/v3/private/position/trading-stop' => array(
+                            'cost' => 2.5,
+                        ),
+                        'unified/v3/private/account/upgrade-unified-account' => array(
+                            'cost' => 2.5,
+                        ),
+                        'unified/v3/private/account/setMarginMode' => array(
+                            'cost' => 2.5,
+                        ),
                         // tax
-                        'fht/compliance/tax/v3/private/registertime' => array( 'cost' => 50 ),
-                        'fht/compliance/tax/v3/private/create' => array( 'cost' => 50 ),
-                        'fht/compliance/tax/v3/private/status' => array( 'cost' => 50 ),
-                        'fht/compliance/tax/v3/private/url' => array( 'cost' => 50 ),
+                        'fht/compliance/tax/v3/private/registertime' => array(
+                            'cost' => 50,
+                        ),
+                        'fht/compliance/tax/v3/private/create' => array(
+                            'cost' => 50,
+                        ),
+                        'fht/compliance/tax/v3/private/status' => array(
+                            'cost' => 50,
+                        ),
+                        'fht/compliance/tax/v3/private/url' => array(
+                            'cost' => 50,
+                        ),
                         // v5
                         // trade
-                        'v5/order/create' => array( 'cost' => 2.5 ), // 20/s = 1000 / (20 * 2.5)
-                        'v5/order/amend' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/order/cancel' => array( 'cost' => 2.5 ),
-                        'v5/order/cancel-all' => array( 'cost' => 50 ), // 1/s = 1000 / (20 * 50)
-                        'v5/order/create-batch' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/order/amend-batch' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/order/cancel-batch' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/order/disconnected-cancel-all' => array( 'cost' => 5 ),
-                        'v5/order/pre-check' => array( 'cost' => 5 ),
+                        'v5/order/create' => array(
+                            'cost' => 2.5,
+                        ),
+                        'v5/order/amend' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/cancel' => array(
+                            'cost' => 2.5,
+                        ),
+                        'v5/order/cancel-all' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/order/create-batch' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/amend-batch' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/cancel-batch' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/disconnected-cancel-all' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/order/pre-check' => array(
+                            'cost' => 5,
+                        ),
                         // position
-                        'v5/position/set-leverage' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/position/switch-isolated' => array( 'cost' => 5 ), // deprecated
-                        'v5/position/set-tpsl-mode' => array( 'cost' => 5 ), // deprecated, 10/s => cost = 50 / 10 = 5
-                        'v5/position/switch-mode' => array( 'cost' => 5 ),
-                        'v5/position/set-risk-limit' => array( 'cost' => 5 ), // deprecated, 10/s => cost = 50 / 10 = 5
-                        'v5/position/trading-stop' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
-                        'v5/position/set-auto-add-margin' => array( 'cost' => 5 ),
-                        'v5/position/add-margin' => array( 'cost' => 5 ),
-                        'v5/position/move-positions' => array( 'cost' => 5 ),
-                        'v5/position/confirm-pending-mmr' => array( 'cost' => 5 ),
+                        'v5/position/set-leverage' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/switch-isolated' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/set-tpsl-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/switch-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/set-risk-limit' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/trading-stop' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/set-auto-add-margin' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/add-margin' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/move-positions' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/position/confirm-pending-mmr' => array(
+                            'cost' => 5,
+                        ),
                         // account
-                        'v5/account/upgrade-to-uta' => array( 'cost' => 5 ),
-                        'v5/account/quick-repayment' => array( 'cost' => 5 ),
-                        'v5/account/set-margin-mode' => array( 'cost' => 5 ),
-                        'v5/account/set-hedging-mode' => array( 'cost' => 5 ),
-                        'v5/account/mmp-modify' => array( 'cost' => 5 ),
-                        'v5/account/mmp-reset' => array( 'cost' => 5 ),
-                        'v5/account/borrow' => array( 'cost' => 5 ),
-                        'v5/account/repay' => array( 'cost' => 5 ),
-                        'v5/account/no-convert-repay' => array( 'cost' => 5 ),
-                        'v5/account/set-limit-px-action' => array( 'cost' => 5 ),
-                        'v5/account/set-delta-mode' => array( 'cost' => 5 ),
+                        'v5/account/upgrade-to-uta' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/quick-repayment' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/set-margin-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/set-hedging-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/mmp-modify' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/mmp-reset' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/borrow' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/repay' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/no-convert-repay' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/set-limit-px-action' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/set-delta-mode' => array(
+                            'cost' => 5,
+                        ),
                         // asset
-                        'v5/asset/exchange/quote-apply' => array( 'cost' => 1 ), // 50/s
-                        'v5/asset/exchange/convert-execute' => array( 'cost' => 1 ), // 50/s
-                        'v5/asset/transfer/inter-transfer' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/save-transfer-sub-member' => array( 'cost' => 150 ), // deprecated, 1/3/s => cost = 50 / 1/3 = 150
-                        'v5/asset/transfer/universal-transfer' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/deposit-to-account' => array( 'cost' => 5 ),
-                        'v5/asset/travel-rule/deposit/submit' => array( 'cost' => 5 ),
-                        'v5/asset/withdraw/create' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/withdraw/cancel' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/asset/covert/get-quote' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/asset/covert/small-balance-execute' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/fiat/quote-apply' => array( 'cost' => 10 ),
-                        'v5/fiat/trade-execute' => array( 'cost' => 10 ),
+                        'v5/asset/exchange/quote-apply' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/asset/exchange/convert-execute' => array(
+                            'cost' => 1,
+                        ),
+                        'v5/asset/transfer/inter-transfer' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/transfer/save-transfer-sub-member' => array(
+                            'cost' => 150,
+                        ),
+                        'v5/asset/transfer/universal-transfer' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/deposit/deposit-to-account' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/travel-rule/deposit/submit' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/asset/withdraw/create' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/withdraw/cancel' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/asset/covert/get-quote' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/asset/covert/small-balance-execute' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/fiat/quote-apply' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/fiat/trade-execute' => array(
+                            'cost' => 10,
+                        ),
+                        // compliance (tm-onchain appeal)
+                        'v5/compliance/appeal/commit' => array(
+                            'cost' => 5,
+                        ),
+                        // file upload
+                        'v5/file/get-file-upload-sign' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/file/report-file-upload' => array(
+                            'cost' => 5,
+                        ),
                         // user
-                        'v5/user/create-sub-member' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/create-sub-api' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/frozen-sub-member' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/update-api' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/update-sub-api' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/delete-api' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/delete-sub-api' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/agreement' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/user/create-demo-member' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
+                        'v5/user/create-sub-member' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/create-sub-api' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/frozen-sub-member' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/update-api' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/update-sub-api' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/delete-api' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/delete-sub-api' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/agreement' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/user/create-demo-member' => array(
+                            'cost' => 10,
+                        ),
                         // spot leverage token
-                        'v5/spot-lever-token/purchase' => array( 'cost' => 2.5 ), // 20/s => cost = 50 / 20 = 2.5
-                        'v5/spot-lever-token/redeem' => array( 'cost' => 2.5 ), // 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-lever-token/purchase' => array(
+                            'cost' => 2.5,
+                        ),
+                        'v5/spot-lever-token/redeem' => array(
+                            'cost' => 2.5,
+                        ),
                         // spot margin trade
-                        'v5/spot-margin-trade/switch-mode' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/set-leverage' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/set-auto-repay-mode' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/fixedborrow' => array( 'cost' => 5 ),
-                        'v5/spot-margin-trade/fixedborrow-renew' => array( 'cost' => 5 ),
-                        'v5/spot-cross-margin-trade/loan' => array( 'cost' => 2.5 ), // 20/s => cost = 50 / 20 = 2.5
-                        'v5/spot-cross-margin-trade/repay' => array( 'cost' => 2.5 ), // 20/s => cost = 50 / 20 = 2.5
-                        'v5/spot-cross-margin-trade/switch' => array( 'cost' => 2.5 ), // 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-margin-trade/switch-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/set-leverage' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/set-auto-repay-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/fixedborrow' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-margin-trade/fixedborrow-renew' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-cross-margin-trade/loan' => array(
+                            'cost' => 2.5,
+                        ),
+                        'v5/spot-cross-margin-trade/repay' => array(
+                            'cost' => 2.5,
+                        ),
+                        'v5/spot-cross-margin-trade/switch' => array(
+                            'cost' => 2.5,
+                        ),
                         // crypto loan
-                        'v5/crypto-loan/borrow' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/repay' => array( 'cost' => 5 ),
-                        'v5/crypto-loan/adjust-ltv' => array( 'cost' => 5 ),
+                        'v5/crypto-loan/borrow' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/repay' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/crypto-loan/adjust-ltv' => array(
+                            'cost' => 5,
+                        ),
                         // crypto loan (new)
-                        'v5/crypto-loan-common/adjust-ltv' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-common/max-loan' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
-                        'v5/crypto-loan-flexible/borrow' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-flexible/repay' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-flexible/repay-collateral' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/borrow' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/renew' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/supply' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/borrow-order-cancel' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/supply-order-cancel' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/fully-repay' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
-                        'v5/crypto-loan-fixed/repay-collateral' => array( 'cost' => 50 ), // 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-common/adjust-ltv' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-common/max-loan' => array(
+                            'cost' => 10,
+                        ),
+                        'v5/crypto-loan-flexible/borrow' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-flexible/repay' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-flexible/repay-collateral' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/borrow' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/renew' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/supply' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/borrow-order-cancel' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/supply-order-cancel' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/fully-repay' => array(
+                            'cost' => 50,
+                        ),
+                        'v5/crypto-loan-fixed/repay-collateral' => array(
+                            'cost' => 50,
+                        ),
                         // institutional lending
-                        'v5/ins-loan/association-uid' => array( 'cost' => 5 ),
-                        'v5/ins-loan/repay-loan' => array( 'cost' => 5 ),
+                        'v5/ins-loan/association-uid' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/ins-loan/repay-loan' => array(
+                            'cost' => 5,
+                        ),
                         // c2c lending
-                        'v5/lending/purchase' => array( 'cost' => 5 ), // deprecated
-                        'v5/lending/redeem' => array( 'cost' => 5 ), // deprecated
-                        'v5/lending/redeem-cancel' => array( 'cost' => 5 ), // deprecated
-                        'v5/account/set-collateral-switch' => array( 'cost' => 5 ),
-                        'v5/account/set-collateral-switch-batch' => array( 'cost' => 5 ),
+                        'v5/lending/purchase' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/lending/redeem' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/lending/redeem-cancel' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/set-collateral-switch' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/account/set-collateral-switch-batch' => array(
+                            'cost' => 5,
+                        ),
                         // demo trading
-                        'v5/account/demo-apply-money' => array( 'cost' => 5 ),
+                        'v5/account/demo-apply-money' => array(
+                            'cost' => 5,
+                        ),
                         // broker
-                        'v5/broker/award/info' => array( 'cost' => 5 ),
-                        'v5/broker/award/distribute-award' => array( 'cost' => 5 ),
-                        'v5/broker/award/distribution-record' => array( 'cost' => 5 ),
+                        'v5/broker/award/info' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/broker/award/distribute-award' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/broker/award/distribution-record' => array(
+                            'cost' => 5,
+                        ),
                         // earn
-                        'v5/earn/place-order' => array( 'cost' => 5 ),
+                        'v5/earn/place-order' => array(
+                            'cost' => 5,
+                        ),
                         // event trading
-                        'v5/event/quotes' => array( 'cost' => 5 ),
-                        'v5/event/cancel' => array( 'cost' => 5 ),
+                        'v5/event/quotes' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/event/cancel' => array(
+                            'cost' => 5,
+                        ),
                         // spot-x
-                        'v5/spot-x/launchpool/user/activity-log' => array( 'cost' => 5 ),
-                        'v5/spot-x/launchpool/user/history' => array( 'cost' => 5 ),
+                        'v5/spot-x/launchpool/user/activity-log' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/spot-x/launchpool/user/history' => array(
+                            'cost' => 5,
+                        ),
                         // alpha prediction market
-                        'v5/alpha/prediction/event-detail' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/order-estimate' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/buy' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/sell' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/order-list' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/order-book' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/token-price' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/price-history' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/position-list' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/position-history' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/portfolio-summary' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/side-market-list' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/sports/match-list' => array( 'cost' => 5 ),
-                        'v5/alpha/prediction/sports/group-stage-detail' => array( 'cost' => 5 ),
+                        'v5/alpha/prediction/event-detail' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/order-estimate' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/buy' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/sell' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/order-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/order-book' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/token-price' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/price-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/position-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/position-history' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/portfolio-summary' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/side-market-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/sports/match-list' => array(
+                            'cost' => 5,
+                        ),
+                        'v5/alpha/prediction/sports/group-stage-detail' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
             ),
             'httpExceptions' => array(
-                '403' => '\\ccxt\\RateLimitExceeded', // Forbidden -- You request too many times
+                '403' => '\\ccxt\\RateLimitExceeded',
             ),
             'exceptions' => array(
                 // Uncodumented explanation of error strings:
@@ -706,463 +1608,463 @@ class bybit extends Exchange {
                 // - ob: order balance - the total cost of current open orders
                 // - ab: available balance
                 'exact' => array(
-                    '-10009' => '\\ccxt\\BadRequest', // {"ret_code":-10009,"ret_msg":"Invalid period!","result":null,"token":null}
-                    '-1004' => '\\ccxt\\BadRequest', // {"ret_code":-1004,"ret_msg":"Missing required parameter \u0027symbol\u0027","ext_code":null,"ext_info":null,"result":null}
-                    '-1021' => '\\ccxt\\BadRequest', // {"ret_code":-1021,"ret_msg":"Timestamp for this request is outside of the recvWindow.","ext_code":null,"ext_info":null,"result":null}
-                    '-1103' => '\\ccxt\\BadRequest', // An unknown parameter was sent.
-                    '-1140' => '\\ccxt\\InvalidOrder', // {"ret_code":-1140,"ret_msg":"Transaction amount lower than the minimum.","result":{},"ext_code":"","ext_info":null,"time_now":"1659204910.248576"}
-                    '-1197' => '\\ccxt\\InvalidOrder', // {"ret_code":-1197,"ret_msg":"Your order quantity to buy is too large. The filled price may deviate significantly from the market price. Please try again","result":{},"ext_code":"","ext_info":null,"time_now":"1659204531.979680"}
-                    '-2013' => '\\ccxt\\InvalidOrder', // {"ret_code":-2013,"ret_msg":"Order does not exist.","ext_code":null,"ext_info":null,"result":null}
-                    '-2015' => '\\ccxt\\AuthenticationError', // Invalid API-key, IP, or permissions for action.
-                    '-6017' => '\\ccxt\\BadRequest', // Repayment amount has exceeded the total liability
-                    '-6025' => '\\ccxt\\BadRequest', // Amount to borrow cannot be lower than the min. amount to borrow (per transaction)
-                    '-6029' => '\\ccxt\\BadRequest', // Amount to borrow has exceeded the user's estimated max amount to borrow
-                    '5004' => '\\ccxt\\ExchangeError', // {"retCode":5004,"retMsg":"Server Timeout","result":null,"retExtInfo":{},"time":1667577060106}
-                    '7001' => '\\ccxt\\BadRequest', // {"retCode":7001,"retMsg":"request params type error"}
-                    '10001' => '\\ccxt\\BadRequest', // parameter error
-                    '10002' => '\\ccxt\\InvalidNonce', // request expired, check your timestamp and recv_window
-                    '10003' => '\\ccxt\\AuthenticationError', // Invalid apikey
-                    '10004' => '\\ccxt\\AuthenticationError', // invalid sign
-                    '10005' => '\\ccxt\\PermissionDenied', // permission denied for current apikey
-                    '10006' => '\\ccxt\\RateLimitExceeded', // too many requests
-                    '10007' => '\\ccxt\\AuthenticationError', // api_key not found in your request parameters
-                    '10008' => '\\ccxt\\AccountSuspended', // User had been banned
-                    '10009' => '\\ccxt\\AuthenticationError', // IP had been banned
-                    '10010' => '\\ccxt\\PermissionDenied', // request ip mismatch
-                    '10014' => '\\ccxt\\BadRequest', // Request is duplicate
-                    '10016' => '\\ccxt\\ExchangeError', // {"retCode":10016,"retMsg":"System error. Please try again later."}
-                    '10017' => '\\ccxt\\BadRequest', // request path not found or request method is invalid
-                    '10018' => '\\ccxt\\RateLimitExceeded', // exceed ip rate limit
-                    '10020' => '\\ccxt\\PermissionDenied', // {"retCode":10020,"retMsg":"your account is not a unified margin account, please update your account","result":null,"retExtInfo":null,"time":1664783731123}
-                    '10024' => '\\ccxt\\PermissionDenied', // Compliance rules triggered
-                    '10027' => '\\ccxt\\PermissionDenied', // Trading Banned
-                    '10028' => '\\ccxt\\PermissionDenied', // The API can only be accessed by unified account users.
-                    '10029' => '\\ccxt\\PermissionDenied', // The requested symbol is invalid, please check symbol whitelist
-                    '12137' => '\\ccxt\\InvalidOrder', // {"retCode":12137,"retMsg":"Order quantity has too many decimals.","result":{},"retExtInfo":{},"time":1695900943033}
-                    '12201' => '\\ccxt\\BadRequest', // {"retCode":12201,"retMsg":"Invalid orderCategory parameter.","result":{},"retExtInfo":null,"time":1666699391220}
-                    '12141' => '\\ccxt\\BadRequest', // "retCode":12141,"retMsg":"Duplicate clientOrderId.","result":{},"retExtInfo":{},"time":1686134298989}
-                    '100028' => '\\ccxt\\PermissionDenied', // The API cannot be accessed by unified account users.
-                    '110001' => '\\ccxt\\OrderNotFound', // Order does not exist
-                    '110003' => '\\ccxt\\InvalidOrder', // Order price is out of permissible range
-                    '110004' => '\\ccxt\\InsufficientFunds', // Insufficient wallet balance
-                    '110005' => '\\ccxt\\InvalidOrder', // position status
-                    '110006' => '\\ccxt\\InsufficientFunds', // cannot afford estimated position_margin
-                    '110007' => '\\ccxt\\InsufficientFunds', // {"retCode":110007,"retMsg":"ab not enough for new order","result":{},"retExtInfo":{},"time":1668838414793}
-                    '110008' => '\\ccxt\\InvalidOrder', // Order has been finished or canceled
-                    '110009' => '\\ccxt\\InvalidOrder', // The number of stop orders exceeds maximum limit allowed
-                    '110010' => '\\ccxt\\InvalidOrder', // Order already cancelled
-                    '110011' => '\\ccxt\\InvalidOrder', // Any adjustments made will trigger immediate liquidation
-                    '110012' => '\\ccxt\\InsufficientFunds', // Available balance not enough
-                    '110013' => '\\ccxt\\BadRequest', // Due to risk limit, cannot set leverage
-                    '110014' => '\\ccxt\\InsufficientFunds', // Available balance not enough to add margin
-                    '110015' => '\\ccxt\\BadRequest', // the position is in cross_margin
-                    '110016' => '\\ccxt\\InvalidOrder', // Requested quantity of contracts exceeds risk limit, please adjust your risk limit level before trying again
-                    '110017' => '\\ccxt\\InvalidOrder', // Reduce-only rule not satisfied
-                    '110018' => '\\ccxt\\BadRequest', // userId illegal
-                    '110019' => '\\ccxt\\InvalidOrder', // orderId illegal
-                    '110020' => '\\ccxt\\InvalidOrder', // number of active orders greater than 500
-                    '110021' => '\\ccxt\\InvalidOrder', // Open Interest exceeded
-                    '110022' => '\\ccxt\\InvalidOrder', // qty has been limited, cannot modify the order to add qty
-                    '110023' => '\\ccxt\\InvalidOrder', // This contract only supports position reduction operation, please contact customer service for details
-                    '110024' => '\\ccxt\\BadRequest', // You have an existing position, so position mode cannot be switched
-                    '110025' => '\\ccxt\\NoChange', // Position mode is not modified
-                    '110026' => '\\ccxt\\MarginModeAlreadySet', // Cross/isolated margin mode is not modified
-                    '110027' => '\\ccxt\\NoChange', // Margin is not modified
-                    '110028' => '\\ccxt\\BadRequest', // Open orders exist, so you cannot change position mode
-                    '110029' => '\\ccxt\\BadRequest', // Hedge mode is not available for this symbol
-                    '110030' => '\\ccxt\\InvalidOrder', // Duplicate orderId
-                    '110031' => '\\ccxt\\InvalidOrder', // risk limit info does not exists
-                    '110032' => '\\ccxt\\InvalidOrder', // Illegal order
-                    '110033' => '\\ccxt\\InvalidOrder', // Margin cannot be set without open position
-                    '110034' => '\\ccxt\\InvalidOrder', // There is no net position
-                    '110035' => '\\ccxt\\InvalidOrder', // Cancel order is not completed before liquidation
-                    '110036' => '\\ccxt\\InvalidOrder', // Cross margin mode is not allowed to change leverage
-                    '110037' => '\\ccxt\\InvalidOrder', // User setting list does not have this symbol
-                    '110038' => '\\ccxt\\InvalidOrder', // Portfolio margin mode is not allowed to change leverage
-                    '110039' => '\\ccxt\\InvalidOrder', // Maintain margin rate is too high, which may trigger liquidation
-                    '110040' => '\\ccxt\\InvalidOrder', // Order will trigger forced liquidation, please resubmit the order
-                    '110041' => '\\ccxt\\InvalidOrder', // Skip liquidation is not allowed when a position or maker order exists
-                    '110042' => '\\ccxt\\InvalidOrder', // Pre-delivery status can only reduce positions
-                    '110043' => '\\ccxt\\BadRequest', // Set leverage not modified
-                    '110044' => '\\ccxt\\InsufficientFunds', // Insufficient available margin
-                    '110045' => '\\ccxt\\InsufficientFunds', // Insufficient wallet balance
-                    '110046' => '\\ccxt\\BadRequest', // Any adjustments made will trigger immediate liquidation
-                    '110047' => '\\ccxt\\BadRequest', // Risk limit cannot be adjusted due to insufficient available margin
-                    '110048' => '\\ccxt\\BadRequest', // Risk limit cannot be adjusted as the current/expected position value held exceeds the revised risk limit
-                    '110049' => '\\ccxt\\BadRequest', // Tick notes can only be numbers
-                    '110050' => '\\ccxt\\BadRequest', // Coin is not in the range of selected
-                    '110051' => '\\ccxt\\InsufficientFunds', // The user's available balance cannot cover the lowest price of the current market
-                    '110052' => '\\ccxt\\InsufficientFunds', // User's available balance is insufficient to set a price
-                    '110053' => '\\ccxt\\InsufficientFunds', // The user's available balance cannot cover the current market price and upper limit price
-                    '110054' => '\\ccxt\\InvalidOrder', // This position has at least one take profit link order, so the take profit and stop loss mode cannot be switched
-                    '110055' => '\\ccxt\\InvalidOrder', // This position has at least one stop loss link order, so the take profit and stop loss mode cannot be switched
-                    '110056' => '\\ccxt\\InvalidOrder', // This position has at least one trailing stop link order, so the take profit and stop loss mode cannot be switched
-                    '110057' => '\\ccxt\\InvalidOrder', // Conditional order or limit order contains TP/SL related params
-                    '110058' => '\\ccxt\\InvalidOrder', // Insufficient number of remaining position size to set take profit and stop loss
-                    '110059' => '\\ccxt\\InvalidOrder', // In the case of partial filled of the open order, it is not allowed to modify the take profit and stop loss settings of the open order
-                    '110060' => '\\ccxt\\BadRequest', // Under full TP/SL mode, it is not allowed to modify TP/SL
-                    '110061' => '\\ccxt\\BadRequest', // Under partial TP/SL mode, TP/SL set more than 20
-                    '110062' => '\\ccxt\\BadRequest', // Institution MMP profile not found.
-                    '110063' => '\\ccxt\\ExchangeError', // Settlement in progress! xxx not available for trades.
-                    '110064' => '\\ccxt\\InvalidOrder', // The number of contracts modified cannot be less than or equal to the filled quantity
-                    '110065' => '\\ccxt\\PermissionDenied', // MMP hasn't yet been enabled for your account. Please contact your BD manager.
-                    '110066' => '\\ccxt\\ExchangeError', // No trading is allowed at the current time
-                    '110067' => '\\ccxt\\PermissionDenied', // unified account is not support
-                    '110068' => '\\ccxt\\PermissionDenied', // Leveraged user trading is not allowed
-                    '110069' => '\\ccxt\\PermissionDenied', // Do not allow OTC lending users to trade
-                    '110070' => '\\ccxt\\InvalidOrder', // ETP symbols are not allowed to be traded
-                    '110071' => '\\ccxt\\ExchangeError', // Sorry, we're revamping the Unified Margin Account! Currently, new upgrades are not supported. If you have any questions, please contact our 24/7 customer support.
-                    '110072' => '\\ccxt\\InvalidOrder', // OrderLinkedID is duplicate
-                    '110073' => '\\ccxt\\ExchangeError', // Set margin mode failed
-                    '110092' => '\\ccxt\\InvalidOrder', // expect Rising, but trigger_price[XXXXX] <= current[XXXXX]
-                    '110093' => '\\ccxt\\InvalidOrder', // expect Falling, but trigger_price[XXXXX] >= current[XXXXX]
-                    '110094' => '\\ccxt\\InvalidOrder', // Order notional value below the lower limit
-                    '130006' => '\\ccxt\\InvalidOrder', // {"ret_code":130006,"ret_msg":"The number of contracts exceeds maximum limit allowed: too large","ext_code":"","ext_info":"","result":null,"time_now":"1658397095.099030","rate_limit_status":99,"rate_limit_reset_ms":1658397095097,"rate_limit":100}
-                    '130021' => '\\ccxt\\InsufficientFunds', // {"ret_code":130021,"ret_msg":"orderfix price failed for CannotAffordOrderCost.","ext_code":"","ext_info":"","result":null,"time_now":"1644588250.204878","rate_limit_status":98,"rate_limit_reset_ms":1644588250200,"rate_limit":100} |  {"ret_code":130021,"ret_msg":"oc_diff[1707966351], new_oc[1707966351] with ob[....]+AB[....]","ext_code":"","ext_info":"","result":null,"time_now":"1658395300.872766","rate_limit_status":99,"rate_limit_reset_ms":1658395300855,"rate_limit":100} caused issues/9149#issuecomment-1146559498
-                    '130074' => '\\ccxt\\InvalidOrder', // {"ret_code":130074,"ret_msg":"expect Rising, but trigger_price[190000000] \u003c= current[211280000]??LastPrice","ext_code":"","ext_info":"","result":null,"time_now":"1655386638.067076","rate_limit_status":97,"rate_limit_reset_ms":1655386638065,"rate_limit":100}
-                    '131001' => '\\ccxt\\InsufficientFunds', // {"retCode":131001,"retMsg":"the available balance is not sufficient to cover the handling fee","result":{},"retExtInfo":{},"time":1666892821245}
-                    '131084' => '\\ccxt\\ExchangeError', // Withdraw failed because of Uta Upgrading
-                    '131200' => '\\ccxt\\ExchangeError', // Service error
-                    '131201' => '\\ccxt\\ExchangeError', // Internal error
-                    '131202' => '\\ccxt\\BadRequest', // Invalid memberId
-                    '131203' => '\\ccxt\\BadRequest', // Request parameter error
-                    '131204' => '\\ccxt\\BadRequest', // Account info error
-                    '131205' => '\\ccxt\\BadRequest', // Query transfer error
-                    '131206' => '\\ccxt\\ExchangeError', // Fail to transfer
-                    '131207' => '\\ccxt\\BadRequest', // Account not exist
-                    '131208' => '\\ccxt\\ExchangeError', // Forbid transfer
-                    '131209' => '\\ccxt\\BadRequest', // Get subMember relation error
-                    '131210' => '\\ccxt\\BadRequest', // Amount accuracy error
-                    '131211' => '\\ccxt\\BadRequest', // fromAccountType can't be the same as toAccountType
-                    '131212' => '\\ccxt\\InsufficientFunds', // Insufficient balance
-                    '131213' => '\\ccxt\\BadRequest', // TransferLTV check error
-                    '131214' => '\\ccxt\\BadRequest', // TransferId exist
-                    '131215' => '\\ccxt\\BadRequest', // Amount error
-                    '131216' => '\\ccxt\\ExchangeError', // Query balance error
-                    '131217' => '\\ccxt\\ExchangeError', // Risk check error
-                    '131231' => '\\ccxt\\NotSupported', // Transfers into this account are not supported
-                    '131232' => '\\ccxt\\NotSupported', // Transfers out this account are not supported
-                    '131002' => '\\ccxt\\BadRequest', // Parameter error
-                    '131003' => '\\ccxt\\ExchangeError', // Interal error
-                    '131004' => '\\ccxt\\AuthenticationError', // KYC needed
-                    '131085' => '\\ccxt\\InsufficientFunds', // Withdrawal amount is greater than your availale balance (the deplayed withdrawal is triggered)
-                    '131086' => '\\ccxt\\BadRequest', // Withdrawal amount exceeds risk limit (the risk limit of margin trade is triggered)
-                    '131088' => '\\ccxt\\BadRequest', // The withdrawal amount exceeds the remaining withdrawal limit of your identity verification level. The current available amount for withdrawal : %s
-                    '131089' => '\\ccxt\\BadRequest', // User sensitive operation, withdrawal is prohibited within 24 hours
-                    '131090' => '\\ccxt\\ExchangeError', // User withdraw has been banned
-                    '131091' => '\\ccxt\\ExchangeError', // Blocked login status does not allow withdrawals
-                    '131092' => '\\ccxt\\ExchangeError', // User status is abnormal
-                    '131093' => '\\ccxt\\ExchangeError', // The withdrawal address is not in the whitelist
-                    '131094' => '\\ccxt\\BadRequest', // UserId is not in the whitelist
-                    '131095' => '\\ccxt\\BadRequest', // Withdrawl amount exceeds the 24 hour platform limit
-                    '131096' => '\\ccxt\\BadRequest', // Withdraw amount does not satify the lower limit or upper limit
-                    '131097' => '\\ccxt\\ExchangeError', // Withdrawal of this currency has been closed
-                    '131098' => '\\ccxt\\ExchangeError', // Withdrawal currently is not availble from new address
-                    '131099' => '\\ccxt\\ExchangeError', // Hot wallet status can cancel the withdraw
-                    '140001' => '\\ccxt\\OrderNotFound', // Order does not exist
-                    '140003' => '\\ccxt\\InvalidOrder', // Order price is out of permissible range
-                    '140004' => '\\ccxt\\InsufficientFunds', // Insufficient wallet balance
-                    '140005' => '\\ccxt\\InvalidOrder', // position status
-                    '140006' => '\\ccxt\\InsufficientFunds', // cannot afford estimated position_margin
-                    '140007' => '\\ccxt\\InsufficientFunds', // Insufficient available balance
-                    '140008' => '\\ccxt\\InvalidOrder', // Order has been finished or canceled
-                    '140009' => '\\ccxt\\InvalidOrder', // The number of stop orders exceeds maximum limit allowed
-                    '140010' => '\\ccxt\\InvalidOrder', // Order already cancelled
-                    '140011' => '\\ccxt\\InvalidOrder', // Any adjustments made will trigger immediate liquidation
-                    '140012' => '\\ccxt\\InsufficientFunds', // Available balance not enough
-                    '140013' => '\\ccxt\\BadRequest', // Due to risk limit, cannot set leverage
-                    '140014' => '\\ccxt\\InsufficientFunds', // Available balance not enough to add margin
-                    '140015' => '\\ccxt\\InvalidOrder', // the position is in cross_margin
-                    '140016' => '\\ccxt\\InvalidOrder', // Requested quantity of contracts exceeds risk limit, please adjust your risk limit level before trying again
-                    '140017' => '\\ccxt\\InvalidOrder', // Reduce-only rule not satisfied
-                    '140018' => '\\ccxt\\BadRequest', // userId illegal
-                    '140019' => '\\ccxt\\InvalidOrder', // orderId illegal
-                    '140020' => '\\ccxt\\InvalidOrder', // number of active orders greater than 500
-                    '140021' => '\\ccxt\\InvalidOrder', // Open Interest exceeded
-                    '140022' => '\\ccxt\\InvalidOrder', // qty has been limited, cannot modify the order to add qty
-                    '140023' => '\\ccxt\\InvalidOrder', // This contract only supports position reduction operation, please contact customer service for details
-                    '140024' => '\\ccxt\\BadRequest', // You have an existing position, so position mode cannot be switched
-                    '140025' => '\\ccxt\\BadRequest', // Position mode is not modified
-                    '140026' => '\\ccxt\\BadRequest', // Cross/isolated margin mode is not modified
-                    '140027' => '\\ccxt\\BadRequest', // Margin is not modified
-                    '140028' => '\\ccxt\\InvalidOrder', // Open orders exist, so you cannot change position mode
-                    '140029' => '\\ccxt\\BadRequest', // Hedge mode is not available for this symbol
-                    '140030' => '\\ccxt\\InvalidOrder', // Duplicate orderId
-                    '140031' => '\\ccxt\\BadRequest', // risk limit info does not exists
-                    '140032' => '\\ccxt\\InvalidOrder', // Illegal order
-                    '140033' => '\\ccxt\\InvalidOrder', // Margin cannot be set without open position
-                    '140034' => '\\ccxt\\InvalidOrder', // There is no net position
-                    '140035' => '\\ccxt\\InvalidOrder', // Cancel order is not completed before liquidation
-                    '140036' => '\\ccxt\\BadRequest', // Cross margin mode is not allowed to change leverage
-                    '140037' => '\\ccxt\\InvalidOrder', // User setting list does not have this symbol
-                    '140038' => '\\ccxt\\BadRequest', // Portfolio margin mode is not allowed to change leverage
-                    '140039' => '\\ccxt\\BadRequest', // Maintain margin rate is too high, which may trigger liquidation
-                    '140040' => '\\ccxt\\InvalidOrder', // Order will trigger forced liquidation, please resubmit the order
-                    '140041' => '\\ccxt\\InvalidOrder', // Skip liquidation is not allowed when a position or maker order exists
-                    '140042' => '\\ccxt\\InvalidOrder', // Pre-delivery status can only reduce positions
-                    '140043' => '\\ccxt\\BadRequest', // Set leverage not modified
-                    '140044' => '\\ccxt\\InsufficientFunds', // Insufficient available margin
-                    '140045' => '\\ccxt\\InsufficientFunds', // Insufficient wallet balance
-                    '140046' => '\\ccxt\\BadRequest', // Any adjustments made will trigger immediate liquidation
-                    '140047' => '\\ccxt\\BadRequest', // Risk limit cannot be adjusted due to insufficient available margin
-                    '140048' => '\\ccxt\\BadRequest', // Risk limit cannot be adjusted as the current/expected position value held exceeds the revised risk limit
-                    '140049' => '\\ccxt\\BadRequest', // Tick notes can only be numbers
-                    '140050' => '\\ccxt\\InvalidOrder', // Coin is not in the range of selected
-                    '140051' => '\\ccxt\\InsufficientFunds', // The user's available balance cannot cover the lowest price of the current market
-                    '140052' => '\\ccxt\\InsufficientFunds', // User's available balance is insufficient to set a price
-                    '140053' => '\\ccxt\\InsufficientFunds', // The user's available balance cannot cover the current market price and upper limit price
-                    '140054' => '\\ccxt\\InvalidOrder', // This position has at least one take profit link order, so the take profit and stop loss mode cannot be switched
-                    '140055' => '\\ccxt\\InvalidOrder', // This position has at least one stop loss link order, so the take profit and stop loss mode cannot be switched
-                    '140056' => '\\ccxt\\InvalidOrder', // This position has at least one trailing stop link order, so the take profit and stop loss mode cannot be switched
-                    '140057' => '\\ccxt\\InvalidOrder', // Conditional order or limit order contains TP/SL related params
-                    '140058' => '\\ccxt\\InvalidOrder', // Insufficient number of remaining position size to set take profit and stop loss
-                    '140059' => '\\ccxt\\InvalidOrder', // In the case of partial filled of the open order, it is not allowed to modify the take profit and stop loss settings of the open order
-                    '140060' => '\\ccxt\\BadRequest', // Under full TP/SL mode, it is not allowed to modify TP/SL
-                    '140061' => '\\ccxt\\BadRequest', // Under partial TP/SL mode, TP/SL set more than 20
-                    '140062' => '\\ccxt\\BadRequest', // Institution MMP profile not found.
-                    '140063' => '\\ccxt\\ExchangeError', // Settlement in progress! xxx not available for trades.
-                    '140064' => '\\ccxt\\InvalidOrder', // The number of contracts modified cannot be less than or equal to the filled quantity
-                    '140065' => '\\ccxt\\PermissionDenied', // MMP hasn't yet been enabled for your account. Please contact your BD manager.
-                    '140066' => '\\ccxt\\ExchangeError', // No trading is allowed at the current time
-                    '140067' => '\\ccxt\\PermissionDenied', // unified account is not support
-                    '140068' => '\\ccxt\\PermissionDenied', // Leveraged user trading is not allowed
-                    '140069' => '\\ccxt\\PermissionDenied', // Do not allow OTC lending users to trade
-                    '140070' => '\\ccxt\\InvalidOrder', // ETP symbols are not allowed to be traded
-                    '170001' => '\\ccxt\\ExchangeError', // Internal error.
-                    '170005' => '\\ccxt\\InvalidOrder', // Too many new orders; current limit is %s orders per %s.
-                    '170007' => '\\ccxt\\RequestTimeout', // Timeout waiting for response from backend server.
-                    '170010' => '\\ccxt\\InvalidOrder', // Purchase failed: Exceed the maximum position limit of leveraged tokens, the current available limit is %s USDT
-                    '170011' => '\\ccxt\\InvalidOrder', // "Purchase failed: Exceed the maximum position limit of innovation tokens,
-                    '170019' => '\\ccxt\\InvalidOrder', // the current available limit is replaceKey0 USDT"
-                    '170031' => '\\ccxt\\ExchangeError', // The feature has been suspended
-                    '170032' => '\\ccxt\\ExchangeError', // Network error. Please try again later
-                    '170033' => '\\ccxt\\InsufficientFunds', // margin Insufficient account balance
-                    '170034' => '\\ccxt\\InsufficientFunds', // Liability over flow in spot leverage trade!
-                    '170035' => '\\ccxt\\BadRequest', // Submitted to the system for processing!
-                    '170036' => '\\ccxt\\BadRequest', // You haven't enabled Cross Margin Trading yet. To do so, please head to the PC trading site or the Bybit app
-                    '170037' => '\\ccxt\\BadRequest', // Cross Margin Trading not yet supported by the selected coin
-                    '170105' => '\\ccxt\\BadRequest', // Parameter '%s' was empty.
-                    '170115' => '\\ccxt\\InvalidOrder', // Invalid timeInForce.
-                    '170116' => '\\ccxt\\InvalidOrder', // Invalid orderType.
-                    '170117' => '\\ccxt\\InvalidOrder', // Invalid side.
-                    '170121' => '\\ccxt\\InvalidOrder', // Invalid symbol.
-                    '170124' => '\\ccxt\\InvalidOrder', // Order amount too large.
-                    '170130' => '\\ccxt\\BadRequest', // Data sent for paramter '%s' is not valid.
-                    '170131' => '\\ccxt\\InsufficientFunds', // Balance insufficient
-                    '170132' => '\\ccxt\\InvalidOrder', // Order price too high.
-                    '170133' => '\\ccxt\\InvalidOrder', // Order price lower than the minimum.
-                    '170134' => '\\ccxt\\InvalidOrder', // Order price decimal too long.
-                    '170135' => '\\ccxt\\InvalidOrder', // Order quantity too large.
-                    '170136' => '\\ccxt\\InvalidOrder', // Order quantity lower than the minimum.
-                    '170137' => '\\ccxt\\InvalidOrder', // Order volume decimal too long
-                    '170139' => '\\ccxt\\InvalidOrder', // Order has been filled.
-                    '170140' => '\\ccxt\\InvalidOrder', // Transaction amount lower than the minimum.
-                    '170141' => '\\ccxt\\InvalidOrder', // Duplicate clientOrderId
-                    '170142' => '\\ccxt\\InvalidOrder', // Order has been canceled
-                    '170143' => '\\ccxt\\InvalidOrder', // Cannot be found on order book
-                    '170144' => '\\ccxt\\InvalidOrder', // Order has been locked
-                    '170145' => '\\ccxt\\InvalidOrder', // This order type does not support cancellation
-                    '170146' => '\\ccxt\\InvalidOrder', // Order creation timeout
-                    '170147' => '\\ccxt\\InvalidOrder', // Order cancellation timeout
-                    '170148' => '\\ccxt\\InvalidOrder', // Market order amount decimal too long
-                    '170149' => '\\ccxt\\ExchangeError', // Create order failed
-                    '170150' => '\\ccxt\\ExchangeError', // Cancel order failed
-                    '170151' => '\\ccxt\\InvalidOrder', // The trading pair is not open yet
-                    '170157' => '\\ccxt\\InvalidOrder', // The trading pair is not available for api trading
-                    '170159' => '\\ccxt\\InvalidOrder', // Market Order is not supported within the first %s minutes of newly launched pairs due to risk control.
-                    '170190' => '\\ccxt\\InvalidOrder', // Cancel order has been finished
-                    '170191' => '\\ccxt\\InvalidOrder', // Can not cancel order, please try again later
-                    '170192' => '\\ccxt\\InvalidOrder', // Order price cannot be higher than %s .
-                    '170193' => '\\ccxt\\InvalidOrder', // Buy order price cannot be higher than %s.
-                    '170194' => '\\ccxt\\InvalidOrder', // Sell order price cannot be lower than %s.
-                    '170195' => '\\ccxt\\InvalidOrder', // Please note that your order may not be filled
-                    '170196' => '\\ccxt\\InvalidOrder', // Please note that your order may not be filled
-                    '170197' => '\\ccxt\\InvalidOrder', // Your order quantity to buy is too large. The filled price may deviate significantly from the market price. Please try again
-                    '170198' => '\\ccxt\\InvalidOrder', // Your order quantity to sell is too large. The filled price may deviate significantly from the market price. Please try again
-                    '170199' => '\\ccxt\\InvalidOrder', // Your order quantity to buy is too large. The filled price may deviate significantly from the nav. Please try again.
-                    '170200' => '\\ccxt\\InvalidOrder', // Your order quantity to sell is too large. The filled price may deviate significantly from the nav. Please try again.
-                    '170201' => '\\ccxt\\PermissionDenied', // Your account has been restricted for trades. If you have any questions, please email us at support@bybit.com
-                    '170202' => '\\ccxt\\InvalidOrder', // Invalid orderFilter parameter.
-                    '170203' => '\\ccxt\\InvalidOrder', // Please enter the TP/SL price.
-                    '170204' => '\\ccxt\\InvalidOrder', // trigger price cannot be higher than 110% price.
-                    '170206' => '\\ccxt\\InvalidOrder', // trigger price cannot be lower than 90% of qty.
-                    '170209' => '\\ccxt\\RestrictedLocation', // {"retCode":170209,"retMsg":"This trading pair is only available to the Brunei,Kampuchea (Cambodia ],Indonesia,Laos,Malaysia,Burma,Philippines,Thailand,Timor-Leste,Vietnam region.","result":{},"retExtInfo":{},"time":1769526868171}
-                    '170210' => '\\ccxt\\InvalidOrder', // New order rejected.
-                    '170213' => '\\ccxt\\OrderNotFound', // Order does not exist.
-                    '170217' => '\\ccxt\\InvalidOrder', // Only LIMIT-MAKER order is supported for the current pair.
-                    '170218' => '\\ccxt\\InvalidOrder', // The LIMIT-MAKER order is rejected due to invalid price.
-                    '170221' => '\\ccxt\\BadRequest', // This coin does not exist.
-                    '170222' => '\\ccxt\\RateLimitExceeded', // Too many requests in this time frame.
-                    '170223' => '\\ccxt\\InsufficientFunds', // Your Spot Account with Institutional Lending triggers an alert or liquidation.
-                    '170224' => '\\ccxt\\PermissionDenied', // You're not a user of the Innovation Zone.
-                    '170226' => '\\ccxt\\InsufficientFunds', // Your Spot Account for Margin Trading is being liquidated.
-                    '170227' => '\\ccxt\\ExchangeError', // This feature is not supported.
-                    '170228' => '\\ccxt\\InvalidOrder', // The purchase amount of each order exceeds the estimated maximum purchase amount.
-                    '170229' => '\\ccxt\\InvalidOrder', // The sell quantity per order exceeds the estimated maximum sell quantity.
-                    '170234' => '\\ccxt\\ExchangeError', // System Error
-                    '170241' => '\\ccxt\\ManualInteractionNeeded', // To proceed with trading, users must read through and confirm that they fully understand the project's risk disclosure document.
-                    '170371' => '\\ccxt\\InvalidOrder', // {"retCode":170371,"retMsg":"Order price cannot be lower than 0.0025, the price limitation.","result":{},"retExtInfo":{},"time":1766500057720}
-                    '170372' => '\\ccxt\\InvalidOrder', // {"retCode":170372,"retMsg":"Order price cannot be higher than 24.2175, the price limitation","result":{},"retExtInfo":{},"time":1766500129105}
-                    '175000' => '\\ccxt\\InvalidOrder', // The serialNum is already in use.
-                    '175001' => '\\ccxt\\InvalidOrder', // Daily purchase limit has been exceeded. Please try again later.
-                    '175002' => '\\ccxt\\InvalidOrder', // There's a large number of purchase orders. Please try again later.
-                    '175003' => '\\ccxt\\InsufficientFunds', // Insufficient available balance. Please make a deposit and try again.
-                    '175004' => '\\ccxt\\InvalidOrder', // Daily redemption limit has been exceeded. Please try again later.
-                    '175005' => '\\ccxt\\InvalidOrder', // There's a large number of redemption orders. Please try again later.
-                    '175006' => '\\ccxt\\InsufficientFunds', // Insufficient available balance. Please make a deposit and try again.
-                    '175007' => '\\ccxt\\InvalidOrder', // Order not found.
-                    '175008' => '\\ccxt\\InvalidOrder', // Purchase period hasn't started yet.
-                    '175009' => '\\ccxt\\InvalidOrder', // Purchase amount has exceeded the upper limit.
-                    '175010' => '\\ccxt\\PermissionDenied', // You haven't passed the quiz yet! To purchase and/or redeem an LT, please complete the quiz first.
-                    '175012' => '\\ccxt\\InvalidOrder', // Redemption period hasn't started yet.
-                    '175013' => '\\ccxt\\InvalidOrder', // Redemption amount has exceeded the upper limit.
-                    '175014' => '\\ccxt\\InvalidOrder', // Purchase of the LT has been temporarily suspended.
-                    '175015' => '\\ccxt\\InvalidOrder', // Redemption of the LT has been temporarily suspended.
-                    '175016' => '\\ccxt\\InvalidOrder', // Invalid format. Please check the length and numeric precision.
-                    '175017' => '\\ccxt\\InvalidOrder', // Failed to place order：Exceed the maximum position limit of leveraged tokens, the current available limit is XXXX USDT
-                    '175027' => '\\ccxt\\ExchangeError', // Subscriptions and redemptions are temporarily unavailable while account upgrade is in progress
-                    '176002' => '\\ccxt\\BadRequest', // Query user account info error
-                    '176004' => '\\ccxt\\BadRequest', // Query order history start time exceeds end time
-                    '176003' => '\\ccxt\\BadRequest', // Query user loan history error
-                    '176006' => '\\ccxt\\BadRequest', // Repayment Failed
-                    '176005' => '\\ccxt\\BadRequest', // Failed to borrow
-                    '176008' => '\\ccxt\\BadRequest', // You haven't enabled Cross Margin Trading yet. To do so
-                    '176007' => '\\ccxt\\BadRequest', // User not found
-                    '176010' => '\\ccxt\\BadRequest', // Failed to locate the coins to borrow
-                    '176009' => '\\ccxt\\BadRequest', // You haven't enabled Cross Margin Trading yet. To do so
-                    '176012' => '\\ccxt\\BadRequest', // Pair not available
-                    '176011' => '\\ccxt\\BadRequest', // Cross Margin Trading not yet supported by the selected coin
-                    '176014' => '\\ccxt\\BadRequest', // Repeated repayment requests
-                    '176013' => '\\ccxt\\BadRequest', // Cross Margin Trading not yet supported by the selected pair
-                    '176015' => '\\ccxt\\InsufficientFunds', // Insufficient available balance
-                    '176016' => '\\ccxt\\BadRequest', // No repayment required
-                    '176017' => '\\ccxt\\BadRequest', // Repayment amount has exceeded the total liability
-                    '176018' => '\\ccxt\\BadRequest', // Settlement in progress
-                    '176019' => '\\ccxt\\BadRequest', // Liquidation in progress
-                    '176020' => '\\ccxt\\BadRequest', // Failed to locate repayment history
-                    '176021' => '\\ccxt\\BadRequest', // Repeated borrowing requests
-                    '176022' => '\\ccxt\\BadRequest', // Coins to borrow not generally available yet
-                    '176023' => '\\ccxt\\BadRequest', // Pair to borrow not generally available yet
-                    '176024' => '\\ccxt\\BadRequest', // Invalid user status
-                    '176025' => '\\ccxt\\BadRequest', // Amount to borrow cannot be lower than the min. amount to borrow (per transaction)
-                    '176026' => '\\ccxt\\BadRequest', // Amount to borrow cannot be larger than the max. amount to borrow (per transaction)
-                    '176027' => '\\ccxt\\BadRequest', // Amount to borrow cannot be higher than the max. amount to borrow per user
-                    '176028' => '\\ccxt\\BadRequest', // Amount to borrow has exceeded Bybit's max. amount to borrow
-                    '176029' => '\\ccxt\\BadRequest', // Amount to borrow has exceeded the user's estimated max. amount to borrow
-                    '176030' => '\\ccxt\\BadRequest', // Query user loan info error
-                    '176031' => '\\ccxt\\BadRequest', // Number of decimals has exceeded the maximum precision
-                    '176034' => '\\ccxt\\BadRequest', // The leverage ratio is out of range
-                    '176035' => '\\ccxt\\PermissionDenied', // Failed to close the leverage switch during liquidation
-                    '176036' => '\\ccxt\\PermissionDenied', // Failed to adjust leverage switch during forced liquidation
-                    '176037' => '\\ccxt\\PermissionDenied', // For non-unified transaction users, the operation failed
-                    '176038' => '\\ccxt\\BadRequest', // The spot leverage is closed and the current operation is not allowed
-                    '176039' => '\\ccxt\\BadRequest', // Borrowing, current operation is not allowed
-                    '176040' => '\\ccxt\\BadRequest', // There is a spot leverage order, and the adjustment of the leverage switch failed!
-                    '181000' => '\\ccxt\\BadRequest', // category is null
-                    '181001' => '\\ccxt\\BadRequest', // category only support linear or option or spot.
-                    '181002' => '\\ccxt\\InvalidOrder', // symbol is null.
-                    '181003' => '\\ccxt\\InvalidOrder', // side is null.
-                    '181004' => '\\ccxt\\InvalidOrder', // side only support Buy or Sell.
-                    '182000' => '\\ccxt\\InvalidOrder', // symbol related quote price is null
-                    '181017' => '\\ccxt\\BadRequest', // OrderStatus must be final status
-                    '20001' => '\\ccxt\\OrderNotFound', // Order not exists
-                    '20003' => '\\ccxt\\InvalidOrder', // missing parameter side
-                    '20004' => '\\ccxt\\InvalidOrder', // invalid parameter side
-                    '20005' => '\\ccxt\\InvalidOrder', // missing parameter symbol
-                    '20006' => '\\ccxt\\InvalidOrder', // invalid parameter symbol
-                    '20007' => '\\ccxt\\InvalidOrder', // missing parameter order_type
-                    '20008' => '\\ccxt\\InvalidOrder', // invalid parameter order_type
-                    '20009' => '\\ccxt\\InvalidOrder', // missing parameter qty
-                    '20010' => '\\ccxt\\InvalidOrder', // qty must be greater than 0
-                    '20011' => '\\ccxt\\InvalidOrder', // qty must be an integer
-                    '20012' => '\\ccxt\\InvalidOrder', // qty must be greater than zero and less than 1 million
-                    '20013' => '\\ccxt\\InvalidOrder', // missing parameter price
-                    '20014' => '\\ccxt\\InvalidOrder', // price must be greater than 0
-                    '20015' => '\\ccxt\\InvalidOrder', // missing parameter time_in_force
-                    '20016' => '\\ccxt\\InvalidOrder', // invalid value for parameter time_in_force
-                    '20017' => '\\ccxt\\InvalidOrder', // missing parameter order_id
-                    '20018' => '\\ccxt\\InvalidOrder', // invalid date format
-                    '20019' => '\\ccxt\\InvalidOrder', // missing parameter stop_px
-                    '20020' => '\\ccxt\\InvalidOrder', // missing parameter base_price
-                    '20021' => '\\ccxt\\InvalidOrder', // missing parameter stop_order_id
-                    '20022' => '\\ccxt\\BadRequest', // missing parameter leverage
-                    '20023' => '\\ccxt\\BadRequest', // leverage must be a number
-                    '20031' => '\\ccxt\\BadRequest', // leverage must be greater than zero
-                    '20070' => '\\ccxt\\BadRequest', // missing parameter margin
-                    '20071' => '\\ccxt\\BadRequest', // margin must be greater than zero
-                    '20084' => '\\ccxt\\BadRequest', // order_id or order_link_id is required
-                    '30001' => '\\ccxt\\BadRequest', // order_link_id is repeated
-                    '30003' => '\\ccxt\\InvalidOrder', // qty must be more than the minimum allowed
-                    '30004' => '\\ccxt\\InvalidOrder', // qty must be less than the maximum allowed
-                    '30005' => '\\ccxt\\InvalidOrder', // price exceeds maximum allowed
-                    '30007' => '\\ccxt\\InvalidOrder', // price exceeds minimum allowed
-                    '30008' => '\\ccxt\\InvalidOrder', // invalid order_type
-                    '30009' => '\\ccxt\\ExchangeError', // no position found
-                    '30010' => '\\ccxt\\InsufficientFunds', // insufficient wallet balance
-                    '30011' => '\\ccxt\\PermissionDenied', // operation not allowed as position is undergoing liquidation
-                    '30012' => '\\ccxt\\PermissionDenied', // operation not allowed as position is undergoing ADL
-                    '30013' => '\\ccxt\\PermissionDenied', // position is in liq or adl status
-                    '30014' => '\\ccxt\\InvalidOrder', // invalid closing order, qty should not greater than size
-                    '30015' => '\\ccxt\\InvalidOrder', // invalid closing order, side should be opposite
-                    '30016' => '\\ccxt\\ExchangeError', // TS and SL must be cancelled first while closing position
-                    '30017' => '\\ccxt\\InvalidOrder', // estimated fill price cannot be lower than current Buy liq_price
-                    '30018' => '\\ccxt\\InvalidOrder', // estimated fill price cannot be higher than current Sell liq_price
-                    '30019' => '\\ccxt\\InvalidOrder', // cannot attach TP/SL params for non-zero position when placing non-opening position order
-                    '30020' => '\\ccxt\\InvalidOrder', // position already has TP/SL params
-                    '30021' => '\\ccxt\\InvalidOrder', // cannot afford estimated position_margin
-                    '30022' => '\\ccxt\\InvalidOrder', // estimated buy liq_price cannot be higher than current mark_price
-                    '30023' => '\\ccxt\\InvalidOrder', // estimated sell liq_price cannot be lower than current mark_price
-                    '30024' => '\\ccxt\\InvalidOrder', // cannot set TP/SL/TS for zero-position
-                    '30025' => '\\ccxt\\InvalidOrder', // trigger price should bigger than 10% of last price
-                    '30026' => '\\ccxt\\InvalidOrder', // price too high
-                    '30027' => '\\ccxt\\InvalidOrder', // price set for Take profit should be higher than Last Traded Price
-                    '30028' => '\\ccxt\\InvalidOrder', // price set for Stop loss should be between Liquidation price and Last Traded Price
-                    '30029' => '\\ccxt\\InvalidOrder', // price set for Stop loss should be between Last Traded Price and Liquidation price
-                    '30030' => '\\ccxt\\InvalidOrder', // price set for Take profit should be lower than Last Traded Price
-                    '30031' => '\\ccxt\\InsufficientFunds', // insufficient available balance for order cost
-                    '30032' => '\\ccxt\\InvalidOrder', // order has been filled or cancelled
-                    '30033' => '\\ccxt\\RateLimitExceeded', // The number of stop orders exceeds maximum limit allowed
-                    '30034' => '\\ccxt\\OrderNotFound', // no order found
-                    '30035' => '\\ccxt\\RateLimitExceeded', // too fast to cancel
-                    '30036' => '\\ccxt\\ExchangeError', // the expected position value after order execution exceeds the current risk limit
-                    '30037' => '\\ccxt\\InvalidOrder', // order already cancelled
-                    '30041' => '\\ccxt\\ExchangeError', // no position found
-                    '30042' => '\\ccxt\\InsufficientFunds', // insufficient wallet balance
-                    '30043' => '\\ccxt\\InvalidOrder', // operation not allowed as position is undergoing liquidation
-                    '30044' => '\\ccxt\\InvalidOrder', // operation not allowed as position is undergoing AD
-                    '30045' => '\\ccxt\\InvalidOrder', // operation not allowed as position is not normal status
-                    '30049' => '\\ccxt\\InsufficientFunds', // insufficient available balance
-                    '30050' => '\\ccxt\\ExchangeError', // any adjustments made will trigger immediate liquidation
-                    '30051' => '\\ccxt\\ExchangeError', // due to risk limit, cannot adjust leverage
-                    '30052' => '\\ccxt\\ExchangeError', // leverage can not less than 1
-                    '30054' => '\\ccxt\\ExchangeError', // position margin is invalid
-                    '30057' => '\\ccxt\\ExchangeError', // requested quantity of contracts exceeds risk limit
-                    '30063' => '\\ccxt\\ExchangeError', // reduce-only rule not satisfied
-                    '30067' => '\\ccxt\\InsufficientFunds', // insufficient available balance
-                    '30068' => '\\ccxt\\ExchangeError', // exit value must be positive
-                    '30074' => '\\ccxt\\InvalidOrder', // can't create the stop order, because you expect the order will be triggered when the LastPrice(or IndexPrice、 MarkPrice, determined by trigger_by) is raising to stop_px, but the LastPrice(or IndexPrice、 MarkPrice) is already equal to or greater than stop_px, please adjust base_price or stop_px
-                    '30075' => '\\ccxt\\InvalidOrder', // can't create the stop order, because you expect the order will be triggered when the LastPrice(or IndexPrice、 MarkPrice, determined by trigger_by) is falling to stop_px, but the LastPrice(or IndexPrice、 MarkPrice) is already equal to or less than stop_px, please adjust base_price or stop_px
-                    '30078' => '\\ccxt\\ExchangeError', // {"ret_code":30078,"ret_msg":"","ext_code":"","ext_info":"","result":null,"time_now":"1644853040.916000","rate_limit_status":73,"rate_limit_reset_ms":1644853040912,"rate_limit":75}
+                    '-10009' => '\\ccxt\\BadRequest',
+                    '-1004' => '\\ccxt\\BadRequest',
+                    '-1021' => '\\ccxt\\BadRequest',
+                    '-1103' => '\\ccxt\\BadRequest',
+                    '-1140' => '\\ccxt\\InvalidOrder',
+                    '-1197' => '\\ccxt\\InvalidOrder',
+                    '-2013' => '\\ccxt\\InvalidOrder',
+                    '-2015' => '\\ccxt\\AuthenticationError',
+                    '-6017' => '\\ccxt\\BadRequest',
+                    '-6025' => '\\ccxt\\BadRequest',
+                    '-6029' => '\\ccxt\\BadRequest',
+                    '5004' => '\\ccxt\\ExchangeError',
+                    '7001' => '\\ccxt\\BadRequest',
+                    '10001' => '\\ccxt\\BadRequest',
+                    '10002' => '\\ccxt\\InvalidNonce',
+                    '10003' => '\\ccxt\\AuthenticationError',
+                    '10004' => '\\ccxt\\AuthenticationError',
+                    '10005' => '\\ccxt\\PermissionDenied',
+                    '10006' => '\\ccxt\\RateLimitExceeded',
+                    '10007' => '\\ccxt\\AuthenticationError',
+                    '10008' => '\\ccxt\\AccountSuspended',
+                    '10009' => '\\ccxt\\AuthenticationError',
+                    '10010' => '\\ccxt\\PermissionDenied',
+                    '10014' => '\\ccxt\\BadRequest',
+                    '10016' => '\\ccxt\\ExchangeError',
+                    '10017' => '\\ccxt\\BadRequest',
+                    '10018' => '\\ccxt\\RateLimitExceeded',
+                    '10020' => '\\ccxt\\PermissionDenied',
+                    '10024' => '\\ccxt\\PermissionDenied',
+                    '10027' => '\\ccxt\\PermissionDenied',
+                    '10028' => '\\ccxt\\PermissionDenied',
+                    '10029' => '\\ccxt\\PermissionDenied',
+                    '12137' => '\\ccxt\\InvalidOrder',
+                    '12201' => '\\ccxt\\BadRequest',
+                    '12141' => '\\ccxt\\BadRequest',
+                    '100028' => '\\ccxt\\PermissionDenied',
+                    '110001' => '\\ccxt\\OrderNotFound',
+                    '110003' => '\\ccxt\\InvalidOrder',
+                    '110004' => '\\ccxt\\InsufficientFunds',
+                    '110005' => '\\ccxt\\InvalidOrder',
+                    '110006' => '\\ccxt\\InsufficientFunds',
+                    '110007' => '\\ccxt\\InsufficientFunds',
+                    '110008' => '\\ccxt\\InvalidOrder',
+                    '110009' => '\\ccxt\\InvalidOrder',
+                    '110010' => '\\ccxt\\InvalidOrder',
+                    '110011' => '\\ccxt\\InvalidOrder',
+                    '110012' => '\\ccxt\\InsufficientFunds',
+                    '110013' => '\\ccxt\\BadRequest',
+                    '110014' => '\\ccxt\\InsufficientFunds',
+                    '110015' => '\\ccxt\\BadRequest',
+                    '110016' => '\\ccxt\\InvalidOrder',
+                    '110017' => '\\ccxt\\InvalidOrder',
+                    '110018' => '\\ccxt\\BadRequest',
+                    '110019' => '\\ccxt\\InvalidOrder',
+                    '110020' => '\\ccxt\\InvalidOrder',
+                    '110021' => '\\ccxt\\InvalidOrder',
+                    '110022' => '\\ccxt\\InvalidOrder',
+                    '110023' => '\\ccxt\\InvalidOrder',
+                    '110024' => '\\ccxt\\BadRequest',
+                    '110025' => '\\ccxt\\NoChange',
+                    '110026' => '\\ccxt\\MarginModeAlreadySet',
+                    '110027' => '\\ccxt\\NoChange',
+                    '110028' => '\\ccxt\\BadRequest',
+                    '110029' => '\\ccxt\\BadRequest',
+                    '110030' => '\\ccxt\\InvalidOrder',
+                    '110031' => '\\ccxt\\InvalidOrder',
+                    '110032' => '\\ccxt\\InvalidOrder',
+                    '110033' => '\\ccxt\\InvalidOrder',
+                    '110034' => '\\ccxt\\InvalidOrder',
+                    '110035' => '\\ccxt\\InvalidOrder',
+                    '110036' => '\\ccxt\\InvalidOrder',
+                    '110037' => '\\ccxt\\InvalidOrder',
+                    '110038' => '\\ccxt\\InvalidOrder',
+                    '110039' => '\\ccxt\\InvalidOrder',
+                    '110040' => '\\ccxt\\InvalidOrder',
+                    '110041' => '\\ccxt\\InvalidOrder',
+                    '110042' => '\\ccxt\\InvalidOrder',
+                    '110043' => '\\ccxt\\BadRequest',
+                    '110044' => '\\ccxt\\InsufficientFunds',
+                    '110045' => '\\ccxt\\InsufficientFunds',
+                    '110046' => '\\ccxt\\BadRequest',
+                    '110047' => '\\ccxt\\BadRequest',
+                    '110048' => '\\ccxt\\BadRequest',
+                    '110049' => '\\ccxt\\BadRequest',
+                    '110050' => '\\ccxt\\BadRequest',
+                    '110051' => '\\ccxt\\InsufficientFunds',
+                    '110052' => '\\ccxt\\InsufficientFunds',
+                    '110053' => '\\ccxt\\InsufficientFunds',
+                    '110054' => '\\ccxt\\InvalidOrder',
+                    '110055' => '\\ccxt\\InvalidOrder',
+                    '110056' => '\\ccxt\\InvalidOrder',
+                    '110057' => '\\ccxt\\InvalidOrder',
+                    '110058' => '\\ccxt\\InvalidOrder',
+                    '110059' => '\\ccxt\\InvalidOrder',
+                    '110060' => '\\ccxt\\BadRequest',
+                    '110061' => '\\ccxt\\BadRequest',
+                    '110062' => '\\ccxt\\BadRequest',
+                    '110063' => '\\ccxt\\ExchangeError',
+                    '110064' => '\\ccxt\\InvalidOrder',
+                    '110065' => '\\ccxt\\PermissionDenied',
+                    '110066' => '\\ccxt\\ExchangeError',
+                    '110067' => '\\ccxt\\PermissionDenied',
+                    '110068' => '\\ccxt\\PermissionDenied',
+                    '110069' => '\\ccxt\\PermissionDenied',
+                    '110070' => '\\ccxt\\InvalidOrder',
+                    '110071' => '\\ccxt\\ExchangeError',
+                    '110072' => '\\ccxt\\InvalidOrder',
+                    '110073' => '\\ccxt\\ExchangeError',
+                    '110092' => '\\ccxt\\InvalidOrder',
+                    '110093' => '\\ccxt\\InvalidOrder',
+                    '110094' => '\\ccxt\\InvalidOrder',
+                    '130006' => '\\ccxt\\InvalidOrder',
+                    '130021' => '\\ccxt\\InsufficientFunds',
+                    '130074' => '\\ccxt\\InvalidOrder',
+                    '131001' => '\\ccxt\\InsufficientFunds',
+                    '131084' => '\\ccxt\\ExchangeError',
+                    '131200' => '\\ccxt\\ExchangeError',
+                    '131201' => '\\ccxt\\ExchangeError',
+                    '131202' => '\\ccxt\\BadRequest',
+                    '131203' => '\\ccxt\\BadRequest',
+                    '131204' => '\\ccxt\\BadRequest',
+                    '131205' => '\\ccxt\\BadRequest',
+                    '131206' => '\\ccxt\\ExchangeError',
+                    '131207' => '\\ccxt\\BadRequest',
+                    '131208' => '\\ccxt\\ExchangeError',
+                    '131209' => '\\ccxt\\BadRequest',
+                    '131210' => '\\ccxt\\BadRequest',
+                    '131211' => '\\ccxt\\BadRequest',
+                    '131212' => '\\ccxt\\InsufficientFunds',
+                    '131213' => '\\ccxt\\BadRequest',
+                    '131214' => '\\ccxt\\BadRequest',
+                    '131215' => '\\ccxt\\BadRequest',
+                    '131216' => '\\ccxt\\ExchangeError',
+                    '131217' => '\\ccxt\\ExchangeError',
+                    '131231' => '\\ccxt\\NotSupported',
+                    '131232' => '\\ccxt\\NotSupported',
+                    '131002' => '\\ccxt\\BadRequest',
+                    '131003' => '\\ccxt\\ExchangeError',
+                    '131004' => '\\ccxt\\AuthenticationError',
+                    '131085' => '\\ccxt\\InsufficientFunds',
+                    '131086' => '\\ccxt\\BadRequest',
+                    '131088' => '\\ccxt\\BadRequest',
+                    '131089' => '\\ccxt\\BadRequest',
+                    '131090' => '\\ccxt\\ExchangeError',
+                    '131091' => '\\ccxt\\ExchangeError',
+                    '131092' => '\\ccxt\\ExchangeError',
+                    '131093' => '\\ccxt\\ExchangeError',
+                    '131094' => '\\ccxt\\BadRequest',
+                    '131095' => '\\ccxt\\BadRequest',
+                    '131096' => '\\ccxt\\BadRequest',
+                    '131097' => '\\ccxt\\ExchangeError',
+                    '131098' => '\\ccxt\\ExchangeError',
+                    '131099' => '\\ccxt\\ExchangeError',
+                    '140001' => '\\ccxt\\OrderNotFound',
+                    '140003' => '\\ccxt\\InvalidOrder',
+                    '140004' => '\\ccxt\\InsufficientFunds',
+                    '140005' => '\\ccxt\\InvalidOrder',
+                    '140006' => '\\ccxt\\InsufficientFunds',
+                    '140007' => '\\ccxt\\InsufficientFunds',
+                    '140008' => '\\ccxt\\InvalidOrder',
+                    '140009' => '\\ccxt\\InvalidOrder',
+                    '140010' => '\\ccxt\\InvalidOrder',
+                    '140011' => '\\ccxt\\InvalidOrder',
+                    '140012' => '\\ccxt\\InsufficientFunds',
+                    '140013' => '\\ccxt\\BadRequest',
+                    '140014' => '\\ccxt\\InsufficientFunds',
+                    '140015' => '\\ccxt\\InvalidOrder',
+                    '140016' => '\\ccxt\\InvalidOrder',
+                    '140017' => '\\ccxt\\InvalidOrder',
+                    '140018' => '\\ccxt\\BadRequest',
+                    '140019' => '\\ccxt\\InvalidOrder',
+                    '140020' => '\\ccxt\\InvalidOrder',
+                    '140021' => '\\ccxt\\InvalidOrder',
+                    '140022' => '\\ccxt\\InvalidOrder',
+                    '140023' => '\\ccxt\\InvalidOrder',
+                    '140024' => '\\ccxt\\BadRequest',
+                    '140025' => '\\ccxt\\BadRequest',
+                    '140026' => '\\ccxt\\BadRequest',
+                    '140027' => '\\ccxt\\BadRequest',
+                    '140028' => '\\ccxt\\InvalidOrder',
+                    '140029' => '\\ccxt\\BadRequest',
+                    '140030' => '\\ccxt\\InvalidOrder',
+                    '140031' => '\\ccxt\\BadRequest',
+                    '140032' => '\\ccxt\\InvalidOrder',
+                    '140033' => '\\ccxt\\InvalidOrder',
+                    '140034' => '\\ccxt\\InvalidOrder',
+                    '140035' => '\\ccxt\\InvalidOrder',
+                    '140036' => '\\ccxt\\BadRequest',
+                    '140037' => '\\ccxt\\InvalidOrder',
+                    '140038' => '\\ccxt\\BadRequest',
+                    '140039' => '\\ccxt\\BadRequest',
+                    '140040' => '\\ccxt\\InvalidOrder',
+                    '140041' => '\\ccxt\\InvalidOrder',
+                    '140042' => '\\ccxt\\InvalidOrder',
+                    '140043' => '\\ccxt\\BadRequest',
+                    '140044' => '\\ccxt\\InsufficientFunds',
+                    '140045' => '\\ccxt\\InsufficientFunds',
+                    '140046' => '\\ccxt\\BadRequest',
+                    '140047' => '\\ccxt\\BadRequest',
+                    '140048' => '\\ccxt\\BadRequest',
+                    '140049' => '\\ccxt\\BadRequest',
+                    '140050' => '\\ccxt\\InvalidOrder',
+                    '140051' => '\\ccxt\\InsufficientFunds',
+                    '140052' => '\\ccxt\\InsufficientFunds',
+                    '140053' => '\\ccxt\\InsufficientFunds',
+                    '140054' => '\\ccxt\\InvalidOrder',
+                    '140055' => '\\ccxt\\InvalidOrder',
+                    '140056' => '\\ccxt\\InvalidOrder',
+                    '140057' => '\\ccxt\\InvalidOrder',
+                    '140058' => '\\ccxt\\InvalidOrder',
+                    '140059' => '\\ccxt\\InvalidOrder',
+                    '140060' => '\\ccxt\\BadRequest',
+                    '140061' => '\\ccxt\\BadRequest',
+                    '140062' => '\\ccxt\\BadRequest',
+                    '140063' => '\\ccxt\\ExchangeError',
+                    '140064' => '\\ccxt\\InvalidOrder',
+                    '140065' => '\\ccxt\\PermissionDenied',
+                    '140066' => '\\ccxt\\ExchangeError',
+                    '140067' => '\\ccxt\\PermissionDenied',
+                    '140068' => '\\ccxt\\PermissionDenied',
+                    '140069' => '\\ccxt\\PermissionDenied',
+                    '140070' => '\\ccxt\\InvalidOrder',
+                    '170001' => '\\ccxt\\ExchangeError',
+                    '170005' => '\\ccxt\\InvalidOrder',
+                    '170007' => '\\ccxt\\RequestTimeout',
+                    '170010' => '\\ccxt\\InvalidOrder',
+                    '170011' => '\\ccxt\\InvalidOrder',
+                    '170019' => '\\ccxt\\InvalidOrder',
+                    '170031' => '\\ccxt\\ExchangeError',
+                    '170032' => '\\ccxt\\ExchangeError',
+                    '170033' => '\\ccxt\\InsufficientFunds',
+                    '170034' => '\\ccxt\\InsufficientFunds',
+                    '170035' => '\\ccxt\\BadRequest',
+                    '170036' => '\\ccxt\\BadRequest',
+                    '170037' => '\\ccxt\\BadRequest',
+                    '170105' => '\\ccxt\\BadRequest',
+                    '170115' => '\\ccxt\\InvalidOrder',
+                    '170116' => '\\ccxt\\InvalidOrder',
+                    '170117' => '\\ccxt\\InvalidOrder',
+                    '170121' => '\\ccxt\\InvalidOrder',
+                    '170124' => '\\ccxt\\InvalidOrder',
+                    '170130' => '\\ccxt\\BadRequest',
+                    '170131' => '\\ccxt\\InsufficientFunds',
+                    '170132' => '\\ccxt\\InvalidOrder',
+                    '170133' => '\\ccxt\\InvalidOrder',
+                    '170134' => '\\ccxt\\InvalidOrder',
+                    '170135' => '\\ccxt\\InvalidOrder',
+                    '170136' => '\\ccxt\\InvalidOrder',
+                    '170137' => '\\ccxt\\InvalidOrder',
+                    '170139' => '\\ccxt\\InvalidOrder',
+                    '170140' => '\\ccxt\\InvalidOrder',
+                    '170141' => '\\ccxt\\InvalidOrder',
+                    '170142' => '\\ccxt\\InvalidOrder',
+                    '170143' => '\\ccxt\\InvalidOrder',
+                    '170144' => '\\ccxt\\InvalidOrder',
+                    '170145' => '\\ccxt\\InvalidOrder',
+                    '170146' => '\\ccxt\\InvalidOrder',
+                    '170147' => '\\ccxt\\InvalidOrder',
+                    '170148' => '\\ccxt\\InvalidOrder',
+                    '170149' => '\\ccxt\\ExchangeError',
+                    '170150' => '\\ccxt\\ExchangeError',
+                    '170151' => '\\ccxt\\InvalidOrder',
+                    '170157' => '\\ccxt\\InvalidOrder',
+                    '170159' => '\\ccxt\\InvalidOrder',
+                    '170190' => '\\ccxt\\InvalidOrder',
+                    '170191' => '\\ccxt\\InvalidOrder',
+                    '170192' => '\\ccxt\\InvalidOrder',
+                    '170193' => '\\ccxt\\InvalidOrder',
+                    '170194' => '\\ccxt\\InvalidOrder',
+                    '170195' => '\\ccxt\\InvalidOrder',
+                    '170196' => '\\ccxt\\InvalidOrder',
+                    '170197' => '\\ccxt\\InvalidOrder',
+                    '170198' => '\\ccxt\\InvalidOrder',
+                    '170199' => '\\ccxt\\InvalidOrder',
+                    '170200' => '\\ccxt\\InvalidOrder',
+                    '170201' => '\\ccxt\\PermissionDenied',
+                    '170202' => '\\ccxt\\InvalidOrder',
+                    '170203' => '\\ccxt\\InvalidOrder',
+                    '170204' => '\\ccxt\\InvalidOrder',
+                    '170206' => '\\ccxt\\InvalidOrder',
+                    '170209' => '\\ccxt\\RestrictedLocation',
+                    '170210' => '\\ccxt\\InvalidOrder',
+                    '170213' => '\\ccxt\\OrderNotFound',
+                    '170217' => '\\ccxt\\InvalidOrder',
+                    '170218' => '\\ccxt\\InvalidOrder',
+                    '170221' => '\\ccxt\\BadRequest',
+                    '170222' => '\\ccxt\\RateLimitExceeded',
+                    '170223' => '\\ccxt\\InsufficientFunds',
+                    '170224' => '\\ccxt\\PermissionDenied',
+                    '170226' => '\\ccxt\\InsufficientFunds',
+                    '170227' => '\\ccxt\\ExchangeError',
+                    '170228' => '\\ccxt\\InvalidOrder',
+                    '170229' => '\\ccxt\\InvalidOrder',
+                    '170234' => '\\ccxt\\ExchangeError',
+                    '170241' => '\\ccxt\\ManualInteractionNeeded',
+                    '170371' => '\\ccxt\\InvalidOrder',
+                    '170372' => '\\ccxt\\InvalidOrder',
+                    '175000' => '\\ccxt\\InvalidOrder',
+                    '175001' => '\\ccxt\\InvalidOrder',
+                    '175002' => '\\ccxt\\InvalidOrder',
+                    '175003' => '\\ccxt\\InsufficientFunds',
+                    '175004' => '\\ccxt\\InvalidOrder',
+                    '175005' => '\\ccxt\\InvalidOrder',
+                    '175006' => '\\ccxt\\InsufficientFunds',
+                    '175007' => '\\ccxt\\InvalidOrder',
+                    '175008' => '\\ccxt\\InvalidOrder',
+                    '175009' => '\\ccxt\\InvalidOrder',
+                    '175010' => '\\ccxt\\PermissionDenied',
+                    '175012' => '\\ccxt\\InvalidOrder',
+                    '175013' => '\\ccxt\\InvalidOrder',
+                    '175014' => '\\ccxt\\InvalidOrder',
+                    '175015' => '\\ccxt\\InvalidOrder',
+                    '175016' => '\\ccxt\\InvalidOrder',
+                    '175017' => '\\ccxt\\InvalidOrder',
+                    '175027' => '\\ccxt\\ExchangeError',
+                    '176002' => '\\ccxt\\BadRequest',
+                    '176004' => '\\ccxt\\BadRequest',
+                    '176003' => '\\ccxt\\BadRequest',
+                    '176006' => '\\ccxt\\BadRequest',
+                    '176005' => '\\ccxt\\BadRequest',
+                    '176008' => '\\ccxt\\BadRequest',
+                    '176007' => '\\ccxt\\BadRequest',
+                    '176010' => '\\ccxt\\BadRequest',
+                    '176009' => '\\ccxt\\BadRequest',
+                    '176012' => '\\ccxt\\BadRequest',
+                    '176011' => '\\ccxt\\BadRequest',
+                    '176014' => '\\ccxt\\BadRequest',
+                    '176013' => '\\ccxt\\BadRequest',
+                    '176015' => '\\ccxt\\InsufficientFunds',
+                    '176016' => '\\ccxt\\BadRequest',
+                    '176017' => '\\ccxt\\BadRequest',
+                    '176018' => '\\ccxt\\BadRequest',
+                    '176019' => '\\ccxt\\BadRequest',
+                    '176020' => '\\ccxt\\BadRequest',
+                    '176021' => '\\ccxt\\BadRequest',
+                    '176022' => '\\ccxt\\BadRequest',
+                    '176023' => '\\ccxt\\BadRequest',
+                    '176024' => '\\ccxt\\BadRequest',
+                    '176025' => '\\ccxt\\BadRequest',
+                    '176026' => '\\ccxt\\BadRequest',
+                    '176027' => '\\ccxt\\BadRequest',
+                    '176028' => '\\ccxt\\BadRequest',
+                    '176029' => '\\ccxt\\BadRequest',
+                    '176030' => '\\ccxt\\BadRequest',
+                    '176031' => '\\ccxt\\BadRequest',
+                    '176034' => '\\ccxt\\BadRequest',
+                    '176035' => '\\ccxt\\PermissionDenied',
+                    '176036' => '\\ccxt\\PermissionDenied',
+                    '176037' => '\\ccxt\\PermissionDenied',
+                    '176038' => '\\ccxt\\BadRequest',
+                    '176039' => '\\ccxt\\BadRequest',
+                    '176040' => '\\ccxt\\BadRequest',
+                    '181000' => '\\ccxt\\BadRequest',
+                    '181001' => '\\ccxt\\BadRequest',
+                    '181002' => '\\ccxt\\InvalidOrder',
+                    '181003' => '\\ccxt\\InvalidOrder',
+                    '181004' => '\\ccxt\\InvalidOrder',
+                    '182000' => '\\ccxt\\InvalidOrder',
+                    '181017' => '\\ccxt\\BadRequest',
+                    '20001' => '\\ccxt\\OrderNotFound',
+                    '20003' => '\\ccxt\\InvalidOrder',
+                    '20004' => '\\ccxt\\InvalidOrder',
+                    '20005' => '\\ccxt\\InvalidOrder',
+                    '20006' => '\\ccxt\\InvalidOrder',
+                    '20007' => '\\ccxt\\InvalidOrder',
+                    '20008' => '\\ccxt\\InvalidOrder',
+                    '20009' => '\\ccxt\\InvalidOrder',
+                    '20010' => '\\ccxt\\InvalidOrder',
+                    '20011' => '\\ccxt\\InvalidOrder',
+                    '20012' => '\\ccxt\\InvalidOrder',
+                    '20013' => '\\ccxt\\InvalidOrder',
+                    '20014' => '\\ccxt\\InvalidOrder',
+                    '20015' => '\\ccxt\\InvalidOrder',
+                    '20016' => '\\ccxt\\InvalidOrder',
+                    '20017' => '\\ccxt\\InvalidOrder',
+                    '20018' => '\\ccxt\\InvalidOrder',
+                    '20019' => '\\ccxt\\InvalidOrder',
+                    '20020' => '\\ccxt\\InvalidOrder',
+                    '20021' => '\\ccxt\\InvalidOrder',
+                    '20022' => '\\ccxt\\BadRequest',
+                    '20023' => '\\ccxt\\BadRequest',
+                    '20031' => '\\ccxt\\BadRequest',
+                    '20070' => '\\ccxt\\BadRequest',
+                    '20071' => '\\ccxt\\BadRequest',
+                    '20084' => '\\ccxt\\BadRequest',
+                    '30001' => '\\ccxt\\BadRequest',
+                    '30003' => '\\ccxt\\InvalidOrder',
+                    '30004' => '\\ccxt\\InvalidOrder',
+                    '30005' => '\\ccxt\\InvalidOrder',
+                    '30007' => '\\ccxt\\InvalidOrder',
+                    '30008' => '\\ccxt\\InvalidOrder',
+                    '30009' => '\\ccxt\\ExchangeError',
+                    '30010' => '\\ccxt\\InsufficientFunds',
+                    '30011' => '\\ccxt\\PermissionDenied',
+                    '30012' => '\\ccxt\\PermissionDenied',
+                    '30013' => '\\ccxt\\PermissionDenied',
+                    '30014' => '\\ccxt\\InvalidOrder',
+                    '30015' => '\\ccxt\\InvalidOrder',
+                    '30016' => '\\ccxt\\ExchangeError',
+                    '30017' => '\\ccxt\\InvalidOrder',
+                    '30018' => '\\ccxt\\InvalidOrder',
+                    '30019' => '\\ccxt\\InvalidOrder',
+                    '30020' => '\\ccxt\\InvalidOrder',
+                    '30021' => '\\ccxt\\InvalidOrder',
+                    '30022' => '\\ccxt\\InvalidOrder',
+                    '30023' => '\\ccxt\\InvalidOrder',
+                    '30024' => '\\ccxt\\InvalidOrder',
+                    '30025' => '\\ccxt\\InvalidOrder',
+                    '30026' => '\\ccxt\\InvalidOrder',
+                    '30027' => '\\ccxt\\InvalidOrder',
+                    '30028' => '\\ccxt\\InvalidOrder',
+                    '30029' => '\\ccxt\\InvalidOrder',
+                    '30030' => '\\ccxt\\InvalidOrder',
+                    '30031' => '\\ccxt\\InsufficientFunds',
+                    '30032' => '\\ccxt\\InvalidOrder',
+                    '30033' => '\\ccxt\\RateLimitExceeded',
+                    '30034' => '\\ccxt\\OrderNotFound',
+                    '30035' => '\\ccxt\\RateLimitExceeded',
+                    '30036' => '\\ccxt\\ExchangeError',
+                    '30037' => '\\ccxt\\InvalidOrder',
+                    '30041' => '\\ccxt\\ExchangeError',
+                    '30042' => '\\ccxt\\InsufficientFunds',
+                    '30043' => '\\ccxt\\InvalidOrder',
+                    '30044' => '\\ccxt\\InvalidOrder',
+                    '30045' => '\\ccxt\\InvalidOrder',
+                    '30049' => '\\ccxt\\InsufficientFunds',
+                    '30050' => '\\ccxt\\ExchangeError',
+                    '30051' => '\\ccxt\\ExchangeError',
+                    '30052' => '\\ccxt\\ExchangeError',
+                    '30054' => '\\ccxt\\ExchangeError',
+                    '30057' => '\\ccxt\\ExchangeError',
+                    '30063' => '\\ccxt\\ExchangeError',
+                    '30067' => '\\ccxt\\InsufficientFunds',
+                    '30068' => '\\ccxt\\ExchangeError',
+                    '30074' => '\\ccxt\\InvalidOrder',
+                    '30075' => '\\ccxt\\InvalidOrder',
+                    '30078' => '\\ccxt\\ExchangeError',
                     // '30084': BadRequest, // Isolated not modified, see handleErrors below
-                    '33004' => '\\ccxt\\AuthenticationError', // apikey already expired
-                    '34026' => '\\ccxt\\ExchangeError', // the limit is no change
-                    '34036' => '\\ccxt\\BadRequest', // {"ret_code":34036,"ret_msg":"leverage not modified","ext_code":"","ext_info":"","result":null,"time_now":"1652376449.258918","rate_limit_status":74,"rate_limit_reset_ms":1652376449255,"rate_limit":75}
-                    '35015' => '\\ccxt\\BadRequest', // {"ret_code":35015,"ret_msg":"Qty not in range","ext_code":"","ext_info":"","result":null,"time_now":"1652277215.821362","rate_limit_status":99,"rate_limit_reset_ms":1652277215819,"rate_limit":100}
-                    '340099' => '\\ccxt\\ExchangeError', // Server error
-                    '3400045' => '\\ccxt\\ExchangeError', // Set margin mode failed
-                    '3100116' => '\\ccxt\\BadRequest', // {"retCode":3100116,"retMsg":"Order quantity below the lower limit 0.01.","result":null,"retExtMap":{"key0":"0.01"}}
-                    '3100198' => '\\ccxt\\BadRequest', // {"retCode":3100198,"retMsg":"orderLinkId can not be empty.","result":null,"retExtMap":{}}
-                    '3200300' => '\\ccxt\\InsufficientFunds', // {"retCode":3200300,"retMsg":"Insufficient margin balance.","result":null,"retExtMap":{}}
+                    '33004' => '\\ccxt\\AuthenticationError',
+                    '34026' => '\\ccxt\\ExchangeError',
+                    '34036' => '\\ccxt\\BadRequest',
+                    '35015' => '\\ccxt\\BadRequest',
+                    '340099' => '\\ccxt\\ExchangeError',
+                    '3400045' => '\\ccxt\\ExchangeError',
+                    '3100116' => '\\ccxt\\BadRequest',
+                    '3100198' => '\\ccxt\\BadRequest',
+                    '3200300' => '\\ccxt\\InsufficientFunds',
                 ),
                 'broad' => array(
-                    'Not supported symbols' => '\\ccxt\\BadSymbol', // {"retCode":10001,"retMsg":"Not supported symbols","result":{},"retExtInfo":{},"time":1726147060461}
-                    'Request timeout' => '\\ccxt\\RequestTimeout', // {"retCode":10016,"retMsg":"Request timeout, please try again later","result":{},"retExtInfo":{},"time":1675307914985}
-                    'unknown orderInfo' => '\\ccxt\\OrderNotFound', // {"ret_code":-1,"ret_msg":"unknown orderInfo","ext_code":"","ext_info":"","result":null,"time_now":"1584030414.005545","rate_limit_status":99,"rate_limit_reset_ms":1584030414003,"rate_limit":100}
-                    'invalid api_key' => '\\ccxt\\AuthenticationError', // {"ret_code":10003,"ret_msg":"invalid api_key","ext_code":"","ext_info":"","result":null,"time_now":"1599547085.415797"}
+                    'Not supported symbols' => '\\ccxt\\BadSymbol',
+                    'Request timeout' => '\\ccxt\\RequestTimeout',
+                    'unknown orderInfo' => '\\ccxt\\OrderNotFound',
+                    'invalid api_key' => '\\ccxt\\AuthenticationError',
                     // the below two issues are caused as described: issues/9149#issuecomment-1146559498, when response is such:  {"ret_code":130021,"ret_msg":"oc_diff[1707966351], new_oc[1707966351] with ob[....]+AB[....]","ext_code":"","ext_info":"","result":null,"time_now":"1658395300.872766","rate_limit_status":99,"rate_limit_reset_ms":1658395300855,"rate_limit":100}
                     'oc_diff' => '\\ccxt\\InsufficientFunds',
                     'new_oc' => '\\ccxt\\InsufficientFunds',
-                    'openapi sign params error!' => '\\ccxt\\AuthenticationError', // {"retCode":10001,"retMsg":"empty value: apiTimestamp[] apiKey[] apiSignature[xxxxxxxxxxxxxxxxxxxxxxx]: openapi sign params error!","result":null,"retExtInfo":null,"time":1664789597123}
+                    'openapi sign params error!' => '\\ccxt\\AuthenticationError',
                 ),
             ),
             'precisionMode' => TICK_SIZE,
@@ -1170,25 +2072,25 @@ class bybit extends Exchange {
                 'enableDemoTrading' => false,
                 'fetchMarkets' => array(
                     'usePrivateInstrumentsInfo' => false,
-                    'types' => array( 'spot', 'linear', 'inverse', 'option' ),
-                    'options' => array( 'BTC', 'ETH', 'SOL', 'XRP', 'MNT', 'DOGE' ),
-                    'loadAllOptions' => false, // load all possible option markets, adds significant load time
-                    'loadExpiredOptions' => false, // loads expired options, to load all possible expired options set loadAllOptions to true
+                    'types' => array('spot', 'linear', 'inverse', 'option'),
+                    'options' => array('BTC', 'ETH', 'SOL', 'XRP', 'MNT', 'DOGE'),
+                    'loadAllOptions' => false,
+                    'loadExpiredOptions' => false,
                 ),
                 'enableUnifiedMargin' => null,
                 'enableUnifiedAccount' => null,
                 'unifiedMarginStatus' => null,
                 'createOrder' => array(
-                    'createMarketBuyOrderRequiresPrice' => false, // only true for classic accounts
+                    'createMarketBuyOrderRequiresPrice' => false,
                 ),
                 'createUnifiedMarginAccount' => false,
-                'defaultType' => 'swap',  // 'swap', 'future', 'option', 'spot'
-                'defaultSubType' => 'linear',  // 'linear', 'inverse'
-                'defaultSettle' => 'USDT', // USDC for USDC settled markets
+                'defaultType' => 'swap',
+                'defaultSubType' => 'linear',
+                'defaultSettle' => 'USDT',
                 'code' => 'BTC',
-                'recvWindow' => 5 * 1000, // 5 sec default
-                'timeDifference' => 0, // the difference between system clock and exchange server clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'recvWindow' => 5 * 1000,
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'brokerId' => 'CCXT',
                 'accountsByType' => array(
                     'spot' => 'SPOT',
@@ -1238,7 +2140,7 @@ class bybit extends Exchange {
                     'ETHW' => 'ETHW',
                     'FIL' => 'FIL',
                     'STEP' => 'FITFI',
-                    'SONIC' => 'SONIC',  // previously fantom & FTM
+                    'SONIC' => 'SONIC',
                     'GLMR' => 'GLMR',
                     'HBAR' => 'HBAR',
                     'ICP' => 'ICP',
@@ -1251,8 +2153,8 @@ class bybit extends Exchange {
                     'NEAR' => 'NEAR',
                     'OASYS' => 'OAS',
                     'OASIS' => 'ROSE',
-                    'ONE' => 'ONE', // harmony one
-                    'OP' => 'OP', // 'OPTIMISM'
+                    'ONE' => 'ONE',
+                    'OP' => 'OP',
                     'SCRT' => 'SCRT',
                     'STX' => 'STX',
                     'TON' => 'TON',
@@ -1278,17 +2180,15 @@ class bybit extends Exchange {
                     // 'KAVA': 'KAVA',  KAVAEVM ?
                     'MONAD' => 'MONAD',
                     'MOVE' => 'MOVE',
-                    // 'LUNA2': 'LUNANEW' (Terra)
-                    // 'LUNA1': 'LUNA' (Terra)
                 ),
                 'networksById' => array(
-                    'BTC' => 'BTC', // BTC and BRC20 share the id 'BTC', the native chain wins
+                    'BTC' => 'BTC',
                     'ETH' => 'ERC20',
                     'TRX' => 'TRC20',
                     'BSC' => 'BEP20',
                     'OP' => 'OP',
                     'MATIC' => 'MATIC',
-                    'SPL' => 'SOL', // see https://github.com/ccxt/ccxt/issues/23989
+                    'SPL' => 'SOL',
                 ),
                 'defaultNetwork' => 'ERC20',
                 'defaultNetworks' => array(
@@ -1302,7 +2202,7 @@ class bybit extends Exchange {
                     '4h' => '4h',
                     '1d' => '1d',
                 ),
-                'useMarkPriceForPositionCollateral' => false, // use mark price for position collateral
+                'useMarkPriceForPositionCollateral' => false,
             ),
             'features' => array(
                 'default' => array(
@@ -1333,7 +2233,7 @@ class bybit extends Exchange {
                             'GTD' => false,
                         ),
                         'hedged' => true,
-                        'selfTradePrevention' => true, // todo: implement
+                        'selfTradePrevention' => true,
                         'trailing' => true,
                         'iceberg' => false,
                         'leverage' => false,
@@ -1346,8 +2246,8 @@ class bybit extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 365 * 2, // 2 years
-                        'untilDays' => 7, // days between start-end
+                        'daysBack' => 365 * 2,
+                        'untilDays' => 7,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -1367,7 +2267,7 @@ class bybit extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 50,
-                        'daysBack' => 365 * 2, // 2 years
+                        'daysBack' => 365 * 2,
                         'daysBackCanceled' => 1,
                         'untilDays' => 7,
                         'trigger' => true,
@@ -1429,22 +2329,72 @@ class bybit extends Exchange {
                 ),
             ),
             'currencies' => array(
-                'EUR' => $this->safe_currency_structure(array( 'id' => 'EUR', 'code' => 'EUR', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'CHF' => $this->safe_currency_structure(array( 'id' => 'CHF', 'code' => 'CHF', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'PLN' => $this->safe_currency_structure(array( 'id' => 'PLN', 'code' => 'PLN', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'ARS' => $this->safe_currency_structure(array( 'id' => 'ARS', 'code' => 'ARS', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'COP' => $this->safe_currency_structure(array( 'id' => 'COP', 'code' => 'COP', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'USD' => $this->safe_currency_structure(array( 'id' => 'USD', 'code' => 'USD', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'CLP' => $this->safe_currency_structure(array( 'id' => 'CLP', 'code' => 'CLP', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'PEN' => $this->safe_currency_structure(array( 'id' => 'PEN', 'code' => 'PEN', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'BOB' => $this->safe_currency_structure(array( 'id' => 'BOB', 'code' => 'BOB', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
-                'BRL' => $this->safe_currency_structure(array( 'id' => 'BRL', 'code' => 'BRL', 'precision' => $this->parse_number('0.01'), 'type' => 'fiat' )),
+                'EUR' => $this->safe_currency_structure(array(
+                    'id' => 'EUR',
+                    'code' => 'EUR',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'CHF' => $this->safe_currency_structure(array(
+                    'id' => 'CHF',
+                    'code' => 'CHF',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'PLN' => $this->safe_currency_structure(array(
+                    'id' => 'PLN',
+                    'code' => 'PLN',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'ARS' => $this->safe_currency_structure(array(
+                    'id' => 'ARS',
+                    'code' => 'ARS',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'COP' => $this->safe_currency_structure(array(
+                    'id' => 'COP',
+                    'code' => 'COP',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'USD' => $this->safe_currency_structure(array(
+                    'id' => 'USD',
+                    'code' => 'USD',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'CLP' => $this->safe_currency_structure(array(
+                    'id' => 'CLP',
+                    'code' => 'CLP',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'PEN' => $this->safe_currency_structure(array(
+                    'id' => 'PEN',
+                    'code' => 'PEN',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'BOB' => $this->safe_currency_structure(array(
+                    'id' => 'BOB',
+                    'code' => 'BOB',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
+                'BRL' => $this->safe_currency_structure(array(
+                    'id' => 'BRL',
+                    'code' => 'BRL',
+                    'precision' => $this->parse_number('0.01'),
+                    'type' => 'fiat',
+                )),
             ),
-            'rollingWindowSize' => 5000.0, // According to the docs (https://bybit-exchange.github.io/docs/v5/rate-limit), tested with 90000.0 with no errors
+            'rollingWindowSize' => 5000,
         ));
     }
 
-    public function enable_demo_trading(bool $enable) {
+    public function enable_demo_trading(bool $enable): void {
         /**
          * enables or disables demo trading mode
          *
@@ -1459,7 +2409,7 @@ class bybit extends Exchange {
         if ($enable) {
             $this->urls['apiBackupDemoTrading'] = $this->urls['api'];
             $this->urls['api'] = $this->urls['demotrading'];
-        } elseif (is_array($this->urls) && array_key_exists('apiBackupDemoTrading' ?? '', $this->urls)) {
+        } elseif (is_array($this->urls) && array_key_exists('apiBackupDemoTrading', $this->urls)) {
             $this->urls['api'] = $this->urls['apiBackupDemoTrading'];
             $newUrls = $this->omit($this->urls, 'apiBackupDemoTrading');
             $this->urls = $newUrls;
@@ -1473,24 +2423,25 @@ class bybit extends Exchange {
 
     public function add_pagination_cursor_to_result(array $response): array {
         $result = $this->safe_dict($response, 'result', array());
-        $data = $this->safe_list_n($result, array( 'list', 'rows', 'data', 'dataList' ), array());
+        $data = $this->safe_list_n($result, array('list', 'rows', 'data', 'dataList'), array());
         $paginationCursor = $this->safe_string_2($result, 'nextPageCursor', 'cursor');
         $dataLength = count($data);
         if (($paginationCursor !== null) && ($dataLength > 0)) {
-            $data[0] = $this->extend($data[0], array( 'nextPageCursor' => $paginationCursor ));
+            $data[0] = $this->extend($data[0], array(
+                'nextPageCursor' => $paginationCursor,
+            ));
         }
         return $data;
     }
 
     public function is_unified_enabled($params = array()): array {
         /**
-         *
          * @see https://bybit-exchange.github.io/docs/v5/user/apikey-info#http-request
          * @see https://bybit-exchange.github.io/docs/v5/account/account-info
          *
-         * returns [$enableUnifiedMargin, $enableUnifiedAccount] so the user can check if $unified account is enabled
+         * returns [enableUnifiedMargin, enableUnifiedAccount] so the user can check if unified account is enabled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {any} [$enableUnifiedMargin, $enableUnifiedAccount]
+         * @return {any} [enableUnifiedMargin, enableUnifiedAccount]
          */
         // The API key of user id must own one of permissions will be allowed to call following API endpoints:
         // SUB UID: "Account Transfer"
@@ -1504,9 +2455,9 @@ class bybit extends Exchange {
                 $this->options['enableUnifiedMargin'] = false;
                 $this->options['enableUnifiedAccount'] = true;
                 $this->options['unifiedMarginStatus'] = 6;
-                return array( $this->options['enableUnifiedMargin'], $this->options['enableUnifiedAccount'] );
+                return array($this->options['enableUnifiedMargin'], $this->options['enableUnifiedAccount']);
             }
-            $rawPromises = array( $this->privateGetV5UserQueryApi($params), $this->privateGetV5AccountInfo($params) );
+            $rawPromises = array($this->privateGetV5UserQueryApi($params), $this->privateGetV5AccountInfo($params));
             $promises = $rawPromises;
             $response = $this->safe_dict($promises, 0);
             $accountInfo = $this->safe_dict($promises, 1);
@@ -1573,10 +2524,10 @@ class bybit extends Exchange {
             $this->options['enableUnifiedAccount'] = $uta === 1;
             $this->options['unifiedMarginStatus'] = $this->safe_integer($accountResult, 'unifiedMarginStatus', 6); // default to uta 2.0 pro if not found
         }
-        return array( $this->options['enableUnifiedMargin'], $this->options['enableUnifiedAccount'] );
+        return array($this->options['enableUnifiedMargin'], $this->options['enableUnifiedAccount']);
     }
 
-    public function upgrade_unified_trade_account($params = array()) {
+    public function upgrade_unified_trade_account($params = array()): array {
         /**
          * upgrades the account to unified trade account *warning* this is irreversible
          *
@@ -1594,7 +2545,7 @@ class bybit extends Exchange {
         $optionParts = explode('-', $symbol);
         $symbolBase = explode('/', $symbol);
         $expiry = null;
-        $hasSlash = mb_strpos($symbol, '/') > -1;
+        $hasSlash = mb_strpos($symbol, '/') !== false;
         $baseName = $this->safe_string($optionParts, 0, '');
         if ($hasSlash) {
             $baseName = $this->safe_string($symbolBase, 0, '');
@@ -1634,6 +2585,8 @@ class bybit extends Exchange {
         if ($convertedExpireDate === null) {
             throw new BadSymbol($this->id . ' createExpiredOptionMarket() invalid expiry');
         }
+        $subType = ($baseName === $quote) ? 'inverse' : 'linear';
+        $optionTypeValue = ($optionType === 'C') ? 'call' : 'put';
         return array(
             'id' => $baseName . '-' . $convertedExpireDate . '-' . $strike . '-' . $optionType,
             'symbol' => $baseName . '/' . $quote . ':' . $quote . '-' . $expiry . '-' . $strike . '-' . $optionType,
@@ -1645,7 +2598,7 @@ class bybit extends Exchange {
             'settleId' => $quote,
             'active' => false,
             'type' => 'option',
-            'subType' => ($baseName === $quote) ? 'inverse' : 'linear',
+            'subType' => $subType,
             'linear' => ($baseName !== $quote),
             'inverse' => ($baseName === $quote),
             'spot' => false,
@@ -1657,7 +2610,7 @@ class bybit extends Exchange {
             'contractSize' => $this->parse_number('1'),
             'expiry' => $this->parse8601($datetime),
             'expiryDatetime' => $datetime,
-            'optionType' => ($optionType === 'C') ? 'call' : 'put',
+            'optionType' => $optionTypeValue,
             'strike' => $this->parse_number($strike),
             'precision' => array(
                 'amount' => $amountPrecision,
@@ -1682,7 +2635,7 @@ class bybit extends Exchange {
     }
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
-        $isOption = ($marketId !== null) && ((mb_strpos($marketId, '-C') > -1) || (mb_strpos($marketId, '-P') > -1));
+        $isOption = ($marketId !== null) && ((mb_strpos($marketId, '-C') !== false) || (mb_strpos($marketId, '-P') !== false));
         if ($isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
             // handle expired option contracts
             return $this->create_expired_option_market($marketId);
@@ -1694,9 +2647,9 @@ class bybit extends Exchange {
         list($type, $paramsMarketType) = $this->handle_market_type_and_params($method, $market, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params($method, $market, $paramsMarketType);
         if ($type === 'option' || $type === 'spot') {
-            return array( $type, $paramsSubType );
+            return array($type, $paramsSubType);
         }
-        return array( $subType, $paramsSubType );
+        return array($subType, $paramsSubType);
     }
 
     public function get_amount(?string $symbol, ?float $amount): ?string {
@@ -1736,10 +2689,10 @@ class bybit extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          *
-         * @see https://bybit-exchange.github.io/docs/v5/system-$status
+         * @see https://bybit-exchange.github.io/docs/v5/system-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [$status structure](https://docs.ccxt.com/#/?id=exchange-$status-structure)
+         * @return {array} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
          */
         $response = $this->publicGetV5SystemStatus($params);
         //
@@ -1928,7 +2881,7 @@ class bybit extends Exchange {
                 ),
             ),
             'networks' => $networks,
-            'type' => 'crypto', // atm exchange api provides only cryptos
+            'type' => 'crypto',
         ));
     }
 
@@ -1946,8 +2899,8 @@ class bybit extends Exchange {
         }
         $promisesUnresolved = array();
         $types = null;
-        $defaultTypes = array( 'spot', 'linear', 'inverse', 'option' );
-        $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets');
+        $defaultTypes = array('spot', 'linear', 'inverse', 'option');
+        $fetchMarketsOptions = $this->options['fetchMarkets'];
         if ($fetchMarketsOptions !== null) {
             $types = $this->safe_list($fetchMarketsOptions, 'types', $defaultTypes);
         } else {
@@ -1955,28 +2908,34 @@ class bybit extends Exchange {
             $types = $this->safe_list($this->options, 'fetchMarkets', $defaultTypes);
         }
         for ($i = 0; $i < count($types); $i++) {
-            $marketType = $this->safe_string($types, $i);
+            $marketType = $this->safe_string($types, $i, '');
             if ($marketType === 'spot') {
                 $promisesUnresolved[] = $this->fetch_spot_markets($params);
             } elseif ($marketType === 'linear') {
-                $promisesUnresolved[] = $this->fetch_future_markets(array( 'category' => 'linear' ));
+                $promisesUnresolved[] = $this->fetch_future_markets(array(
+                    'category' => 'linear',
+                ));
             } elseif ($marketType === 'inverse') {
-                $promisesUnresolved[] = $this->fetch_future_markets(array( 'category' => 'inverse' ));
+                $promisesUnresolved[] = $this->fetch_future_markets(array(
+                    'category' => 'inverse',
+                ));
             } elseif ($marketType === 'option') {
-                $optionsCurrencies = $this->safe_list($fetchMarketsOptions, 'options', array( 'BTC', 'ETH', 'SOL' ));
+                $optionsCurrencies = $this->safe_list($fetchMarketsOptions, 'options', array('BTC', 'ETH', 'SOL'));
                 for ($j = 0; $j < count($optionsCurrencies); $j++) {
                     $currency = $optionsCurrencies[$j];
-                    $promisesUnresolved[] = $this->fetch_option_markets(array( 'baseCoin' => $currency ));
+                    $promisesUnresolved[] = $this->fetch_option_markets(array(
+                        'baseCoin' => $currency,
+                    ));
                 }
             } else {
-                throw new ExchangeError($this->id . ' fetchMarkets() $this->options fetchMarkets "' . $marketType . '" is not a supported market type');
+                throw new ExchangeError($this->id . ' fetchMarkets() this.options fetchMarkets "' . $marketType . '" is not a supported market type');
             }
         }
         $promises = $promisesUnresolved;
         $result = array();
         for ($i = 0; $i < count($promises); $i++) {
             $parsedMarket = $promises[$i];
-            $result = $this->array_concat($result, $parsedMarket);
+            $result = array_merge(...array_filter(array($result, $parsedMarket), 'is_array'));
         }
         // const spotMarkets = this.safeList (promises, 0, []);
         // const linearMarkets = this.safeList (promises, 1, []);
@@ -1992,16 +2951,19 @@ class bybit extends Exchange {
         return $result;
     }
 
+    public function fetch_instruments_info(?bool $usePrivateInstrumentsInfo, array $request): array {
+        if ($usePrivateInstrumentsInfo === true) {
+            return $this->privateGetV5MarketInstrumentsInfo($request);
+        }
+        return $this->publicGetV5MarketInstrumentsInfo($request);
+    }
+
     public function fetch_spot_markets($params = array()): array {
         $request = array(
             'category' => 'spot',
         );
         $usePrivateInstrumentsInfo = $this->handle_option('fetchMarkets', 'usePrivateInstrumentsInfo', false);
-        if ($usePrivateInstrumentsInfo === true) {
-            $response = $this->privateGetV5MarketInstrumentsInfo($this->extend($request, $params));
-        } else {
-            $response = $this->publicGetV5MarketInstrumentsInfo($this->extend($request, $params));
-        }
+        $response = $this->fetch_instruments_info($usePrivateInstrumentsInfo, $this->extend($request, $params));
         //
         //     {
         //         "retCode": 0,
@@ -2112,38 +3074,30 @@ class bybit extends Exchange {
     public function fetch_future_markets($params = array()): array {
         $paramsExtended = $this->extend($params, array());
         $paramsExtended['limit'] = 1000; // minimize number of requests
-        $preLaunchMarkets = array();
         $usePrivateInstrumentsInfo = $this->handle_option('fetchMarkets', 'usePrivateInstrumentsInfo', false);
-        $response = null;
-        if ($usePrivateInstrumentsInfo === true) {
-            $response = $this->privateGetV5MarketInstrumentsInfo($paramsExtended);
-        } else {
-            $linearPromises = array(
-                $this->publicGetV5MarketInstrumentsInfo($paramsExtended),
-                $this->publicGetV5MarketInstrumentsInfo($this->extend($paramsExtended, array( 'status' => 'PreLaunch' ))),
-            );
-            $promises = $linearPromises;
-            $response = $this->safe_dict($promises, 0, array());
-            $preLaunchMarkets = $this->safe_dict($promises, 1, array());
+        $linearPromises = array($this->fetch_instruments_info($usePrivateInstrumentsInfo, $paramsExtended));
+        if ($usePrivateInstrumentsInfo !== true) {
+            $linearPromises[] = $this->publicGetV5MarketInstrumentsInfo($this->extend($paramsExtended, array(
+                'status' => 'PreLaunch',
+            )));
         }
+        $responses = $linearPromises;
+        $response = $this->safe_dict($responses, 0, array());
+        $preLaunchMarkets = $this->safe_dict($responses, 1, array());
         $data = $this->safe_dict($response, 'result', array());
         $markets = $this->safe_list($data, 'list', array());
         $paginationCursor = $this->safe_string($data, 'nextPageCursor');
         if ($paginationCursor !== null) {
             while ($paginationCursor !== null) {
                 $paramsExtended['cursor'] = $paginationCursor;
-                if ($usePrivateInstrumentsInfo === true) {
-                    $responseInner = $this->privateGetV5MarketInstrumentsInfo($paramsExtended);
-                } else {
-                    $responseInner = $this->publicGetV5MarketInstrumentsInfo($paramsExtended);
-                }
+                $responseInner = $this->fetch_instruments_info($usePrivateInstrumentsInfo, $paramsExtended);
                 $dataNew = $this->safe_dict($responseInner, 'result', array());
                 $rawMarkets = $this->safe_list($dataNew, 'list', array());
                 $rawMarketsLength = count($rawMarkets);
                 if ($rawMarketsLength === 0) {
                     break;
                 }
-                $markets = $this->array_concat($rawMarkets, $markets);
+                $markets = array_merge($rawMarkets, $markets);
                 $paginationCursor = $this->safe_string($dataNew, 'nextPageCursor');
             }
         }
@@ -2193,7 +3147,7 @@ class bybit extends Exchange {
         //
         $preLaunchData = $this->safe_dict($preLaunchMarkets, 'result', array());
         $preLaunchMarketsList = $this->safe_list($preLaunchData, 'list', array());
-        $markets = $this->array_concat($markets, $preLaunchMarketsList);
+        $markets = array_merge($markets, $preLaunchMarketsList);
         $result = array();
         $category = $this->safe_string($data, 'category');
         for ($i = 0; $i < count($markets); $i++) {
@@ -2248,9 +3202,11 @@ class bybit extends Exchange {
                 }
             }
             $expiryDatetime = $this->iso8601($expiry);
-            $symbol = $base . '/' . $quote . ':' . $settle;
-            if ($expiry !== null) {
-                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
+            if ($settle !== null) {
+                $symbol = $base . '/' . $quote . ':' . $settle;
+                if ($expiry !== null) {
+                    $symbol = $symbol . '-' . $this->yymmdd($expiry);
+                }
             }
             $contractSize = $inverse ? $this->safe_number_2($lotSizeFilter, 'minTradingQty', 'minOrderQty') : $this->parse_number('1');
             $costLimits = array(
@@ -2313,16 +3269,12 @@ class bybit extends Exchange {
         return $result;
     }
 
-    public function fetch_option_markets(mixed $params): array {
+    public function fetch_option_markets($params = array()): array {
         $request = array(
             'category' => 'option',
         );
         $usePrivateInstrumentsInfo = $this->handle_option('fetchMarkets', 'usePrivateInstrumentsInfo', false);
-        if ($usePrivateInstrumentsInfo === true) {
-            $response = $this->privateGetV5MarketInstrumentsInfo($this->extend($request, $params));
-        } else {
-            $response = $this->publicGetV5MarketInstrumentsInfo($this->extend($request, $params));
-        }
+        $response = $this->fetch_instruments_info($usePrivateInstrumentsInfo, $this->extend($request, $params));
         $data = $this->safe_dict($response, 'result', array());
         $markets = $this->safe_list($data, 'list', array());
         $loadAllOptions = $this->handle_option('fetchMarkets', 'loadAllOptions');
@@ -2332,18 +3284,14 @@ class bybit extends Exchange {
             if ($paginationCursor !== null) {
                 while ($paginationCursor !== null) {
                     $request['cursor'] = $paginationCursor;
-                    if ($usePrivateInstrumentsInfo === true) {
-                        $responseInner = $this->privateGetV5MarketInstrumentsInfo($this->extend($request, $params));
-                    } else {
-                        $responseInner = $this->publicGetV5MarketInstrumentsInfo($this->extend($request, $params));
-                    }
+                    $responseInner = $this->fetch_instruments_info($usePrivateInstrumentsInfo, $this->extend($request, $params));
                     $dataNew = $this->safe_dict($responseInner, 'result', array());
                     $rawMarkets = $this->safe_list($dataNew, 'list', array());
                     $rawMarketsLength = count($rawMarkets);
                     if ($rawMarketsLength === 0) {
                         break;
                     }
-                    $markets = $this->array_concat($rawMarkets, $markets);
+                    $markets = array_merge($rawMarkets, $markets);
                     $paginationCursor = $this->safe_string($dataNew, 'nextPageCursor');
                 }
             }
@@ -2392,10 +3340,10 @@ class bybit extends Exchange {
             $settleId = $this->safe_string($market, 'settleCoin');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
-            if (($base === null) || ($quote === null)) {
+            $settle = $this->safe_currency_code($settleId);
+            if (($base === null) || ($quote === null) || ($settle === null)) {
                 continue;
             }
-            $settle = $this->safe_currency_code($settleId);
             $lotSizeFilter = $this->safe_dict($market, 'lotSizeFilter', array());
             $priceFilter = $this->safe_dict($market, 'priceFilter', array());
             $status = $this->safe_string($market, 'status');
@@ -2592,13 +3540,13 @@ class bybit extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/tickers
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchTicker() requires a symbol argument');
@@ -2609,8 +3557,6 @@ class bybit extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'baseCoin': '', Base coin. For option only
-            // 'expDate': '', Expiry date. e.g., 25DEC22. For option only
         );
         list($category, $paramsValue) = $this->get_bybit_type('fetchTicker', $market, $params);
         $request['category'] = $category;
@@ -2661,20 +3607,20 @@ class bybit extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/tickers
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] *contract only* 'linear', 'inverse'
-         * @param {string} [$params->baseCoin] *option only* base coin, default is 'BTC'
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.subType] *contract only* 'linear', 'inverse'
+         * @param {string} [$params.baseCoin] *option only* base coin, default is 'BTC'
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $code = $this->safe_string_n($params, array( 'code', 'currency', 'baseCoin' ));
+        $code = $this->safe_string_n($params, array('code', 'currency', 'baseCoin'));
         $market = null;
         $parsedSymbols = null;
         $hasOptionSymbol = false;
@@ -2698,10 +3644,10 @@ class bybit extends Exchange {
                 } elseif ($this->safe_string($market, 'type') !== $currentType) {
                     throw new BadRequest($this->id . ' fetchTickers can only accept a list of symbols of the same type');
                 }
-                if ($this->safe_bool($market, 'option', false)) {
+                if ($market['option']) {
                     $marketBase = $this->safe_string($market, 'base');
                     if ($code !== null && $code !== $marketBase) {
-                        throw new BadRequest($this->id . ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here => https://bybit-exchange.github.io/docs/v5/market/tickers');
+                        throw new BadRequest($this->id . ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://bybit-exchange.github.io/docs/v5/market/tickers');
                     }
                     if ($code === null) {
                         $code = $this->safe_string($market, 'base');
@@ -2711,14 +3657,10 @@ class bybit extends Exchange {
                 $parsedSymbols[] = $market['symbol'];
             }
         }
-        $request = array(
-            // 'symbol': market['id'],
-            // 'baseCoin': '', // Base coin. For option only
-            // 'expDate': '', // Expiry date. e.g., 25DEC22. For option only
-        );
+        $request = array();
         $paramsOmitted = $params;
         if ($hasOptionSymbol) {
-            $paramsOmitted = $this->omit($params, array( 'code', 'currency' ));
+            $paramsOmitted = $this->omit($params, array('code', 'currency'));
         }
         list($category, $paramsCategory) = $this->get_bybit_type('fetchTickers', $market, $paramsOmitted);
         $request['category'] = $category;
@@ -2776,7 +3718,7 @@ class bybit extends Exchange {
             $spotTickers = array();
             for ($i = 0; $i < count($tickerList); $i++) {
                 $tickerMarket = $this->safe_market($this->safe_string($tickerList[$i], 'symbol'), null, null, 'spot');
-                if (!$this->safe_bool($tickerMarket, 'contract', false)) {
+                if (!$tickerMarket['contract']) {
                     $spotTickers[] = $tickerList[$i];
                 }
             }
@@ -2791,11 +3733,11 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] *contract only* 'linear', 'inverse'
-         * @param {string} [$params->baseCoin] *option only* base coin, default is 'BTC'
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.subType] *contract only* 'linear', 'inverse'
+         * @param {string} [$params.baseCoin] *option only* base coin, default is 'BTC'
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         return $this->fetch_tickers($symbols, $params);
     }
@@ -2826,20 +3768,20 @@ class bybit extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/kline
          * @see https://bybit-exchange.github.io/docs/v5/market/mark-kline
          * @see https://bybit-exchange.github.io/docs/v5/market/index-kline
          * @see https://bybit-exchange.github.io/docs/v5/market/preimum-index-kline
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($symbol === null) {
@@ -2869,35 +3811,12 @@ class bybit extends Exchange {
             // start up to the interval boundary so that the exchange returns
             // candles from the first bucket at or after `since`
             $duration = $this->parse_timeframe($timeframe) * 1000;
-            $request['start'] = $this->parse_to_int((int) ceil($since / $duration)) * $duration;
+            $request['start'] = $this->parse_to_int(((int) ceil($since / $duration))) * $duration;
         }
         $request['limit'] = $limitResolved; // max 1000, default 1000
-        $paramsUntil = null;
-        list($request, $paramsUntil) = $this->handle_until_option('end', $request, $paramsPaginate);
-        $request['interval'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        if ($this->safe_bool($market, 'spot', false)) {
-            $request['category'] = 'spot';
-            $response = $this->publicGetV5MarketKline($this->extend($request, $paramsUntil));
-        } else {
-            $price = $this->safe_string($paramsUntil, 'price');
-            $paramsOmitted = $this->omit($paramsUntil, 'price');
-            if ($this->safe_bool($market, 'linear', false)) {
-                $request['category'] = 'linear';
-            } elseif ($this->safe_bool($market, 'inverse', false)) {
-                $request['category'] = 'inverse';
-            } else {
-                throw new NotSupported($this->id . ' fetchOHLCV() is not supported for option markets');
-            }
-            if ($price === 'mark') {
-                $response = $this->publicGetV5MarketMarkPriceKline($this->extend($request, $paramsOmitted));
-            } elseif ($price === 'index') {
-                $response = $this->publicGetV5MarketIndexPriceKline($this->extend($request, $paramsOmitted));
-            } elseif ($price === 'premiumIndex') {
-                $response = $this->publicGetV5MarketPremiumIndexPriceKline($this->extend($request, $paramsOmitted));
-            } else {
-                $response = $this->publicGetV5MarketKline($this->extend($request, $paramsOmitted));
-            }
-        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $paramsPaginate);
+        $requestUntil['interval'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
+        $response = $this->fetch_market_klines($market, $requestUntil, $paramsUntil);
         //
         //     {
         //         "retCode": 0,
@@ -2944,6 +3863,33 @@ class bybit extends Exchange {
         return $this->parse_ohlcvs($ohlcvs, $market, $timeframe, $since, $limitResolved);
     }
 
+    public function fetch_market_klines(?array $market, array $request, array $paramsUntil): array {
+        if ($this->safe_bool($market, 'spot', false)) {
+            $request['category'] = 'spot';
+            return $this->publicGetV5MarketKline($this->extend($request, $paramsUntil));
+        }
+        $price = $this->safe_string($paramsUntil, 'price');
+        $paramsOmitted = $this->omit($paramsUntil, 'price');
+        if ($this->safe_bool($market, 'linear', false)) {
+            $request['category'] = 'linear';
+        } elseif ($this->safe_bool($market, 'inverse', false)) {
+            $request['category'] = 'inverse';
+        } else {
+            throw new NotSupported($this->id . ' fetchOHLCV() is not supported for option markets');
+        }
+        $query = $this->extend($request, $paramsOmitted);
+        if ($price === 'mark') {
+            return $this->publicGetV5MarketMarkPriceKline($query);
+        }
+        if ($price === 'index') {
+            return $this->publicGetV5MarketIndexPriceKline($query);
+        }
+        if ($price === 'premiumIndex') {
+            return $this->publicGetV5MarketPremiumIndexPriceKline($query);
+        }
+        return $this->publicGetV5MarketKline($query);
+    }
+
     public function parse_funding_rate(?array $ticker, ?array $market = null): array {
         //
         //     {
@@ -2983,7 +3929,7 @@ class bybit extends Exchange {
         $intervalString = null;
         if ($fundingInterval !== null) {
             $interval = $this->parse_to_int($fundingInterval / 60);
-            $intervalString = (string) $interval . 'h';
+            $intervalString = ((string) $interval) . 'h';
         }
         return array(
             'info' => $tickerOmitted,
@@ -3013,9 +3959,9 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/tickers
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the funding rates for, all $market funding rates are returned if not assigned
+         * @param {string[]} $symbols unified symbols of the markets to fetch the funding rates for, all market funding rates are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3082,7 +4028,9 @@ class bybit extends Exchange {
         $timestamp = $this->safe_integer($response, 'time');
         $rows = array();
         for ($i = 0; $i < count($tickerList); $i++) {
-            $rows[] = $this->extend($tickerList[$i], array( 'timestamp' => $timestamp )); // will be removed inside the parser
+            $rows[] = $this->extend($tickerList[$i], array(
+                'timestamp' => $timestamp,
+            )); // will be removed inside the parser
         }
         return $this->parse_funding_rates($rows, $symbolsNormalized);
     }
@@ -3093,13 +4041,13 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3117,11 +4065,11 @@ class bybit extends Exchange {
             // 'symbol': '', // Symbol name
             // 'startTime': 0, // The start timestamp (ms)
             // 'endTime': 0, // The end timestamp (ms)
-            'limit' => $limitResolved, // Limit for data size per page. [1, 200]. Default: 200
+            'limit' => $limitResolved,
         );
         $market = $this->market($symbol);
         $fundingTimeFrameMins = $this->safe_integer($market['info'], 'fundingInterval');
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $request['symbol'] = $market['id'];
         list($type, $paramsValue) = $this->get_bybit_type('fetchFundingRateHistory', $market, $paramsPaginate);
         if ($type === 'spot' || $type === 'option') {
@@ -3133,21 +4081,19 @@ class bybit extends Exchange {
         }
         $until = $this->safe_integer($paramsValue, 'until'); // unified in milliseconds
         $endTime = $this->safe_integer($paramsValue, 'endTime', $until); // exchange-specific in milliseconds
-        $paramsOmitted = $this->omit($paramsValue, array( 'endTime', 'until' ));
+        $paramsOmitted = $this->omit($paramsValue, array('endTime', 'until'));
         if ($endTime !== null) {
             $request['endTime'] = $endTime;
-        } else {
-            if ($since !== null) {
-                // end time is required when since is not empty
-                $fundingInterval = 60 * 60 * 8 * 1000;
-                if ($fundingTimeFrameMins !== null) {
-                    $fundingInterval = $fundingTimeFrameMins * 60 * 1000;
-                }
-                if ($limit === null) {
-                    $request['endTime'] = $this->sum($since, 200 * $fundingInterval);
-                } else {
-                    $request['endTime'] = $this->sum($since, $limit * $fundingInterval);
-                }
+        } elseif ($since !== null) {
+            // end time is required when since is not empty
+            $fundingInterval = 60 * 60 * 8 * 1000;
+            if ($fundingTimeFrameMins !== null) {
+                $fundingInterval = $fundingTimeFrameMins * 60 * 1000;
+            }
+            if ($limit === null) {
+                $request['endTime'] = ($since + (200 * $fundingInterval));
+            } else {
+                $request['endTime'] = ($since + ($limit * $fundingInterval));
             }
         }
         $response = $this->publicGetV5MarketFundingHistory($this->extend($request, $paramsOmitted));
@@ -3335,10 +4281,10 @@ class bybit extends Exchange {
         //         "feeCoin": "USDT"
         //  }
         //
-        $id = $this->safe_string_n($trade, array( 'execId', 'id', 'tradeId' ));
+        $id = $this->safe_string_n($trade, array('execId', 'id', 'tradeId'));
         $marketId = $this->safe_string($trade, 'symbol');
         $marketType = 'spot';
-        if (is_array($trade) && array_key_exists('createType' ?? '', $trade)) {
+        if (is_array($trade) && array_key_exists('createType', $trade)) {
             $marketType = 'contract';
         }
         $category = $this->safe_string($trade, 'category');
@@ -3354,10 +4300,10 @@ class bybit extends Exchange {
         }
         $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
         $symbol = $this->safe_string($marketResolved, 'symbol');
-        $amountString = $this->safe_string_n($trade, array( 'execQty', 'orderQty', 'size' ));
-        $priceString = $this->safe_string_n($trade, array( 'execPrice', 'orderPrice', 'price' ));
+        $amountString = $this->safe_string_n($trade, array('execQty', 'orderQty', 'size'));
+        $priceString = $this->safe_string_n($trade, array('execPrice', 'orderPrice', 'price'));
         $costString = $this->safe_string($trade, 'execValue');
-        $timestamp = $this->safe_integer_n($trade, array( 'time', 'execTime', 'tradeTime' ));
+        $timestamp = $this->safe_integer_n($trade, array('time', 'execTime', 'tradeTime'));
         $side = $this->safe_string_lower($trade, 'side');
         if ($side === null) {
             $isBuyer = $this->safe_integer($trade, 'isBuyer');
@@ -3391,26 +4337,22 @@ class bybit extends Exchange {
         if ($feeCostString !== null) {
             $feeRateString = $this->safe_string($trade, 'feeRate');
             $feeCurrencyCode = null;
-            if ($this->safe_bool($marketResolved, 'spot', false)) {
+            if ($marketResolved['spot']) {
                 if (Precise::string_gt($feeCostString, '0')) {
                     if ($side === 'buy') {
                         $feeCurrencyCode = $this->safe_string($marketResolved, 'base');
                     } else {
                         $feeCurrencyCode = $this->safe_string($marketResolved, 'quote');
                     }
+                } elseif ($side === 'buy') {
+                    $feeCurrencyCode = $this->safe_string($marketResolved, 'quote');
                 } else {
-                    if ($side === 'buy') {
-                        $feeCurrencyCode = $this->safe_string($marketResolved, 'quote');
-                    } else {
-                        $feeCurrencyCode = $this->safe_string($marketResolved, 'base');
-                    }
-                }
-            } else {
-                if ($this->safe_bool($marketResolved, 'inverse', false)) {
                     $feeCurrencyCode = $this->safe_string($marketResolved, 'base');
-                } else {
-                    $feeCurrencyCode = $this->safe_string($marketResolved, 'settle');
                 }
+            } elseif ($marketResolved['inverse']) {
+                $feeCurrencyCode = $this->safe_string($marketResolved, 'base');
+            } else {
+                $feeCurrencyCode = $this->safe_string($marketResolved, 'settle');
             }
             $fee = array(
                 'cost' => $feeCostString,
@@ -3437,17 +4379,17 @@ class bybit extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/recent-trade
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchTrades() requires a symbol argument');
@@ -3458,8 +4400,6 @@ class bybit extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'baseCoin': '', // Base coin. For option only. If not passed, return BTC data by default
-            // 'optionType': 'Call', // Option type. Call or Put. For option only
         );
         if ($limit !== null) {
             // spot: [1,60], default: 60.
@@ -3502,10 +4442,10 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrderBook() requires a symbol argument');
@@ -3518,21 +4458,19 @@ class bybit extends Exchange {
             'symbol' => $market['id'],
         );
         $defaultLimit = 25;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             // limit: [1, 50]. Default: 1
             $defaultLimit = 50;
             $request['category'] = 'spot';
-        } else {
-            if ($this->safe_bool($market, 'option', false)) {
-                // limit: [1, 25]. Default: 1
-                $request['category'] = 'option';
-            } elseif ($this->safe_bool($market, 'linear', false)) {
-                // limit: [1, 500]. Default: 25
-                $request['category'] = 'linear';
-            } elseif ($this->safe_bool($market, 'inverse', false)) {
-                // limit: [1, 500]. Default: 25
-                $request['category'] = 'inverse';
-            }
+        } elseif ($market['option']) {
+            // limit: [1, 25]. Default: 1
+            $request['category'] = 'option';
+        } elseif ($market['linear']) {
+            // limit: [1, 500]. Default: 25
+            $request['category'] = 'linear';
+        } elseif ($market['inverse']) {
+            // limit: [1, 500]. Default: 25
+            $request['category'] = 'inverse';
         }
         $request['limit'] = ($limit !== null) ? $limit : $defaultLimit;
         $response = $this->publicGetV5MarketOrderbook($this->extend($request, $params));
@@ -3676,7 +4614,7 @@ class bybit extends Exchange {
             'datetime' => $this->iso8601($timestamp),
         );
         $responseResult = $this->safe_dict($response, 'result', array());
-        $currencyList = $this->safe_list_n($responseResult, array( 'loanAccountList', 'list', 'balance' ));
+        $currencyList = $this->safe_list_n($responseResult, array('loanAccountList', 'list', 'balance'));
         if ($currencyList === null) {
             // usdc wallet
             $code = 'USDC';
@@ -3725,9 +4663,9 @@ class bybit extends Exchange {
                         $account['debt'] = Precise::string_add($loan, $interest);
                     }
                     $account['total'] = $this->safe_string_2($entry, 'total', 'walletBalance');
-                    $account['free'] = $this->safe_string_n($entry, array( 'free', 'availableBalanceWithoutConvert', 'availableBalance', 'transferBalance' ));
+                    $account['free'] = $this->safe_string_n($entry, array('free', 'availableBalanceWithoutConvert', 'availableBalance', 'transferBalance'));
                     $account['used'] = $this->safe_string($entry, 'locked');
-                    $currencyId = $this->safe_string_n($entry, array( 'tokenId', 'coin', 'currencyCoin' ));
+                    $currencyId = $this->safe_string_n($entry, array('tokenId', 'coin', 'currencyCoin'));
                     $code = $this->safe_currency_code($currencyId);
                     if ($code !== null) {
                         $result[$code] = $account;
@@ -3747,8 +4685,8 @@ class bybit extends Exchange {
          * @see https://bybit-exchange.github.io/docs/v5/account/wallet-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] wallet $type, ['spot', 'swap', 'funding']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] wallet type, ['spot', 'swap', 'funding']
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3782,25 +4720,20 @@ class bybit extends Exchange {
             } else {
                 $type = 'unified'; // uta.20 where inverse are unified
             }
-        } else {
-            if ($isLinear || $isInverse) {
-                $type = 'contract';
-            }
+        } elseif ($isLinear || $isInverse) {
+            $type = 'contract';
         }
-        $accountTypes = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountTypes = $this->options['accountsByType'];
         $unifiedType = $this->safe_string_upper($accountTypes, $type, $type);
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchBalance', $paramsSubType);
         if ($isSpot && ($marginMode !== null)) {
-            $response = $this->privateGetV5SpotCrossMarginTradeAccount($this->extend($request, $paramsMarginMode));
-        } elseif ($isFunding) {
-            // use this endpoint only we have no other choice
-            // because it requires transfer permission
-            $request['accountType'] = 'FUND';
-            $response = $this->privateGetV5AssetTransferQueryAccountCoinsBalance($this->extend($request, $paramsMarginMode));
-        } else {
-            $request['accountType'] = $unifiedType;
-            $response = $this->privateGetV5AccountWalletBalance($this->extend($request, $paramsMarginMode));
+            $marginResponse = $this->privateGetV5SpotCrossMarginTradeAccount($this->extend($request, $paramsMarginMode));
+            return $this->parse_balance($marginResponse);
         }
+        // Only use the funding endpoint when required, as it needs transfer permission.
+        $request['accountType'] = ($isFunding) ? 'FUND' : $unifiedType;
+        $query = $this->extend($request, $paramsMarginMode);
+        $response = ($isFunding) ? $this->privateGetV5AssetTransferQueryAccountCoinsBalance($query) : $this->privateGetV5AccountWalletBalance($query);
         //
         // cross
         //     {
@@ -3916,13 +4849,13 @@ class bybit extends Exchange {
             'PENDING_CANCEL' => 'open',
             'PENDING_NEW' => 'open',
             'REJECTED' => 'rejected',
-            'PARTIALLY_FILLED_CANCELLED' => 'closed', // context: https://github.com/ccxt/ccxt/issues/18685
+            'PARTIALLY_FILLED_CANCELLED' => 'closed',
             // v3 contract / unified margin / unified account
             'Created' => 'open',
             'New' => 'open',
-            'Rejected' => 'rejected', // order is triggered but failed upon being placed
+            'Rejected' => 'rejected',
             'PartiallyFilled' => 'open',
-            'PartiallyFilledCanceled' => 'closed', // context: https://github.com/ccxt/ccxt/issues/18685
+            'PartiallyFilledCanceled' => 'closed',
             'Filled' => 'closed',
             'PendingCancel' => 'open',
             'Cancelled' => 'canceled',
@@ -4065,7 +4998,7 @@ class bybit extends Exchange {
             }
         }
         $marketId = $this->safe_string($order, 'symbol');
-        $isContract = (is_array($order) && array_key_exists('tpslMode' ?? '', $order));
+        $isContract = (is_array($order) && array_key_exists('tpslMode', $order));
         $marketType = null;
         if ($market !== null) {
             $marketType = $this->safe_string($market, 'type');
@@ -4095,11 +5028,10 @@ class bybit extends Exchange {
         $filled = $this->safe_string($order, 'cumExecQty');
         $remaining = $this->safe_string($order, 'leavesQty');
         $lastTradeTimestamp = $this->safe_integer_2($order, 'updatedTime', 'updatedAt');
-        $rawStatus = $this->safe_string($order, 'orderStatus');
-        $status = $this->parse_order_status($rawStatus);
+        $status = $this->parse_order_status($this->safe_string($order, 'orderStatus'));
         $fee = null;
         $cumFeeDetail = $this->safe_dict($order, 'cumFeeDetail', array());
-        $feeCoins = is_array($cumFeeDetail) ? array_keys($cumFeeDetail) : array();
+        $feeCoins = (is_array($cumFeeDetail) ? array_keys($cumFeeDetail) : array());
         $feeCoinId = $this->safe_string($feeCoins, 0);
         if ($feeCoinId !== null) {
             $fee = array(
@@ -4112,8 +5044,7 @@ class bybit extends Exchange {
             $clientOrderId = null;
         }
         $avgPrice = $this->omit_zero($this->safe_string($order, 'avgPrice'));
-        $rawTimeInForce = $this->safe_string($order, 'timeInForce');
-        $timeInForce = $this->parse_time_in_force($rawTimeInForce);
+        $timeInForce = $this->parse_time_in_force($this->safe_string($order, 'timeInForce'));
         $triggerPrice = $this->omit_zero($this->safe_string($order, 'triggerPrice'));
         $reduceOnly = $this->safe_bool($order, 'reduceOnly');
         $takeProfitPrice = $this->omit_zero($this->safe_string($order, 'takeProfit'));
@@ -4174,20 +5105,20 @@ class bybit extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $req = array(
@@ -4198,14 +5129,14 @@ class bybit extends Exchange {
 
     public function create_market_sell_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market sell order by providing the $symbol and $cost
+         * create a market sell order by providing the symbol and cost
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4216,7 +5147,7 @@ class bybit extends Exchange {
             throw new NotSupported($this->id . ' createMarketSellOrderWithCost() supports UTA accounts only');
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketSellOrderWithCost() supports spot orders only');
         }
         $req = array(
@@ -4227,40 +5158,40 @@ class bybit extends Exchange {
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://bybit-exchange.github.io/docs/v5/order/create-$order
+         * @see https://bybit-exchange.github.io/docs/v5/order/create-order
          * @see https://bybit-exchange.github.io/docs/v5/position/trading-stop
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "FOK"
-         * @param {bool} [$params->postOnly] true or false whether the $order is post-only
-         * @param {bool} [$params->reduceOnly] true or false whether the $order is reduce-only
-         * @param {string} [$params->positionIdx] *contracts only* 0 for one-way mode, 1 buy $side of hedged mode, 2 sell $side of hedged mode
-         * @param {bool} [$params->hedged] *contracts only* true for hedged mode, false for one way mode, default is false
-         * @param {int} [$params->isLeverage] *unified spot only* false then spot trading true then margin trading
-         * @param {string} [$params->tpslMode] *contract only* 'Full' or 'Partial'
-         * @param {string} [$params->mmp] *option only* $market maker protection
-         * @param {string} [$params->triggerDirection] *contract only* the direction for trigger orders, 'ascending' or 'descending'
-         * @param {float} [$params->triggerPrice] The $price at which a trigger $order is triggered at
-         * @param {float} [$params->stopLossPrice] The $price at which a stop loss $order is triggered at
-         * @param {float} [$params->stopLossLimitPrice] The limit $price for a stoploss $order (only when used in OCO with takeProfitPrice)
-         * @param {float} [$params->takeProfitPrice] The $price at which a take profit $order is triggered at
-         * @param {float} [$params->takeProfitLimitPrice] The limit $price for a takeprofit $order (only when used in OCO combination with stopLossPrice)
-         * @param {array} [$params->takeProfit] *takeProfit object in $params* containing the triggerPrice at which the attached take profit $order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *stopLoss object in $params* containing the triggerPrice at which the attached stop loss $order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {string} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @param {string} [$params->trailingTriggerPrice] the $price to trigger a trailing $order, default uses the $price argument
-         * @param {boolean} [$params->tradingStopEndpoint] whether to enforce using the tradingStop (https://bybit-exchange.github.io/docs/v5/position/trading-stop) endpoint, makes difference when submitting single tp/sl $order
-         * @param {boolean} [$params->rpiTakerAccess] set to true to match a taker $order against retail $price improvement quotes (https://announcements.bybit.com/en/article/rpi-liquidity-now-available-to-api-taker-orders-bltb943887bfa4c4d17/), supported $order combinations => (1) orderType=Market; (2) orderType=Limit with timeInForce=IOC or FOK
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.timeInForce] "GTC", "IOC", "FOK"
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {string} [$params.positionIdx] *contracts only* 0 for one-way mode, 1 buy side of hedged mode, 2 sell side of hedged mode
+         * @param {bool} [$params.hedged] *contracts only* true for hedged mode, false for one way mode, default is false
+         * @param {int} [$params.isLeverage] *unified spot only* false then spot trading true then margin trading
+         * @param {string} [$params.tpslMode] *contract only* 'Full' or 'Partial'
+         * @param {string} [$params.mmp] *option only* market maker protection
+         * @param {string} [$params.triggerDirection] *contract only* the direction for trigger orders, 'ascending' or 'descending'
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] The price at which a stop loss order is triggered at
+         * @param {float} [$params.stopLossLimitPrice] The limit price for a stoploss order (only when used in OCO with takeProfitPrice)
+         * @param {float} [$params.takeProfitPrice] The price at which a take profit order is triggered at
+         * @param {float} [$params.takeProfitLimitPrice] The limit price for a takeprofit order (only when used in OCO combination with stopLossPrice)
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {string} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {string} [$params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
+         * @param {boolean} [$params.tradingStopEndpoint] whether to enforce using the tradingStop (https://bybit-exchange.github.io/docs/v5/position/trading-stop) endpoint, makes difference when submitting single tp/sl order
+         * @param {boolean} [$params.rpiTakerAccess] set to true to match a taker order against retail price improvement quotes (https://announcements.bybit.com/en/article/rpi-liquidity-now-available-to-api-taker-orders-bltb943887bfa4c4d17/), supported order combinations: (1) orderType=Market; (2) orderType=Limit with timeInForce=IOC or FOK
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4274,17 +5205,13 @@ class bybit extends Exchange {
         $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $params, $enableUnifiedAccount);
         $switchToOco = ($isStopLossOrder && $isTakeProfitOrder) || $this->safe_bool($params, 'tradingStopEndpoint', false);
         $defaultMethod = null;
-        if (($isTrailingOrder || ($switchToOco)) && (!$this->safe_bool($market, 'spot', false))) {
+        if (($isTrailingOrder || ($switchToOco)) && (!$market['spot'])) {
             $defaultMethod = 'privatePostV5PositionTradingStop';
         } else {
             $defaultMethod = 'privatePostV5OrderCreate';
         }
         $method = $this->handle_option_string_and_params($params, 'createOrder', 'method', $defaultMethod)[0];
-        if ($method === 'privatePostV5PositionTradingStop') {
-            $response = $this->privatePostV5PositionTradingStop($orderRequest);
-        } else {
-            $response = $this->privatePostV5OrderCreate($orderRequest);
-        }
+        $response = ($method === 'privatePostV5PositionTradingStop') ? $this->privatePostV5PositionTradingStop($orderRequest) : $this->privatePostV5OrderCreate($orderRequest);
         //
         //     {
         //         "retCode": 0,
@@ -4309,48 +5236,28 @@ class bybit extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $lowerCaseType = strtolower($type);
         $request = array(
             'symbol' => $market['id'],
-            // 'side': this.capitalize (side),
-            // 'orderType': this.capitalize (lowerCaseType), // limit or market
-            // 'timeInForce': 'GTC', // IOC, FOK, PostOnly
-            // 'takeProfit': 123.45, // take profit price, only take effect upon opening the position
-            // 'stopLoss': 123.45, // stop loss price, only take effect upon opening the position
-            // 'reduceOnly': false, // reduce only, required for linear orders
-            // when creating a closing order, bybit recommends a True value for
-            //  closeOnTrigger to avoid failing due to insufficient available margin
-            // 'closeOnTrigger': false, required for linear orders
-            // 'orderLinkId': 'string', // unique client order id, max 36 characters
-            // 'triggerPrice': 123.46, // trigger price, required for conditional orders
-            // 'triggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
-            // 'tpTriggerby': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
-            // 'slTriggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
-            // 'mmp': false // market maker protection
-            // 'positionIdx': 0, // Position mode. Unified account has one-way mode only (0)
-            // 'triggerDirection': 1, // Conditional order param. Used to identify the expected direction of the conditional order. 1: triggered when market price rises to triggerPrice 2: triggered when market price falls to triggerPrice
-            // Valid for spot only.
-            // 'isLeverage': 0, // Whether to borrow. 0(default): false, 1: true
-            // 'orderFilter': 'Order' // Order,tpslOrder. If not passed, Order by default
-            // Valid for option only.
-            // 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         );
         $hedged = $this->safe_bool($params, 'hedged', false);
         $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
         $stopLossTriggerPrice = $this->safe_string($params, 'stopLossPrice');
         $takeProfitTriggerPrice = $this->safe_string($params, 'takeProfitPrice');
-        $stopLoss = $this->safe_value($params, 'stopLoss');
-        $takeProfit = $this->safe_value($params, 'takeProfit');
+        $stopLoss = $this->safe_dict($params, 'stopLoss');
+        $takeProfit = $this->safe_dict($params, 'takeProfit');
+        $stopLossValue = $this->safe_string($params, 'stopLoss');
+        $takeProfitValue = $this->safe_string($params, 'takeProfit');
         $trailingTriggerPrice = $this->safe_string_2($params, 'trailingTriggerPrice', 'activePrice', $this->number_to_string($price));
         $trailingAmount = $this->safe_string_2($params, 'trailingAmount', 'trailingStop');
         $isTrailingOrder = $trailingAmount !== null;
         $isTriggerOrder = $triggerPrice !== null;
         $isStopLossOrder = $stopLossTriggerPrice !== null;
         $isTakeProfitOrder = $takeProfitTriggerPrice !== null;
-        $hasStopLoss = $stopLoss !== null;
-        $hasTakeProfit = $takeProfit !== null;
+        $hasStopLoss = ($stopLoss !== null) || ($stopLossValue !== null);
+        $hasTakeProfit = ($takeProfit !== null) || ($takeProfitValue !== null);
         $isMarket = $lowerCaseType === 'market';
         $isLimit = $lowerCaseType === 'limit';
         $isBuy = $side === 'buy';
@@ -4361,9 +5268,8 @@ class bybit extends Exchange {
         } else {
             $defaultMethod = 'privatePostV5OrderCreate';
         }
-        $method = null;
-        $query = null;
-        list($method, $query) = $this->handle_option_string_and_params($params, 'createOrder', 'method', $defaultMethod);
+        list($method, $paramsMethod) = $this->handle_option_string_and_params($params, 'createOrder', 'method', $defaultMethod);
+        $query = $paramsMethod;
         $endpointIsTradingStop = $method === 'privatePostV5PositionTradingStop';
         if (($price === null) && ($lowerCaseType === 'limit') && !$endpointIsTradingStop) {
             throw new ArgumentsRequired($this->id . ' createOrder requires a price argument for limit orders');
@@ -4373,7 +5279,7 @@ class bybit extends Exchange {
         $amountString = $amountIsPositive ? $this->get_amount($symbolValue, $amount) : null;
         $priceString = ($price !== null) ? $this->get_price($symbolValue, $this->number_to_string($price)) : null;
         if ($endpointIsTradingStop) {
-            if ($hasStopLoss || $hasTakeProfit || $isTriggerOrder || ($this->safe_bool($market, 'spot', false))) {
+            if ($hasStopLoss || $hasTakeProfit || $isTriggerOrder || ($market['spot'])) {
                 throw new InvalidOrder($this->id . ' the API endpoint used only supports contract trailingAmount, stopLossPrice and takeProfitPrice orders');
             }
             if ($isStopLossOrder || $isTakeProfitOrder) {
@@ -4416,14 +5322,14 @@ class bybit extends Exchange {
                     }
                 }
                 if ($isTakeProfitOrder && $isStopLossOrder && $tpslModeSl !== $tpslModeTp) {
-                    throw new InvalidOrder($this->id . ' createOrder() requires both stopLoss and takeProfit to be full or partial when using combination');
+                    throw new InvalidOrder($this->id . ' createOrder() requires both stopLoss and takeProfit to be full or partial when using as OCO combination');
                 }
                 if ($tpslModeSl !== null) {
                     $request['tpslMode'] = $tpslModeSl;
                 } else {
                     $request['tpslMode'] = $tpslModeTp;
                 }
-                $query = $this->omit($query, array( 'stopLossLimitPrice', 'takeProfitLimitPrice', 'tradingStopEndpoint' ));
+                $query = $this->omit($query, array('stopLossLimitPrice', 'takeProfitLimitPrice', 'tradingStopEndpoint'));
             }
         } else {
             $request['side'] = $this->capitalize($side);
@@ -4440,7 +5346,7 @@ class bybit extends Exchange {
             } elseif ($timeInForce === 'ioc') {
                 $request['timeInForce'] = 'IOC';
             }
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 // only works for spot market
                 if ($triggerPrice !== null) {
                     $request['orderFilter'] = 'StopOrder';
@@ -4451,7 +5357,7 @@ class bybit extends Exchange {
             $clientOrderId = $this->safe_string($query, 'clientOrderId');
             if ($clientOrderId !== null) {
                 $request['orderLinkId'] = $clientOrderId;
-            } elseif ($this->safe_bool($market, 'option', false)) {
+            } elseif ($market['option']) {
                 // mandatory field for options
                 $request['orderLinkId'] = $this->uuid16();
             }
@@ -4467,7 +5373,7 @@ class bybit extends Exchange {
         // if the cost is inferable, let's keep the old logic and ignore marketUnit, to minimize the impact of the changes
         $isMarketBuyAndCostInferable = ($lowerCaseType === 'market') && ($side === 'buy') && (($price !== null) || ($cost !== null));
         $isMarketOrder = $lowerCaseType === 'market';
-        if (($this->safe_bool($market, 'spot', false)) && $isMarketOrder && $isUTA && !$isMarketBuyAndCostInferable) {
+        if (($market['spot']) && $isMarketOrder && $isUTA && !$isMarketBuyAndCostInferable) {
             // UTA account can specify the cost of the order on both sides
             if (($cost !== null) || ($price !== null)) {
                 $request['marketUnit'] = 'quoteCoin';
@@ -4482,7 +5388,7 @@ class bybit extends Exchange {
                 $request['marketUnit'] = 'baseCoin';
                 $request['qty'] = $amountString;
             }
-        } elseif (($this->safe_bool($market, 'spot', false)) && $isMarketOrder && ($side === 'buy')) {
+        } elseif (($market['spot']) && $isMarketOrder && ($side === 'buy')) {
             // classic accounts
             // for market buy it requires the amount of quote currency to spend
             $createMarketBuyOrderRequiresPrice = true;
@@ -4501,19 +5407,15 @@ class bybit extends Exchange {
                     }
                     $request['qty'] = $this->get_cost($symbolValue, $costRequest);
                 }
+            } elseif ($cost !== null) {
+                $request['qty'] = $this->get_cost($symbolValue, $this->number_to_string($cost));
+            } elseif ($price !== null) {
+                $request['qty'] = $this->get_cost($symbolValue, Precise::string_mul($amountString, $priceString));
             } else {
-                if ($cost !== null) {
-                    $request['qty'] = $this->get_cost($symbolValue, $this->number_to_string($cost));
-                } elseif ($price !== null) {
-                    $request['qty'] = $this->get_cost($symbolValue, Precise::string_mul($amountString, $priceString));
-                } else {
-                    $request['qty'] = $amountString;
-                }
-            }
-        } else {
-            if (!$isTrailingOrder && !$endpointIsTradingStop) {
                 $request['qty'] = $amountString;
             }
+        } elseif (!$isTrailingOrder && !$endpointIsTradingStop) {
+            $request['qty'] = $amountString;
         }
         if ($isTrailingOrder) {
             if ($trailingTriggerPrice !== null) {
@@ -4522,8 +5424,8 @@ class bybit extends Exchange {
             $request['trailingStop'] = $trailingAmount;
         } elseif ($isTriggerOrder && !$endpointIsTradingStop) {
             $triggerDirection = $this->safe_string($query, 'triggerDirection');
-            $query = $this->omit($query, array( 'triggerPrice', 'stopPrice', 'triggerDirection' ));
-            if ($this->safe_bool($market, 'spot', false)) {
+            $query = $this->omit($query, array('triggerPrice', 'stopPrice', 'triggerDirection'));
+            if ($market['spot']) {
                 if ($triggerDirection !== null) {
                     throw new NotSupported($this->id . ' createOrder() : trigger order does not support triggerDirection for spot markets yet');
                 }
@@ -4551,7 +5453,7 @@ class bybit extends Exchange {
         }
         if (($hasStopLoss || $hasTakeProfit) && !$endpointIsTradingStop) {
             if ($hasStopLoss) {
-                $slTriggerPrice = $this->safe_string_2($stopLoss, 'triggerPrice', 'stopPrice', $stopLoss);
+                $slTriggerPrice = $this->safe_string_2($stopLoss, 'triggerPrice', 'stopPrice', $stopLossValue);
                 $request['stopLoss'] = $this->get_price($symbolValue, $slTriggerPrice);
                 $slLimitPrice = $this->safe_string($stopLoss, 'price');
                 if ($slLimitPrice !== null) {
@@ -4560,17 +5462,17 @@ class bybit extends Exchange {
                     $request['slLimitPrice'] = $this->get_price($symbolValue, $slLimitPrice);
                 } else {
                     // for spot market, we need to add this
-                    if ($this->safe_bool($market, 'spot', false)) {
+                    if ($market['spot']) {
                         $request['slOrderType'] = 'Market';
                     }
                 }
                 // for spot market, we need to add this
-                if (($this->safe_bool($market, 'spot', false)) && $isMarketOrder) {
-                    throw new InvalidOrder($this->id . ' createOrder() => attached stopLoss is not supported for spot market orders');
+                if (($market['spot']) && $isMarketOrder) {
+                    throw new InvalidOrder($this->id . ' createOrder(): attached stopLoss is not supported for spot market orders');
                 }
             }
             if ($hasTakeProfit) {
-                $tpTriggerPrice = $this->safe_string_2($takeProfit, 'triggerPrice', 'stopPrice', $takeProfit);
+                $tpTriggerPrice = $this->safe_string_2($takeProfit, 'triggerPrice', 'stopPrice', $takeProfitValue);
                 $request['takeProfit'] = $this->get_price($symbolValue, $tpTriggerPrice);
                 $tpLimitPrice = $this->safe_string($takeProfit, 'price');
                 if ($tpLimitPrice !== null) {
@@ -4579,17 +5481,17 @@ class bybit extends Exchange {
                     $request['tpLimitPrice'] = $this->get_price($symbolValue, $tpLimitPrice);
                 } else {
                     // for spot market, we need to add this
-                    if ($this->safe_bool($market, 'spot', false)) {
+                    if ($market['spot']) {
                         $request['tpOrderType'] = 'Market';
                     }
                 }
                 // for spot market, we need to add this
-                if (($this->safe_bool($market, 'spot', false)) && $isMarketOrder) {
-                    throw new InvalidOrder($this->id . ' createOrder() => attached takeProfit is not supported for spot market orders');
+                if (($market['spot']) && $isMarketOrder) {
+                    throw new InvalidOrder($this->id . ' createOrder(): attached takeProfit is not supported for spot market orders');
                 }
             }
         }
-        if ((!$this->safe_bool($market, 'spot', false)) && ($hedged)) {
+        if ((!$market['spot']) && ($hedged)) {
             if ($reduceOnly) {
                 $query = $this->omit($query, 'reduceOnly');
             }
@@ -4602,19 +5504,32 @@ class bybit extends Exchange {
             }
             $request['positionIdx'] = ($isBuyPosition) ? 1 : 2;
         }
-        $query = $this->omit($query, array( 'stopPrice', 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'clientOrderId', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingAmount', 'trailingTriggerPrice', 'hedged' ));
+        $query = $this->omit($query, array(
+            'stopPrice',
+            'timeInForce',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'postOnly',
+            'clientOrderId',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+            'trailingAmount',
+            'trailingTriggerPrice',
+            'hedged',
+        ));
         return $this->extend($request, $query);
     }
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/batch-place
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4633,8 +5548,7 @@ class bybit extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_order_request($marketId, $type, $side, $amount, $price, $orderParams, $isUta);
-            unset($orderRequest['category']);
-            $ordersRequests[] = $orderRequest;
+            $ordersRequests[] = $this->omit($orderRequest, 'category');
         }
         $symbols = $this->market_symbols($orderSymbols, null, false, true, true);
         $market = $this->market($symbols[0]);
@@ -4712,16 +5626,6 @@ class bybit extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'orderId': id,
-            // 'orderLinkId': 'string', // unique client order id, max 36 characters
-            // 'takeProfit': 123.45, // take profit price, only take effect upon opening the position
-            // 'stopLoss': 123.45, // stop loss price, only take effect upon opening the position
-            // 'triggerPrice': 123.45, // trigger price, required for conditional orders
-            // 'triggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
-            // 'tpTriggerby': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
-            // 'slTriggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
-            // Valid for option only.
-            // 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         );
         $clientOrderId = $this->safe_string_2($params, 'orderLinkId', 'clientOrderId');
         if ($clientOrderId === null) {
@@ -4740,12 +5644,14 @@ class bybit extends Exchange {
         $triggerPrice = $this->safe_string_2($paramsValue, 'triggerPrice', 'stopPrice');
         $stopLossTriggerPrice = $this->safe_string($paramsValue, 'stopLossPrice');
         $takeProfitTriggerPrice = $this->safe_string($paramsValue, 'takeProfitPrice');
-        $stopLoss = $this->safe_value($paramsValue, 'stopLoss');
-        $takeProfit = $this->safe_value($paramsValue, 'takeProfit');
+        $stopLoss = $this->safe_dict($paramsValue, 'stopLoss');
+        $takeProfit = $this->safe_dict($paramsValue, 'takeProfit');
+        $stopLossValue = $this->safe_string($paramsValue, 'stopLoss');
+        $takeProfitValue = $this->safe_string($paramsValue, 'takeProfit');
         $isStopLossOrder = $stopLossTriggerPrice !== null;
         $isTakeProfitOrder = $takeProfitTriggerPrice !== null;
-        $hasStopLoss = $stopLoss !== null;
-        $hasTakeProfit = $takeProfit !== null;
+        $hasStopLoss = ($stopLoss !== null) || ($stopLossValue !== null);
+        $hasTakeProfit = ($takeProfit !== null) || ($takeProfitValue !== null);
         if ($isStopLossOrder || $isTakeProfitOrder) {
             if ($isStopLossOrder) {
                 $triggerPrice = $stopLossTriggerPrice;
@@ -4761,14 +5667,14 @@ class bybit extends Exchange {
         }
         if ($hasStopLoss || $hasTakeProfit) {
             if ($hasStopLoss) {
-                $slTriggerPrice = $this->safe_string_2($stopLoss, 'triggerPrice', 'stopPrice', $stopLoss);
+                $slTriggerPrice = $this->safe_string_2($stopLoss, 'triggerPrice', 'stopPrice', $stopLossValue);
                 $stopLossRequest = ($slTriggerPrice === '0') ? $slTriggerPrice : $this->get_price($symbol, $slTriggerPrice);
                 $request['stopLoss'] = $stopLossRequest;
                 $slTriggerBy = $this->safe_string($paramsValue, 'slTriggerBy', 'LastPrice');
                 $request['slTriggerBy'] = $slTriggerBy;
             }
             if ($hasTakeProfit) {
-                $tpTriggerPrice = $this->safe_string_2($takeProfit, 'triggerPrice', 'stopPrice', $takeProfit);
+                $tpTriggerPrice = $this->safe_string_2($takeProfit, 'triggerPrice', 'stopPrice', $takeProfitValue);
                 $takeProfitRequest = ($tpTriggerPrice === '0') ? $tpTriggerPrice : $this->get_price($symbol, $tpTriggerPrice);
                 $request['takeProfit'] = $takeProfitRequest;
                 $tpTriggerBy = $this->safe_string($paramsValue, 'tpTriggerBy', 'LastPrice');
@@ -4786,25 +5692,25 @@ class bybit extends Exchange {
          * @see https://bybit-exchange.github.io/docs/derivatives/unified/replace-order
          * @see https://bybit-exchange.github.io/docs/api-explorer/derivatives/trade/contract/replace-order
          *
-         * @param {string} $id cancel order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] unique client order $id
-         * @param {float} [$params->triggerPrice] The $price that a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] The $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price that a take profit order is triggered at
-         * @param {array} [$params->takeProfit] *takeProfit object in $params* containing the triggerPrice that the attached take profit order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *stopLoss object in $params* containing the triggerPrice that the attached stop loss order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {string} [$params->triggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for triggerPrice
-         * @param {string} [$params->slTriggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for stopLoss
-         * @param {string} [$params->tpTriggerby] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for takeProfit
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] unique client order id
+         * @param {float} [$params.triggerPrice] The price that a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] The price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price that a take profit order is triggered at
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice that the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice that the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {string} [$params.triggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for triggerPrice
+         * @param {string} [$params.slTriggerBy] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for stopLoss
+         * @param {string} [$params.tpTriggerby] 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for takeProfit
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4835,13 +5741,13 @@ class bybit extends Exchange {
 
     public function edit_orders(array $orders, $params = array()): array {
         /**
-         * edit a list of trade $orders
+         * edit a list of trade orders
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/batch-amend
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4859,8 +5765,7 @@ class bybit extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $orderParams);
-            unset($orderRequest['category']);
-            $ordersRequests[] = $orderRequest;
+            $ordersRequests[] = $this->omit($orderRequest, 'category');
         }
         $symbols = $this->market_symbols($orderSymbols, null, false, true, true);
         $market = $this->market($symbols[0]);
@@ -4930,20 +5835,16 @@ class bybit extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'orderLinkId': 'string',
-            // 'orderId': id,
-            // conditional orders
-            // 'orderFilter': '', // Valid for spot only. Order,tpslOrder. If not passed, Order by default
         );
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             // only works for spot market
             $isTrigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
             $request['orderFilter'] = ($isTrigger) ? 'StopOrder' : 'Order';
         }
-        if ($id !== null) { // The user can also use argument params["orderLinkId"]
+        if ($id !== null) {
             $request['orderId'] = $id;
         }
-        $paramsOmitted = ($this->safe_bool($market, 'spot', false)) ? $this->omit($params, array( 'stop', 'trigger' )) : $params;
+        $paramsOmitted = ($market['spot']) ? $this->omit($params, array('stop', 'trigger')) : $params;
         list($category, $paramsCategory) = $this->get_bybit_type('cancelOrderRequest', $market, $paramsOmitted);
         $request['category'] = $category;
         return $this->extend($request, $paramsCategory);
@@ -4955,13 +5856,13 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] *spot only* whether the order is a trigger order
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->orderFilter] *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] *spot only* whether the order is a trigger order
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.orderFilter] *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -4994,11 +5895,11 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/batch-cancel
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] client order $ids
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] client order ids
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
@@ -5018,7 +5919,7 @@ class bybit extends Exchange {
         }
         $ordersRequests = array();
         $clientOrderIds = $this->safe_list_2($paramsValue, 'clientOrderIds', 'clientOids', array());
-        $paramsOmitted = $this->omit($paramsValue, array( 'clientOrderIds', 'clientOids' ));
+        $paramsOmitted = $this->omit($paramsValue, array('clientOrderIds', 'clientOids'));
         for ($i = 0; $i < count($clientOrderIds); $i++) {
             $ordersRequests[] = array(
                 'symbol' => $market['id'],
@@ -5078,13 +5979,13 @@ class bybit extends Exchange {
 
     public function cancel_all_orders_after(?int $timeout, $params = array()): array {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/dcp
          *
          * @param {number} $timeout time in milliseconds
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->product] OPTIONS, DERIVATIVES, SPOT, default is 'DERIVATIVES'
+         * @param {string} [$params.product] OPTIONS, DERIVATIVES, SPOT, default is 'DERIVATIVES'
          * @return {array} the api result
          */
         if ($this->markets === null) {
@@ -5116,13 +6017,13 @@ class bybit extends Exchange {
 
     public function cancel_orders_for_symbols(array $orders, $params = array()): array {
         /**
-         * cancel multiple $orders for multiple symbols
+         * cancel multiple orders for multiple symbols
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/batch-cancel
          *
-         * @param {CancellationRequest[]} $orders list of $order ids with $symbol, example [array("id" => "a", "symbol" => "BTC/USDT"), array("id" => "b", "symbol" => "ETH/USDT")]
+         * @param {CancellationRequest[]} $orders list of order ids with symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5208,19 +6109,19 @@ class bybit extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open $orders
+         * cancel all open orders
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/cancel-all
          *
-         * @param {string} [$symbol] unified $market $symbol, only $orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if trigger order
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {string} [$params->baseCoin] Base coin. Supports linear, inverse & option
-         * @param {string} [$params->settleCoin] Settle coin. Supports linear, inverse & option
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if trigger order
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.baseCoin] Base coin. Supports linear, inverse & option
+         * @param {string} [$params.settleCoin] Settle coin. Supports linear, inverse & option
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5249,7 +6150,7 @@ class bybit extends Exchange {
             }
         }
         $isTrigger = $this->safe_bool_2($paramsValue, 'stop', 'trigger', false);
-        $paramsOmitted = $this->omit($paramsValue, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsValue, array('stop', 'trigger'));
         if ($isTrigger) {
             $request['orderFilter'] = 'StopOrder';
         }
@@ -5285,7 +6186,11 @@ class bybit extends Exchange {
         $result = $this->safe_dict($response, 'result', array());
         $orders = $this->safe_list($result, 'list');
         if ($orders === null) {
-            return array( $this->safe_order(array( 'info' => $response )) );
+            return array(
+                $this->safe_order(array(
+                    'info' => $response,
+                )),
+            );
         }
         return $this->parse_orders($orders, $market);
     }
@@ -5296,10 +6201,10 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
-         * @param {array} [$params] $extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -5308,7 +6213,7 @@ class bybit extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             throw new NotSupported($this->id . ' fetchOrder() is not supported for spot markets');
         }
         $request = array(
@@ -5319,7 +6224,7 @@ class bybit extends Exchange {
         if ($length === 0) {
             $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
             $extra = ($isTrigger) ? '' : ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = true';
-            throw new OrderNotFound('Order ' . (string) $id . ' was not found.' . $extra);
+            throw new OrderNotFound('Order ' . ((string) $id) . ' was not found.' . $extra);
         }
         if ($length > 1) {
             throw new InvalidOrder($this->id . ' returned more than one order');
@@ -5329,15 +6234,15 @@ class bybit extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *  *classic accounts only/ spot not supported*  fetches information on an $order made by the user *classic accounts only*
+         *  *classic accounts only/ spot not supported*  fetches information on an order made by the user *classic accounts only*
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} $id the $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
-         * @param {array} [$params] $extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->acknowledged] to suppress the warning, set to true
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {array} [$params.acknowledged] to suppress the warning, set to true
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5424,7 +6329,7 @@ class bybit extends Exchange {
             if ($isTrigger === true) {
                 $extra = '';
             }
-            throw new OrderNotFound('Order ' . (string) $id . ' was not found.' . $extra);
+            throw new OrderNotFound('Order ' . ((string) $id) . ' was not found.' . $extra);
         }
         $order = $this->safe_dict($innerList, 0, array());
         return $this->parse_order($order, $market);
@@ -5436,18 +6341,18 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if trigger order
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if trigger order
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5469,7 +6374,7 @@ class bybit extends Exchange {
         }
         $request['category'] = $type;
         $isTrigger = $this->safe_bool_2($paramsValue, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($paramsValue, array( 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($paramsValue, array('trigger', 'stop'));
         if ($isTrigger) {
             $request['orderFilter'] = 'StopOrder';
         }
@@ -5481,7 +6386,7 @@ class bybit extends Exchange {
         }
         $until = $this->safe_integer($paramsOmitted, 'until'); // unified in milliseconds
         $endTime = $this->safe_integer($paramsOmitted, 'endTime', $until); // exchange-specific in milliseconds
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'endTime', 'until' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('endTime', 'until'));
         if ($endTime !== null) {
             $request['endTime'] = $endTime;
         }
@@ -5542,19 +6447,19 @@ class bybit extends Exchange {
 
     public function fetch_closed_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on a closed $order made by the user
+         * fetches information on a closed order made by the user
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} $id $order $id
-         * @param {string} [$symbol] unified $symbol of the market the $order was made in
-         * @param {array} [$params] $extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for fetching a closed trigger $order
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] market type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] market subType, ['linear', 'inverse']
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params.trigger] set to true for fetching a closed trigger order
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5567,7 +6472,7 @@ class bybit extends Exchange {
         if ($length === 0) {
             $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
             $extra = ($isTrigger) ? '' : ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = true';
-            throw new OrderNotFound('Order ' . (string) $id . ' was not found.' . $extra);
+            throw new OrderNotFound('Order ' . ((string) $id) . ' was not found.' . $extra);
         }
         if ($length > 1) {
             throw new InvalidOrder($this->id . ' returned more than one order');
@@ -5578,21 +6483,21 @@ class bybit extends Exchange {
 
     public function fetch_open_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an open $order made by the user
+         * fetches information on an open order made by the user
          *
-         * @see https://bybit-exchange.github.io/docs/v5/order/open-$order
+         * @see https://bybit-exchange.github.io/docs/v5/order/open-order
          *
-         * @param {string} $id $order $id
-         * @param {string} [$symbol] unified $symbol of the market the $order was made in
-         * @param {array} [$params] $extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for fetching an open trigger $order
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] market type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] market subType, ['linear', 'inverse']
-         * @param {string} [$params->baseCoin] Base coin. Supports linear, inverse & option
-         * @param {string} [$params->settleCoin] Settle coin. Supports linear, inverse & option
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params.trigger] set to true for fetching an open trigger order
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.baseCoin] Base coin. Supports linear, inverse & option
+         * @param {string} [$params.settleCoin] Settle coin. Supports linear, inverse & option
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5605,7 +6510,7 @@ class bybit extends Exchange {
         if ($length === 0) {
             $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
             $extra = ($isTrigger) ? '' : ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = true';
-            throw new OrderNotFound('Order ' . (string) $id . ' was not found.' . $extra);
+            throw new OrderNotFound('Order ' . ((string) $id) . ' was not found.' . $extra);
         }
         if ($length > 1) {
             throw new InvalidOrder($this->id . ' returned more than one order');
@@ -5620,18 +6525,18 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for fetching trigger orders
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] set to true for fetching trigger orders
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5650,7 +6555,7 @@ class bybit extends Exchange {
         list($type, $paramsValue) = $this->get_bybit_type('fetchCanceledAndClosedOrders', $market, $paramsPaginate);
         $request['category'] = $type;
         $isTrigger = $this->safe_bool_2($paramsValue, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($paramsValue, array( 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($paramsValue, array('trigger', 'stop'));
         if ($isTrigger) {
             $request['orderFilter'] = 'StopOrder';
         }
@@ -5662,7 +6567,7 @@ class bybit extends Exchange {
         }
         $until = $this->safe_integer($paramsOmitted, 'until'); // unified in milliseconds
         $endTime = $this->safe_integer($paramsOmitted, 'endTime', $until); // exchange-specific in milliseconds
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'endTime', 'until' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('endTime', 'until'));
         if ($endTime !== null) {
             $request['endTime'] = $endTime;
         }
@@ -5741,18 +6646,18 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for fetching closed trigger orders
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] market type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] market subType, ['linear', 'inverse']
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] set to true for fetching closed trigger orders
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5769,18 +6674,18 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/order-list
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
-         * @param {int} [$since] timestamp in ms of the earliest order, default is null
-         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] timestamp in ms of the earliest order, default is undefined
+         * @param {int} [$limit] max number of orders to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if trigger order
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] market type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] market subType, ['linear', 'inverse']
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if trigger order
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5797,19 +6702,19 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/order/open-order
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true for fetching open trigger orders
-         * @param {boolean} [$params->stop] alias for trigger
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {string} [$params->baseCoin] Base coin. Supports linear, inverse & option
-         * @param {string} [$params->settleCoin] Settle coin. Supports linear, inverse & option
-         * @param {string} [$params->orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] set to true for fetching open trigger orders
+         * @param {boolean} [$params.stop] alias for trigger
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.baseCoin] Base coin. Supports linear, inverse & option
+         * @param {string} [$params.settleCoin] Settle coin. Supports linear, inverse & option
+         * @param {string} [$params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5836,7 +6741,7 @@ class bybit extends Exchange {
         }
         $request['category'] = $type;
         $isTrigger = $this->safe_bool_2($paramsValue, 'stop', 'trigger', false);
-        $paramsOmitted = $this->omit($paramsValue, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsValue, array('stop', 'trigger'));
         if ($isTrigger) {
             $request['orderFilter'] = 'StopOrder';
         }
@@ -5918,12 +6823,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/position/execution
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'orderLinkId');
@@ -5932,24 +6837,24 @@ class bybit extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'orderLinkId' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'orderLinkId'));
         return $this->fetch_my_trades($symbol, $since, $limit, $this->extend($request, $paramsOmitted));
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6045,13 +6950,13 @@ class bybit extends Exchange {
 
     public function fetch_deposit_addresses_by_network(string $code, $params = array()): array {
         /**
-         * fetch a dictionary of addresses for a $currency, indexed by network
+         * fetch a dictionary of addresses for a currency, indexed by network
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/master-deposit-addr
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=address-structure address structures~ indexed by the network
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=address-structure address structures} indexed by the network
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6088,7 +6993,7 @@ class bybit extends Exchange {
         $chains = $this->safe_list($result, 'chains', array());
         $coin = $this->safe_string($result, 'coin');
         $currencyFromResponse = $this->currency($coin);
-        $parsed = $this->parse_deposit_addresses($chains, array( $this->safe_string($currencyFromResponse, 'code', '') ), false, array(
+        $parsed = $this->parse_deposit_addresses($chains, array($currencyFromResponse['code']), false, array(
             'currency' => $currencyFromResponse['code'],
         ));
         return $this->index_by($parsed, 'network');
@@ -6096,13 +7001,13 @@ class bybit extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/master-deposit-addr
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6110,7 +7015,7 @@ class bybit extends Exchange {
         $currency = $this->currency($code);
         list($networkCode, $paramsOmited) = $this->handle_network_code_and_params($params);
         $indexedAddresses = $this->fetch_deposit_addresses_by_network($code, $paramsOmited);
-        $selectedNetworkCode = $this->select_network_key_from_networks($this->safe_string($currency, 'code', ''), $networkCode, $indexedAddresses, true);
+        $selectedNetworkCode = $this->select_network_key_from_networks($currency['code'], $networkCode, $indexedAddresses, true);
         return $this->safe_dict($indexedAddresses, $selectedNetworkCode);
     }
 
@@ -6120,15 +7025,15 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/deposit-record
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for, default = 30 days before the current time
          * @param {int} [$limit] the maximum number of deposits structures to retrieve, default = 50, max = 50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch deposits for, default = 30 days after $since
+         * @param {int} [$params.until] the latest time in ms to fetch deposits for, default = 30 days after since
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {string} [$params->cursor] used for pagination
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.cursor] used for pagination
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6137,11 +7042,7 @@ class bybit extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_cursor('fetchDeposits', $code, $since, $limit, $paramsPaginate, 'nextPageCursor', 'cursor', null, 50);
         }
-        $request = array(
-            // 'coin': currency['id'],
-            // 'limit': 20, // max 50
-            // 'cursor': '',
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -6192,13 +7093,13 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/withdraw-record
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6207,11 +7108,7 @@ class bybit extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, $limit, $paramsPaginate, 'nextPageCursor', 'cursor', null, 50);
         }
-        $request = array(
-            // 'coin': currency['id'],
-            // 'limit': 20, // max 50
-            // 'cusor': '',
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -6338,7 +7235,7 @@ class bybit extends Exchange {
         $status = $this->parse_transaction_status($this->safe_string($transaction, 'status'));
         $feeCost = $this->safe_number_2($transaction, 'depositFee', 'withdrawFee');
         $type = 'withdrawal';
-        if (is_array($transaction) && array_key_exists('depositFee' ?? '', $transaction)) {
+        if (is_array($transaction) && array_key_exists('depositFee', $transaction)) {
             $type = 'deposit';
         }
         $fee = null;
@@ -6380,13 +7277,13 @@ class bybit extends Exchange {
          * @see https://bybit-exchange.github.io/docs/v5/account/transaction-log
          * @see https://bybit-exchange.github.io/docs/v5/account/contract-transaction-log
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {string} [$params->subType] if inverse will use v5/account/contract-transaction-log
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.subType] if inverse will use v5/account/contract-transaction-log
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6395,25 +7292,7 @@ class bybit extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_cursor('fetchLedger', $code, $since, $limit, $paramsPaginate, 'nextPageCursor', 'cursor', null, 50);
         }
-        $request = array(
-            // 'coin': currency['id'],
-            // 'currency': currency['id'], // alias
-            // 'start_date': this.iso8601 (since),
-            // 'end_date': this.iso8601 (until),
-            // 'wallet_fund_type': 'Deposit', // Withdraw, RealisedPNL, Commission, Refund, Prize, ExchangeOrderWithdraw, ExchangeOrderDeposit
-            // 'page': 1,
-            // 'limit': 20, // max 50
-            // v5 transaction log
-            // 'accountType': '', Account Type. UNIFIED
-            // 'category': '', Product type. spot,linear,option
-            // 'currency': '', Currency
-            // 'baseCoin': '', BaseCoin. e.g., BTC of BTCPERP
-            // 'type': '', Types of transaction logs
-            // 'startTime': 0, The start timestamp (ms)
-            // 'endTime': 0, The end timestamp (ms)
-            // 'limit': 0, Limit for data size per page. [1, 50]. Default: 20
-            // 'cursor': '', Cursor. Used for pagination
-        );
+        $request = array();
         $unifiedEnabled = $this->is_unified_enabled();
         $enableUnified = $this->safe_bool($unifiedEnabled, 1, false);
         $currency = null;
@@ -6423,10 +7302,8 @@ class bybit extends Exchange {
             if ($since !== null) {
                 $request['startTime'] = $since;
             }
-        } else {
-            if ($since !== null) {
-                $request['start_date'] = $this->yyyymmdd($since);
-            }
+        } elseif ($since !== null) {
+            $request['start_date'] = $this->yyyymmdd($since);
         }
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -6436,16 +7313,10 @@ class bybit extends Exchange {
             $request['limit'] = $limit;
         }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchLedger', null, $paramsPaginate);
-        if ($enableUnified) {
-            $unifiedMarginStatus = $this->safe_integer($this->options, 'unifiedMarginStatus', 5); // 3/4 uta 1.0, 5/6 uta 2.0
-            if ($subType === 'inverse' && ($unifiedMarginStatus < 5)) {
-                $response = $this->privateGetV5AccountContractTransactionLog($this->extend($request, $paramsSubType));
-            } else {
-                $response = $this->privateGetV5AccountTransactionLog($this->extend($request, $paramsSubType));
-            }
-        } else {
-            $response = $this->privateGetV5AccountContractTransactionLog($this->extend($request, $paramsSubType));
-        }
+        $unifiedMarginStatus = $this->safe_integer($this->options, 'unifiedMarginStatus', 5); // 3/4 uta 1.0, 5/6 uta 2.0
+        $useContract = !$enableUnified || (($subType === 'inverse') && ($unifiedMarginStatus < 5));
+        $query = $this->extend($request, $paramsSubType);
+        $response = ($useContract) ? $this->privateGetV5AccountContractTransactionLog($query) : $this->privateGetV5AccountTransactionLog($query);
         //
         //     {
         //         "ret_code": 0,
@@ -6646,7 +7517,7 @@ class bybit extends Exchange {
             'RealisedPNL' => 'trade',
             'Commission' => 'fee',
             'Refund' => 'cashback',
-            'Prize' => 'prize', // ?
+            'Prize' => 'prize',
             'ExchangeOrderWithdraw' => 'transaction',
             'ExchangeOrderDeposit' => 'transaction',
             // v5
@@ -6662,7 +7533,7 @@ class bybit extends Exchange {
             'CURRENCY_BUY' => 'trade',
             'CURRENCY_SELL' => 'trade',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
@@ -6671,13 +7542,13 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->accountType] 'UTA', 'FUND', 'FUND,UTA', and 'SPOT (for classic $accounts only)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.accountType] 'UTA', 'FUND', 'FUND,UTA', and 'SPOT (for classic accounts only)
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $accounts = $this->is_unified_enabled();
@@ -6723,13 +7594,13 @@ class bybit extends Exchange {
 
     public function fetch_position(string $symbol, $params = array()): array {
         /**
-         * fetch data on a single open contract trade $position
+         * fetch data on a single open contract trade position
          *
          * @see https://bybit-exchange.github.io/docs/v5/position
          *
-         * @param {string} $symbol unified $market $symbol of the $market the $position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchPosition() requires a symbol argument');
@@ -6741,7 +7612,6 @@ class bybit extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = null;
         list($type, $paramsValue) = $this->get_bybit_type('fetchPosition', $market, $params);
         $request['category'] = $type;
         $response = $this->privateGetV5PositionList($this->extend($request, $paramsValue));
@@ -6796,18 +7666,18 @@ class bybit extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://bybit-exchange.github.io/docs/v5/position
          *
-         * @param {string[]} $symbols list of unified $market $symbols
+         * @param {string[]} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {string} [$params->baseCoin] Base coin. Supports linear, inverse & option
-         * @param {string} [$params->settleCoin] Settle coin. Supports linear, inverse & option
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {string} [$params.baseCoin] Base coin. Supports linear, inverse & option
+         * @param {string} [$params.settleCoin] Settle coin. Supports linear, inverse & option
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6830,7 +7700,7 @@ class bybit extends Exchange {
         if ($symbol !== null) {
             $symbolMarket = $this->market($symbol);
             $market = $symbolMarket;
-            $symbol = $this->safe_string($symbolMarket, 'symbol');
+            $symbol = $symbolMarket['symbol'];
             $request['symbol'] = $symbolMarket['id'];
         }
         list($type, $paramsValue) = $this->get_bybit_type('fetchPositions', $market, $paramsPaginate);
@@ -6852,7 +7722,7 @@ class bybit extends Exchange {
         if ($this->safe_integer($paramsValue, 'limit') === null) {
             $request['limit'] = 200; // max limit
         }
-        $paramsOmitted = $this->omit($paramsValue, array( 'type' ));
+        $paramsOmitted = $this->omit($paramsValue, array('type'));
         $request['category'] = $type;
         $response = $this->privateGetV5PositionList($this->extend($request, $paramsOmitted));
         //
@@ -6894,14 +7764,12 @@ class bybit extends Exchange {
         $results = array();
         for ($i = 0; $i < count($positions); $i++) {
             $rawPosition = $positions[$i];
-            if ((is_array($rawPosition) && array_key_exists('data' ?? '', $rawPosition)) && (is_array($rawPosition) && array_key_exists('is_valid' ?? '', $rawPosition))) {
+            if ((is_array($rawPosition) && array_key_exists('data', $rawPosition)) && (is_array($rawPosition) && array_key_exists('is_valid', $rawPosition))) {
                 // futures only
                 $futuresData = $this->safe_dict($rawPosition, 'data', array());
-                $futuresPosition = $this->parse_position($futuresData);
-                $results[] = $futuresPosition;
+                $results[] = $this->parse_position($futuresData);
             } else {
-                $parsedPosition = $this->parse_position($this->safe_dict($positions, $i, array()));
-                $results[] = $parsedPosition;
+                $results[] = $this->parse_position($this->safe_dict($positions, $i, array()));
             }
         }
         return $this->filter_by_array_positions($results, 'symbol', $symbolsNormalized);
@@ -7068,7 +7936,7 @@ class bybit extends Exchange {
         $notional = null;
         $contractSize = $this->safe_string($marketResolved, 'contractSize');
         $markPrice = $this->safe_string($position, 'markPrice');
-        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+        if ($marketResolved['inverse']) {
             $notional = Precise::string_div(Precise::string_mul($size, $contractSize), $markPrice);
         } else {
             $notional = $this->safe_string_2($position, 'positionValue', 'cumExitValue');
@@ -7090,7 +7958,7 @@ class bybit extends Exchange {
                 $collateralString = Precise::string_add($positionMarginString, $unrealisedPnl);
             }
         }
-        $entryPrice = $this->omit_zero($this->safe_string_n($position, array( 'entryPrice', 'avgPrice', 'avgEntryPrice' )));
+        $entryPrice = $this->omit_zero($this->safe_string_n($position, array('entryPrice', 'avgPrice', 'avgEntryPrice')));
         $liquidationPrice = $this->omit_zero($this->safe_string($position, 'liqPrice'));
         $leverage = $this->safe_string($position, 'leverage');
         if ($liquidationPrice !== null) {
@@ -7108,7 +7976,7 @@ class bybit extends Exchange {
             } else {
                 $bustPrice = $this->omit_zero($this->safe_string($position, 'bustPrice'));
                 $closingFee = $this->omit_zero($this->safe_string($position, 'occClosingFee'));
-                if ($this->safe_bool($marketResolved, 'linear', false)) {
+                if ($marketResolved['linear']) {
                     // derived from the following formula:
                     //  (Entry price - Bust price) * Contracts = Collateral
                     //  (Entry price - Liq price) * Contracts = Collateral - Maintenance Margin
@@ -7162,7 +8030,7 @@ class bybit extends Exchange {
             'leverage' => $this->parse_number($leverage),
             'unrealizedPnl' => $this->parse_number($unrealisedPnl),
             'realizedPnl' => $this->safe_number_2($position, 'curRealisedPnl', 'closedPnl'),
-            'contracts' => $this->parse_number($size), // in USD for inverse swaps
+            'contracts' => $this->parse_number($size),
             'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'marginRatio' => $this->parse_number($marginRatio),
             'liquidationPrice' => $this->parse_number($liquidationPrice),
@@ -7170,7 +8038,7 @@ class bybit extends Exchange {
             'lastPrice' => $this->safe_number($position, 'avgExitPrice'),
             'collateral' => $this->parse_number($collateralString),
             'positionMargin' => $this->parse_number($positionMarginString),
-            'marginMode' => null, // tradeMode was deprecated
+            'marginMode' => null,
             'side' => $side,
             'percentage' => null,
             'stopLossPrice' => $this->safe_number_2($position, 'stop_loss', 'stopLoss'),
@@ -7181,13 +8049,13 @@ class bybit extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://bybit-exchange.github.io/docs/v5/position
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7211,16 +8079,16 @@ class bybit extends Exchange {
 
     public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
-         * set margin mode (account) or trade mode ($symbol)
+         * set margin mode (account) or trade mode (symbol)
          *
          * @see https://bybit-exchange.github.io/docs/v5/account/set-margin-mode
          * @see https://bybit-exchange.github.io/docs/v5/position/cross-isolate
          *
          * @param {string} $marginMode account mode must be either [isolated, cross, portfolio], trade mode must be either [isolated, cross]
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->leverage] the rate of $leverage, is required if setting trade mode ($symbol)
-         * @return {array} $response from the exchange
+         * @param {string} [$params.leverage] the rate of leverage, is required if setting trade mode (symbol)
+         * @return {array} response from the exchange
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7229,7 +8097,6 @@ class bybit extends Exchange {
         $enableUnifiedMargin = $this->safe_bool($unifiedEnabled, 0, false);
         $enableUnifiedAccount = $this->safe_bool($unifiedEnabled, 1, false);
         $isUnifiedAccount = $enableUnifiedMargin || $enableUnifiedAccount;
-        $market = null;
         $marginModes = array(
             'isolated' => 'ISOLATED_MARGIN',
             'cross' => 'REGULAR_MARGIN',
@@ -7243,7 +8110,7 @@ class bybit extends Exchange {
             $request = array(
                 'setMarginMode' => $unifiedMarginMode,
             );
-            $response = $this->privatePostV5AccountSetMarginMode($this->extend($request, $params));
+            return $this->privatePostV5AccountSetMarginMode($this->extend($request, $params));
         } else {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol parameter for non unified account');
@@ -7258,7 +8125,7 @@ class bybit extends Exchange {
                 $request = array(
                     'setMarginMode' => $this->safe_string($marginModes, $marginMode),
                 );
-                $response = $this->privatePostV5AccountSetMarginMode($this->extend($request, $params));
+                return $this->privatePostV5AccountSetMarginMode($this->extend($request, $params));
             } else {
                 list($type, $paramsType) = $this->get_bybit_type('setPositionMode', $market, $params);
                 $tradeMode = null;
@@ -7287,7 +8154,7 @@ class bybit extends Exchange {
                     if ($sellLeverageRaw === null) {
                         $sellLeverage = $buyLeverageRaw;
                     }
-                    $paramsOmitted = $this->omit($paramsType, array( 'buy_leverage', 'sell_leverage', 'sellLeverage', 'buyLeverage' ));
+                    $paramsOmitted = $this->omit($paramsType, array('buy_leverage', 'sell_leverage', 'sellLeverage', 'buyLeverage'));
                 } else {
                     $sellLeverage = $leverage;
                     $buyLeverage = $leverage;
@@ -7300,24 +8167,23 @@ class bybit extends Exchange {
                     'buyLeverage' => $buyLeverage,
                     'sellLeverage' => $sellLeverage,
                 );
-                $response = $this->privatePostV5PositionSwitchIsolated($this->extend($request, $paramsOmitted));
+                return $this->privatePostV5PositionSwitchIsolated($this->extend($request, $paramsOmitted));
             }
         }
-        return $response;
     }
 
     public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://bybit-exchange.github.io/docs/v5/position/leverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->buyLeverage] $leverage for buy side
-         * @param {string} [$params->sellLeverage] $leverage for sell side
-         * @return {array} $response from the exchange
+         * @param {string} [$params.buyLeverage] leverage for buy side
+         * @param {string} [$params.sellLeverage] leverage for sell side
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -7338,9 +8204,9 @@ class bybit extends Exchange {
         );
         $request['buyLeverage'] = $leverageString;
         $request['sellLeverage'] = $leverageString;
-        if ($this->safe_bool($market, 'linear', false)) {
+        if ($market['linear']) {
             $request['category'] = 'linear';
-        } elseif ($this->safe_bool($market, 'inverse', false)) {
+        } elseif ($market['inverse']) {
             $request['category'] = 'inverse';
         } else {
             throw new NotSupported($this->id . ' setLeverage() only support linear and inverse market');
@@ -7351,14 +8217,14 @@ class bybit extends Exchange {
 
     public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set $hedged to true or false for a $market
+         * set hedged to true or false for a market
          *
-         * @see https://bybit-exchange.github.io/docs/v5/position/position-$mode
+         * @see https://bybit-exchange.github.io/docs/v5/position/position-mode
          *
          * @param {bool} $hedged
-         * @param {string} $symbol used for unified account with inverse $market
+         * @param {string} $symbol used for unified account with inverse market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7410,11 +8276,11 @@ class bybit extends Exchange {
         }
         $market = $this->market($symbol);
         $subType = 'inverse';
-        if ($this->safe_bool($market, 'linear', false)) {
+        if ($market['linear']) {
             $subType = 'linear';
         }
         $category = $this->safe_string($params, 'category', $subType);
-        $intervals = $this->safe_dict($this->options, 'intervals');
+        $intervals = $this->options['intervals'];
         $interval = $this->safe_string($intervals, $timeframe); // 5min,15min,30min,1h,4h,1d
         if ($interval === null) {
             throw new BadRequest($this->id . ' fetchOpenInterestHistory() cannot use the ' . $timeframe . ' timeframe');
@@ -7428,16 +8294,16 @@ class bybit extends Exchange {
             $request['startTime'] = $since;
         }
         $until = $this->safe_integer($params, 'until'); // unified in milliseconds
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         if ($until !== null) {
             $request['endTime'] = $until;
         } elseif ($since !== null) {
             // the endpoint walks backwards from endTime and ignores a lone startTime
             $duration = $this->parse_timeframe($timeframe);
             if ($limit === null) {
-                $request['endTime'] = $this->sum($since, $duration * 50 * 1000); // exchange default
+                $request['endTime'] = ($since + ($duration * 50 * 1000)); // exchange default
             } else {
-                $request['endTime'] = $this->sum($since, $duration * $limit * 1000);
+                $request['endTime'] = ($since + ($duration * $limit * 1000));
             }
         }
         if ($limit !== null) {
@@ -7480,27 +8346,27 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/open-interest
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @param {string} [$params->interval] 5m, 15m, 30m, 1h, 4h, 1d
-         * @param {string} [$params->category] "linear" or "inverse"
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?$id=open-interest-structure)
+         * @param {string} [$params.interval] 5m, 15m, 30m, 1h, 4h, 1d
+         * @param {string} [$params.category] "linear" or "inverse"
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
         }
         $timeframe = $this->safe_string($params, 'interval', '1h');
-        $intervals = $this->safe_dict($this->options, 'intervals');
+        $intervals = $this->options['intervals'];
         $interval = $this->safe_string($intervals, $timeframe); // 5min,15min,30min,1h,4h,1d
         if ($interval === null) {
             throw new BadRequest($this->id . ' fetchOpenInterest() cannot use the ' . $timeframe . ' timeframe');
         }
         $subType = 'inverse';
-        if ($this->safe_bool($market, 'linear', false)) {
+        if ($market['linear']) {
             $subType = 'linear';
         }
         $category = $this->safe_string($params, 'category', $subType);
@@ -7544,19 +8410,19 @@ class bybit extends Exchange {
         return $this->parse_open_interest(null, $safeMarketObj);
     }
 
-    public function fetch_open_interest_history(string $symbol, $timeframe = '1h', ?int $since = null, ?int $limit = null, $params = array()) {
+    public function fetch_open_interest_history(string $symbol, $timeframe = '1h', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * Gets the total amount of unsettled contracts. In other words, the total number of contracts held in open positions
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/open-interest
          *
-         * @param {string} $symbol Unified $market $symbol
+         * @param {string} $symbol Unified market symbol
          * @param {string} $timeframe "5m", 15m, 30m, 1h, 4h, 1d
          * @param {int} [$since] Timestamp in ms of the earliest open interest to fetch
          * @param {int} [$limit] The number of open interest structures to return. Max 200, default 50
          * @param {array} [$params] Exchange specific parameters
-         * @param {int} [$params->until] Timestamp in ms of the latest open interest to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] Timestamp in ms of the latest open interest to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return An array of open interest structures
          */
         if ($timeframe === '1m') {
@@ -7572,7 +8438,7 @@ class bybit extends Exchange {
             return $this->fetch_paginated_call_cursor('fetchOpenInterestHistory', $symbol, $since, $limit, $paramsPaginate, 'nextPageCursor', 'cursor', null, 200);
         }
         $market = $this->market($symbol);
-        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'option', false))) {
+        if (($market['spot']) || ($market['option'])) {
             throw new BadRequest($this->id . ' fetchOpenInterestHistory() symbol does not support market ' . $symbol);
         }
         $request = array(
@@ -7610,14 +8476,14 @@ class bybit extends Exchange {
 
     public function fetch_cross_borrow_rate(string $code, $params = array()): array {
         /**
-         * fetch the rate of interest to borrow a $currency for margin trading
+         * fetch the rate of interest to borrow a currency for margin trading
          *
          * @see https://bybit-exchange.github.io/docs/v5/spot-margin-uta/vip-margin
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vipLevel] the vip level to fetch the borrow rate for, defaults to 'No VIP'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structure~
+         * @param {string} [$params.vipLevel] the vip level to fetch the borrow rate for, defaults to 'No VIP'
+         * @return {array} a {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7664,7 +8530,7 @@ class bybit extends Exchange {
         return $this->parse_borrow_rate($coin, $currency);
     }
 
-    public function parse_borrow_rate(mixed $info, ?array $currency = null) {
+    public function parse_borrow_rate(mixed $info, ?array $currency = null): array {
         //
         // fetchCrossBorrowRate
         //     {
@@ -7693,7 +8559,7 @@ class bybit extends Exchange {
         return array(
             'currency' => $this->safe_currency_code($currencyId, $currency),
             'rate' => $this->safe_number($info, 'interestRate', $hourlyBorrowRate),
-            'period' => $period, // Daily
+            'period' => $period,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'info' => $info,
@@ -7702,16 +8568,16 @@ class bybit extends Exchange {
 
     public function fetch_borrow_interest(?string $code = null, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch the $interest owed by the user for borrowing currency for margin trading
+         * fetch the interest owed by the user for borrowing currency for margin trading
          *
          * @see https://bybit-exchange.github.io/docs/zh-TW/v5/spot-margin-normal/account-info
          *
-         * @param {string} $code unified currency $code
-         * @param {string} $symbol unified market $symbol when fetch $interest in isolated markets
-         * @param {number} [$since] the earliest time in ms to fetch borrrow $interest for
+         * @param {string} $code unified currency code
+         * @param {string} $symbol unified market symbol when fetch interest in isolated markets
+         * @param {number} [$since] the earliest time in ms to fetch borrrow interest for
          * @param {number} [$limit] the maximum number of structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=borrow-$interest-structure borrow $interest structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=borrow-interest-structure borrow interest structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7755,12 +8621,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/spot-margin-uta/historical-interest
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] timestamp for the earliest borrow rate
-         * @param {int} [$limit] the maximum number of ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures~ to retrieve
+         * @param {int} [$limit] the maximum number of {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures} to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7772,7 +8638,7 @@ class bybit extends Exchange {
         $sinceResolved = ($since === null) ? $this->milliseconds() - 2592000000 : $since; // last 30 days
         $request['startTime'] = $sinceResolved;
         $endTime = $this->safe_integer_2($params, 'until', 'endTime');
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         if ($endTime === null) {
             $request['endTime'] = $sinceResolved + 2592000000; // since + 30 days
         } else {
@@ -7828,23 +8694,23 @@ class bybit extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
-         * @see https://bybit-exchange.github.io/docs/v5/asset/create-inter-$transfer
+         * @see https://bybit-exchange.github.io/docs/v5/asset/create-inter-transfer
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
-         * @param {string} $fromAccount account to $transfer from
-         * @param {string} $toAccount account to $transfer to
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
+         * @param {string} $fromAccount account to transfer from
+         * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->transferId] UUID, which is unique across the platform
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @param {string} [$params.transferId] UUID, which is unique across the platform
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $transferId = $this->safe_string($params, 'transferId', $this->uuid());
-        $accountTypes = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountTypes = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountTypes, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountTypes, $toAccount, $toAccount);
         $currency = $this->currency($code);
@@ -7888,13 +8754,13 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/inter-transfer-list
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfer structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7949,10 +8815,10 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/account/borrow
          *
-         * @param {string} $code unified $currency $code of the $currency to borrow
-         * @param {float} $amount the $amount to borrow
+         * @param {string} $code unified currency code of the currency to borrow
+         * @param {float} $amount the amount to borrow
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7985,10 +8851,10 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/account/no-convert-repay
          *
-         * @param {string} $code unified $currency $code of the $currency to repay
-         * @param {float} $amount the $amount to repay
+         * @param {string} $code unified currency code of the currency to repay
+         * @param {float} $amount the amount to repay
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8077,7 +8943,7 @@ class bybit extends Exchange {
         $timestamp = $this->safe_integer($transfer, 'timestamp');
         $fromAccountId = $this->safe_string($transfer, 'fromAccountType');
         $toAccountId = $this->safe_string($transfer, 'toAccountType');
-        $accountIds = $this->safe_dict($this->options, 'accountsById', array());
+        $accountIds = $this->options['accountsById'];
         $fromAccount = $this->safe_string($accountIds, $fromAccountId, $fromAccountId);
         $toAccount = $this->safe_string($accountIds, $toAccountId, $toAccountId);
         return array(
@@ -8101,9 +8967,9 @@ class bybit extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'linear', false)) {
+        if ($market['linear']) {
             $request['category'] = 'linear';
-        } elseif ($this->safe_bool($market, 'inverse', false)) {
+        } elseif ($market['inverse']) {
             $request['category'] = 'inverse';
         }
         $response = $this->publicGetV5MarketRiskLimit($this->extend($request, $params));
@@ -8137,20 +9003,20 @@ class bybit extends Exchange {
 
     public function fetch_market_leverage_tiers(string $symbol, $params = array()): array {
         /**
-         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single $market
+         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/risk-limit
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array();
         $market = $this->market($symbol);
-        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'option', false))) {
+        if (($market['spot']) || ($market['option'])) {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers() symbol does not support market ' . $symbol);
         }
         $request['symbol'] = $market['id'];
@@ -8183,13 +9049,13 @@ class bybit extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading $fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://bybit-exchange.github.io/docs/v5/account/fee-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8226,13 +9092,13 @@ class bybit extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
          * @see https://bybit-exchange.github.io/docs/v5/account/fee-rate
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] market $type, ['swap', 'option', 'spot']
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8273,7 +9139,7 @@ class bybit extends Exchange {
         return $result;
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         //    {
         //        "name": "BTC",
@@ -8317,8 +9183,14 @@ class bybit extends Exchange {
                 $networkCode = $this->network_id_to_code($networkId, $currencyCode);
                 if ($networkCode !== null) {
                     $networks[$networkCode] = array(
-                        'deposit' => array( 'fee' => null, 'percentage' => null ),
-                        'withdraw' => array( 'fee' => $this->safe_number($chain, 'withdrawFee'), 'percentage' => false ),
+                        'deposit' => array(
+                            'fee' => null,
+                            'percentage' => null,
+                        ),
+                        'withdraw' => array(
+                            'fee' => $this->safe_number($chain, 'withdrawFee'),
+                            'percentage' => false,
+                        ),
                     );
                 }
                 if ($chainsLength === 1) {
@@ -8339,9 +9211,9 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/coin-info
          *
-         * @param {string[]} $codes list of unified currency $codes
+         * @param {string[]} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -8389,12 +9261,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/delivery-price
          *
-         * @param {string} $symbol unified $market $symbol of the settlement history
+         * @param {string} $symbol unified market symbol of the settlement history
          * @param {int} [$since] timestamp in ms
          * @param {int} [$limit] number of records
-         * @param {array} [$params] exchange specific $params
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
+         * @param {array} [$params] exchange specific params
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
          * @return {array[]} a list of [settlement history objects]
          */
         if ($this->markets === null) {
@@ -8448,12 +9320,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/delivery
          *
-         * @param {string} $symbol unified $market $symbol of the settlement history
+         * @param {string} $symbol unified market symbol of the settlement history
          * @param {int} [$since] timestamp in ms
          * @param {int} [$limit] number of records
-         * @param {array} [$params] exchange specific $params
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
+         * @param {array} [$params] exchange specific params
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
          * @return {array[]} a list of [settlement history objects]
          */
         if ($this->markets === null) {
@@ -8506,7 +9378,7 @@ class bybit extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
     }
 
-    public function parse_settlement(array $settlement, array $market): array {
+    public function parse_settlement(array $settlement, ?array $market): array {
         //
         // fetchSettlementHistory
         //
@@ -8540,7 +9412,7 @@ class bybit extends Exchange {
         );
     }
 
-    public function parse_settlements(array $settlements, array $market): array {
+    public function parse_settlements(array $settlements, ?array $market): array {
         //
         // fetchSettlementHistory
         //
@@ -8577,14 +9449,14 @@ class bybit extends Exchange {
 
     public function fetch_volatility_history(string $code, $params = array()): array {
         /**
-         * fetch the historical $volatility of an option market based on an underlying asset
+         * fetch the historical volatility of an option market based on an underlying asset
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/iv
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->period] the period in days to fetch the $volatility for => 7,14,21,30,60,90,180,270
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$volatility-structure $volatility history objects~
+         * @param {int} [$params.period] the period in days to fetch the volatility for: 7,14,21,30,60,90,180,270
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=volatility-structure volatility history objects}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8637,13 +9509,13 @@ class bybit extends Exchange {
 
     public function fetch_greeks(string $symbol, $params = array()): array {
         /**
-         * fetches an option contracts $greeks, financial metrics used to measure the factors that affect the price of an options contract
+         * fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
          *
          * @see https://bybit-exchange.github.io/docs/api-explorer/v5/market/tickers
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $greeks for
+         * @param {string} $symbol unified symbol of the market to fetch greeks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$greeks-structure $greeks structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=greeks-structure greeks structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8710,10 +9582,10 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/api-explorer/v5/market/tickers
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch greeks for, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch greeks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->baseCoin] the $baseCoin of the symbol, default is BTC
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=greeks-structure greeks structures~ indexed by market symbol
+         * @param {string} [$params.baseCoin] the baseCoin of the symbol, default is BTC
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=greeks-structure greeks structures} indexed by market symbol
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8838,14 +9710,14 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
          *
-         * @param {string} [$symbol] unified CCXT $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $liquidations for
+         * @param {string} [$symbol] unified CCXT market symbol
+         * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the exchange API endpoint
-         * @param {string} [$params->type] $market $type, ['swap', 'option', 'spot']
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse']
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @param {string} [$params.type] market type, ['swap', 'option', 'spot']
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse']
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9010,11 +9882,11 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/risk-limit
          *
-         * @param {string[]} [$symbols] a list of unified $market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] $market subType, ['linear', 'inverse'], default is 'linear'
-         * @param {boolean} [$params->paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures~, indexed by $market $symbols
+         * @param {string} [$params.subType] market subType, ['linear', 'inverse'], default is 'linear'
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9022,12 +9894,15 @@ class bybit extends Exchange {
         $symbol = null;
         if ($symbols !== null) {
             $market = $this->market($symbols[0]);
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 throw new NotSupported($this->id . ' fetchLeverageTiers() is not supported for spot market');
             }
-            $symbol = $this->safe_string($market, 'symbol');
+            $symbol = $market['symbol'];
         }
-        $data = $this->get_leverage_tiers_paginated($symbol, $this->extend(array( 'paginate' => true, 'paginationCalls' => 200 ), $params));
+        $data = $this->get_leverage_tiers_paginated($symbol, $this->extend(array(
+            'paginate' => true,
+            'paginationCalls' => 200,
+        ), $params));
         $symbolsNormalized = $this->market_symbols($symbols);
         return $this->parse_leverage_tiers($data, $symbolsNormalized, 'symbol');
     }
@@ -9051,7 +9926,7 @@ class bybit extends Exchange {
         $idKey = ($marketIdKey === null) ? 'symbol' : $marketIdKey;
         $filteredResults = $this->filter_by_array($response, $idKey, $marketIds, false);
         $grouped = $this->group_by($filteredResults, $idKey);
-        $keys = is_array($grouped) ? array_keys($grouped) : array();
+        $keys = (is_array($grouped) ? array_keys($grouped) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
             $entry = $grouped[$marketId];
@@ -9110,12 +9985,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9190,7 +10065,7 @@ class bybit extends Exchange {
         $marketId = $this->safe_string($income, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, null, 'contract');
         $code = 'USDT';
-        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+        if ($marketResolved['inverse']) {
             $code = $this->safe_string($marketResolved, 'quote', 'USDT');
         }
         $timestamp = $this->safe_integer($income, 'execTime');
@@ -9208,13 +10083,13 @@ class bybit extends Exchange {
 
     public function fetch_option(string $symbol, $params = array()): array {
         /**
-         * fetches option data that is commonly found in an option $chain
+         * fetches option data that is commonly found in an option chain
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/tickers
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=option-$chain-structure option $chain structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=option-chain-structure option chain structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9277,9 +10152,9 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/tickers
          *
-         * @param {string} $code base $currency to fetch an option chain for
+         * @param {string} $code base currency to fetch an option chain for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=option-chain-structure option chain structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9390,17 +10265,17 @@ class bybit extends Exchange {
 
     public function fetch_positions_history(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical $positions
+         * fetches historical positions
          *
          * @see https://bybit-exchange.github.io/docs/v5/position/close-pnl
          *
-         * @param {string[]} $symbols a list of unified $market $symbols
-         * @param {int} [$since] timestamp in ms of the earliest position to fetch, $params["until"] - $since <= 7 days
+         * @param {string[]} $symbols a list of unified market symbols
+         * @param {int} [$since] timestamp in ms of the earliest position to fetch, params["until"] - since <= 7 days
          * @param {int} [$limit] the maximum amount of records to fetch, default=50, max=100
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest position to fetch, $params["until"] - $since <= 7 days
-         * @param {string} [$params->subType] 'linear' or 'inverse'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {int} [$params.until] timestamp in ms of the latest position to fetch, params["until"] - since <= 7 days
+         * @param {string} [$params.subType] 'linear' or 'inverse'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9482,7 +10357,7 @@ class bybit extends Exchange {
          * @see https://bybit-exchange.github.io/docs/v5/asset/convert/convert-coin-list
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+         * @param {string} [$params.accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
          * @return {array} an associative dictionary of currencies
          */
         if ($this->markets === null) {
@@ -9588,8 +10463,8 @@ class bybit extends Exchange {
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} [$amount] how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
-         * @return {array} a ~@link https://docs.ccxt.com/?id=conversion-structure conversion structure~
+         * @param {string} [$params.accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9645,12 +10520,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/convert/confirm-quote
          *
-         * @param {string} $id the $id of the trade that you want to make
+         * @param {string} $id the id of the trade that you want to make
          * @param {string} $fromCode the currency that you want to sell and convert from
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} $amount how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9677,15 +10552,15 @@ class bybit extends Exchange {
 
     public function fetch_convert_trade(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch the $data for a conversion trade
+         * fetch the data for a conversion trade
          *
-         * @see https://bybit-exchange.github.io/docs/v5/asset/convert/get-convert-$result
+         * @see https://bybit-exchange.github.io/docs/v5/asset/convert/get-convert-result
          *
-         * @param {string} $id the $id of the trade that you want to fetch
-         * @param {string} [$code] the unified currency $code of the conversion trade
+         * @param {string} $id the id of the trade that you want to fetch
+         * @param {string} [$code] the unified currency code of the conversion trade
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=conversion-structure conversion structure~
+         * @param {string} [$params.accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9750,12 +10625,12 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/asset/convert/get-convert-history
          *
-         * @param {string} [$code] the unified currency $code
+         * @param {string} [$code] the unified currency code
          * @param {int} [$since] the earliest time in ms to fetch conversions for
          * @param {int} [$limit] the maximum number of conversion structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=conversion-structure conversion structures~
+         * @param {string} [$params.accountType] eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=conversion-structure conversion structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9860,16 +10735,16 @@ class bybit extends Exchange {
 
     public function fetch_long_short_ratio_history(?string $symbol = null, ?string $timeframe = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches the long short ratio history for a unified $market $symbol
+         * fetches the long short ratio history for a unified market symbol
          *
          * @see https://bybit-exchange.github.io/docs/v5/market/long-short-ratio
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the long short ratio for
+         * @param {string} $symbol unified symbol of the market to fetch the long short ratio for
          * @param {string} [$timeframe] the period for the ratio, default is 24 hours
          * @param {int} [$since] the earliest time in ms to fetch ratios for
          * @param {int} [$limit] the maximum number of long short ratio structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=long-short-ratio-structure long short ratio structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=long-short-ratio-structure long short ratio structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -9879,9 +10754,10 @@ class bybit extends Exchange {
         if ($type === 'spot' || $type === 'option') {
             throw new NotSupported($this->id . ' fetchLongShortRatioHistory() only support linear and inverse markets');
         }
+        $period = ($timeframe === null) ? '1d' : $timeframe;
         $request = array(
             'symbol' => $market['id'],
-            'period' => ($timeframe === null) ? '1d' : $timeframe,
+            'period' => $period,
             'category' => $type,
         );
         if ($limit !== null) {
@@ -9936,13 +10812,13 @@ class bybit extends Exchange {
 
     public function fetch_positions_adl_rank(?array $symbols = null, $params = array()): array {
         /**
-         * fetches the auto deleveraging rank and risk percentage for a list of $symbols
+         * fetches the auto deleveraging rank and risk percentage for a list of symbols
          *
-         * @see https://bybit-exchange.github.io/docs/v5/position#$response-parameters
+         * @see https://bybit-exchange.github.io/docs/v5/position#response-parameters
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchPositionsADLRank() requires a symbols argument');
@@ -10076,9 +10952,9 @@ class bybit extends Exchange {
          *
          * @see https://bybit-exchange.github.io/docs/v5/account/account-info
          *
-         * @param {string} [$symbol] unified $symbol of the $market to fetch the margin mode for
+         * @param {string} [$symbol] unified symbol of the market to fetch the margin mode for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -10143,7 +11019,7 @@ class bybit extends Exchange {
             $isV3UnifiedMargin = mb_strpos($baseUrl, 'unified/v3') !== false;
             $isV3Contract = mb_strpos($baseUrl, 'contract/v3') !== false;
             $isV5UnifiedAccount = mb_strpos($baseUrl, 'v5') !== false;
-            $timestamp = (string) $this->nonce();
+            $timestamp = ((string) $this->nonce());
             if ($isOpenapi) {
                 if (count($params) > 0) {
                     $requestBody = $this->json($params);
@@ -10182,12 +11058,14 @@ class bybit extends Exchange {
                     $url = $this->implode_hostname($apiUrl) . '/' . $path . '?' . $queryEncoded;
                 }
                 $signature = null;
-                if (mb_strpos($this->secret, 'PRIVATE KEY') > -1) {
+                if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
                     $signature = $this->rsa($authFull, $this->secret, 'sha256');
                 } else {
                     $signature = $this->hmac($this->encode($authFull), $this->encode($this->secret), 'sha256');
                 }
-                $requestHeaders = $this->extend($requestHeaders, array( 'X-BAPI-SIGN' => $signature ));
+                $requestHeaders = $this->extend($requestHeaders, array(
+                    'X-BAPI-SIGN' => $signature,
+                ));
             } else {
                 $query = $this->extend($params, array(
                     'api_key' => $this->apiKey,
@@ -10197,7 +11075,7 @@ class bybit extends Exchange {
                 $sortedQuery = $this->keysort($query);
                 $auth = $this->rawencode($sortedQuery, true);
                 $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
-                if (mb_strpos($this->secret, 'PRIVATE KEY') > -1) {
+                if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
                     $signature = $this->rsa($auth, $this->secret, 'sha256');
                 }
                 if ($method === 'POST') {
@@ -10229,7 +11107,12 @@ class bybit extends Exchange {
         }
         $bodyResolved = $requestBody;
         $headersResolved = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -10266,9 +11149,9 @@ class bybit extends Exchange {
             }
             $feedback = $this->id . ' ' . $body;
             if ($errorCode === '10005' && mb_strpos($url, 'order') === false) {
-                $feedback = $this->id . ' private api uses /user/v3/private/query-api to check if you have a unified account. The API key of user id must own one of permissions => "Account Transfer", "Subaccount Transfer", "Withdrawal" ' . $body;
+                $feedback = $this->id . ' private api uses /user/v3/private/query-api to check if you have a unified account. The API key of user id must own one of permissions: "Account Transfer", "Subaccount Transfer", "Withdrawal" ' . $body;
             }
-            if (mb_strpos($body, 'Withdraw address chain or destination tag are not equal') > -1) {
+            if (mb_strpos($body, 'Withdraw address chain or destination tag are not equal') !== false) {
                 $feedback = $feedback . '; You might also need to ensure the address is whitelisted';
             }
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);

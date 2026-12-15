@@ -8,31 +8,15 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIsEmpty() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(exchange.is_empty(Value::Null).as_bool() == Some(true));
-    assert!(exchange.is_empty(Value::Null).as_bool() == Some(true));
-    assert!(exchange.is_empty(Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})).as_bool() == Some(true));
-    assert!(exchange.is_empty(Value::from(vec![])).as_bool() == Some(true));
-    assert!(!(exchange.is_empty(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Int(1));
-    m
-})).as_bool() == Some(true)));
-    assert!(!(exchange.is_empty(Value::from(vec![Value::Int(1), Value::Int(2)])).as_bool() == Some(true)));
-    // below are scalars, so they are not checked.
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Str("".into())).as_bool() == Some(true)));
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Int(0)).as_bool() == Some(true)));
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Bool(false)).as_bool() == Some(true)));
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Str("non-empty string".into())).as_bool() == Some(true)));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Null)));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Null)));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Map(indexmap::IndexMap::new()))));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Array(Vec::<Value>::new()))));
+    assert!(!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Int(1i64))]))))));
+    assert!(!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Array(vec![Value::Int(1i64), Value::Int(2i64)])))));
+    assert!(!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Str("".into())))));
+    assert!(!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Int(0i64)))));
+    assert!(!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Bool(false)))));
+    assert!(!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(Value::Str("non-empty string".into())))));
 }

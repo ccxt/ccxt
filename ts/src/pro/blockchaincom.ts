@@ -3,9 +3,10 @@
 import blockchaincomRest from '../blockchaincom.js';
 import { NotSupported, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, BalanceAccount, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -65,7 +66,7 @@ export default class blockchaincom extends blockchaincomRest {
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.authenticate (params);
         const messageHash = 'balance';
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const subscribe: Dict = {
             'action': 'subscribe',
             'channel': 'balances',
@@ -74,7 +75,7 @@ export default class blockchaincom extends blockchaincomRest {
         return await this.watch (url, messageHash, request, messageHash, request);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //  subscribed
         //     {
@@ -120,7 +121,7 @@ export default class blockchaincom extends blockchaincomRest {
             const entry = this.safeDict (balances, i);
             const currencyId = this.safeString (entry, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (entry, 'available');
             account['total'] = this.safeString (entry, 'balance');
             if (code !== undefined) {
@@ -149,7 +150,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + symbolValue;
         const subscribe: Dict = {
@@ -159,14 +160,16 @@ export default class blockchaincom extends blockchaincomRest {
             'granularity': this.parseNumber (interval),
         };
         const request = this.deepExtend (subscribe, params);
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash, request);
-        const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = ohlcv.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //  subscribed
         //     {
@@ -197,13 +200,16 @@ export default class blockchaincom extends blockchaincomRest {
             const timeframeId = this.safeString (request, 'granularity');
             const timeframe = this.findTimeframe (timeframeId);
             const ohlcv = this.safeList (message, 'price', []);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe as string] = stored;
+            if (timeframe === undefined) {
+                return;
             }
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append (ohlcv);
             client.resolve (stored, messageHash);
         } else if (event !== 'subscribed') {
@@ -225,8 +231,8 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const symbolValue: string = market['symbol'];
+        const url: string = this.urls['api']['ws'];
         const messageHash = 'ticker:' + symbolValue;
         const subscribe: Dict = {
             'action': 'subscribe',
@@ -237,7 +243,7 @@ export default class blockchaincom extends blockchaincomRest {
         return await this.watch (url, messageHash, request, messageHash);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //  subscribed
         //     {
@@ -337,8 +343,8 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const symbolValue: string = market['symbol'];
+        const url: string = this.urls['api']['ws'];
         const messageHash = 'trades:' + symbolValue;
         const subscribe: Dict = {
             'action': 'subscribe',
@@ -350,7 +356,7 @@ export default class blockchaincom extends blockchaincomRest {
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //  subscribed
         //     {
@@ -380,15 +386,13 @@ export default class blockchaincom extends blockchaincomRest {
         const symbol = this.safeSymbol (marketId);
         const market = this.safeMarket (marketId);
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseWsTrade (message, market);
         stored.append (parsed);
-        this.trades[symbol] = stored;
         client.resolve (stored, messageHash);
     }
 
@@ -444,9 +448,9 @@ export default class blockchaincom extends blockchaincomRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const message: Dict = {
             'action': 'subscribe',
             'channel': 'trading',
@@ -454,12 +458,14 @@ export default class blockchaincom extends blockchaincomRest {
         const messageHash = 'orders';
         const request = this.deepExtend (message, params);
         const orders: ArrayCache = await this.watch (url, messageHash, request, messageHash);
-        const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
-        const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = orders.getLimit (symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "seqnum": 1,
@@ -658,7 +664,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const type = this.safeString (params, 'type', 'l2');
         const paramsOmitted: Dict = this.omit (params, 'type');
         const messageHash = 'orderbook:' + symbol + ':' + type;
@@ -672,7 +678,7 @@ export default class blockchaincom extends blockchaincomRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //  subscribe
         //     {
@@ -720,10 +726,10 @@ export default class blockchaincom extends blockchaincomRest {
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.countedOrderBook ();
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (event === 'snapshot') {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'px', 'qty', 'num');
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
         } else if (event === 'updated') {
             const asks = this.safeList (message, 'asks', []);
             const bids = this.safeList (message, 'bids', []);
@@ -737,18 +743,18 @@ export default class blockchaincom extends blockchaincomRest {
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict): void {
         const bookArray = this.parseOrderBookBidAsk (delta, 'px', 'qty', 'num');
         bookside.storeArray (bookArray);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const channel = this.safeString (message, 'channel');
         if (channel === 'ticker') {
             this.handleTicker (client, message);
@@ -769,7 +775,7 @@ export default class blockchaincom extends blockchaincomRest {
         }
     }
 
-    handleAuthenticationMessage (client: Client, message: Dict) {
+    handleAuthenticationMessage (client: Client, message: Dict): void {
         //
         //     {
         //         "seqnum": 0,
@@ -782,18 +788,17 @@ export default class blockchaincom extends blockchaincomRest {
         if (event !== 'subscribed') {
             throw new AuthenticationError (this.id + ' received an authentication error: ' + this.json (message));
         }
-        const future = this.safeValue (client.futures, 'authenticated');
-        if (future !== undefined) {
-            future.resolve (true);
+        if ('authenticated' in client.futures) {
+            client.reusableFuture ('authenticated').resolve (true);
         }
     }
 
-    async authenticate (params: Dict = {}) {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+    async authenticate (params: Dict = {}): Promise<boolean> {
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const isAuthenticated = this.safeValue (client.subscriptions, messageHash);
+        const isAuthenticated = this.safeBool (client.subscriptions, messageHash);
         if (isAuthenticated === undefined) {
             this.checkRequiredCredentials ();
             const request: Dict = {

@@ -8,30 +8,13 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIsDictionary() {
-    let exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // populated dict
-    assert!((matches!(&Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(1));
-    m
-}), Value::Dict(_))));
-    // populated list is not a dict
-    assert!(!(matches!(&Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]), Value::Dict(_))));
-    // null is not a dict, in js typeof null is object so the explicit
-    // null check matters, see https://github.com/ccxt/ccxt/pull/29704
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!(matches!(&Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))])), Value::Dict(_)));
+    assert!(!(matches!(&Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]), Value::Dict(_))));
     assert!(!(matches!(&Value::Null, Value::Dict(_))));
-    // undefined is not a dict
     assert!(!(matches!(&Value::Null, Value::Dict(_))));
-    // scalars are not dicts
     assert!(!(matches!(&Value::Str("str".into()), Value::Dict(_))));
-    assert!(!(matches!(&Value::Int(5), Value::Dict(_))));
+    assert!(!(matches!(&Value::Int(5i64), Value::Dict(_))));
     assert!(!(matches!(&Value::Bool(true), Value::Dict(_))));
-    assert!((matches!(&Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}), Value::Dict(_))));
+    assert!(matches!(&Value::Map(indexmap::IndexMap::new()), Value::Dict(_)));
 }
