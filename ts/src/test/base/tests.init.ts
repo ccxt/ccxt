@@ -66,6 +66,7 @@ import testBase58ToBinary from './test.base58ToBinary.js';
 import testIsJsonEncodedObject from './test.isJsonEncodedObject.js';
 import testIsDictionary from './test.isDictionary.js';
 import testEncodeDecode from './test.encodeDecode.js';
+import testContractPeriod from './test.contractPeriod.js';
 // import testParseMarkets from './test.parseMarkets.js';
 import testModPow from './test.modPow.js';
 
@@ -136,6 +137,7 @@ async function baseTestsInit () {
     testIo ();
     testIsJsonEncodedObject ();
     testEncodeDecode ();
+    testContractPeriod ();
     testModPow ();
     // testParseMarkets ();
     return true;
