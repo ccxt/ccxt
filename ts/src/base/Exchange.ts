@@ -4222,13 +4222,17 @@ export class BaseExchange {
         if (this.privateKey === undefined) {
             throw new ArgumentsRequired (this.id + ' signing requires the privateKey credential, a base58-encoded solana secret key or a solana-keygen JSON byte array');
         }
-        const privateKey = this.privateKey;
+        const privateKey = this.privateKey.trim ();
         let secretHex: string = '';
         if (privateKey.indexOf ('[') === 0) {
-            // the JSON byte array written by solana-keygen new
-            const byteValues = this.parseJson (privateKey);
-            for (let i = 0; i < byteValues.length; i++) {
-                const byteValue = this.parseToInt (byteValues[i]);
+            // the JSON byte array written by solana-keygen new, split by hand since parseJson is not a base method in every language
+            const openStripped: string = privateKey.replace ('[', '');
+            const byteList: string = openStripped.replace (']', '');
+            const byteValues: string[] = byteList.split (',');
+            const byteCount = byteValues.length;
+            for (let i = 0; i < byteCount; i++) {
+                const byteString: string = byteValues[i];
+                const byteValue = this.parseToInt (byteString.trim ());
                 let hexPair: string = this.intToBase16 (byteValue);
                 if (hexPair.length === 1) {
                     hexPair = '0' + hexPair;
@@ -4252,12 +4256,13 @@ export class BaseExchange {
      */
     parseHexByte (hexPair: string): number {
         const hexDigits = '0123456789abcdef';
-        const high = hexDigits.indexOf (hexPair.slice (0, 1));
-        const low = hexDigits.indexOf (hexPair.slice (1, 2));
-        if (high < 0 || low < 0) {
-            return -1;
+        const high = this.parseToInt (hexDigits.indexOf (hexPair.slice (0, 1)));
+        const low = this.parseToInt (hexDigits.indexOf (hexPair.slice (1, 2)));
+        let byteValue = -1;
+        if (high >= 0 && low >= 0) {
+            byteValue = high * 16 + low;
         }
-        return this.sum (high * 16, low);
+        return byteValue;
     }
 
     /**
@@ -4271,15 +4276,26 @@ export class BaseExchange {
         const seedHex = this.solanaSeedHex ();
         const txHex = this.binaryToBase16 (this.base64ToBinary (transaction));
         // solana wire format: [compact-u16 signature count][64-byte signature slots...][message]
-        const numSignatures = this.parseHexByte (txHex.slice (0, 2));
+        const numSignatures = this.parseToInt (this.parseHexByte (txHex.slice (0, 2)));
         if (numSignatures < 1 || numSignatures >= 128) {
             // a set 0x80 continuation bit would imply a multi-byte compact-u16 count, solana transactions cannot carry that many signatures
             throw new NotSupported (this.id + ' signSolanaTransaction() could not parse the transaction signature count');
         }
         const slotsHexLength = numSignatures * 128;
-        const slotsHexEnd = this.sum (2, slotsHexLength);
+        const slotsHexEnd = slotsHexLength + 2;
+        const txHexLength = txHex.length - 0;
+        if (txHexLength <= slotsHexEnd) {
+            throw new NotSupported (this.id + ' signSolanaTransaction() the transaction is shorter than its signature slots');
+        }
         const countHex = txHex.slice (0, 2);
         const messageHex = txHex.slice (slotsHexEnd);
+        // the signature slots are peeled off in fixed-width chunks with literal slice bounds so each transpiler prints a native substring
+        let remainingSlots = txHex.slice (2);
+        const slotHexes: string[] = [];
+        for (let i = 0; i < numSignatures; i++) {
+            slotHexes.push (remainingSlots.slice (0, 128));
+            remainingSlots = remainingSlots.slice (128);
+        }
         // the wallet is usually the fee payer in the first slot, but sponsored (gasless)
         // transactions put the sponsor first — locate the wallet among the required signers
         // of the message header when the walletAddress credential is configured
@@ -4301,23 +4317,23 @@ export class BaseExchange {
             if (walletIsBase58) {
                 const walletHex = this.binaryToBase16 (this.base58ToBinary (this.walletAddress));
                 // versioned messages carry a prefix byte with the 0x80 bit set before the header
-                const prefixByte = this.parseHexByte (messageHex.slice (0, 2));
-                const headerOffset = (prefixByte >= 128) ? 2 : 0;
-                const headerEnd = this.sum (headerOffset, 2);
-                const numRequired = this.parseHexByte (messageHex.slice (headerOffset, headerEnd));
-                // the account list starts after the 3 header bytes and its compact-u16 length byte
-                const countOffset = this.sum (headerOffset, 6);
-                const countEnd = this.sum (countOffset, 2);
-                const accountsCount = this.parseHexByte (messageHex.slice (countOffset, countEnd));
-                const accountsOffset = this.sum (countOffset, 2);
-                if (numRequired > 0 && numRequired <= numSignatures && accountsCount < 128) {
-                    for (let i = 0; i < numRequired; i++) {
-                        const accountStart = this.sum (accountsOffset, i * 64);
-                        const accountEnd = this.sum (accountStart, 64);
-                        const accountHex = messageHex.slice (accountStart, accountEnd);
-                        if (accountHex === walletHex) {
-                            slotIndex = i;
-                            break;
+                const prefixByte = this.parseToInt (this.parseHexByte (messageHex.slice (0, 2)));
+                const unprefixedHex = messageHex.slice (2);
+                const headerHex: string = (prefixByte >= 128) ? unprefixedHex : messageHex;
+                // header: [required signers][readonly signed][readonly unsigned][compact-u16 account count][32-byte accounts...]
+                if (headerHex.length >= 8) {
+                    const numRequired = this.parseToInt (this.parseHexByte (headerHex.slice (0, 2)));
+                    const accountsCount = this.parseToInt (this.parseHexByte (headerHex.slice (6, 8)));
+                    const requiredHeaderHexLength = numRequired * 64 + 8;
+                    if (numRequired > 0 && numRequired <= numSignatures && accountsCount < 128 && headerHex.length >= requiredHeaderHexLength) {
+                        let accountsHex = headerHex.slice (8);
+                        for (let i = 0; i < numRequired; i++) {
+                            const accountHex = accountsHex.slice (0, 64);
+                            accountsHex = accountsHex.slice (64);
+                            if (accountHex === walletHex) {
+                                slotIndex = i;
+                                break;
+                            }
                         }
                     }
                 }
@@ -4325,11 +4341,16 @@ export class BaseExchange {
         }
         const signatureBase64 = eddsa (this.base16ToBinary (messageHex), this.base16ToBinary (seedHex), ed25519);
         const signatureHex = this.binaryToBase16 (this.base64ToBinary (signatureBase64));
-        const slotStart = this.sum (2, slotIndex * 128);
-        const slotEnd = this.sum (slotStart, 128);
-        const beforeSlots = txHex.slice (2, slotStart);
-        const afterSlots = txHex.slice (slotEnd, slotsHexEnd);
-        return this.binaryToBase64 (this.base16ToBinary (countHex + beforeSlots + signatureHex + afterSlots + messageHex));
+        let signedHex = countHex;
+        for (let i = 0; i < numSignatures; i++) {
+            if (i === slotIndex) {
+                signedHex = signedHex + signatureHex;
+            } else {
+                const slotHex: string = slotHexes[i];
+                signedHex = signedHex + slotHex;
+            }
+        }
+        return this.binaryToBase64 (this.base16ToBinary (signedHex + messageHex));
     }
 
     /**

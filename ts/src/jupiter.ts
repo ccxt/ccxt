@@ -2,7 +2,7 @@ import Exchange from './abstract/jupiter.js';
 import { ArgumentsRequired, BadRequest, BadSymbol, ExchangeError, InvalidOrder, NotSupported } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { DECIMAL_PLACES, TRUNCATE } from './base/functions/number.js';
-import type { Currencies, CurrencyInterface, Conversion, Dict, Int, int, Market, Num, Str, Ticker } from './base/types.js';
+import type { Bool, Currencies, CurrencyInterface, Conversion, Dict, Int, int, Market, Num, NullableDict, Str, Ticker } from './base/types.js';
 
 /**
  * @class jupiter
@@ -178,10 +178,13 @@ export default class jupiter extends Exchange {
      * @returns {object} unsigned transaction, token mint, and presigned metadata URLs
      */
     override async createPool (params: Dict = {}): Promise<Dict> {
-        const required = [ 'buildCurveByMarketCapParam', 'antiSniping', 'fee', 'tokenName', 'tokenSymbol', 'tokenImageContentType', 'creator' ];
-        for (let i = 0; i < required.length; i++) {
-            const key = required[i];
-            if (!(key in params)) {
+        const required: string[] = [ 'buildCurveByMarketCapParam', 'antiSniping', 'fee', 'tokenName', 'tokenSymbol', 'tokenImageContentType', 'creator' ];
+        const requiredLength = required.length;
+        const providedParams: Dict = this.extend ({}, params);
+        for (let i = 0; i < requiredLength; i++) {
+            const key: string = required[i];
+            const hasKey = (key in providedParams);
+            if (!hasKey) {
                 throw new ArgumentsRequired (this.id + ' createPool() requires params.' + key);
             }
         }
@@ -491,6 +494,7 @@ export default class jupiter extends Exchange {
      * @returns {object[]} common liquidity position structures with protocol-specific fields in info
      */
     override async fetchLiquidity (poolId: Str = undefined, params: Dict = {}): Promise<Dict[]> {
+        const poolIdFilter = this.safeString ({ 'poolId': poolId }, 'poolId');
         const walletAddress = this.safeString2 (params, 'walletAddress', 'users');
         if (walletAddress === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchLiquidity() requires params.walletAddress');
@@ -560,7 +564,7 @@ export default class jupiter extends Exchange {
             if (type === 'borrow') {
                 const vault = this.safeDict (position, 'vault');
                 const vaultId = this.safeString2 (position, 'vaultId', 'id');
-                if ((poolId !== undefined) && (poolId !== vaultId)) {
+                if ((poolIdFilter !== undefined) && (poolIdFilter !== vaultId)) {
                     continue;
                 }
                 const supplyToken = this.safeDict (vault, 'supplyToken');
@@ -588,7 +592,8 @@ export default class jupiter extends Exchange {
             } else {
                 const token = this.safeDict (position, 'token');
                 const assetAddress = this.safeString (token, 'assetAddress');
-                if ((poolId !== undefined) && (poolId !== assetAddress) && (poolId !== this.safeString (token, 'address'))) {
+                const tokenAddress = this.safeString (token, 'address');
+                if ((poolIdFilter !== undefined) && (poolIdFilter !== assetAddress) && (poolIdFilter !== tokenAddress)) {
                     continue;
                 }
                 const decimals = this.safeInteger (token, 'decimals');
@@ -660,7 +665,7 @@ export default class jupiter extends Exchange {
      * @returns {object} an unsigned transaction that must be signed and submitted by the caller
      */
     override async depositCollateral (id: string, amount: Num = undefined, params: Dict = {}): Promise<Dict> {
-        if ((amount === undefined) || (amount <= 0)) {
+        if ((amount === undefined) || Precise.stringLe (this.numberToString (amount), '0')) {
             throw new ArgumentsRequired (this.id + ' depositCollateral() requires a positive amount');
         }
         return await this.createBorrowOperation (id, amount, 0, params);
@@ -683,7 +688,7 @@ export default class jupiter extends Exchange {
      * @returns {object} an unsigned transaction that must be signed and submitted by the caller
      */
     override async withdrawCollateral (id: string, amount: Num = undefined, params: Dict = {}): Promise<Dict> {
-        if ((amount === undefined) || (amount <= 0)) {
+        if ((amount === undefined) || Precise.stringLe (this.numberToString (amount), '0')) {
             throw new ArgumentsRequired (this.id + ' withdrawCollateral() requires a positive amount');
         }
         const negativeAmount = this.parseNumber (Precise.stringNeg (Precise.stringAbs (this.numberToString (amount))));
@@ -707,7 +712,7 @@ export default class jupiter extends Exchange {
      * @returns {object} an unsigned transaction that must be signed and submitted by the caller
      */
     override async borrowCurrency (id: string, amount: Num = undefined, params: Dict = {}): Promise<Dict> {
-        if ((amount === undefined) || (amount <= 0)) {
+        if ((amount === undefined) || Precise.stringLe (this.numberToString (amount), '0')) {
             throw new ArgumentsRequired (this.id + ' borrowCurrency() requires a positive amount');
         }
         return await this.createBorrowOperation (id, 0, amount, params);
@@ -732,7 +737,8 @@ export default class jupiter extends Exchange {
      */
     override async repayCurrency (id: string, amount: Num = undefined, params: Dict = {}): Promise<Dict> {
         const repayAll = this.safeBool (params, 'all');
-        if (((amount === undefined) || (amount <= 0)) && !repayAll) {
+        const hasPositiveAmount = (amount !== undefined) && Precise.stringGt (this.numberToString (amount), '0');
+        if (!hasPositiveAmount && !repayAll) {
             throw new ArgumentsRequired (this.id + ' repayCurrency() requires a positive amount or params.all');
         }
         const repayAmount = (amount === undefined) ? undefined : this.parseNumber (Precise.stringNeg (Precise.stringAbs (this.numberToString (amount))));
@@ -765,7 +771,7 @@ export default class jupiter extends Exchange {
      * @returns {object} unsigned transaction response
      */
     async createEarnTransaction (operation: string, asset: string, amount: Num, params: Dict = {}): Promise<Dict> {
-        if ((amount === undefined) || (amount <= 0)) {
+        if ((amount === undefined) || Precise.stringLe (this.numberToString (amount), '0')) {
             throw new ArgumentsRequired (this.id + ' ' + operation + ' requires a positive amount');
         }
         const signer = this.safeString (params, 'signer');
@@ -797,11 +803,12 @@ export default class jupiter extends Exchange {
         //         ...
         //     ]
         //
+        const assetId = this.safeString ({ 'asset': asset }, 'asset');
         const tokens = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
         let decimals: Int = undefined;
         for (let i = 0; i < tokens.length; i++) {
             const token = tokens[i] as Dict;
-            if (this.safeString (token, 'assetAddress') === asset) {
+            if (this.safeString (token, 'assetAddress') === assetId) {
                 decimals = this.safeInteger (token, 'decimals');
                 break;
             }
@@ -884,11 +891,12 @@ export default class jupiter extends Exchange {
         //         ...
         //     ]
         //
+        const vaultIdFilter = this.safeString ({ 'id': id }, 'id');
         const vaults = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
         let selectedVault: Dict = {};
         for (let i = 0; i < vaults.length; i++) {
             const vault = vaults[i] as Dict;
-            if (this.safeString (vault, 'id') === id) {
+            if (this.safeString (vault, 'id') === vaultIdFilter) {
                 selectedVault = vault;
                 break;
             }
@@ -911,7 +919,11 @@ export default class jupiter extends Exchange {
             debtAmountString = this.toBaseUnits (debtAmount, borrowDecimals);
         }
         const requestedPositionId = this.safeInteger (params, 'positionId');
-        const needsExistingPosition = ((collateralAmount !== undefined) && (collateralAmount < 0)) || ((debtAmount !== undefined) && (debtAmount < 0)) || this.safeBool (params, 'all');
+        const collateralString = this.numberToString (collateralAmount);
+        const debtString = this.numberToString (debtAmount);
+        const withdrawsCollateral = (collateralString !== undefined) && Precise.stringLt (collateralString, '0');
+        const repaysDebt = (debtString !== undefined) && Precise.stringLt (debtString, '0');
+        const needsExistingPosition = withdrawsCollateral || repaysDebt || this.safeBool (params, 'all', false);
         if (needsExistingPosition && (requestedPositionId === undefined)) {
             throw new ArgumentsRequired (this.id + ' Borrow withdrawals and repayments require params.positionId');
         }
@@ -1183,15 +1195,17 @@ export default class jupiter extends Exchange {
         const tokens = Array.isArray (response) ? response : this.safeList (response, 'data', []);
         const result: Currencies = {};
         for (let i = 0; i < tokens.length; i++) {
-            const currency = this.parseCurrency (tokens[i]);
-            const code = currency['code'];
+            const currency = this.parseCurrency (this.safeDict (tokens, i, {}));
+            const code = this.safeString (currency, 'code') as string;
+            const currencyId = this.safeString (currency, 'id') as string;
             const existing = this.safeDict (result, code);
             if (existing === undefined) {
                 result[code] = currency;
-            } else if (existing['id'] !== currency['id']) {
-                const suffix = currency['id'].slice (-4);
-                currency['code'] = code + '-' + suffix;
-                result[currency['code']] = currency;
+            } else if (this.safeString (existing, 'id') !== currencyId) {
+                const suffix = currencyId.slice (-4);
+                const dedupedCode = code + '-' + suffix;
+                currency['code'] = dedupedCode;
+                result[dedupedCode] = currency;
             }
         }
         return result;
@@ -1215,11 +1229,13 @@ export default class jupiter extends Exchange {
         }
         const baseCurrency = await this.lookupJupiterCurrency (baseCode);
         const quoteCurrency = await this.lookupJupiterCurrency (quoteCode);
-        if (baseCurrency['id'] === quoteCurrency['id']) {
+        const baseId = this.safeString (baseCurrency, 'id') as string;
+        const quoteId = this.safeString (quoteCurrency, 'id') as string;
+        if (baseId === quoteId) {
             throw new BadSymbol (this.id + ' fetchMarketsEmulated() base and quote must be different tokens');
         }
         return [ this.parseMarket ({
-            'id': baseCurrency['id'] + '/' + quoteCurrency['id'],
+            'id': baseId + '/' + quoteId,
             'baseCurrency': baseCurrency,
             'quoteCurrency': quoteCurrency,
         }) ];
@@ -1892,8 +1908,8 @@ export default class jupiter extends Exchange {
             // the price API only quotes USD, so a pair resolves as a cross of both legs
             const baseCurrency = await this.lookupJupiterCurrency (baseCode);
             const quoteCurrency = await this.lookupJupiterCurrency (quoteCode);
-            const baseMint = baseCurrency['id'];
-            const quoteMint = quoteCurrency['id'];
+            const baseMint = this.safeString (baseCurrency, 'id') as string;
+            const quoteMint = this.safeString (quoteCurrency, 'id') as string;
             if (baseMint === quoteMint) {
                 throw new BadSymbol (this.id + ' fetchTicker() base and quote must be different tokens');
             }
@@ -1916,7 +1932,10 @@ export default class jupiter extends Exchange {
                 const quoteRatio = Precise.stringAdd ('1', Precise.stringDiv (quotePercentage, '100'));
                 percentage = Precise.stringMul (Precise.stringSub (Precise.stringDiv (baseRatio, quoteRatio), '1'), '100');
             }
-            const crossTicker = this.extend (crossResponse, { 'symbol': baseCurrency['code'] + '/' + quoteCurrency['code'], 'last': last, 'percentage': percentage });
+            const baseSymbolCode = this.safeString (baseCurrency, 'code') as string;
+            const quoteSymbolCode = this.safeString (quoteCurrency, 'code') as string;
+            const crossSymbol = baseSymbolCode + '/' + quoteSymbolCode;
+            const crossTicker = this.extend (crossResponse, { 'symbol': crossSymbol, 'last': last, 'percentage': percentage });
             const parsedCross = this.parseTicker (crossTicker);
             return parsedCross;
         }
@@ -1927,7 +1946,7 @@ export default class jupiter extends Exchange {
         }
         let defaultMint = baseCode;
         if (currency !== undefined) {
-            defaultMint = currency['id'];
+            defaultMint = this.safeString (currency, 'id') as string;
         }
         const mint = this.safeString (params, 'mint', defaultMint);
         const query = this.omit (params, [ 'mint' ]);
@@ -1957,7 +1976,7 @@ export default class jupiter extends Exchange {
         if (tickerData === undefined) {
             throw new ExchangeError (this.id + ' fetchTicker() returned no price for ' + mint);
         }
-        const code = (currency === undefined) ? baseCode : currency['code'];
+        const code = (currency === undefined) ? baseCode : this.safeString (currency, 'code');
         const ticker = this.extend (tickerData, { 'symbol': code + '/USD' });
         const parsed = this.parseTicker (ticker);
         return parsed;
@@ -2088,13 +2107,13 @@ export default class jupiter extends Exchange {
         }
         const fromCurrency = await this.lookupJupiterCurrency (fromCode);
         const toCurrency = await this.lookupJupiterCurrency (toCode);
-        const fromDecimals = this.safeInteger (params, 'fromDecimals', fromCurrency['precision']);
-        const toDecimals = this.safeInteger (params, 'toDecimals', toCurrency['precision']);
+        const fromDecimals = this.safeInteger (params, 'fromDecimals', this.safeInteger (fromCurrency, 'precision'));
+        const toDecimals = this.safeInteger (params, 'toDecimals', this.safeInteger (toCurrency, 'precision'));
         if (fromDecimals === undefined || toDecimals === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchConvertQuote() requires token decimal metadata');
         }
-        const inputMint = this.safeString (params, 'inputMint', fromCurrency['id']);
-        const outputMint = this.safeString (params, 'outputMint', toCurrency['id']);
+        const inputMint = this.safeString (params, 'inputMint', this.safeString (fromCurrency, 'id'));
+        const outputMint = this.safeString (params, 'outputMint', this.safeString (toCurrency, 'id'));
         const inputPrecision = this.parsePrecision (this.numberToString (fromDecimals));
         const outputPrecision = this.parsePrecision (this.numberToString (toDecimals));
         const rawAmount = Precise.stringDiv (this.numberToString (amount), inputPrecision);
@@ -2219,8 +2238,8 @@ export default class jupiter extends Exchange {
         }
         const fromCurrency = await this.lookupJupiterCurrency (fromCode);
         const toCurrency = await this.lookupJupiterCurrency (toCode);
-        const fromDecimals = this.safeInteger (params, 'fromDecimals', fromCurrency['precision']);
-        const toDecimals = this.safeInteger (params, 'toDecimals', toCurrency['precision']);
+        const fromDecimals = this.safeInteger (params, 'fromDecimals', this.safeInteger (fromCurrency, 'precision'));
+        const toDecimals = this.safeInteger (params, 'toDecimals', this.safeInteger (toCurrency, 'precision'));
         if (fromDecimals === undefined || toDecimals === undefined) {
             throw new ArgumentsRequired (this.id + ' createConvertTrade() requires token decimal metadata');
         }
@@ -2285,18 +2304,22 @@ export default class jupiter extends Exchange {
             return matched;
         }
         const codes = Object.keys (currencies);
+        const codeFilter = this.safeString ({ 'code': code }, 'code');
         for (let i = 0; i < codes.length; i++) {
-            const currency = currencies[codes[i]];
-            if (currency['id'] === code) {
-                return currency;
+            const currency = this.safeDict (currencies, codes[i]);
+            if (this.safeString (currency, 'id') === codeFilter) {
+                return currency as CurrencyInterface;
             }
         }
         throw new BadSymbol (this.id + ' could not find token ' + code);
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
-        const url = this.urls['api'][api[0]] + '/' + this.implodeParams (path, params);
-        const query = this.omit (params, this.extractParams (path));
+        const apiUrls = this.safeDict (this.urls, 'api', {});
+        const apiUrl = this.safeString (apiUrls, api[0], '') as string;
+        const url = apiUrl + '/' + this.implodeParams (path, params);
+        const pathParams: string[] = this.extractParams (path);
+        const query: Dict = this.extend ({}, this.omit (params, pathParams));
         const requestUrl = (method === 'GET' && Object.keys (query).length > 0) ? url + '?' + this.urlencode (query) : url;
         const requestHeaders: Dict = {
             'Accept': 'application/json',
@@ -2324,8 +2347,10 @@ export default class jupiter extends Exchange {
                     if (fieldValue === undefined || fieldValue === null) {
                         continue;
                     }
-                    let encodedValue = fieldValue;
-                    if (typeof fieldValue !== 'string') {
+                    let encodedValue: string = '';
+                    if (typeof fieldValue === 'string') {
+                        encodedValue = fieldValue as string;
+                    } else {
                         encodedValue = this.json (fieldValue);
                     }
                     multipartBody += '--' + boundary + eol + 'Content-Disposition: form-data; name="' + bodyKey + '"' + eol + eol + encodedValue + eol;
@@ -2345,7 +2370,7 @@ export default class jupiter extends Exchange {
         };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined || response === null) {
             return undefined;
         }

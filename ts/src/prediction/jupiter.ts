@@ -2,7 +2,7 @@ import Exchange from '../abstract/prediction/jupiter.js';
 import { ArgumentsRequired, BadSymbol, ExchangeError, InvalidOrder } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { DECIMAL_PLACES } from '../base/functions/number.js';
-import type { Dict, Int, int, Market, Num, PredictionEvent, PredictionMarket, PredictionOrder, PredictionOrderBook, PredictionOutcome, PredictionPosition, PredictionTicker, PredictionTrade, Status, Str, Strings } from '../base/types.js';
+import type { Bool, Dict, Int, int, Market, Num, NullableDict, PredictionEvent, PredictionMarket, PredictionOrder, PredictionOrderBook, PredictionOutcome, PredictionPosition, PredictionTicker, PredictionTrade, Status, Str, Strings } from '../base/types.js';
 
 /**
  * @class jupiter
@@ -411,7 +411,7 @@ export default class jupiter extends Exchange {
         const marketData = this.safeDict (raw, 'market', raw);
         const event = this.parseJupiterEvent ({ 'eventId': eventId, 'markets': [ marketData ] });
         this.indexEventOutcomes (event);
-        const markets = event['markets'];
+        const markets: PredictionMarket[] = this.safeList (event, 'markets', []) as PredictionMarket[];
         const marketsLength = markets.length;
         if (marketsLength === 0) {
             throw new ExchangeError (this.id + ' fetchEventMarket() returned no market for ' + marketId);
@@ -717,7 +717,7 @@ export default class jupiter extends Exchange {
         }
         const markets: Market[] = [];
         for (let i = 0; i < events.length; i++) {
-            const eventMarkets = events[i]['markets'];
+            const eventMarkets = this.safeList (events[i], 'markets', []);
             for (let j = 0; j < eventMarkets.length; j++) {
                 markets.push (eventMarkets[j] as Market);
             }
@@ -857,7 +857,7 @@ export default class jupiter extends Exchange {
         const bidKey = (side === 'yes') ? 'yes_dollars' : 'no_dollars';
         const oppositeBidKey = (side === 'yes') ? 'no_dollars' : 'yes_dollars';
         const bids = this.parsePredictionBookSide (this.safeList (raw, bidKey, []), limit);
-        const oppositeBids = this.parsePredictionBookSide (this.safeList (raw, oppositeBidKey, []));
+        const oppositeBids: [Num, Num][] = this.parsePredictionBookSide (this.safeList (raw, oppositeBidKey, []));
         const oppositeBidsLength = oppositeBids.length;
         let asks: [Num, Num][] = [];
         for (let i = 0; i < oppositeBidsLength; i++) {
@@ -866,8 +866,8 @@ export default class jupiter extends Exchange {
             if (level === undefined) {
                 continue;
             }
-            const oppositePrice = level[0];
-            const amount = level[1];
+            const oppositePrice = this.safeNumber (level, 0);
+            const amount = this.safeNumber (level, 1);
             if (oppositePrice === undefined || amount === undefined) {
                 continue;
             }
@@ -1055,14 +1055,16 @@ export default class jupiter extends Exchange {
      * @returns {object[]} prediction trade structures
      */
     override async fetchOrderTrades (id: string, outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionTrade[]> {
-        const trades = await this.fetchMyTrades (outcome, since, limit, params);
+        const trades: PredictionTrade[] = await this.fetchMyTrades (outcome, since, limit, params);
         const result: PredictionTrade[] = [];
         for (let i = 0; i < trades.length; i++) {
-            if (trades[i]['order'] === id) {
-                result.push (trades[i]);
+            const trade = trades[i];
+            const tradeOrder = this.safeString (trade, 'order');
+            if (tradeOrder === id) {
+                result.push (trade);
             }
         }
-        return result;
+        return this.filterBySinceLimit (result, since, limit) as PredictionTrade[];
     }
 
     /**
@@ -1433,8 +1435,16 @@ export default class jupiter extends Exchange {
      * @returns {object[]} open prediction orders
      */
     override async fetchOpenOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
-        const orders = await this.fetchOrders (outcome, undefined, undefined, params);
-        return this.filterByValueSinceLimit (orders, 'status', 'open', since, limit, 'timestamp') as PredictionOrder[];
+        const orders: PredictionOrder[] = await this.fetchOrders (outcome, undefined, undefined, params);
+        const result: PredictionOrder[] = [];
+        for (let i = 0; i < orders.length; i++) {
+            const order = orders[i];
+            const status = this.safeString (order, 'status');
+            if (status === 'open') {
+                result.push (order);
+            }
+        }
+        return this.filterBySinceLimit (result, since, limit, 'timestamp') as PredictionOrder[];
     }
 
     /**
@@ -1449,8 +1459,16 @@ export default class jupiter extends Exchange {
      * @returns {object[]} filled prediction orders
      */
     override async fetchClosedOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
-        const orders = await this.fetchOrders (outcome, undefined, undefined, params);
-        return this.filterByValueSinceLimit (orders, 'status', 'closed', since, limit, 'timestamp') as PredictionOrder[];
+        const orders: PredictionOrder[] = await this.fetchOrders (outcome, undefined, undefined, params);
+        const result: PredictionOrder[] = [];
+        for (let i = 0; i < orders.length; i++) {
+            const order = orders[i];
+            const status = this.safeString (order, 'status');
+            if (status === 'closed') {
+                result.push (order);
+            }
+        }
+        return this.filterBySinceLimit (result, since, limit, 'timestamp') as PredictionOrder[];
     }
 
     /**
@@ -1530,19 +1548,16 @@ export default class jupiter extends Exchange {
         //     }
         //
         const rows = this.safeList (response, 'data', []);
-        const results: PredictionPosition[] = [];
-        let requested: Dict | undefined = undefined;
-        if (outcomes !== undefined) {
-            requested = {};
-            for (let i = 0; i < outcomes.length; i++) {
-                requested[outcomes[i]] = true;
-            }
+        if (outcomes === undefined) {
+            return this.parsePredictionPositions (rows);
         }
-        for (let i = 0; i < rows.length; i++) {
-            const raw = rows[i] as Dict;
-            const parsed = this.parseJupiterPosition (raw);
-            if (requested === undefined || requested[parsed['outcome']] !== undefined) {
-                results.push (parsed);
+        const parsedPositions: PredictionPosition[] = this.parsePredictionPositions (rows);
+        const results: PredictionPosition[] = [];
+        for (let i = 0; i < parsedPositions.length; i++) {
+            const position = parsedPositions[i];
+            const positionOutcome = this.safeString (position, 'outcome');
+            if ((positionOutcome !== undefined) && this.inArray (positionOutcome, outcomes)) {
+                results.push (position);
             }
         }
         return results;
@@ -1604,7 +1619,7 @@ export default class jupiter extends Exchange {
         //
         const rawData = this.safeDict (response, 'data', response);
         const raw = this.safeDict (rawData, 'position', rawData);
-        return this.parseJupiterPosition (raw);
+        return this.parsePredictionPosition (this.extend ({}, raw));
     }
 
     /**
@@ -1618,10 +1633,6 @@ export default class jupiter extends Exchange {
      */
     override async fetchPosition (outcome: string, params: Dict = {}): Promise<PredictionPosition> {
         const positions = await this.fetchPositions ([ outcome ], params);
-        const positionsLength = positions.length;
-        if (positionsLength === 0) {
-            throw new BadSymbol (this.id + ' fetchPosition() found no position for ' + outcome);
-        }
         return this.safeDict (positions, 0) as PredictionPosition;
     }
 
@@ -1785,7 +1796,7 @@ export default class jupiter extends Exchange {
      * @param {object} raw raw Jupiter prediction position
      * @returns {object} normalized prediction position
      */
-    parseJupiterPosition (raw: Dict): PredictionPosition {
+    override parsePredictionPosition (raw: Dict, market: Market = undefined): PredictionPosition {
         //
         //     {
         //         "pubkey": "9vMtMrFnabEQHQEQvKr44TwaGyv8rJn9L9h4MJZicZwm",
@@ -1971,11 +1982,13 @@ export default class jupiter extends Exchange {
                 }
             }
             for (let j = 0; j < rawOutcomeLabels.length; j++) {
-                const rawLabel = rawOutcomeLabels[j];
-                if (typeof rawLabel === 'string') {
-                    if (rawLabel !== yesLabel && rawLabel !== noLabel && yesLabel === 'Yes') {
+                const rawLabelValue = rawOutcomeLabels[j];
+                if (typeof rawLabelValue === 'string') {
+                    const rawLabel = rawLabelValue as string;
+                    const isNewLabel = (rawLabel !== yesLabel) && (rawLabel !== noLabel);
+                    if (isNewLabel && (yesLabel === 'Yes')) {
                         yesLabel = rawLabel;
-                    } else if (rawLabel !== yesLabel && rawLabel !== noLabel && noLabel === 'No') {
+                    } else if (isNewLabel && (noLabel === 'No')) {
                         noLabel = rawLabel;
                     }
                 }
@@ -2136,7 +2149,7 @@ export default class jupiter extends Exchange {
         const filled = this.safeNumber2 (order, 'contractsFilled', 'filledContracts', 0);
         let remaining: Num = undefined;
         if (amount !== undefined && filled !== undefined) {
-            remaining = Math.max (0, amount - filled);
+            remaining = this.parseNumber (Precise.stringMax ('0', Precise.stringSub (this.numberToString (amount), this.numberToString (filled))));
         }
         const timestamp = this.parseJupiterTimestamp (this.safeInteger (order, 'createdAt'));
         const priceUsd = this.safeNumber2 (order, 'avgFillPriceUsd', 'maxFillPriceUsd');
@@ -2303,8 +2316,10 @@ export default class jupiter extends Exchange {
         //
         const result: [Num, Num][] = [];
         const levelsCount = levels.length;
-        const levelsLength = (limit === undefined) ? levelsCount : Math.min (levelsCount, limit);
-        for (let i = 0; i < levelsLength; i++) {
+        for (let i = 0; i < levelsCount; i++) {
+            if ((limit !== undefined) && (i >= limit)) {
+                break;
+            }
             const level = levels[i];
             let price: Num = undefined;
             let amount: Num = undefined;
@@ -2322,7 +2337,7 @@ export default class jupiter extends Exchange {
         return result;
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined || response === null) {
             return undefined;
         }
@@ -2334,7 +2349,9 @@ export default class jupiter extends Exchange {
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
-        const url = this.urls['api'][api[0]] + '/' + this.implodeParams (path, params);
+        const apiUrls = this.safeDict (this.urls, 'api', {});
+        const apiUrl = this.safeString (apiUrls, api[0], '') as string;
+        const url = apiUrl + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
         let requestUrl = undefined;
         if (method === 'GET' && Object.keys (query).length > 0) {
