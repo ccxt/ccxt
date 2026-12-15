@@ -2495,7 +2495,7 @@ export class BaseExchange {
 
     bigToBytes (value: bigint): Uint8Array {
         // big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
-        let hex = this.intToBase16 (value);
+        let hex: string = this.intToBase16 (value);
         if ((hex.length % 2) === 1) {
             hex = '0' + hex;
         }
@@ -4223,13 +4223,13 @@ export class BaseExchange {
             throw new ArgumentsRequired (this.id + ' signing requires the privateKey credential, a base58-encoded solana secret key or a solana-keygen JSON byte array');
         }
         const privateKey = this.privateKey;
-        let secretHex = '';
+        let secretHex: string = '';
         if (privateKey.indexOf ('[') === 0) {
             // the JSON byte array written by solana-keygen new
             const byteValues = this.parseJson (privateKey);
             for (let i = 0; i < byteValues.length; i++) {
                 const byteValue = this.parseToInt (byteValues[i]);
-                let hexPair = this.intToBase16 (byteValue);
+                let hexPair: string = this.intToBase16 (byteValue);
                 if (hexPair.length === 1) {
                     hexPair = '0' + hexPair;
                 }
