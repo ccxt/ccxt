@@ -834,7 +834,7 @@ export default class extended extends Exchange {
             const market = this.safeMarket (marketId);
             const stats = this.safeDict (marketData, 'marketStats', {});
             const ticker = this.parseTicker (stats, market);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 tickers[symbol] = ticker;
             }
@@ -1350,7 +1350,7 @@ export default class extended extends Exchange {
             return await this.fetchPaginatedCallCursor ('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'cursor', 'cursor', undefined, 10000) as FundingRateHistory[];
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const limitResolved: Int = (limit === undefined) ? 100 : limit;
         const until = this.safeInteger (paramsPaginate, 'until', this.milliseconds ());
         const endTime = this.safeInteger (paramsPaginate, 'endTime', until);
@@ -2647,7 +2647,7 @@ export default class extended extends Exchange {
         const market = this.market (symbol);
         const uppercaseType = type.toUpperCase ();
         const uppercaseSide = (side as string).toUpperCase ();
-        if ((this.safeBool (market, 'spot', false)) && uppercaseType !== 'LIMIT') {
+        if ((market['spot']) && uppercaseType !== 'LIMIT') {
             throw new BadRequest (this.id + ' createOrder() supports limit orders for spot markets only');
         }
         if (!this.inArray (uppercaseType, [ 'LIMIT', 'MARKET', 'CONDITIONAL', 'TPSL' ])) {

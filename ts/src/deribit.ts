@@ -1416,13 +1416,13 @@ export default class deribit extends Exchange {
         if (symbolsNormalized !== undefined) {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const market = this.market (symbolsNormalized[i]);
-                const marketBase = this.safeString (market, 'base');
+                const marketBase = market['base'];
                 if (code !== undefined && code !== marketBase) {
                     throw new BadRequest (this.id + ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_currency');
                 }
                 if (code === undefined) {
-                    code = this.safeString (market, 'base');
-                    type = this.safeString (market, 'type');
+                    code = market['base'];
+                    type = market['type'];
                 }
             }
         }
@@ -1477,7 +1477,7 @@ export default class deribit extends Exchange {
         const tickers: Dict = {};
         for (let i = 0; i < result.length; i++) {
             const ticker = this.parseTicker (this.safeDict (result, i, {}));
-            const symbol: Str = this.safeString (ticker, 'symbol');
+            const symbol: Str = ticker['symbol'];
             if (symbol !== undefined) {
                 tickers[symbol] = ticker;
             }
@@ -1617,7 +1617,7 @@ export default class deribit extends Exchange {
         // For options amount and linear is in corresponding cryptocurrency contracts, e.g., BTC or ETH
         const amount = this.safeString (trade, 'amount');
         let cost = Precise.stringMul (amount, priceString);
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             cost = Precise.stringDiv (amount, priceString);
         }
         const liquidity = this.safeString (trade, 'liquidity');
@@ -1830,11 +1830,11 @@ export default class deribit extends Exchange {
                 'maker': market['maker'],
                 'taker': market['taker'],
             };
-            if (this.safeBool (market, 'swap', false)) {
+            if (market['swap']) {
                 fee = this.extend (fee, perpetualFee);
-            } else if (this.safeBool (market, 'future', false)) {
+            } else if (market['future']) {
                 fee = this.extend (fee, futureFee);
-            } else if (this.safeBool (market, 'option', false)) {
+            } else if (market['option']) {
                 fee = this.extend (fee, optionFee);
             }
             parsedFees[symbol] = fee;
@@ -1984,7 +1984,7 @@ export default class deribit extends Exchange {
         const filledString = this.safeString (order, 'filled_amount');
         const amount = this.safeString (order, 'amount');
         let cost = Precise.stringMul (filledString, averageString);
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             if (averageString !== '0') {
                 cost = Precise.stringDiv (amount, averageString);
             }
@@ -3454,8 +3454,8 @@ export default class deribit extends Exchange {
             return await this.fetchPaginatedCallCursor ('fetchLiquidations', symbol, since, limit, paramsPaginate, 'continuation', 'continuation', undefined) as Liquidation[];
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
-            throw new NotSupported (this.id + ' fetchLiquidations() does not support ' + this.safeString (market, 'type', '') + ' markets');
+        if (market['spot']) {
+            throw new NotSupported (this.id + ' fetchLiquidations() does not support ' + market['type'] + ' markets');
         }
         const request: Dict = {
             'instrument_name': market['id'],
@@ -3531,8 +3531,8 @@ export default class deribit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
-            throw new NotSupported (this.id + ' fetchMyLiquidations() does not support ' + this.safeString (market, 'type', '') + ' markets');
+        if (market['spot']) {
+            throw new NotSupported (this.id + ' fetchMyLiquidations() does not support ' + market['type'] + ' markets');
         }
         const request: Dict = {
             'instrument_name': market['id'],
@@ -3910,7 +3910,7 @@ export default class deribit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {
@@ -3984,7 +3984,7 @@ export default class deribit extends Exchange {
         const openInterest = this.safeNumber (interest, 'open_interest');
         let openInterestAmount: Num = undefined;
         let openInterestValue: Num = undefined;
-        if ((this.safeBool (marketResolved, 'option', false)) || ((this.safeBool (marketResolved, 'future', false)) && (this.safeBool (marketResolved, 'linear', false)))) {
+        if ((marketResolved['option']) || ((marketResolved['future']) && (marketResolved['linear']))) {
             openInterestAmount = openInterest;
         } else {
             openInterestValue = openInterest;

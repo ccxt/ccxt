@@ -69,7 +69,7 @@ export default class lbank extends lbankRest {
     checkContractMarket (market: Market, methodName: string): void {
         // the spot ws rejects futures ids and lbank's contract ws protocol is not published,
         // see https://github.com/ccxt/ccxt/issues/26864
-        if ((market !== undefined) && (this.safeBool (market, 'contract', false))) {
+        if ((market !== undefined) && (market['contract'])) {
             const marketType = this.safeString (market, 'type', '');
             throw new NotSupported (this.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet');
         }
@@ -216,7 +216,7 @@ export default class lbank extends lbankRest {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [ [ market['symbol'], timeframe ] ],
         };
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         return await this.unSubscribe ('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params);
     }
 
@@ -546,7 +546,7 @@ export default class lbank extends lbankRest {
             'topic': 'trades',
             'symbols': [ market['symbol'] ],
         };
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         return await this.unSubscribe ('trades:' + symbolValue, request, subscription, params);
     }
 

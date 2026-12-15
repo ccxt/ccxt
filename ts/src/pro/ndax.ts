@@ -105,7 +105,7 @@ export default class ndax extends ndaxRest {
         //     }
         //
         const ticker = this.parseTicker (payload);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         const market = this.market (symbol);
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
@@ -133,7 +133,7 @@ export default class ndax extends ndaxRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeTrades';
         const messageHash = name + ':' + marketId;
@@ -197,7 +197,7 @@ export default class ndax extends ndaxRest {
         const updates = this.lastUpdateByMarket (payload, 1);
         for (let i = 0; i < payload.length; i++) {
             const trade = this.parseTrade (payload[i]);
-            const symbol = this.safeString (trade, 'symbol');
+            const symbol = trade['symbol'];
             if (symbol === undefined) {
                 continue;
             }
@@ -234,7 +234,7 @@ export default class ndax extends ndaxRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeTicker';
         const messageHash = name + ':' + timeframe + ':' + marketId;
@@ -384,7 +384,7 @@ export default class ndax extends ndaxRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeLevel2';
         const messageHash = name + ':' + marketId;

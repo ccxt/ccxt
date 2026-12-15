@@ -1720,7 +1720,7 @@ export default class hashkey extends Exchange {
         const last = this.safeString (ticker, 'c');
         let baseVolume = this.safeString (ticker, 'v');
         const contractSizeValue = this.safeString (marketResolved, 'contractSize');
-        if ((this.safeBool (marketResolved, 'contract', false)) && (contractSizeValue !== undefined)) {
+        if ((marketResolved['contract']) && (contractSizeValue !== undefined)) {
             // 'v' counts contracts, and a ticker reports base volume
             baseVolume = Precise.stringMul (baseVolume, this.numberToString (contractSizeValue));
         }
@@ -2124,7 +2124,7 @@ export default class hashkey extends Exchange {
         }
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode !== undefined) {
-            request['chainType'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            request['chainType'] = this.networkCodeToId (networkCode, currency['code']);
         }
         const response = await this.privatePostApiV1AccountWithdraw (this.extend (request, paramsNetworkCode));
         //
@@ -2541,12 +2541,12 @@ export default class hashkey extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return await this.createSpotOrder (symbol, type, side, amount, price, params);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             return await this.createSwapOrder (symbol, type, side, amount, price, params);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' createOrder() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -2565,7 +2565,7 @@ export default class hashkey extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() is supported for spot markets only');
         }
         const req = {
@@ -2706,12 +2706,12 @@ export default class hashkey extends Exchange {
             throw new ArgumentsRequired (this.id + ' requires a side argument');
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return this.createSpotOrderRequest (symbol, type, side, amount, price, params);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             return this.createSwapOrderRequest (symbol, type, side, amount, price, params);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -2916,7 +2916,7 @@ export default class hashkey extends Exchange {
         const request: Dict = {
             'orders': ordersRequests,
         };
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const response = await this.privatePostApiV1SpotBatchOrders (this.extend (request, params));
             //
             //     {
@@ -2946,7 +2946,7 @@ export default class hashkey extends Exchange {
             //     }
             //
             return this.parseBatchOrders (response);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             const response = await this.privatePostApiV1FuturesBatchOrders (this.extend (request, params));
             //
             //     {
@@ -2985,7 +2985,7 @@ export default class hashkey extends Exchange {
             //
             return this.parseBatchOrders (response);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -3119,20 +3119,20 @@ export default class hashkey extends Exchange {
         if (side !== undefined) {
             request['side'] = side;
         }
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const response = await this.privateDeleteApiV1SpotOpenOrders (this.extend (request, params));
             //
             //     { "success": true }
             //
             return this.parseCanceledBatch (response);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             const response = await this.privateDeleteApiV1FuturesBatchOrders (this.extend (request, params));
             //
             //     { "message": "success", "timestamp": "1723127222198", "code": "0000" }
             //
             return this.parseCanceledBatch (response);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -4066,7 +4066,7 @@ export default class hashkey extends Exchange {
         const methodName = 'fetchPosition';
         const methodNameOption = this.safeString (params, 'methodName', methodName);
         const paramsMethodName: Dict = this.omit (params, 'methodName');
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' ' + methodNameOption + '() supports swap markets only');
         }
         const request: Dict = {
@@ -4232,7 +4232,7 @@ export default class hashkey extends Exchange {
             throw new ArgumentsRequired (this.id + ' setMarginMode() marginMode must be either cross or isolated');
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' setMarginMode() supports swap markets only');
         }
         const request: Dict = {
@@ -4277,7 +4277,7 @@ export default class hashkey extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' modifyMarginHelper() supports swap markets only');
         }
         const sideParam = this.safeString (params, 'side');
@@ -4469,11 +4469,11 @@ export default class hashkey extends Exchange {
         }
         const market = this.market (symbol);
         const methodName = 'fetchTradingFee';
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const fees = await this.fetchTradingFees (params);
             const fee = this.safeDict (fees, symbol);
             return fee as TradingFeeInterface;
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             const swapResponse = await this.privateGetApiV1FuturesCommissionRate (this.extend ({ 'symbol': market['id'] }, params));
             return this.parseTradingFee (swapResponse, market);
             //
@@ -4485,7 +4485,7 @@ export default class hashkey extends Exchange {
             //     }
             //
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }

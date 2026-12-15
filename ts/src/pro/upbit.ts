@@ -232,7 +232,7 @@ export default class upbit extends upbitRest {
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
         const ticker = this.parseTicker (message);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
             const messageHash = 'ticker:' + symbol;
@@ -308,7 +308,7 @@ export default class upbit extends upbitRest {
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
         const trade = this.parseTrade (message);
-        const symbol = this.safeString (trade, 'symbol');
+        const symbol = trade['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -374,7 +374,7 @@ export default class upbit extends upbitRest {
         if (symbol !== undefined) {
             await this.loadMarkets ();
             const market = this.market (symbol);
-            const symbolResolved = this.safeString (market, 'symbol', '');
+            const symbolResolved = market['symbol'];
             request['codes'] = this.marketIds ([ symbolResolved ]);
             messageHashResolved = messageHash + ':' + symbolResolved;
             channelKey = channel + ':' + symbolResolved;
@@ -632,8 +632,8 @@ export default class upbit extends upbitRest {
 
     handleOrder (client: Client, message: Dict): void {
         const parsed = this.parseWsOrder (message);
-        const symbol = this.safeString (parsed, 'symbol');
-        const orderId = this.safeString (parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);

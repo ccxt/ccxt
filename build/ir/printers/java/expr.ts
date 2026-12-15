@@ -694,6 +694,9 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
     const jt = exprJavaType(ctx, e);
     if (jt === 'boolean') return s;
     if (jt === 'Boolean') return `Boolean.TRUE.equals(${s})`;
+    if (jt === 'Object' && e.kind === 'dictGet' && unwrapNullable(e.type).kind === 'bool') {
+        return `Boolean.TRUE.equals(${s})`;
+    }
     if (jt === 'String') {
         const v = ensureRepeatable(ctx, e, 'String', s, '_s');
         return `((${v}) != null && !(${v}).isEmpty())`;

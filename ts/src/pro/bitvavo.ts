@@ -184,7 +184,7 @@ export default class bitvavo extends bitvavoRest {
             const marketId = this.safeString (tickers[i], 'market');
             const market = this.safeMarket (marketId, undefined, '-');
             const ticker = this.parseTicker (this.safeDict (tickers, i, {}), market);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             this.tickers[symbol as string] = ticker;
             result.push (ticker);
             if (event !== undefined) {
@@ -404,9 +404,9 @@ export default class bitvavo extends bitvavoRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const name = 'candles';
-        const marketId = this.safeString (market, 'id');
+        const marketId = market['id'];
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const messageHash = name + '@' + this.safeString (market, 'id', '') + '_' + interval;
         const url = this.safeString (this.urls['api'], 'ws');
@@ -627,7 +627,7 @@ export default class bitvavo extends bitvavoRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const name = 'book';
         const messageHash = name + '@' + this.safeString (market, 'id', '');
         const url = this.safeString (this.urls['api'], 'ws');
@@ -1021,8 +1021,8 @@ export default class bitvavo extends bitvavoRest {
         }
         await this.authenticate ();
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
-        const marketId = this.safeString (market, 'id');
+        const symbolValue = market['symbol'];
+        const marketId = market['id'];
         const url = this.safeString (this.urls['api'], 'ws');
         const name = 'account';
         const messageHash = 'order:' + symbolValue;
@@ -1062,8 +1062,8 @@ export default class bitvavo extends bitvavoRest {
         }
         await this.authenticate ();
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
-        const marketId = this.safeString (market, 'id');
+        const symbolValue = market['symbol'];
+        const marketId = market['id'];
         const url = this.safeString (this.urls['api'], 'ws');
         const name = 'account';
         const messageHash = 'myTrades:' + symbolValue;

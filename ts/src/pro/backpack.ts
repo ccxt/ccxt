@@ -178,7 +178,7 @@ export default class backpack extends backpackRest {
             } else if ((this.safeString (market, 'executionModel') === 'rfq') && (market['stock'] !== true)) {
                 throw new NotSupported (this.id + ' ' + methodName + '() RFQ venue tickers are only mapped for stock data');
             }
-            const symbol: string = this.safeString (market, 'symbol', '');
+            const symbol: string = market['symbol'];
             const messageHash = kind + ':' + symbol + '@' + topic;
             const subscriptionKey = 'marketData:' + topic;
             let subscriptions = this.safeDict (client.subscriptions, subscriptionKey, {});
@@ -724,7 +724,7 @@ export default class backpack extends backpackRest {
             const interval = this.safeString (this.timeframes, tf, tf);
             this.wsVenueMarketId ('watchOHLCVForSymbols', market, query);
             topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
-            messageHashes.push ('candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
+            messageHashes.push ('candles:' + market['symbol'] + ':' + interval);
         }
         const [ symbol, timeframe, candles ] = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ])) as [string, string, ArrayCacheByTimestamp];
         let limitResolved: Int = limit;
@@ -764,7 +764,7 @@ export default class backpack extends backpackRest {
             const interval = this.safeString (this.timeframes, tf, tf);
             this.wsVenueMarketId ('watchOHLCVForSymbols', market, query);
             topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
-            messageHashes.push ('unsubscribe:candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
+            messageHashes.push ('unsubscribe:candles:' + market['symbol'] + ':' + interval);
         }
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }
@@ -792,7 +792,7 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const market = this.market (marketId);
-        const symbol: string = this.safeString (market, 'symbol', '');
+        const symbol: string = market['symbol'];
         const stream = this.safeString (message, 'stream', '');
         const parts = stream.split ('.');
         const timeframe = this.safeString (parts, 1, '');
@@ -969,7 +969,7 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const market = this.market (marketId);
-        const symbol: string = this.safeString (market, 'symbol', '');
+        const symbol: string = market['symbol'];
         const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
         if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -1264,7 +1264,7 @@ export default class backpack extends backpackRest {
             market = this.market (symbol);
             this.handleStockParams ('watchOrders', query, market);
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : symbol;
         let topic = 'account.orderUpdate';
         let messageHash = 'orders';
         if (market !== undefined) {
@@ -1272,7 +1272,7 @@ export default class backpack extends backpackRest {
             if (this.safeString (market, 'executionModel') === 'rfq') {
                 topic = 'account.rfqUpdate.' + this.safeString (market, 'id', '');
             }
-            messageHash = 'orders:' + this.safeString (market, 'symbol', '');
+            messageHash = 'orders:' + market['symbol'];
         }
         const topics = [ topic ];
         if (market === undefined) {
@@ -1317,7 +1317,7 @@ export default class backpack extends backpackRest {
             if (this.safeString (market, 'executionModel') === 'rfq') {
                 topic = 'account.rfqUpdate.' + this.safeString (market, 'id', '');
             }
-            messageHash = 'unsubscribe:orders:' + this.safeString (market, 'symbol', '');
+            messageHash = 'unsubscribe:orders:' + market['symbol'];
         }
         const topics = [ topic ];
         if (market === undefined) {

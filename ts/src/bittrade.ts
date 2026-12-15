@@ -1057,7 +1057,7 @@ export default class bittrade extends Exchange {
             }
         }
         result = this.sortBy (result, 'timestamp');
-        return this.filterBySymbolSinceLimit (result, this.safeString (market, 'symbol'), since, limit) as Trade[];
+        return this.filterBySymbolSinceLimit (result, market['symbol'], since, limit) as Trade[];
     }
 
     override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
@@ -1567,7 +1567,7 @@ export default class bittrade extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;

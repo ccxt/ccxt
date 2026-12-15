@@ -703,11 +703,11 @@ export default class poloniex extends Exchange {
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
         };
         let keyStart: Str = 'sTime';
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             keyStart = 'startTime';
         }
         let keyEnd: Str = 'eTime';
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             keyEnd = 'endTime';
         }
         if (since !== undefined) {
@@ -726,7 +726,7 @@ export default class poloniex extends Exchange {
             const endTimeByLimit = this.sum (firstCandle, duration * (limit - 1));
             requestUntil[keyEnd] = Math.min (endTimeByLimit, this.milliseconds ());
         }
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             const responseRaw = await this.swapPublicGetV3MarketCandles (this.extend (requestUntil, paramsUntil));
             //
             //     {
@@ -1123,7 +1123,7 @@ export default class poloniex extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId);
         let baseVolume = this.safeString2 (ticker, 'quantity', 'qty');
         const contractSize = this.safeNumber (marketResolved, 'contractSize');
-        if ((this.safeBool (marketResolved, 'contract', false)) && (contractSize !== undefined)) {
+        if ((marketResolved['contract']) && (contractSize !== undefined)) {
             // 'quantity' counts contracts, and a ticker reports base volume
             baseVolume = Precise.stringMul (baseVolume, this.numberToString (contractSize));
         }
@@ -1344,11 +1344,11 @@ export default class poloniex extends Exchange {
     override async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             const tickers = await this.fetchTickers ([ marketSymbol ], params);
             const contractTicker = this.safeDict (tickers, symbol);
             return contractTicker as Ticker;
@@ -1534,7 +1534,7 @@ export default class poloniex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // max 1000, for spot & swap
         }
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             const response = await this.swapPublicGetV3MarketTrades (this.extend (request, params));
             //
             //     {
@@ -2106,7 +2106,7 @@ export default class poloniex extends Exchange {
         };
         const triggerPrice = this.safeNumber2 (params, 'stopPrice', 'triggerPrice');
         const [ requestValue, paramsValue ] = this.orderRequest (symbol, type, side, amount, request, price, params);
-        if ((this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false))) {
+        if ((market['swap']) || (market['future'])) {
             const responseInitial = await this.swapPrivatePostV3TradeOrder (this.extend (requestValue, paramsValue));
             //
             // {"code":200,"msg":"Success","data":{"ordId":"418876147745775616","clOrdId":"polo418876147745775616"}}
@@ -2147,7 +2147,7 @@ export default class poloniex extends Exchange {
             const rawOrder = orders[i];
             const symbol = this.safeString (rawOrder, 'symbol', '');
             const marketInner = this.market (symbol);
-            const marketInnerType = this.safeString (marketInner, 'type');
+            const marketInnerType = marketInner['type'];
             const marketType = this.safeString (market, 'type');
             if (market === undefined) {
                 market = marketInner;
@@ -2250,8 +2250,8 @@ export default class poloniex extends Exchange {
         const isPostOnly = this.isPostOnly (isMarket, upperCaseType === 'LIMIT_MAKER', query);
         let queryOmitted: Dict = this.omit (query, [ 'postOnly', 'triggerPrice', 'stopPrice' ]);
         if (triggerPrice !== undefined) {
-            if (!this.safeBool (market, 'spot', false)) {
-                throw new InvalidOrder (this.id + ' createOrder() does not support trigger orders for ' + this.safeString (market, 'type', '') + ' markets');
+            if (!market['spot']) {
+                throw new InvalidOrder (this.id + ' createOrder() does not support trigger orders for ' + market['type'] + ' markets');
             }
             upperCaseType = (price === undefined) ? 'STOP' : 'STOP_LIMIT';
             result['stopPrice'] = triggerPrice;
@@ -2268,7 +2268,7 @@ export default class poloniex extends Exchange {
                 queryOmitted = this.omit (queryOmitted, 'cost');
                 if (cost !== undefined) {
                     quoteAmount = this.costToPrecision (symbol, cost);
-                } else if (createMarketBuyOrderRequiresPrice && (this.safeBool (market, 'spot', false))) {
+                } else if (createMarketBuyOrderRequiresPrice && (market['spot'])) {
                     if (price === undefined) {
                         throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                     } else {
@@ -2281,25 +2281,25 @@ export default class poloniex extends Exchange {
                     quoteAmount = this.costToPrecision (symbol, amount);
                 }
                 let amountKey: Str = 'sz';
-                if (this.safeBool (market, 'spot', false)) {
+                if (market['spot']) {
                     amountKey = 'amount';
                 }
                 result[amountKey] = quoteAmount;
             } else {
                 let amountKey: Str = 'sz';
-                if (this.safeBool (market, 'spot', false)) {
+                if (market['spot']) {
                     amountKey = 'quantity';
                 }
                 result[amountKey] = this.amountToPrecision (symbol, amount);
             }
         } else {
             let amountKey: Str = 'sz';
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 amountKey = 'quantity';
             }
             result[amountKey] = this.amountToPrecision (symbol, amount);
             let priceKey: Str = 'px';
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 priceKey = 'price';
             }
             result[priceKey] = this.priceToPrecision (symbol, price);
@@ -2308,7 +2308,7 @@ export default class poloniex extends Exchange {
         if (clientOrderId !== undefined) {
             // the futures v3 api silently ignores the spot key and generates its own id
             let clientOrderIdKey: Str = 'clOrdId';
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 clientOrderIdKey = 'clientOrderId';
             }
             result[clientOrderIdKey] = clientOrderId;
@@ -2338,8 +2338,8 @@ export default class poloniex extends Exchange {
     override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
-            throw new NotSupported (this.id + ' editOrder() does not support ' + this.safeString (market, 'type', '') + ' orders, only spot orders are accepted');
+        if (!market['spot']) {
+            throw new NotSupported (this.id + ' editOrder() does not support ' + market['type'] + ' orders, only spot orders are accepted');
         }
         const request: Dict = {
             'id': id,
@@ -2381,7 +2381,7 @@ export default class poloniex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             request['symbol'] = market['id'];
             request['ordId'] = id;
             const raw = await this.swapPrivateDeleteV3TradeOrder (this.extend (request, params));
@@ -2833,7 +2833,7 @@ export default class poloniex extends Exchange {
             // both hosts accept only these depths, anything else is rejected with 24104
             request['limit'] = this.findNearestCeiling ([ 5, 10, 20, 50, 100, 150 ], limit);
         }
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             const responseRaw = await this.swapPublicGetV3MarketOrderBook (this.extend (request, params));
             //
             //    {
@@ -2902,7 +2902,7 @@ export default class poloniex extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -2987,7 +2987,7 @@ export default class poloniex extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchOpenInterest() supports swap contracts only');
         }
         const request: Dict = {
@@ -3565,7 +3565,7 @@ export default class poloniex extends Exchange {
                     for (let j = 0; j < childChains.length; j++) {
                         const rawNetworkId = this.safeString (childChains, j, '');
                         const networkId = rawNetworkId.replace (code, '');
-                        const networkCode = this.networkIdToCode (networkId, this.safeString (currency, 'code'));
+                        const networkCode = this.networkIdToCode (networkId, currency['code']);
                         const networkInfo = this.safeDict (feesById, networkId);
                         const networkObject: Dict = {};
                         const withdrawFee = this.safeNumber (networkInfo, 'withdrawalFee');

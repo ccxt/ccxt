@@ -356,7 +356,7 @@ export default class deribit extends deribitRest {
         const params: Dict = this.safeDict (message, 'params', {});
         const data: Dict = this.safeDict (params, 'data', {});
         const ticker = this.parseWsBidAsk (data);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         this.bidsasks[symbol as string] = ticker;
         const messageHash = this.safeString (params, 'channel');
         client.resolve (ticker, messageHash);
@@ -955,7 +955,7 @@ export default class deribit extends deribitRest {
             }
             const message = channelName + '.' + this.safeString (market, 'id', '') + '.' + currentDescriptor;
             rawSubscriptions.push (message);
-            messageHashes.push (channelName + '|' + this.safeString (market, 'symbol', '') + '|' + currentDescriptor);
+            messageHashes.push (channelName + '|' + market['symbol'] + '|' + currentDescriptor);
         }
         const request: Dict = {
             'jsonrpc': '2.0',

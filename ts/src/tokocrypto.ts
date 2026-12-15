@@ -1964,7 +1964,7 @@ export default class tokocrypto extends Exchange {
         } else if ((uppercaseType === 'STOP_LOSS') || (uppercaseType === 'TAKE_PROFIT')) {
             triggerPriceIsRequired = true;
             quantityIsRequired = true;
-            if ((this.safeBool (market, 'linear', false)) || (this.safeBool (market, 'inverse', false))) {
+            if ((market['linear']) || (market['inverse'])) {
                 priceIsRequired = true;
             }
         } else if ((uppercaseType === 'STOP_LOSS_LIMIT') || (uppercaseType === 'TAKE_PROFIT_LIMIT')) {

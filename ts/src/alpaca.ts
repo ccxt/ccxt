@@ -643,7 +643,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketId = this.safeString (market, 'id');
+        const marketId = market['id'];
         const loc = this.safeString (params, 'loc', 'us');
         const method = this.safeString (params, 'method', 'marketPublicGetV1beta3CryptoLocTrades');
         const request: Dict = {
@@ -722,7 +722,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const id = this.safeString (market, 'id');
+        const id = market['id'];
         const loc = this.safeString (params, 'loc', 'us');
         const request: Dict = {
             'symbols': id,
@@ -795,7 +795,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market: Market = this.market (symbol);
-        const marketId: Str = this.safeString (market, 'id');
+        const marketId: Str = market['id'];
         const loc: Str = this.safeString (params, 'loc', 'us');
         const method: Str = this.safeString (params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
@@ -1152,7 +1152,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market: Market = this.market (symbol);
-        const id: Str = this.safeString (market, 'id');
+        const id: Str = market['id'];
         const request: Dict = {
             'symbol': id,
             'side': side,

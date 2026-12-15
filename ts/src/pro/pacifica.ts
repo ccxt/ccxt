@@ -843,7 +843,7 @@ export default class pacifica extends pacificaRest {
         for (let i = 0; i < data.length; i++) {
             const rawTrade = data[i];
             const parsed = this.parseWsTrade (rawTrade);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -875,7 +875,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey: string = 'api';
@@ -918,7 +918,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const subMessageHash = 'trade:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const isTestnet = this.isSandboxModeEnabled;
@@ -1078,7 +1078,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const isTestnet = this.isSandboxModeEnabled;
         const parsedTf = this.safeString (this.timeframes, timeframe, timeframe);
         let urlKey: string = 'api';
@@ -1124,7 +1124,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey: string = 'api';
         if (isTestnet) {
@@ -1211,8 +1211,8 @@ export default class pacifica extends pacificaRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            messageHash = messageHash + ':' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = messageHash + ':' + market['symbol'];
         }
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey: string = 'api';
@@ -1326,7 +1326,7 @@ export default class pacifica extends pacificaRest {
             const rawOrder = data[i];
             const order = this.parseOrder (rawOrder);
             stored.append (order);
-            const symbol = this.safeString (order, 'symbol');
+            const symbol = order['symbol'];
             if (symbol !== undefined) {
                 marketSymbols[symbol] = true;
             }

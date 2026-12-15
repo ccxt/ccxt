@@ -3119,7 +3119,7 @@ export default class cryptocom extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -3209,7 +3209,7 @@ export default class cryptocom extends Exchange {
             return await this.fetchPaginatedCallDynamic ('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000) as FundingRateHistory[];
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request: Dict = {
@@ -3260,7 +3260,7 @@ export default class cryptocom extends Exchange {
             });
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as FundingRateHistory[];
     }
 
     /**
@@ -3488,7 +3488,7 @@ export default class cryptocom extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'instrument_name': market['id'],
             'type': 'MARKET',
@@ -3602,7 +3602,7 @@ export default class cryptocom extends Exchange {
         for (let i = 0; i < this.symbols.length; i++) {
             const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
-            const isSwap = this.safeBool (market, 'swap', false);
+            const isSwap = market['swap'];
             let takerFeeKey: Str = 'effective_spot_taker_rate_bps';
             if (isSwap) {
                 takerFeeKey = 'effective_deriv_taker_rate_bps';

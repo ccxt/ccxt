@@ -443,7 +443,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         await this.ibkrUnsubscribe (client, subHashes, undefined, subscription);
         for (let i = 0; i < marketSymbols.length; i++) {
             const market = this.market (marketSymbols[i]);
-            await this.ibkrUnsubscribeMarketData (client, this.safeString (market, 'id'));
+            await this.ibkrUnsubscribeMarketData (client, market['id']);
         }
         return true;
     }
@@ -520,7 +520,7 @@ export default class interactivebrokers extends interactivebrokersRest {
     override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const unifiedSymbol: string = this.safeString (market, 'symbol', '');
+        const unifiedSymbol: string = market['symbol'];
         const historyMarketId: string = this.safeString (market, 'id', '');
         const url = await this.ibkrConnect ();
         const client = this.client (url);
@@ -579,7 +579,7 @@ export default class interactivebrokers extends interactivebrokersRest {
     override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<boolean> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const unifiedSymbol: string = this.safeString (market, 'symbol', '');
+        const unifiedSymbol: string = market['symbol'];
         const historyMarketId: string = this.safeString (market, 'id', '');
         const url = await this.ibkrConnect ();
         const client = this.client (url);
@@ -817,7 +817,7 @@ export default class interactivebrokers extends interactivebrokersRest {
     override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const unifiedSymbol: string = this.safeString (market, 'symbol', '');
+        const unifiedSymbol: string = market['symbol'];
         const [ accountId, query ] = await this.loadAccountId (params);
         const bookExchange = this.safeString (query, 'exchange');
         const url = await this.ibkrConnect ();
@@ -848,7 +848,7 @@ export default class interactivebrokers extends interactivebrokersRest {
     override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<boolean> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const unifiedSymbol: string = this.safeString (market, 'symbol', '');
+        const unifiedSymbol: string = market['symbol'];
         const [ accountId, query ] = await this.loadAccountId (params);
         const url = await this.ibkrConnect ();
         const client = this.client (url);
@@ -1109,7 +1109,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             }
             const parsed = this.parseOrder (this.extend ({}, merged));
             orders.append (parsed);
-            const orderSymbol = this.safeString (parsed, 'symbol');
+            const orderSymbol = parsed['symbol'];
             if (orderSymbol !== undefined) {
                 symbols[orderSymbol] = true;
             }

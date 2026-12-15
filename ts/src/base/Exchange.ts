@@ -4431,7 +4431,7 @@ export class BaseExchange {
          * @returns {object} returns feature value
          */
         const market = this.market (symbol);
-        return this.featureValueByType (this.safeString (market, 'type', ''), this.safeString (market, 'subType'), methodName, paramName, defaultValue);
+        return this.featureValueByType (market['type'], this.safeString (market, 'subType'), methodName, paramName, defaultValue);
     }
 
     featureValueByType (marketType: string, subType: Str, methodName: Str = undefined, paramName: Str = undefined, defaultValue: any = undefined): any {
@@ -4775,11 +4775,6 @@ export class BaseExchange {
         const marketValues = this.sortBy (this.toArray (markets), 'spot', true, true);
         for (let i = 0; i < marketValues.length; i++) {
             const value = this.safeDict (marketValues, i, {});
-            const id = this.safeString (value, 'id', '');
-            if (!(id in marketsById)) {
-                marketsById[id] = [];
-            }
-            marketsById[id].push (value);
             // strip undefined-valued keys from the parsed market before deepExtend,
             // otherwise an explicit `taker: undefined` (from safeMarketStructure)
             // would clobber the fee defaults from this.fees['trading'] in the merge
@@ -4802,6 +4797,11 @@ export class BaseExchange {
             } else {
                 market['subType'] = undefined;
             }
+            const id = this.safeString (market, 'id', '');
+            if (!(id in marketsById)) {
+                marketsById[id] = [];
+            }
+            marketsById[id].push (market);
             values.push (market);
         }
         this.markets = this.mapToSafeMap (this.indexBy (values, 'symbol'));
@@ -5950,21 +5950,21 @@ export class BaseExchange {
         for (let i = 0; i < symbols.length; i++) {
             const market = this.market (symbols[i]);
             if (sameTypeOnly && (marketType !== undefined)) {
-                if (this.safeString (market, 'type') !== marketType) {
+                if (market['type'] !== marketType) {
                     throw new BadRequest (this.id + ' symbols must be of the same type, either ' + marketType + ' or ' + market['type'] + '.');
                 }
             }
             if (sameSubTypeOnly && (isLinearSubType !== undefined)) {
-                if (this.safeBool (market, 'linear') !== isLinearSubType) {
+                if (market['linear'] !== isLinearSubType) {
                     throw new BadRequest (this.id + ' symbols must be of the same subType, either linear or inverse.');
                 }
             }
-            if (type !== undefined && this.safeString (market, 'type') !== type) {
+            if (type !== undefined && market['type'] !== type) {
                 throw new BadRequest (this.id + ' symbols must be of the same type ' + type + '. If the type is incorrect you can change it in options or the params of the request');
             }
-            marketType = this.safeString (market, 'type');
-            if (!this.safeBool (market, 'spot', false)) {
-                isLinearSubType = this.safeBool (market, 'linear');
+            marketType = market['type'];
+            if (!market['spot']) {
+                isLinearSubType = market['linear'];
             }
             const symbol = this.safeString (market, 'symbol', symbols[i]);
             result.push (symbol);
@@ -6233,7 +6233,7 @@ export class BaseExchange {
                 const id = (marketIdKey === undefined) ? undefined : this.safeString (item, marketIdKey);
                 const market = this.safeMarket (id, undefined, undefined, 'swap');
                 const symbol = this.safeString (market, 'symbol', '');
-                const contract = this.safeBool (market, 'contract', false);
+                const contract = market['contract'];
                 if ((contract) && (noSymbols || ((symbolsNormalized !== undefined) && this.inArray (symbol, symbolsNormalized)))) {
                     tiers[symbol] = this.parseMarketLeverageTiers (item, market);
                 }
@@ -6246,7 +6246,7 @@ export class BaseExchange {
                 const item = tiersById[marketId];
                 const market = this.safeMarket (marketId, undefined, undefined, 'swap');
                 const symbol = this.safeString (market, 'symbol', '');
-                const contract = this.safeBool (market, 'contract', false);
+                const contract = market['contract'];
                 if ((contract) && (noSymbols || ((symbolsNormalized !== undefined) && this.inArray (symbol, symbolsNormalized)))) {
                     tiers[symbol] = this.parseMarketLeverageTiers (item, market);
                 }
@@ -6748,7 +6748,7 @@ export class BaseExchange {
     marketId (symbol: Str): Str {
         const market = this.market (symbol);
         if (market !== undefined) {
-            return this.safeString (market, 'id');
+            return market['id'];
         }
         return symbol;
     }
@@ -7506,9 +7506,9 @@ export class BaseExchange {
         } else {
             // at first, check from market object
             if (market !== undefined) {
-                if (this.safeBool (market, 'linear', false)) {
+                if (market['linear']) {
                     subType = 'linear';
-                } else if (this.safeBool (market, 'inverse', false)) {
+                } else if (market['inverse']) {
                     subType = 'inverse';
                 }
             }
@@ -7954,7 +7954,7 @@ export class BaseExchange {
             return undefined;
         }
         const market = this.market (symbol);
-        const marketSymbol = this.safeString (market, 'symbol', '');
+        const marketSymbol = market['symbol'];
         const precision: Dict = this.safeDict (market, 'precision', {});
         const result = this.decimalToPrecision (price, ROUND, precision['price'], this.precisionMode, this.paddingMode);
         if (result === '0') {
@@ -7972,7 +7972,7 @@ export class BaseExchange {
             return undefined;
         }
         const market = this.market (symbol);
-        const marketSymbol = this.safeString (market, 'symbol', '');
+        const marketSymbol = market['symbol'];
         const precision: Dict = this.safeDict (market, 'precision', {});
         const result = this.decimalToPrecision (amount, TRUNCATE, precision['amount'], this.precisionMode, this.paddingMode);
         if (result === '0') {
@@ -8117,7 +8117,7 @@ export class BaseExchange {
     async fetchMarketLeverageTiers (symbol: string, params: Dict = {}): Promise<LeverageTier[]> {
         if (this.has['fetchLeverageTiers'] !== undefined && this.has['fetchLeverageTiers'] !== false) {
             const market = this.market (symbol);
-            if (!this.safeBool (market, 'contract', false)) {
+            if (!market['contract']) {
                 throw new BadSymbol (this.id + ' fetchMarketLeverageTiers() supports contract markets only');
             }
             const tiers = await this.fetchLeverageTiers ([ symbol ]);
@@ -8319,7 +8319,7 @@ export class BaseExchange {
         const fundingRates: Dict = {};
         for (let i = 0; i < response.length; i++) {
             const parsed = this.parseFundingRate (this.safeDict (response, i, {}));
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 fundingRates[symbol] = parsed;
             }
@@ -8518,7 +8518,7 @@ export class BaseExchange {
             await this.loadMarkets ();
             const market = this.market (symbol);
             const symbolResolved: string = market['symbol'];
-            if (!this.safeBool (market, 'contract', false)) {
+            if (!market['contract']) {
                 throw new BadSymbol (this.id + ' fetchFundingRate() supports contract markets only');
             }
             const rates = await this.fetchFundingRates ([ symbolResolved ], params);
@@ -8538,7 +8538,7 @@ export class BaseExchange {
             await this.loadMarkets ();
             const market = this.market (symbol);
             const symbolResolved: string = market['symbol'];
-            if (!this.safeBool (market, 'contract', false)) {
+            if (!market['contract']) {
                 throw new BadSymbol (this.id + ' fetchFundingInterval() supports contract markets only');
             }
             const rates = await this.fetchFundingIntervals ([ symbolResolved ], params);

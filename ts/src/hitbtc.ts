@@ -2948,7 +2948,7 @@ export default class hitbtc extends Exchange {
             }
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        const symbolResolved: Str = (market === undefined) ? symbol : this.safeString (market, 'symbol');
+        const symbolResolved: Str = (market === undefined) ? symbol : market['symbol'];
         return this.filterBySymbolSinceLimit (sorted, symbolResolved, since, limit) as FundingRateHistory[];
     }
 
@@ -3257,7 +3257,7 @@ export default class hitbtc extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchOpenInterest() supports swap contracts only');
         }
         const request: Dict = {
@@ -3296,7 +3296,7 @@ export default class hitbtc extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -3367,7 +3367,7 @@ export default class hitbtc extends Exchange {
         }
         const market = this.market (symbol);
         const leverage = this.safeString (params, 'leverage');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             if (leverage === undefined) {
                 throw new ArgumentsRequired (this.id + ' modifyMarginHelper() requires a leverage parameter for swap markets');
             }

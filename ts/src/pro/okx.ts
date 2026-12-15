@@ -454,7 +454,7 @@ export default class okx extends okxRest {
         for (let i = 0; i < data.length; i++) {
             const rawfr = this.safeDict (data, i);
             const fundingRate = this.parseFundingRate (rawfr);
-            const symbol = this.safeString (fundingRate, 'symbol');
+            const symbol = fundingRate['symbol'];
             if (symbol !== undefined) {
                 this.fundingRates[symbol] = fundingRate;
             }
@@ -791,7 +791,7 @@ export default class okx extends okxRest {
         const data = this.safeList (message, 'data', []);
         const ticker = this.safeDict (data, 0, {});
         const parsedTicker = this.parseWsBidAsk (ticker, market);
-        const symbol = this.safeString (parsedTicker, 'symbol');
+        const symbol = parsedTicker['symbol'];
         if (symbol !== undefined) {
             this.bidsasks[symbol] = parsedTicker;
             const messageHash = 'bidask::' + symbol;
@@ -1929,9 +1929,9 @@ export default class okx extends okxRest {
         let type: Str = typeOption;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            type = this.safeString (market, 'type');
-            messageHash = messageHash + '::' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            type = market['type'];
+            messageHash = messageHash + '::' + market['symbol'];
         }
         if (type === 'future') {
             type = 'futures';
@@ -2113,7 +2113,7 @@ export default class okx extends okxRest {
         let type: Str = typeOption;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            type = this.safeString (market, 'type');
+            type = market['type'];
         }
         const symbolResolved = this.safeString (market, 'symbol');
         if (type === 'future') {

@@ -205,7 +205,7 @@ export default class lighter extends lighterRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const request: Dict = {
             'channel': 'order_book/' + this.safeString (market, 'id', ''),
         };
@@ -228,7 +228,7 @@ export default class lighter extends lighterRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const request: Dict = {
             'channel': 'order_book/' + this.safeString (market, 'id', ''),
         };
@@ -326,8 +326,8 @@ export default class lighter extends lighterRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
-        if (!this.safeBool (market, 'swap', false)) {
+        const symbolValue: string = market['symbol'];
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' watchTicker() is only supported for swap markets');
         }
         const request: Dict = {
@@ -351,8 +351,8 @@ export default class lighter extends lighterRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
-        if (!this.safeBool (market, 'swap', false)) {
+        const symbolValue: string = market['symbol'];
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' unWatchTicker() is only supported for swap markets');
         }
         const request: Dict = {
@@ -623,7 +623,7 @@ export default class lighter extends lighterRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const request: Dict = {
             'channel': 'trade/' + this.safeString (market, 'id', ''),
         };
@@ -653,7 +653,7 @@ export default class lighter extends lighterRest {
         const request: Dict = {
             'channel': 'trade/' + this.safeString (market, 'id', ''),
         };
-        const subMessageHash = this.getMessageHash ('trade', this.safeString (market, 'symbol'));
+        const subMessageHash = this.getMessageHash ('trade', market['symbol']);
         const messageHash = 'unsubscribe:' + subMessageHash;
         return await this.unsubscribe (messageHash, this.extend (request, params));
     }
@@ -809,7 +809,7 @@ export default class lighter extends lighterRest {
                 tradeRaw['accountIndex'] = accountIndex;
                 const trade = this.parseWsOrderTrade (tradeRaw, market);
                 stored.append (trade);
-                const symbol = this.safeString (trade, 'symbol');
+                const symbol = trade['symbol'];
                 if (symbol !== undefined) {
                     const symbolSpecificMessageHash = this.getMessageHash ('myTrades', symbol);
                     client.resolve (stored, symbolSpecificMessageHash);
@@ -840,7 +840,7 @@ export default class lighter extends lighterRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             messageHash = this.getMessageHash ('myTrades', symbolResolved);
         }
         const request: Dict = {
@@ -1154,7 +1154,7 @@ export default class lighter extends lighterRest {
         const request: Dict = {};
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            messageHash = this.getMessageHash ('orders', this.safeString (market, 'symbol'));
+            messageHash = this.getMessageHash ('orders', market['symbol']);
             request['channel'] = 'account_orders/' + this.safeString (market, 'id', '') + '/' + this.numberToString (accountIndex);
         } else {
             messageHash = this.getMessageHash ('orders');
@@ -1186,7 +1186,7 @@ export default class lighter extends lighterRest {
         const request: Dict = {};
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            subMessageHash = this.getMessageHash ('orders', this.safeString (market, 'symbol'));
+            subMessageHash = this.getMessageHash ('orders', market['symbol']);
             request['channel'] = 'account_orders/' + this.safeString (market, 'id', '') + '/' + this.numberToString (accountIndex);
         } else {
             subMessageHash = this.getMessageHash ('orders');
@@ -1367,7 +1367,7 @@ export default class lighter extends lighterRest {
             for (let j = 0; j < orders.length; j++) {
                 const order = this.parseOrder (this.safeDict (orders, j, {}), market);
                 stored.append (order);
-                const symbol = this.safeString (order, 'symbol');
+                const symbol = order['symbol'];
                 if (symbol !== undefined) {
                     const symbolSpecificMessageHash = this.getMessageHash ('orders', symbol);
                     client.resolve (stored, symbolSpecificMessageHash);

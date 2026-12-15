@@ -1429,7 +1429,7 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const rates = await this.fetchFundingRates ([ marketSymbol ], params);
         const rate = this.safeDict (rates, marketSymbol);
         if (rate === undefined) {
@@ -1682,7 +1682,7 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {
@@ -2878,7 +2878,7 @@ export default class paradex extends Exchange {
                 matching.push (data[i]);
             }
         }
-        const positions = this.parsePositions (matching, [ this.safeString (market, 'symbol', '') ]);
+        const positions = this.parsePositions (matching, [ market['symbol'] ]);
         return this.safeDict (positions, 0, {}) as Position;
     }
 
@@ -3457,7 +3457,7 @@ export default class paradex extends Exchange {
         let leverage = leverageOption;
         if (leverage === undefined) {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
-            const leverageSymbol: string = this.safeString (market, 'symbol', '');
+            const leverageSymbol: string = market['symbol'];
             const currentLeverage = await this.fetchLeverage (leverageSymbol);
             leverage = this.safeInteger (currentLeverage, 'longLeverage');
             if (leverage === undefined) {
@@ -4077,7 +4077,7 @@ export default class paradex extends Exchange {
             });
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as FundingRateHistory[];
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {

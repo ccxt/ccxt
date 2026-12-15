@@ -1360,7 +1360,7 @@ export default class woofipro extends Exchange {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             request['symbol'] = market['id'];
         }
         if (since !== undefined) {
@@ -3080,7 +3080,7 @@ export default class woofipro extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const marginModes = await this.fetchMarginModes ([ marketSymbol ], params);
         const marginMode = this.safeDict (marginModes, market['symbol']);
         if (marginMode === undefined) {

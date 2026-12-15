@@ -965,7 +965,7 @@ export default class btse extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchFundingRateHistory() supports contract markets only');
         }
         let period: Str = undefined;
@@ -1244,7 +1244,7 @@ export default class btse extends Exchange {
     override async fetchMarketLeverageTiers (symbol: string, params: Dict = {}): Promise<LeverageTier[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() supports contract markets only');
         }
         const result = await this.fetchLeverageTiers ([ symbol ], params);
@@ -1334,7 +1334,7 @@ export default class btse extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const last = this.safeString (ticker, 'lastPrice');
         let baseVolume = this.safeString (ticker, 'amount');
-        if ((baseVolume !== undefined) && (marketResolved !== undefined) && (this.safeBool (marketResolved, 'contract', false))) {
+        if ((baseVolume !== undefined) && (marketResolved !== undefined) && (marketResolved['contract'])) {
             // for contract markets the amount field is denominated in contracts, verified live -
             // scaling by contractSize converts it into base currency units
             const contractSizeString = this.numberToString (marketResolved['contractSize']);
@@ -1383,7 +1383,7 @@ export default class btse extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() symbol does not support market ' + symbol);
         }
         const request: Dict = {
@@ -1449,7 +1449,7 @@ export default class btse extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new BadRequest (this.id + ' fetchFundingRate() symbol does not support spot markets');
         }
         const request: Dict = {
@@ -1631,7 +1631,7 @@ export default class btse extends Exchange {
         let request: Dict = {};
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = this.safeString (market, 'id');
+            request['symbol'] = market['id'];
         }
         if (since !== undefined) {
             request['startTime'] = since;
@@ -1901,7 +1901,7 @@ export default class btse extends Exchange {
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return await this.createSpotOrder (symbol, type, side, amount, price, params);
         } else {
             return await this.createContractOrder (symbol, type, side, amount, price, params);
@@ -2420,7 +2420,7 @@ export default class btse extends Exchange {
         if ((amount === undefined) && (price === undefined) && (triggerPrice === undefined) && (!isSlide)) {
             throw new ArgumentsRequired (this.id + ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter');
         }
-        const spot = this.safeBool (market, 'spot', false);
+        const spot = market['spot'];
         if (spot) {
             request['symbol'] = market['id'];
         } else {
@@ -2474,7 +2474,7 @@ export default class btse extends Exchange {
             request['orderId'] = id;
         }
         const paramsOmitted = (clientOrderId !== undefined) ? this.omit (params, 'clientOrderId') : params;
-        const spot = this.safeBool (market, 'spot', false);
+        const spot = market['spot'];
         if (spot) {
             request['symbol'] = market['id'];
         } else {
@@ -3200,7 +3200,7 @@ export default class btse extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        const rows = await this.fetchTradingFeeRows (this.safeBool (market, 'spot', false), this.extend (request, params));
+        const rows = await this.fetchTradingFeeRows (market['spot'], this.extend (request, params));
         const feeInfo = this.safeDict (rows, 0, {});
         const makerFee = this.safeNumber (feeInfo, 'makerFee');
         const takerFee = this.safeNumber (feeInfo, 'takerFee');

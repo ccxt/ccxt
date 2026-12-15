@@ -58,13 +58,13 @@ export default class independentreserve extends independentreserveRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
         }
-        const baseId = this.safeString (market, 'base', '');
-        const quoteId = this.safeString (market, 'quote', '');
+        const baseId = market['base'];
+        const quoteId = market['quote'];
         const url = wsUrl + '?subscribe=ticker-' + baseId + '-' + quoteId;
         const messageHash = 'trades:' + symbolValue;
         const trades = await this.watch (url, messageHash, undefined, messageHash);
@@ -150,15 +150,15 @@ export default class independentreserve extends independentreserveRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const limitResolved: Int = (limit === undefined) ? 100 : limit;
         const limitString = this.numberToString (limitResolved);
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
         }
-        const baseId = this.safeString (market, 'base', '');
-        const quoteId = this.safeString (market, 'quote', '');
+        const baseId = market['base'];
+        const quoteId = market['quote'];
         const url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + baseId + '-' + quoteId;
         const messageHash = 'orderbook:' + symbolValue + ':' + limitString;
         const subscription: Dict = {

@@ -143,7 +143,7 @@ export default class hollaex extends hollaexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'trade' + ':' + marketId;
         const trades = await this.watchPublic (messageHash, params) as ArrayCache;
@@ -211,7 +211,7 @@ export default class hollaex extends hollaexRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
@@ -266,7 +266,7 @@ export default class hollaex extends hollaexRest {
             stored.append (parsed);
             const symbol = this.safeString (trade, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }
@@ -302,7 +302,7 @@ export default class hollaex extends hollaexRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             messageHash = messageHash + ':' + marketId;
         }
@@ -395,7 +395,7 @@ export default class hollaex extends hollaexRest {
             stored.append (parsed);
             const symbol = this.safeString (order, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }

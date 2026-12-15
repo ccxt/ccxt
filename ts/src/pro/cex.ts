@@ -155,7 +155,7 @@ export default class cex extends cexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.safeString (this.urls['api'], 'ws', '');
         const messageHash = 'trades';
         const subscriptionHash = 'old:' + symbolValue;
@@ -174,8 +174,8 @@ export default class cex extends cexRest {
                 }
             }
         }
-        const baseId: string = this.safeString (market, 'base', '');
-        const quoteId: string = this.safeString (market, 'quote', '');
+        const baseId: string = market['base'];
+        const quoteId: string = market['quote'];
         const message: Dict = {
             'e': 'subscribe',
             'rooms': [ 'pair-' + baseId + '-' + quoteId ],
@@ -290,7 +290,7 @@ export default class cex extends cexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.safeString (this.urls['api'], 'ws', '');
         const messageHash = 'ticker:' + symbolValue;
         const method = this.safeString (params, 'method', 'private'); // default to private because the specified ticker is received quicker
@@ -393,7 +393,7 @@ export default class cex extends cexRest {
         //
         const data = this.safeDict (message, 'data', {});
         const ticker = this.parseWsTicker (data);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -514,7 +514,7 @@ export default class cex extends cexRest {
         await this.authenticate (params);
         const url = this.safeString (this.urls['api'], 'ws', '');
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orders:' + symbolValue;
         const message: Dict = {
             'e': 'open-orders',
@@ -556,7 +556,7 @@ export default class cex extends cexRest {
         await this.authenticate (params);
         const url = this.safeString (this.urls['api'], 'ws', '');
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'myTrades:' + symbolValue;
         const subscriptionHash = 'orders:' + symbolValue;
         const message: Dict = {
@@ -571,7 +571,7 @@ export default class cex extends cexRest {
         };
         const request = this.deepExtend (message, params);
         const orders: ArrayCache = await this.watch (url, messageHash, request, subscriptionHash, request);
-        return this.filterBySymbolSinceLimit (orders, this.safeString (market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit (orders, market['symbol'], since, limit);
     }
 
     handleTransaction (client: Client, message: Dict): void {
@@ -1016,7 +1016,7 @@ export default class cex extends cexRest {
         }
         await this.authenticate ();
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.safeString (this.urls['api'], 'ws', '');
         const messageHash = 'orderbook:' + symbolValue;
         const depth = (limit === undefined) ? 0 : limit;
@@ -1172,7 +1172,7 @@ export default class cex extends cexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'ohlcv:' + symbolValue;
         const url = this.safeString (this.urls['api'], 'ws', '');
         const baseId = this.safeString (market, 'baseId', '');

@@ -184,7 +184,7 @@ export default class gate extends gateRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageType = this.getTypeByMarket (market);
         const channel = messageType + '.order_place';
         const url = this.getUrlByMarket (market);
@@ -217,7 +217,7 @@ export default class gate extends gateRest {
             }
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' createOrdersWs is not supported for swap markets');
         }
         // todo add swap support
@@ -411,8 +411,8 @@ export default class gate extends gateRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            if (!this.safeBool (market, 'swap', false)) {
+            symbolResolved = market['symbol'];
+            if (!market['swap']) {
                 throw new NotSupported (this.id + ' fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets');
             }
         }
@@ -447,7 +447,7 @@ export default class gate extends gateRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const url = this.getUrlByMarket (market);
         const isEuUrl = url.indexOf ('gateeu') >= 0;
@@ -461,13 +461,13 @@ export default class gate extends gateRest {
         const messageHash = 'orderbook' + ':' + symbolValue;
         // max 100 atm, max 50 for options
         let limitResolved = this.parseToInt (100);
-        if ((this.safeBool (market, 'spot', false)) || (messageType === 'options')) {
+        if ((market['spot']) || (messageType === 'options')) {
             limitResolved = this.parseToInt (50);
         }
         if (limit !== undefined) {
             limitResolved = this.parseToInt (limit);
         }
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             // the subscription limit seeds the rest snapshot, gateeu returns an empty book above 100
             const maxSpotLimit = this.parseToInt (this.handleOption ('fetchOrderBook', 'maxSpotLimit', 1000));
             limitResolved = this.parseToInt (Math.min (limitResolved, maxSpotLimit));
@@ -477,7 +477,7 @@ export default class gate extends gateRest {
         if (isEuUrl) {
             channel = 'spot.order_book_update';
             payload = [ marketId, interval ];
-        } else if (this.safeBool (market, 'spot', false)) {
+        } else if (market['spot']) {
             channel = 'spot.obu';
             let finalInterval = interval;
             if (limitResolved === 400) {
@@ -512,7 +512,7 @@ export default class gate extends gateRest {
         }
         const market = this.market (symbol);
         const url = this.getUrlByMarket (market);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const isEuUrl = url.indexOf ('gateeu') >= 0;
         const isNonEuSpot = (market['spot'] === true) && !isEuUrl;
@@ -524,7 +524,7 @@ export default class gate extends gateRest {
         const [ intervalOption, paramsInterval ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'interval', interval);
         const messageType = this.getTypeByMarket (market);
         const limitParam = this.safeInteger (paramsInterval, 'limit');
-        const defaultLimit = (this.safeBool (market, 'spot', false)) ? 50 : 100;
+        const defaultLimit = (market['spot']) ? 50 : 100;
         let limit = this.parseToInt (defaultLimit); // max 100 atm
         if (messageType === 'options') {
             limit = this.parseToInt (50); // max 50 for options
@@ -537,7 +537,7 @@ export default class gate extends gateRest {
         if (isEuUrl) {
             channel = 'spot.order_book_update';
             payload = [ marketId, intervalOption ];
-        } else if (this.safeBool (market, 'spot', false)) {
+        } else if (market['spot']) {
             channel = 'spot.obu';
             let finalInterval = intervalOption;
             if (limit === 400) {
@@ -795,7 +795,7 @@ export default class gate extends gateRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         params['callerMethodName'] = 'watchTicker';
         const result = await this.watchTickers ([ symbolValue ], params);
         return this.safeDict (result, symbolValue) as Ticker;
@@ -1192,7 +1192,7 @@ export default class gate extends gateRest {
         }
         // todo add options support
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const messageType = this.getTypeByMarket (market);
@@ -1225,7 +1225,7 @@ export default class gate extends gateRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const messageType = this.getTypeByMarket (market);
@@ -1923,7 +1923,7 @@ export default class gate extends gateRest {
             stored.append (parsed);
             const symbol = this.safeString (parsed, 'symbol');
             const market = this.market (symbol);
-            const marketId = this.safeString (market, 'id');
+            const marketId = market['id'];
             if (marketId !== undefined) {
                 marketIds[marketId] = true;
             }

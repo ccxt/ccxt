@@ -758,7 +758,7 @@ export default class coinbase extends coinbaseRest {
         }
         const name = 'level2';
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const orderbook: WsOrderBook = await this.subscribe (name, false, symbolValue, params) as WsOrderBook;
         return orderbook.limit ();
     }

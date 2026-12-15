@@ -93,7 +93,7 @@ export default class bithumb extends bithumbRest {
         }
         const request: Dict = {
             'type': 'ticker',
-            'symbols': [ this.safeString (market, 'base', '') + '_' + this.safeString (market, 'quote', '') ],
+            'symbols': [ market['base'] + '_' + market['quote'] ],
             'tickTypes': [ tickTypes ],
         };
         return await this.watch (url, messageHash, this.extend (request, paramsOmitted), messageHash);
@@ -149,7 +149,7 @@ export default class bithumb extends bithumbRest {
             if (isGenerationTwo) {
                 streamMarketId = this.getGen2MarketId (market);
             } else {
-                streamMarketId = this.safeString (market, 'base', '') + '_' + this.safeString (market, 'quote', '');
+                streamMarketId = market['base'] + '_' + market['quote'];
             }
             streamMarketIds.push (streamMarketId);
             messageHashes.push ('ticker:' + market['symbol']);
@@ -387,7 +387,7 @@ export default class bithumb extends bithumbRest {
         const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
         const url = isGenerationTwo ? this.safeString (wsUrls, 'publicGen2', '') : this.safeString (wsUrls, 'public', '');
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook' + ':' + symbolValue;
         if (isGenerationTwo) {
             const marketIdRequest = this.getGen2MarketId (market);
@@ -397,7 +397,7 @@ export default class bithumb extends bithumbRest {
         }
         const request: Dict = {
             'type': 'orderbookdepth',
-            'symbols': [ this.safeString (market, 'base', '') + '_' + this.safeString (market, 'quote', '') ],
+            'symbols': [ market['base'] + '_' + market['quote'] ],
         };
         const orderbook: WsOrderBook = await this.watch (url, messageHash, this.extend (request, paramsGeneration), messageHash);
         return orderbook.limit ();
@@ -557,7 +557,7 @@ export default class bithumb extends bithumbRest {
         const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
         const url = isGenerationTwo ? this.safeString (wsUrls, 'publicGen2', '') : this.safeString (wsUrls, 'public', '');
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         let limitResolved: Int = limit;
         if (isGenerationTwo) {
@@ -571,7 +571,7 @@ export default class bithumb extends bithumbRest {
         } else {
             const request: Dict = {
                 'type': 'transaction',
-                'symbols': [ this.safeString (market, 'base', '') + '_' + this.safeString (market, 'quote', '') ],
+                'symbols': [ market['base'] + '_' + market['quote'] ],
             };
             const trades: ArrayCache = await this.watch (url, messageHash, this.extend (request, paramsGeneration), messageHash);
             if (this.newUpdates) {
@@ -909,8 +909,8 @@ export default class bithumb extends bithumbRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            messageHash = messageHash + ':' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = messageHash + ':' + market['symbol'];
         }
         const orders: ArrayCache = await this.watch (url, messageHash, request, messageHash);
         let limitResolved = limit;

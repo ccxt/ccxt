@@ -1271,7 +1271,7 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const coin = (this.safeBool (market, 'swap', false)) ? this.safeString (market, 'baseName') : market['id'];
+        const coin = (market['swap']) ? this.safeString (market, 'baseName') : market['id'];
         const request: Dict = {
             'type': 'l2Book',
             'coin': coin,
@@ -1347,7 +1347,7 @@ export default class hyperliquid extends Exchange {
             const tickerMarket = this.safeDict (response, i, {});
             const info = this.safeDict (tickerMarket, 'info', {});
             const ticker = this.parseTicker (info, tickerMarket as Market);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             result[(symbol as string)] = ticker;
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
@@ -1378,7 +1378,7 @@ export default class hyperliquid extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const rates = await this.fetchFundingRates ([ marketSymbol ], params);
         const rate = this.safeDict (rates, market['symbol']);
         if (rate === undefined) {
@@ -1649,7 +1649,7 @@ export default class hyperliquid extends Exchange {
             'startTime': startTime,
             'endTime': until,
         };
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             req['coin'] = this.safeString (market, 'baseName');
         }
         const request: Dict = {
@@ -1787,7 +1787,7 @@ export default class hyperliquid extends Exchange {
         const significantDigits = Math.max (5, integerPart.length);
         const result = this.decimalToPrecision (price, ROUND, significantDigits, SIGNIFICANT_DIGITS, this.paddingMode);
         let maxDecimals: int = 6;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             maxDecimals = 8;
         }
         const subtractedValue = maxDecimals - this.precisionFromString (this.safeString (market['precision'], 'amount'));
@@ -2620,7 +2620,7 @@ export default class hyperliquid extends Exchange {
             const rawOrder = this.safeDict (orders, i);
             const marketId = this.safeString (rawOrder, 'symbol');
             const market = this.market (marketId);
-            const symbol: string = this.safeString (market, 'symbol', '');
+            const symbol: string = market['symbol'];
             const type = this.safeStringUpper (rawOrder, 'type');
             const side = this.safeStringUpper (rawOrder, 'side');
             let amount = this.safeString (rawOrder, 'amount');
@@ -3121,7 +3121,7 @@ export default class hyperliquid extends Exchange {
             const id = this.safeString (rawOrder, 'id');
             const marketId = this.safeString (rawOrder, 'symbol');
             const market = this.market (marketId);
-            const symbol: string = this.safeString (market, 'symbol', '');
+            const symbol: string = market['symbol'];
             const type = this.safeStringUpper (rawOrder, 'type');
             const isMarket = (type === 'MARKET');
             const side = this.safeStringUpper (rawOrder, 'side');
@@ -6628,7 +6628,7 @@ export default class hyperliquid extends Exchange {
         const market = this.market (symbol);
         const [ vaultAddressOption, params2 ] = this.handleOptionStringAndParams2 (params, 'createOrder', 'vaultAddress', 'subAccountAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const order: Dict = {
             'symbol': symbolValue,
             'type': type,

@@ -1205,7 +1205,7 @@ export default class interactivebrokers extends Exchange {
             }
             const marketId = this.safeString (order, 'conid');
             const market = this.safeMarket (marketId);
-            if (this.safeBool (market, 'contract', false)) {
+            if (market['contract']) {
                 continue; // contracts lock margin, not the currencies, see fetchPositions
             }
             const remaining = this.safeString2 (order, 'remainingQuantity', 'size');
@@ -4110,7 +4110,7 @@ export default class interactivebrokers extends Exchange {
         }
         const request: Dict = {
             'acctIds': [ accountId ],
-            'conids': [ this.parseToInt (this.safeString (market, 'id')) ], // only one conid at a time is supported
+            'conids': [ this.parseToInt (market['id']) ], // only one conid at a time is supported
             'currency': currency,
             'days': days,
         };

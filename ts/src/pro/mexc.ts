@@ -100,7 +100,7 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const messageHash = 'ticker:' + market['symbol'];
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
             return await this.watchSpotPublic (channel, messageHash, params) as Ticker;
         } else {
@@ -186,7 +186,7 @@ export default class mexc extends mexcRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         let ticker: Ticker;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             this.handleBidAsk (client, message); // the bids-asks channel is spot only
             ticker = this.parseWsTicker (this.safeDictN (message, [ 'd', 'data', 'publicAggreBookTicker' ], {}), market);
             ticker['timestamp'] = timestamp;
@@ -345,7 +345,7 @@ export default class mexc extends mexcRest {
             } else {
                 ticker = this.parseTicker (this.safeDict (data, i, {}));
             }
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -500,7 +500,7 @@ export default class mexc extends mexcRest {
         //    }
         //
         const parsedTicker = this.parseWsBidAsk (message);
-        const symbol = this.safeString (parsedTicker, 'symbol');
+        const symbol = parsedTicker['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -607,7 +607,7 @@ export default class mexc extends mexcRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'candles:' + symbolValue + ':' + timeframe;
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe);
@@ -622,7 +622,7 @@ export default class mexc extends mexcRest {
 
     async subscribeOHLCV (market: MarketInterface, messageHash: string, timeframeId: Str, params: Dict): Promise<ArrayCacheByTimestamp> {
         const marketId = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const spotTimeframeId = (timeframeId !== undefined) ? timeframeId : '';
             const spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId;
             return await this.watchSpotPublic (spotChannel, messageHash, params) as ArrayCacheByTimestamp;
@@ -780,7 +780,7 @@ export default class mexc extends mexcRest {
         let volume = this.safeNumber2 (ohlcv, 'v', 'volume');
         // MEXC swap websocket klines publish contracts volume in `q`,
         // while spot/protobuf uses `v`/`volume`.
-        if ((market !== undefined) && (!this.safeBool (market, 'spot', false)) && (volume === undefined)) {
+        if ((market !== undefined) && (!market['spot']) && (volume === undefined)) {
             volume = this.safeNumber2 (ohlcv, 'q', 'v');
         }
         return [
@@ -810,8 +810,8 @@ export default class mexc extends mexcRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'orderbook:' + this.safeString (market, 'symbol', '');
-        if (this.safeBool (market, 'spot', false)) {
+        const messageHash = 'orderbook:' + market['symbol'];
+        if (market['spot']) {
             const [ frequency, paramsFrequency ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'frequency', '100ms');
             const spotChannel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString (market, 'id', '');
             const spotOrderbook = await this.watchSpotPublic (spotChannel, messageHash, paramsFrequency) as WsOrderBook;
@@ -1030,11 +1030,11 @@ export default class mexc extends mexcRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         let limitResolved: Int = limit;
         const marketId = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
             const spotTrades = await this.watchSpotPublic (spotChannel, messageHash, params) as ArrayCache;
             this.requireValue (spotTrades, 'watchTrades() trades is required');
@@ -1122,7 +1122,7 @@ export default class mexc extends mexcRest {
         }
         for (let j = 0; j < trades.length; j++) {
             let parsedTrade: Trade;
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 parsedTrade = this.parseWsTrade (this.safeDict (trades, j), market);
             } else {
                 parsedTrade = this.parseTrade (this.safeDict (trades, j, {}), market);
@@ -1153,7 +1153,7 @@ export default class mexc extends mexcRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : undefined;
         if (symbol !== undefined) {
             const symbolValue = this.safeString (market, 'symbol', '');
             messageHash = 'myTrades' + ':' + symbolValue;
@@ -1220,7 +1220,7 @@ export default class mexc extends mexcRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         let trade: Trade;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             trade = this.parseWsTrade (data, market);
         } else if (data !== undefined) {
             trade = this.parseTrade (this.extend ({}, data), market);
@@ -1348,7 +1348,7 @@ export default class mexc extends mexcRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : undefined;
         if (symbol !== undefined) {
             const symbolValue = this.safeString (market, 'symbol', '');
             messageHash = 'orders' + ':' + symbolValue;
@@ -1453,7 +1453,7 @@ export default class mexc extends mexcRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         let parsed: Order;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             parsed = this.parseWsOrder (data, market);
             const sendTime = this.safeInteger (message, 'sendTime');
             if (sendTime !== undefined) {
@@ -1777,7 +1777,7 @@ export default class mexc extends mexcRest {
         //
         const data = this.safeDict (message, 'data', {});
         const fundingRate = this.parseFundingRate (data);
-        const symbol = this.safeString (fundingRate, 'symbol');
+        const symbol = fundingRate['symbol'];
         if (symbol !== undefined) {
             this.fundingRates[symbol] = fundingRate;
         }
@@ -1801,7 +1801,7 @@ export default class mexc extends mexcRest {
         const messageHash = 'unsubscribe:ticker:' + market['symbol'];
         let url: Str = undefined;
         let channel: Str = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
             url = this.safeString (this.urls['api']['ws'], 'spot');
             params['unsubscribed'] = true;
@@ -1944,9 +1944,9 @@ export default class mexc extends mexcRest {
         const market = this.market (symbol);
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe);
-        const messageHash = 'unsubscribe:candles:' + this.safeString (market, 'symbol', '') + ':' + timeframe;
+        const messageHash = 'unsubscribe:candles:' + market['symbol'] + ':' + timeframe;
         let url: Str = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             url = this.safeString (this.urls['api']['ws'], 'spot');
             const spotTimeframeId: string = this.safeString (timeframes, timeframe, '');
             const channel = 'spot@public.kline.v3.api.pb@' + this.safeString (market, 'id', '') + '@' + spotTimeframeId;
@@ -1980,9 +1980,9 @@ export default class mexc extends mexcRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'unsubscribe:orderbook:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'unsubscribe:orderbook:' + market['symbol'];
         let url: Str = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             url = this.safeString (this.urls['api']['ws'], 'spot');
             const [ frequency, paramsFrequency ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'frequency', '100ms');
             const channel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString (market, 'id', '');
@@ -2015,9 +2015,9 @@ export default class mexc extends mexcRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'unsubscribe:trades:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'unsubscribe:trades:' + market['symbol'];
         let url: Str = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             url = this.safeString (this.urls['api']['ws'], 'spot');
             const channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
             params['unsubscribed'] = true;

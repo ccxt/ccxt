@@ -1442,7 +1442,7 @@ export default class delta extends Exchange {
                 continue;
             }
             const ticker = this.parseTicker (this.safeDict (tickers, i, {}));
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -2064,7 +2064,7 @@ export default class delta extends Exchange {
         await this.loadMarkets ();
         const orderType = type + '_order';
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'product_id': market['numericId'],
             // 'limit_price': this.priceToPrecision (market['symbol'], price),
@@ -2712,7 +2712,7 @@ export default class delta extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -3018,7 +3018,7 @@ export default class delta extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {

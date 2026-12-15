@@ -492,7 +492,7 @@ export default class coinspot extends Exchange {
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
             const market = this.safeMarket (id);
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 const symbol = this.safeString (market, 'symbol', '');
                 result[symbol] = this.parseTicker (this.safeDict (prices, id, {}), market);
             }

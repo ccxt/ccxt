@@ -1827,7 +1827,7 @@ export default class bitfinex extends Exchange {
             orderType = 'FOK';
         }
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('createOrder', params);
-        if ((this.safeBool (market, 'spot', false)) && (marginMode === undefined)) {
+        if ((market['spot']) && (marginMode === undefined)) {
             // The EXCHANGE prefix is only required for non margin spot markets
             orderType = 'EXCHANGE ' + orderType;
         }
@@ -2771,11 +2771,11 @@ export default class bitfinex extends Exchange {
                 'percentage': true,
                 'tierBased': true,
             };
-            const fiatQuote = this.safeString (fiat, this.safeString (market, 'quote'));
+            const fiatQuote = this.safeString (fiat, market['quote']);
             if (fiatQuote !== undefined) {
                 fee['maker'] = makerFeeFiat;
                 fee['taker'] = takerFeeFiat;
-            } else if (this.safeBool (market, 'contract', false)) {
+            } else if (market['contract']) {
                 fee['maker'] = makerFeeDeriv;
                 fee['taker'] = takerFeeDeriv;
             } else { // TODO check if stable coin
@@ -3708,7 +3708,7 @@ export default class bitfinex extends Exchange {
             interests.push (this.parseOpenInterestRow (historyRow, market));
         }
         const sortedInterests = this.sortBy (interests, 'timestamp');
-        return this.filterBySymbolSinceLimit (sortedInterests, this.safeString (market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit (sortedInterests, market['symbol'], since, limit);
     }
 
     parseOpenInterestRow (interest: List, market: Market = undefined): OpenInterest {
@@ -3841,7 +3841,7 @@ export default class bitfinex extends Exchange {
             liquidationsParsed.push (this.parseLiquidationRow (this.safeList (liquidationRows, i, []), market));
         }
         const sortedLiquidations = this.sortBy (liquidationsParsed, 'timestamp');
-        return this.filterBySymbolSinceLimit (sortedLiquidations, this.safeString (market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit (sortedLiquidations, market['symbol'], since, limit);
     }
 
     parseLiquidationRow (liquidation: List, market: Market = undefined): Liquidation {
@@ -3904,7 +3904,7 @@ export default class bitfinex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' setMargin() only support swap markets');
         }
         const request: Dict = {

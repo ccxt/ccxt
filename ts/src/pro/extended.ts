@@ -62,7 +62,7 @@ export default class extended extends extendedRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const query = this.urlencode (params);
         let url = this.safeString (this.urls['api'], 'ws', '') + '/orderbooks/' + this.safeString (market, 'id', '');
@@ -193,8 +193,8 @@ export default class extended extends extendedRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol', '');
-            messageHash = 'orders:' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = 'orders:' + market['symbol'];
         }
         const orders = await this.watchPrivate (messageHash, {
             'symbol': symbolResolved,
@@ -307,8 +307,8 @@ export default class extended extends extendedRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol', '');
-            messageHash = 'myTrades:' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = 'myTrades:' + market['symbol'];
         }
         const trades = await this.watchPrivate (messageHash, {
             'symbol': symbolResolved,
@@ -362,7 +362,7 @@ export default class extended extends extendedRest {
         }
         for (let i = 0; i < rawTrades.length; i++) {
             const trade = this.parseTrade (this.safeDict (rawTrades, i, {}));
-            const symbol = this.safeString (trade, 'symbol');
+            const symbol = trade['symbol'];
             symbols[symbol as string] = true;
             stored.append (trade);
         }
@@ -516,7 +516,7 @@ export default class extended extends extendedRest {
         }
         for (let i = 0; i < rawOrders.length; i++) {
             const order = this.parseOrder (this.safeDict (rawOrders, i, {}));
-            const symbol = this.safeString (order, 'symbol');
+            const symbol = order['symbol'];
             symbols[symbol as string] = true;
             orders.append (order);
         }
@@ -551,7 +551,7 @@ export default class extended extends extendedRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
         const query = this.urlencode (params);
         let url = this.safeString (this.urls['api'], 'ws', '') + '/funding/' + this.safeString (market, 'id', '');
@@ -625,7 +625,7 @@ export default class extended extends extendedRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'markPrice:' + symbolValue;
         const query = this.urlencode (params);
         let url = this.safeString (this.urls['api'], 'ws', '') + '/prices/mark/' + this.safeString (market, 'id', '');
@@ -688,7 +688,7 @@ export default class extended extends extendedRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         const query = this.urlencode (params);
         let url = this.safeString (this.urls['api'], 'ws', '') + '/publicTrades/' + this.safeString (market, 'id', '');
@@ -776,7 +776,7 @@ export default class extended extends extendedRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const price = this.safeString (params, 'price');
         let candleType = this.safeString (params, 'candleType');
         if (candleType === undefined) {

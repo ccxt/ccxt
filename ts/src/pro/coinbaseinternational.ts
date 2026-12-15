@@ -290,7 +290,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             channel = 'user.trades.' + this.safeString (market, 'id', '') + '.' + interval;
         }
         const trades = await this.subscribe ([ channel ], [ channel ], true, paramsInterval) as ArrayCacheBySymbolById;
@@ -361,7 +361,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             channel = 'user.orders.' + this.safeString (market, 'id', '') + '.' + interval;
         }
         const orders = await this.subscribe ([ channel ], [ channel ], true, paramsInterval) as ArrayCacheBySymbolById;
@@ -875,7 +875,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeDict (params, 'data', {});
         const ticker = this.parseWsBidAsk (data);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         this.bidsasks[symbol as string] = ticker;
         const channel = this.safeString (params, 'channel');
         client.resolve (ticker, channel);

@@ -101,7 +101,7 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const topic: `kline_${string}` = `kline_${interval}`;
         const messageHash = 'ohlcv:' + symbolValue + ':' + timeframe;
@@ -206,7 +206,7 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const topic = 'realtimes';
         const messageHash = 'ticker:' + symbolValue;
         return await this.wathPublic (market, topic, messageHash, params);
@@ -266,7 +266,7 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const topic = 'trade';
         const messageHash = 'trades:' + symbolValue;
         const trades: ArrayCache = await this.wathPublic (market, topic, messageHash, params);
@@ -340,7 +340,7 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const topic = 'depth';
         const messageHash = 'orderbook:' + symbolValue;
         const orderbook: WsOrderBook = await this.wathPublic (market, topic, messageHash, params);
@@ -484,7 +484,7 @@ export default class hashkey extends hashkeyRest {
         const rawTimeInForce = this.safeString (order, 'f');
         const timeInForce = this.parseOrderTimeInForceValue (rawType, rawTimeInForce);
         let type: Str = this.parseOrderType (rawType);
-        if (this.safeBool (marketResolved, 'contract', false)) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
+        if (marketResolved['contract']) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
             type = undefined;
         }
         return this.safeOrder ({

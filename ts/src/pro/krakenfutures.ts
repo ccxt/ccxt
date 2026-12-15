@@ -135,7 +135,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const length = symbols.length;
         if (length === 1) {
             const market = this.market (symbols[0]);
-            const marketSymbol: string = this.safeString (market, 'symbol', '');
+            const marketSymbol: string = market['symbol'];
             messageHashSuffix = ':' + marketSymbol;
         }
         const messageHash: string = feed + messageHashSuffix;
@@ -940,11 +940,11 @@ export default class krakenfutures extends krakenfuturesRest {
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             const parsed = this.parseWsOrder (order);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
-            const parsedId = this.safeString (parsed, 'id');
+            const parsedId = parsed['id'];
             if (parsedId !== undefined) {
                 snapshotIds[parsedId] = true;
             }
@@ -1110,7 +1110,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const marketId = this.safeString (message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseWsTicker (message);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -1139,7 +1139,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const marketId = this.safeString (message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseWsTicker (message);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.bidsasks[symbol] = ticker;
             }
@@ -1616,7 +1616,7 @@ export default class krakenfutures extends krakenfuturesRest {
         for (let i = 0; i < trades.length; i++) {
             const trade = trades[i];
             const parsedTrade = this.parseWsMyTrade (trade);
-            const tradeSymbol = this.safeString (parsedTrade, 'symbol');
+            const tradeSymbol = parsedTrade['symbol'];
             if (tradeSymbol !== undefined) {
                 tradeSymbols[tradeSymbol] = true;
             }

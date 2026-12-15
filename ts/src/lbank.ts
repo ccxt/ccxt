@@ -770,7 +770,7 @@ export default class lbank extends Exchange {
         const symbol = this.safeSymbol (marketId, market);
         const tickerData = this.safeDict (ticker, 'ticker', {});
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const data = (this.safeBool (marketResolved, 'contract', false)) ? ticker : tickerData;
+        const data = (marketResolved['contract']) ? ticker : tickerData;
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -809,8 +809,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
-        if (this.safeBool (market, 'swap', false)) {
+        const marketSymbol: string = market['symbol'];
+        if (market['swap']) {
             const responseForSwap = await this.fetchTickers ([ marketSymbol ], params);
             const swapTicker = this.safeDict (responseForSwap, marketSymbol);
             return swapTicker as Ticker;
@@ -995,7 +995,7 @@ export default class lbank extends Exchange {
         //
         const orderbook = this.safeDict (response, 'data', {});
         const timestamp = this.milliseconds ();
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
         }
         return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks');
@@ -1426,7 +1426,7 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const responseForSwap = await this.fetchFundingRates ([ marketSymbol ], params);
         const fundingRate = this.safeDict (responseForSwap, market['symbol']);
         return fundingRate as FundingRate;
@@ -1621,7 +1621,7 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;

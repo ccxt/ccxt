@@ -1143,7 +1143,7 @@ export default class kraken extends Exchange {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 const market = this.market (symbol);
-                if (this.safeBool (market, 'active', false)) {
+                if (market['active']) {
                     const marketId: string = this.safeString (market, 'id', '');
                     marketIds.push (marketId);
                 }
@@ -1587,7 +1587,7 @@ export default class kraken extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const id = this.safeString (market, 'id');
+        const id = market['id'];
         const request: Dict = {
             'pair': id,
         };
@@ -1805,7 +1805,7 @@ export default class kraken extends Exchange {
             const amount = this.safeNumber (rawOrder, 'amount');
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
-            const parsedAmount = this.amountToPrecision (this.safeString (market, 'symbol'), amount);
+            const parsedAmount = this.amountToPrecision (market['symbol'], amount);
             const req: Dict = {
                 'type': side,
                 'ordertype': type,
@@ -2369,8 +2369,8 @@ export default class kraken extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
-            throw new NotSupported (this.id + ' editOrder() does not support ' + this.safeString (market, 'type', '') + ' orders, only spot orders are accepted');
+        if (!market['spot']) {
+            throw new NotSupported (this.id + ' editOrder() does not support ' + market['type'] + ' orders, only spot orders are accepted');
         }
         let request: Dict = {
             'txid': id,

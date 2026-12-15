@@ -81,9 +81,9 @@ export default class whitebit extends whitebitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const interval = this.safeInteger (this.options['timeframes'], timeframe);
-        const marketId = this.safeString (market, 'id');
+        const marketId = market['id'];
         // currently there is no way of knowing
         // the interval upon getting an update
         // so that can't be part of the message hash, and the user can only subscribe
@@ -261,7 +261,7 @@ export default class whitebit extends whitebitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const method = 'market_subscribe';
         const messageHash = 'ticker:' + symbolValue;
         // every time we want to subscribe to another market we have to "re-subscribe" sending it all again
@@ -367,7 +367,7 @@ export default class whitebit extends whitebitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trades' + ':' + symbolValue;
         const method = 'trades_subscribe';
         // every time we want to subscribe to another market we have to 're-subscribe' sending it all again
@@ -456,7 +456,7 @@ export default class whitebit extends whitebitRest {
         }
         await this.authenticate ();
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'myTrades:' + symbolValue;
         const method = 'deals_subscribe';
         const trades = await this.watchMultipleSubscription (messageHash, method, symbolValue, true, params) as ArrayCache;
@@ -589,7 +589,7 @@ export default class whitebit extends whitebitRest {
         }
         await this.authenticate ();
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orders:' + symbolValue;
         const method = 'ordersPending_subscribe';
         const trades = await this.watchMultipleSubscription (messageHash, method, symbolValue, false, params) as ArrayCacheBySymbolById;
@@ -919,7 +919,7 @@ export default class whitebit extends whitebitRest {
         if ((url === undefined) || !(url in this.clients)) {
             const subscription: Dict = {};
             const market = this.market (symbol);
-            const marketId: Str = this.safeString (market, 'id');
+            const marketId: Str = market['id'];
             if (marketId !== undefined) {
                 subscription[marketId] = true;
             }
@@ -940,7 +940,7 @@ export default class whitebit extends whitebitRest {
             const subscription: Dict = this.safeDict (subscriptions, method, {});
             let hasSymbolSubscription = true;
             const market = this.market (symbol);
-            const marketId: Str = this.safeString (market, 'id');
+            const marketId: Str = market['id'];
             const isSubscribed = this.safeBool (subscription, marketId, false);
             if (!isSubscribed) {
                 if (marketId !== undefined) {

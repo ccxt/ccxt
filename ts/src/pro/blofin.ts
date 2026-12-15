@@ -286,7 +286,7 @@ export default class blofin extends blofinRest {
     override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         params['callerMethodName'] = 'watchTicker';
         const market = this.market (symbol);
-        const symbolValue = this.safeString (market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const result = await this.watchTickers ([ symbolValue ], params);
         return this.safeDict (result, symbolValue) as Ticker;
     }
@@ -863,7 +863,7 @@ export default class blofin extends blofinRest {
                     'instId': market['id'],
                 };
                 rawSubscriptions.push (topic);
-                messageHashes.push (channel + ':' + this.safeString (market, 'symbol', ''));
+                messageHashes.push (channel + ':' + market['symbol']);
             }
         } else {
             rawSubscriptions.push ({ 'channel': channelName });

@@ -682,7 +682,7 @@ export default class deepcoin extends Exchange {
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         const price = this.safeString (paramsPaginate, 'price');
         let maxLimit = 300;
-        if (this.safeBool (market, 'swap', false) && price === undefined) {
+        if (market['swap'] && price === undefined) {
             maxLimit = 1000;
         }
         if (paginate) {
@@ -817,7 +817,7 @@ export default class deepcoin extends Exchange {
         const open = this.safeString (ticker, 'open24h');
         let quoteVolume = this.safeString (ticker, 'volCcy24h');
         let baseVolume = this.safeString (ticker, 'vol24h');
-        if ((this.safeBool (marketResolved, 'swap', false)) && (this.safeBool (marketResolved, 'inverse', false))) {
+        if ((marketResolved['swap']) && (marketResolved['inverse'])) {
             const temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
@@ -1587,7 +1587,7 @@ export default class deepcoin extends Exchange {
         const isTriggerOrder = (triggerPrice !== undefined);
         const cost = this.safeString (params, 'cost');
         if (cost !== undefined) {
-            if ((!this.safeBool (market, 'spot', false)) || (triggerPrice !== undefined)) {
+            if ((!market['spot']) || (triggerPrice !== undefined)) {
                 throw new BadRequest (this.id + ' createOrder() accepts a cost parameter for spot non-trigger market orders only');
             }
         }
@@ -1673,7 +1673,7 @@ export default class deepcoin extends Exchange {
             throw new BadRequest (this.id + ' createOrder() requires a price argument for limit orders');
         }
         let paramsRequest: NullableDict = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const cost = this.safeString (paramsOrderType, 'cost');
             if (cost !== undefined) {
                 if (!isMarketOrder) {
@@ -1780,7 +1780,7 @@ export default class deepcoin extends Exchange {
         const paramsOmitted: Dict = this.omit (paramsMarginMode, 'reduceOnly');
         request['isCrossMargin'] = isCrossMargin;
         request['tdMode'] = marginModeOption;
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             if (reduceOnly) {
                 if (side === 'buy') {
                     request['posSide'] = 'short';
@@ -2163,7 +2163,7 @@ export default class deepcoin extends Exchange {
         const trigger = this.safeBool (params, 'trigger', false);
         const paramsOmitted = this.omit (params, 'trigger');
         if (trigger) {
-            request['instType'] = this.convertToInstrumentType (this.safeString (market, 'type'));
+            request['instType'] = this.convertToInstrumentType (market['type']);
             //
             //     {
             //         "code": "0",
@@ -2304,7 +2304,7 @@ export default class deepcoin extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument');
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new NotSupported (this.id + ' cancelAllOrders() is not supported for spot markets');
         }
         const productGroup = this.getProductGroupFromMarket (market);
@@ -2349,10 +2349,10 @@ export default class deepcoin extends Exchange {
             'OrderSysID': id,
         };
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new NotSupported (this.id + ' editOrder() is not supported for spot markets');
         }
-        const symbolResolved = this.safeString (market, 'symbol');
+        const symbolResolved = market['symbol'];
         const stopLossPrice = this.safeNumber (params, 'stopLossPrice');
         const takeProfitPrice = this.safeNumber (params, 'takeProfitPrice');
         const isTPSL = (stopLossPrice !== undefined) || (takeProfitPrice !== undefined);
@@ -2407,7 +2407,7 @@ export default class deepcoin extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 throw new NotSupported (this.id + ' cancelOrders() is not supported for spot markets');
             }
         }
@@ -2583,8 +2583,8 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
-        const instrumentType = this.convertToInstrumentType (this.safeString (market, 'type'));
+        const marketSymbol: string = market['symbol'];
+        const instrumentType = this.convertToInstrumentType (market['type']);
         const request: Dict = {
             'instType': instrumentType,
             'instId': market['id'],
@@ -2838,7 +2838,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new ExchangeError (this.id + ' fetchFundingRate() is only valid for swap markets');
         }
         const request: Dict = {

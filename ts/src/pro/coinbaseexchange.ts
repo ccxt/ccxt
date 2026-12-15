@@ -112,9 +112,9 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             market = this.market (symbol);
-            const marketId = this.safeString (market, 'id', '');
+            const marketId = market['id'];
             productIds.push (marketId);
-            messageHashes.push (messageHashStart + ':' + this.safeString (market, 'symbol', ''));
+            messageHashes.push (messageHashStart + ':' + market['symbol']);
         }
         let url = this.safeString (this.urls['api'], 'ws');
         if (url === undefined) {
@@ -418,7 +418,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const request = this.extend (subscribe, params);
         const subscription: Dict = {
             'messageHash': messageHash,
-            'symbol': this.safeString (market, 'symbol'),
+            'symbol': market['symbol'],
             'marketId': market['id'],
             'limit': limit,
         };
@@ -831,7 +831,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const marketId = this.safeString (message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseTicker (message);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }

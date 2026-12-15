@@ -630,7 +630,7 @@ export default class woo extends wooRest {
                 continue;
             }
             const parsedTicker = this.parseWsBidAsk (this.extend (ticker, { 'ts': timestamp }));
-            const symbol = this.safeString (parsedTicker, 'symbol');
+            const symbol = parsedTicker['symbol'];
             if (symbol !== undefined) {
                 this.bidsasks[symbol] = parsedTicker;
             }
@@ -784,7 +784,7 @@ export default class woo extends wooRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: Str = this.safeString (market, 'symbol');
+        const symbolValue: Str = market['symbol'];
         const marketId = this.safeString (market, 'id', '');
         const topic = marketId + '@trade';
         const request: Dict = {
@@ -1146,7 +1146,7 @@ export default class woo extends wooRest {
         const orderId = this.safeString2 (order, 'orderId', 'algoOrderId');
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.market (marketId);
-        const symbol = this.safeString (marketResolved, 'symbol');
+        const symbol = marketResolved['symbol'];
         const timestamp = this.safeInteger (order, 'timestamp');
         const fee = {
             'cost': this.safeString (order, 'totalFee'),
@@ -1248,8 +1248,8 @@ export default class woo extends wooRest {
 
     handleOrder (client: Client, message: Dict, topic: string): void {
         const parsed = this.parseWsOrder (message);
-        const symbol = this.safeString (parsed, 'symbol');
-        const orderId = this.safeString (parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (symbol !== undefined) {
             if (this.orders === undefined) {
                 const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -1568,7 +1568,7 @@ export default class woo extends wooRest {
         //
         const data = this.safeDict (message, 'data', {});
         const fundingRate = this.parseFundingRate (data);
-        const symbol = this.safeString (fundingRate, 'symbol');
+        const symbol = fundingRate['symbol'];
         if (symbol !== undefined) {
             this.fundingRates[symbol] = fundingRate;
         }

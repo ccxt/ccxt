@@ -1499,7 +1499,7 @@ export default class toobit extends Exchange {
         const last = this.safeString (ticker, 'c');
         let baseVolume = this.safeString (ticker, 'v');
         const contractSize = this.safeNumber (marketResolved, 'contractSize');
-        if ((this.safeBool (marketResolved, 'contract', false)) && (contractSize !== undefined)) {
+        if ((marketResolved['contract']) && (contractSize !== undefined)) {
             // 'v' counts contracts, and a ticker reports base volume
             baseVolume = Precise.stringMul (baseVolume, this.numberToString (contractSize));
         }
@@ -1851,7 +1851,7 @@ export default class toobit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const [ spotRequest, spotParams ] = this.createOrderRequest (symbol, type, side, amount, price, params);
             const spotResponse = await this.privatePostApiV1SpotOrder (this.extend (spotRequest, spotParams));
             return this.parseOrder (this.extend ({}, spotResponse), market);
@@ -2287,7 +2287,7 @@ export default class toobit extends Exchange {
         };
         const market = this.market (symbol);
         const query: Dict = this.extend (request, params);
-        const response: Dict = (this.safeBool (market, 'spot', false)) ? await this.privateGetApiV1SpotOrder (query) : await this.privateGetApiV1FuturesOrder (query);
+        const response: Dict = (market['spot']) ? await this.privateGetApiV1SpotOrder (query) : await this.privateGetApiV1FuturesOrder (query);
         //
         //    {
         //        "time": "1756140208069",
@@ -2862,7 +2862,7 @@ export default class toobit extends Exchange {
             results.push (this.extend (this.parseTransactionWithType (this.safeDict (response, i, {}), currency, transactType), paramsUntil));
         }
         const sorted = this.sortBy (results, 'timestamp');
-        const currencyCode = (currency !== undefined) ? this.safeString (currency, 'code') : undefined;
+        const currencyCode = (currency !== undefined) ? currency['code'] : undefined;
         return this.filterByCurrencySinceLimit (sorted, currencyCode, since, limit);
     }
 
@@ -3119,7 +3119,7 @@ export default class toobit extends Exchange {
         const request: Dict = {
             'coin': currency['id'],
             'address': address,
-            'quantity': this.currencyToPrecision (this.safeString (currency, 'code'), amount),
+            'quantity': this.currencyToPrecision (currency['code'], amount),
             'chainType': this.networkCodeToId (networkCode, code),
             'clientOrderId': this.milliseconds (),
         };

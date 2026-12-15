@@ -1829,10 +1829,10 @@ export default class coinbaseinternational extends Exchange {
         const size = this.safeString (position, 'size');
         let amount = size;  // `contract_size` converts between `amount` and `contracts`
         let notional: Str = undefined;
-        if (this.safeBool (marketResolved, 'option', false)) {
+        if (marketResolved['option']) {
             // For options, "size" is the base currency (e.g. BTC) instead of quote currency
             notional = Precise.stringMul (size, this.safeString (position, 'mark_price'));
-        } else if (this.safeBool (marketResolved, 'linear', false)) {
+        } else if (marketResolved['linear']) {
             amount = this.safeString (position, 'size_currency'); // The size of the position in terms of base currency (e.g. BTC for BTC/USDC:USDC)
             notional = size;
         } else {
@@ -2149,7 +2149,7 @@ export default class coinbaseinternational extends Exchange {
      */
     getOrderAmount (market: MarketInterface, amount: Num): Str {
         const amountString = this.amountToPrecision (this.safeString (market, 'symbol'), amount);
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             return Precise.stringMul (amountString, this.safeString (market, 'contractSize'));
         }
         return amountString;
@@ -2399,7 +2399,7 @@ export default class coinbaseinternational extends Exchange {
         const lastUpdateTimestamp = this.safeInteger (order, 'last_update_timestamp');
         let filled = this.safeNumber (order, 'filled_amount');
         let amount = this.safeNumber (order, 'amount');
-        if (this.safeBool (marketResolved, 'contract', false)) {
+        if (marketResolved['contract']) {
             const contractSize = this.safeString (marketResolved, 'contractSize');
             amount = this.parseNumber (this.safeString (order, 'contracts', Precise.stringDiv (this.safeString (order, 'amount'), contractSize)));
             filled = this.parseNumber (Precise.stringDiv (this.safeString (order, 'filled_amount'), contractSize));
@@ -2415,7 +2415,7 @@ export default class coinbaseinternational extends Exchange {
         let cost: Num = undefined;
         if ((filledString !== undefined) && (averageString !== undefined)) {
             cost = this.parseNumber (Precise.stringMul (filledString, averageString));
-            if ((this.safeBool (marketResolved, 'inverse', false)) && (!this.safeBool (marketResolved, 'option', false))) {
+            if ((marketResolved['inverse']) && (!marketResolved['option'])) {
                 cost = this.parseNumber (Precise.stringDiv (filledString, averageString));
             }
         }
@@ -2975,14 +2975,14 @@ export default class coinbaseinternational extends Exchange {
         const price = this.safeNumber (trade, 'price');
         let amount = this.safeNumber (trade, 'amount');
         const amountString = this.safeString (trade, 'amount');
-        if (this.safeBool (marketResolved, 'contract', false)) {
+        if (marketResolved['contract']) {
             amount = this.parseNumber (this.safeString (trade, 'contracts', Precise.stringDiv (amountString, this.safeString (marketResolved, 'contractSize'))));
         }
         const priceString = this.safeString (trade, 'price');
         let cost: Num = undefined;
         if ((amountString !== undefined) && (priceString !== undefined)) {
             cost = this.parseNumber (Precise.stringMul (amountString, priceString));
-            if ((this.safeBool (marketResolved, 'inverse', false)) && (!this.safeBool (marketResolved, 'option', false))) {
+            if ((marketResolved['inverse']) && (!marketResolved['option'])) {
                 cost = this.parseNumber (Precise.stringDiv (amountString, priceString));
             }
         }

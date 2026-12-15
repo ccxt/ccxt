@@ -4758,12 +4758,12 @@ export default class binance extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'option', false)) {
+        if (market['option']) {
             const optionResponse: Dict[] = await this.eapiPublicGetTicker (this.extend (request, params));
             return this.parseTicker (this.safeDict (optionResponse, 0, {}), market);
-        } else if (this.safeBool (market, 'linear', false)) {
+        } else if (market['linear']) {
             return this.parseTickerResponse (await this.fapiPublicGetTicker24hr (this.extend (request, params)), market);
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             // coin-m returns a list of one ticker
             const inverseResponse: List = await this.dapiPublicGetTicker24hr (this.extend (request, params));
             return this.parseTicker (this.safeDict (inverseResponse, 0, {}), market);
@@ -5054,7 +5054,7 @@ export default class binance extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'option', false)) {
+        if (market['option']) {
             const optionResponse: List = await this.eapiPublicGetMark (this.extend (request, paramsSubType));
             return this.parseTicker (this.safeDict (optionResponse, 0, {}), market);
         } else if (this.isLinear (type, subType)) {
@@ -5217,7 +5217,7 @@ export default class binance extends Exchange {
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
             'limit': limitValue,
         };
-        const marketId = this.safeString (market, 'id');
+        const marketId = market['id'];
         if (marketId === undefined) {
             throw new ExchangeError (this.id + ' fetchOHLCV() missing marketId');
         }
@@ -5235,7 +5235,7 @@ export default class binance extends Exchange {
             // It didn't work before without the endTime
             // https://github.com/ccxt/ccxt/issues/8454
             //
-            if (this.safeBool (market, 'inverse', false)) {
+            if (market['inverse']) {
                 if (since > 0) {
                     const duration = this.parseTimeframe (timeframe);
                     const endTime = this.sum (since, limitValue * duration * 1000 - 1);
@@ -5555,7 +5555,7 @@ export default class binance extends Exchange {
         if (this.safeBool (trade, 'maker') !== undefined) {
             takerOrMaker = (this.safeBool (trade, 'maker', false)) ? 'maker' : 'taker';
         }
-        if ((this.safeString (trade, 'optionSide') !== undefined) || (this.safeBool (marketResolved, 'option', false))) {
+        if ((this.safeString (trade, 'optionSide') !== undefined) || (marketResolved['option'])) {
             const settle = this.safeCurrencyCode (this.safeString (trade, 'quoteAsset', 'USDT'));
             takerOrMaker = this.safeStringLower (trade, 'liquidity');
             if (this.safeString (trade, 'fee') !== undefined) {
@@ -5575,7 +5575,7 @@ export default class binance extends Exchange {
         }
         // linear and spot trades carry the cost in quoteQty, inverse trades in baseQty, the futures endpoints return both fields with the unused one as "0" (see the note in parseOrder)
         let cost = this.safeStringN (trade, [ 'quoteQty', 'baseQty', 'total' ]);
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             cost = this.safeString (trade, 'baseQty', cost);
         }
         return this.safeTrade ({
@@ -5639,7 +5639,7 @@ export default class binance extends Exchange {
             // 'endTime': 789,   // Timestamp in ms to get aggregate trades until INCLUSIVE.
             // 'limit': 500,     // default = 500, maximum = 1000
         };
-        if (!this.safeBool (market, 'option', false)) {
+        if (!market['option']) {
             if (since !== undefined) {
                 request['startTime'] = since;
                 // https://github.com/ccxt/ccxt/issues/6400
@@ -5666,11 +5666,11 @@ export default class binance extends Exchange {
         }
         const paramsOmitted: Dict = this.omit (paramsPaginate, [ 'until', 'fetchTradesMethod' ]);
         if (method === undefined) {
-            if (this.safeBool (market, 'option', false)) {
+            if (market['option']) {
                 method = 'eapiPublicGetTrades';
-            } else if (this.safeBool (market, 'linear', false)) {
+            } else if (market['linear']) {
                 method = 'fapiPublicGetAggTrades';
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 method = 'dapiPublicGetAggTrades';
             } else {
                 method = 'publicGetAggTrades';
@@ -5792,8 +5792,8 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
-            throw new NotSupported (this.id + ' editSpotOrder() does not support ' + this.safeString (market, 'type', '') + ' orders');
+        if (!market['spot']) {
+            throw new NotSupported (this.id + ' editSpotOrder() does not support ' + market['type'] + ' orders');
         }
         const payload = this.editSpotOrderRequest (id, symbol, type, side, amount, price, params);
         const response = await this.privatePostOrderCancelReplace (payload);
@@ -5889,9 +5889,9 @@ export default class binance extends Exchange {
         const validOrderTypes = this.safeList (market['info'], 'orderTypes', []);
         if (!this.inArray (uppercaseType, validOrderTypes)) {
             if (initialUppercaseType !== uppercaseType) {
-                throw new InvalidOrder (this.id + ' triggerPrice parameter is not allowed for ' + this.safeString (market, 'symbol', '') + ' ' + type + ' orders');
+                throw new InvalidOrder (this.id + ' triggerPrice parameter is not allowed for ' + market['symbol'] + ' ' + type + ' orders');
             } else {
-                throw new InvalidOrder (this.id + ' ' + type + ' is not a valid order type for the ' + this.safeString (market, 'symbol', '') + ' market');
+                throw new InvalidOrder (this.id + ' ' + type + ' is not a valid order type for the ' + market['symbol'] + ' market');
             }
         }
         if (clientOrderId === undefined) {
@@ -5983,8 +5983,8 @@ export default class binance extends Exchange {
             throw new ArgumentsRequired (this.id + ' editOrder() and editOrderWs() require a price argument for swap orders');
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
-            throw new NotSupported (this.id + ' editContractOrder() does not support ' + this.safeString (market, 'type', '') + ' orders');
+        if (!market['contract']) {
+            throw new NotSupported (this.id + ' editContractOrder() does not support ' + market['type'] + ' orders');
         }
         if (side === undefined) {
             throw new ArgumentsRequired (this.id + ' editContractOrder() requires a side argument');
@@ -6104,10 +6104,10 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'option', false)) {
-            throw new NotSupported (this.id + ' editOrder() does not support ' + this.safeString (market, 'type', '') + ' orders');
+        if (market['option']) {
+            throw new NotSupported (this.id + ' editOrder() does not support ' + market['type'] + ' orders');
         }
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return await this.editSpotOrder (id, symbol, type, side, amount, price, params);
         } else {
             return await this.editContractOrder (id, symbol, type, side, amount, price, params);
@@ -6150,16 +6150,16 @@ export default class binance extends Exchange {
         }
         const symbols = this.marketSymbols (orderSymbols, undefined, false, true, true);
         const market = this.market (symbols[0]);
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'option', false))) {
-            throw new NotSupported (this.id + ' editOrders() does not support ' + this.safeString (market, 'type', '') + ' orders');
+        if ((market['spot']) || (market['option'])) {
+            throw new NotSupported (this.id + ' editOrders() does not support ' + market['type'] + ' orders');
         }
         let request: Dict = {
             'batchOrders': ordersRequests,
         };
         request = this.extend (request, params);
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             return this.parseOrders (await this.fapiPrivatePutBatchOrders (request));
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             return this.parseOrders (await this.dapiPrivatePutBatchOrders (request));
         }
         //
@@ -6886,7 +6886,7 @@ export default class binance extends Exchange {
         //   so the field must be picked by the market side, see the coin-m migration changelog.
         //   Note this is not the actual cost, since Binance futures uses leverage to calculate margins.
         let cost = this.safeString2 (order, 'cummulativeQuoteQty', 'cumQuote');
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             cost = this.safeString (order, 'cumBase', cost);
         }
         const type = this.safeStringLower2 (order, 'type', 'orderType');
@@ -6967,7 +6967,7 @@ export default class binance extends Exchange {
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const orderMarket = this.market (marketId);
-            if ((this.safeBool (orderMarket, 'linear', false)) && (!this.safeBool (orderMarket, 'option', false)) && this.isConditionalOrder (orderParams)) {
+            if ((orderMarket['linear']) && (!orderMarket['option']) && this.isConditionalOrder (orderParams)) {
                 // linear conditional order types are only accepted by the algo order endpoints, which have no batch variant
                 // https://developers.binance.com/docs/derivatives/change-log (2025-11-06)
                 throw new NotSupported (this.id + ' createOrders() does not support conditional order types for linear markets, use createOrder() instead');
@@ -6980,16 +6980,16 @@ export default class binance extends Exchange {
         }
         const symbols = this.marketSymbols (orderSymbols, undefined, false, true, true);
         const market = this.market (symbols[0]);
-        if (this.safeBool (market, 'spot', false)) {
-            throw new NotSupported (this.id + ' createOrders() does not support ' + this.safeString (market, 'type', '') + ' orders');
+        if (market['spot']) {
+            throw new NotSupported (this.id + ' createOrders() does not support ' + market['type'] + ' orders');
         }
         let request: Dict = {
             'batchOrders': ordersRequests,
         };
         request = this.extend (request, params);
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             return this.parseOrders (await this.fapiPrivatePostBatchOrders (request));
-        } else if (this.safeBool (market, 'option', false)) {
+        } else if (market['option']) {
             return this.parseOrders (await this.eapiPrivatePostBatchOrders (request));
         }
         //
@@ -7162,11 +7162,11 @@ export default class binance extends Exchange {
     generateClientOrderId (market: Market = undefined, api: Str = undefined, path: Str = undefined): string {
         let idMarketType: Str = undefined;
         if (market !== undefined) {
-            if (this.safeBool (market, 'option', false)) {
+            if (market['option']) {
                 idMarketType = 'option';
-            } else if (this.safeBool (market, 'linear', false)) {
-                idMarketType = (this.safeBool (market, 'swap', false)) ? 'swap' : 'future';
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['linear']) {
+                idMarketType = (market['swap']) ? 'swap' : 'future';
+            } else if (market['inverse']) {
                 idMarketType = 'inverse';
             } else {
                 idMarketType = 'spot';
@@ -7346,7 +7346,7 @@ export default class binance extends Exchange {
         const omitKeys: string[] = [ 'type', 'newClientOrderId', 'clientOrderId', 'postOnly', 'stopLossPrice', 'takeProfitPrice', 'stopPrice', 'triggerPrice', 'trailingTriggerPrice', 'activationPrice', 'trailingPercent', 'quoteOrderQty', 'cost', 'test', 'hedged', 'icebergAmount' ];
         const reduceOnly = this.safeBool (paramsPapi, 'reduceOnly', false);
         if (reduceOnly) {
-            if (marketType === 'margin' || ((!this.safeBool (market, 'contract', false)) && (marginMode !== undefined))) {
+            if (marketType === 'margin' || ((!market['contract']) && (marginMode !== undefined))) {
                 omitKeys.push ('reduceOnly');
                 request['sideEffectType'] = 'AUTO_REPAY';
             }
@@ -7369,7 +7369,7 @@ export default class binance extends Exchange {
         let uppercaseType = type.toUpperCase ();
         let stopPrice: Str = undefined;
         if (isTrailingPercentOrder) {
-            if ((this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false))) {
+            if ((market['swap']) || (market['future'])) {
                 uppercaseType = 'TRAILING_STOP_MARKET';
                 request['callbackRate'] = trailingPercent;
                 if (trailingTriggerPrice !== undefined) {
@@ -7381,7 +7381,7 @@ export default class binance extends Exchange {
                     const stopLossOrTakeProfit = this.safeString (paramsPapi, 'stopLossOrTakeProfit');
                     omitKeys.push ('stopLossOrTakeProfit');
                     if ((stopLossOrTakeProfit !== 'stopLoss') && (stopLossOrTakeProfit !== 'takeProfit')) {
-                        throw new InvalidOrder (this.id + this.safeString (market, 'symbol', '') + ' trailingPercent orders require a stopLossOrTakeProfit parameter of either stopLoss or takeProfit');
+                        throw new InvalidOrder (this.id + market['symbol'] + ' trailingPercent orders require a stopLossOrTakeProfit parameter of either stopLoss or takeProfit');
                     }
                     if (isMarketOrder) {
                         if (stopLossOrTakeProfit === 'stopLoss') {
@@ -7410,22 +7410,22 @@ export default class binance extends Exchange {
             stopPrice = stopLossPrice;
             if (isMarketOrder) {
                 // spot STOP_LOSS market orders are not a valid order type
-                uppercaseType = (this.safeBool (market, 'contract', false)) ? 'STOP_MARKET' : 'STOP_LOSS';
+                uppercaseType = (market['contract']) ? 'STOP_MARKET' : 'STOP_LOSS';
             } else if (isLimitOrder) {
-                uppercaseType = (this.safeBool (market, 'contract', false)) ? 'STOP' : 'STOP_LOSS_LIMIT';
+                uppercaseType = (market['contract']) ? 'STOP' : 'STOP_LOSS_LIMIT';
             }
         } else if (isTakeProfit) {
             stopPrice = takeProfitPrice;
             if (isMarketOrder) {
                 // spot TAKE_PROFIT market orders are not a valid order type
-                uppercaseType = (this.safeBool (market, 'contract', false)) ? 'TAKE_PROFIT_MARKET' : 'TAKE_PROFIT';
+                uppercaseType = (market['contract']) ? 'TAKE_PROFIT_MARKET' : 'TAKE_PROFIT';
             } else if (isLimitOrder) {
-                uppercaseType = (this.safeBool (market, 'contract', false)) ? 'TAKE_PROFIT' : 'TAKE_PROFIT_LIMIT';
+                uppercaseType = (market['contract']) ? 'TAKE_PROFIT' : 'TAKE_PROFIT_LIMIT';
             }
         }
-        if (this.safeBool (market, 'option', false)) {
+        if (market['option']) {
             if (type === 'market') {
-                throw new InvalidOrder (this.id + ' ' + type + ' is not a valid order type for the ' + this.safeString (market, 'symbol', '') + ' market');
+                throw new InvalidOrder (this.id + ' ' + type + ' is not a valid order type for the ' + market['symbol'] + ' market');
             }
         } else {
             let validOrderTypes = this.safeList (market['info'], 'orderTypes', []);
@@ -7434,9 +7434,9 @@ export default class binance extends Exchange {
             }
             if (!this.inArray (uppercaseType, validOrderTypes)) {
                 if (initialUppercaseType !== uppercaseType) {
-                    throw new InvalidOrder (this.id + ' triggerPrice parameter is not allowed for ' + this.safeString (market, 'symbol', '') + ' ' + type + ' orders');
+                    throw new InvalidOrder (this.id + ' triggerPrice parameter is not allowed for ' + market['symbol'] + ' ' + type + ' orders');
                 } else {
-                    throw new InvalidOrder (this.id + ' ' + type + ' is not a valid order type for the ' + this.safeString (market, 'symbol', '') + ' market');
+                    throw new InvalidOrder (this.id + ' ' + type + ' is not a valid order type for the ' + market['symbol'] + ' market');
                 }
             }
         }
@@ -7448,7 +7448,7 @@ export default class binance extends Exchange {
             clientOrderIdRequest = 'clientAlgoId';
         } else if (stock) {
             clientOrderIdRequest = 'clientOrderId';
-        } else if (this.safeBool (market, 'option', false)) {
+        } else if (market['option']) {
             // the option api takes clientOrderId instead of newClientOrderId
             clientOrderIdRequest = 'clientOrderId';
         }
@@ -7460,7 +7460,7 @@ export default class binance extends Exchange {
         let postOnly: Bool = undefined;
         if (!isPortfolioMargin) {
             postOnly = this.isPostOnly (isMarketOrder, initialUppercaseType === 'LIMIT_MAKER', paramsPapi);
-            if ((this.safeBool (market, 'spot', false)) || marketType === 'margin') {
+            if ((market['spot']) || marketType === 'margin') {
                 // only supported for spot/margin api (all margin markets are spot markets)
                 if (postOnly) {
                     uppercaseType = 'LIMIT_MAKER';
@@ -7472,7 +7472,7 @@ export default class binance extends Exchange {
         } else {
             postOnly = this.isPostOnly (isMarketOrder, initialUppercaseType === 'LIMIT_MAKER', paramsPapi);
             if (postOnly) {
-                if (!this.safeBool (market, 'contract', false)) {
+                if (!market['contract']) {
                     uppercaseType = 'LIMIT_MAKER';
                 } else {
                     request['timeInForce'] = 'GTX';
@@ -7551,7 +7551,7 @@ export default class binance extends Exchange {
                         request['quantity'] = this.parseToNumeric (amount);
                     }
                 }
-            } else if (this.safeBool (market, 'spot', false)) {
+            } else if (market['spot']) {
                 const quoteOrderQty = this.handleOption ('createOrder', 'quoteOrderQty', true) as Bool;
                 if (quoteOrderQty === true) {
                     const quoteOrderQtyNew = this.safeString2 (paramsPapi, 'quoteOrderQty', 'cost');
@@ -7583,7 +7583,7 @@ export default class binance extends Exchange {
         } else if ((uppercaseType === 'STOP_LOSS') || (uppercaseType === 'TAKE_PROFIT')) {
             triggerPriceIsRequired = true;
             quantityIsRequired = true;
-            if (((this.safeBool (market, 'linear', false)) || (this.safeBool (market, 'inverse', false))) && priceRequiredForTrailing) {
+            if (((market['linear']) || (market['inverse'])) && priceRequiredForTrailing) {
                 priceIsRequired = true;
             }
         } else if ((uppercaseType === 'STOP_LOSS_LIMIT') || (uppercaseType === 'TAKE_PROFIT_LIMIT')) {
@@ -7633,7 +7633,7 @@ export default class binance extends Exchange {
             }
         }
         if (triggerPriceIsRequired) {
-            if (this.safeBool (market, 'contract', false)) {
+            if (market['contract']) {
                 if (stopPrice === undefined) {
                     throw new InvalidOrder (this.id + ' createOrder() requires a triggerPrice extra param for a ' + type + ' order');
                 }
@@ -7654,7 +7654,7 @@ export default class binance extends Exchange {
         if (timeInForceIsRequired && (this.safeString (paramsPapi, 'timeInForce') === undefined) && (this.safeString (request, 'timeInForce') === undefined)) {
             request['timeInForce'] = this.handleOption ('createOrder', 'timeInForce'); // 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
         }
-        if (!isPortfolioMargin && (this.safeBool (market, 'contract', false)) && postOnly) {
+        if (!isPortfolioMargin && (market['contract']) && postOnly) {
             request['timeInForce'] = 'GTX';
         }
         // remove timeInForce from params because PO is only used by this.isPostOnly and it's not a valid value for Binance
@@ -7662,7 +7662,7 @@ export default class binance extends Exchange {
             omitKeys.push ('timeInForce');
         }
         const hedged = this.safeBool (paramsPapi, 'hedged', false);
-        if ((!this.safeBool (market, 'spot', false)) && (!this.safeBool (market, 'option', false)) && (hedged)) {
+        if ((!market['spot']) && (!market['option']) && (hedged)) {
             let positionSide: string = side;
             if (reduceOnly) {
                 omitKeys.push ('reduceOnly');
@@ -7674,7 +7674,7 @@ export default class binance extends Exchange {
         const [ selfTradePrevention, paramsStp ] = this.handleOptionStringAndParams (paramsPapi, 'createOrder', 'selfTradePrevention');
         if (selfTradePrevention !== undefined) {
             const warnOnStpForInverse: Bool = this.handleOption ('createOrder', 'warnOnSTPForInverse');
-            if ((this.safeBool (market, 'inverse', false)) && (warnOnStpForInverse === true)) {
+            if ((market['inverse']) && (warnOnStpForInverse === true)) {
                 throw new NotSupported (this.id + ' createOrder() selfTradePrevention is not supported for inverse markets. selfTradePrevention for inverse markets is taken from linear market. To disable this warning set the .options["createOrder"]["warnOnSTPForInverse"] to false.');
             }
             request['selfTradePreventionMode'] = selfTradePrevention.toUpperCase (); // binance enums exactly match the unified ccxt enums (but needs uppercase)
@@ -7682,7 +7682,7 @@ export default class binance extends Exchange {
         // unified iceberg
         const icebergAmount = this.safeNumber (paramsPapi, 'icebergAmount');
         if (icebergAmount !== undefined) {
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 request['icebergQty'] = this.amountToPrecision (symbol, icebergAmount);
             }
         }
@@ -7706,7 +7706,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketOrderWithCost() supports spot orders only');
         }
         const req: Dict = {
@@ -7730,7 +7730,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         const req: Dict = {
@@ -7754,7 +7754,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketSellOrderWithCost() supports spot orders only');
         }
         params['quoteOrderQty'] = cost;
@@ -9036,7 +9036,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' cancelOrders is only supported for swap markets.');
         }
         const request: Dict = {
@@ -9050,9 +9050,9 @@ export default class binance extends Exchange {
         } else {
             request['orderidlist'] = ids;
         }
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             return this.parseOrders (await this.fapiPrivateDeleteBatchOrders (this.extend (request, paramsOmitted)), market);
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             return this.parseOrders (await this.dapiPrivateDeleteBatchOrders (this.extend (request, paramsOmitted)), market);
         }
         //
@@ -10165,7 +10165,7 @@ export default class binance extends Exchange {
             let toId: string = this.convertTypeToAccount (toAccount).toUpperCase ();
             let isolatedSymbol: Str = undefined;
             if (market !== undefined) {
-                isolatedSymbol = this.safeString (market, 'id');
+                isolatedSymbol = market['id'];
             }
             if (fromId === 'ISOLATED') {
                 if (symbol === undefined) {
@@ -10404,7 +10404,7 @@ export default class binance extends Exchange {
         };
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (params);
         if (networkCode !== undefined) {
-            request['network'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            request['network'] = this.networkCodeToId (networkCode, currency['code']);
         }
         // has support for the 'network' parameter
         const response = await this.sapiGetCapitalDepositAddress (this.extend (request, paramsNetworkCode));
@@ -10741,9 +10741,9 @@ export default class binance extends Exchange {
         }
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode !== undefined) {
-            request['network'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            request['network'] = this.networkCodeToId (networkCode, currency['code']);
         }
-        request['amount'] = this.currencyToPrecision (this.safeString (currency, 'code'), amount, networkCode);
+        request['amount'] = this.currencyToPrecision (currency['code'], amount, networkCode);
         const response = await this.sapiPostCapitalWithdrawApply (this.extend (request, paramsNetworkCode));
         //     { id: '9a67628b16ba4988ae20d329333f16bc' }
         return this.parseTransaction (response, currency);
@@ -10799,7 +10799,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const type: string = this.safeString (market, 'type', '');
+        const type: string = market['type'];
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchTradingFee', market, params);
         const [ isPortfolioMargin, paramsPapi ] = this.handleOptionBoolAndParams2 (paramsSubType, 'fetchTradingFee', 'papi', 'portfolioMargin', false);
         const isLinear = this.isLinear (type, subType);
@@ -11090,14 +11090,14 @@ export default class binance extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             const response: NullableDict | List = await this.fapiPublicGetPremiumIndex (this.extend (request, params));
             if (response === undefined) {
                 throw new NullResponse (this.id + ' fetchFundingRate() returned empty response');
             }
             return this.parseFundingRate (this.extend ({}, response), market);
         }
-        if (!this.safeBool (market, 'inverse', false)) {
+        if (!market['inverse']) {
             throw new NotSupported (this.id + ' fetchFundingRate() supports linear and inverse contracts only');
         }
         const rates: NullableList = await this.dapiPublicGetPremiumIndex (this.extend (request, params));
@@ -11314,7 +11314,7 @@ export default class binance extends Exchange {
             const marketId = this.safeString (position, 'symbol');
             const market = this.safeMarket (marketId, undefined, undefined, 'contract');
             let marginCode: string = this.safeString (market, 'base', '');
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 marginCode = this.safeString (market, 'quote', '');
             }
             const maintenanceMargin = this.safeString (position, 'maintMargin');
@@ -12007,7 +12007,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'option', false)) {
+        if (!market['option']) {
             throw new NotSupported (this.id + ' fetchPosition() supports option markets only');
         }
         const request: Dict = {
@@ -12534,7 +12534,7 @@ export default class binance extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
-            if (!this.safeBool (market, 'swap', false)) {
+            if (!market['swap']) {
                 throw new NotSupported (this.id + ' fetchFundingHistory() supports swap contracts only');
             }
         }
@@ -12600,7 +12600,7 @@ export default class binance extends Exchange {
             'leverage': leverage,
         };
         const [ isPortfolioMargin, paramsPapi ] = this.handleOptionBoolAndParams2 (params, 'setLeverage', 'papi', 'portfolioMargin', false);
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             if (isPortfolioMargin) {
                 const um: NullableDict = await this.papiPostUmLeverage (this.extend (request, paramsPapi));
                 if (um === undefined) {
@@ -12613,7 +12613,7 @@ export default class binance extends Exchange {
                 throw new NullResponse (this.id + ' setLeverage() returned empty response');
             }
             return linear;
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             if (isPortfolioMargin) {
                 const cm: NullableDict = await this.papiPostCmLeverage (this.extend (request, paramsPapi));
                 if (cm === undefined) {
@@ -12668,13 +12668,13 @@ export default class binance extends Exchange {
             'marginType': marginModeValue,
         };
         try {
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 const linear: NullableDict = await this.fapiPrivatePostMarginType (this.extend (request, params));
                 if (linear === undefined) {
                     throw new NullResponse (this.id + ' setMarginMode() returned empty response');
                 }
                 return linear;
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 const inverse: NullableDict = await this.dapiPrivatePostMarginType (this.extend (request, params));
                 if (inverse === undefined) {
                     throw new NullResponse (this.id + ' setMarginMode() returned empty response');
@@ -13626,15 +13626,15 @@ export default class binance extends Exchange {
             'symbol': market['id'],
             'amount': amountValue,
         };
-        if (this.safeBool (market, 'linear', false)) {
-            const quote: Str = this.safeString (market, 'quote');
+        if (market['linear']) {
+            const quote: Str = market['quote'];
             const linear: NullableDict = await this.fapiPrivatePostPositionMargin (this.extend (request, params));
             if (linear === undefined) {
                 throw new NullResponse (this.id + ' parseMarginModification() returned empty response');
             }
             return this.extend (this.parseMarginModification (linear, market), { 'code': quote });
         }
-        const base: Str = this.safeString (market, 'base');
+        const base: Str = market['base'];
         const response: NullableDict = await this.dapiPrivatePostPositionMargin (this.extend (request, params));
         //
         //     {
@@ -14363,12 +14363,12 @@ export default class binance extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             request['symbol'] = market['id'];
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             // dapi expects the underlying pair (BTCUSD) and a contract type, not the market id (BTCUSD_PERP)
             request['pair'] = this.safeString (market['info'], 'pair');
-            request['contractType'] = (this.safeBool (market, 'swap', false)) ? 'PERPETUAL' : this.safeString (market['info'], 'contractType');
+            request['contractType'] = (market['swap']) ? 'PERPETUAL' : this.safeString (market['info'], 'contractType');
         } else {
             throw new NotSupported (this.id + ' fetchOpenInterestHistory() supports linear and inverse contracts only');
         }
@@ -14386,7 +14386,7 @@ export default class binance extends Exchange {
             const duration = this.parseTimeframe (timeframe);
             request['endTime'] = this.sum (since, duration * limitDefault * 1000);
         }
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             const inverseHistory: Dict[] = await this.dapiDataGetOpenInterestHist (this.extend (request, paramsOmitted));
             return this.parseOpenInterestsHistory (inverseHistory, market, since, limit);
         }
@@ -14435,7 +14435,7 @@ export default class binance extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        if (this.safeBool (market, 'option', false)) {
+        if (market['option']) {
             request['underlyingAsset'] = market['baseId'];
             const expiry = this.safeInteger (market, 'expiry');
             if (expiry === undefined) {
@@ -14445,9 +14445,9 @@ export default class binance extends Exchange {
         } else {
             request['symbol'] = market['id'];
         }
-        if (this.safeBool (market, 'option', false)) {
+        if (market['option']) {
             const optionResponse = await this.eapiPublicGetOpenInterest (this.extend (request, params));
-            const symbolValue: string = this.safeString (market, 'symbol', '');
+            const symbolValue: string = market['symbol'];
             const result: OpenInterest[] = this.parseOpenInterestsHistory (optionResponse, market);
             for (let i = 0; i < result.length; i++) {
                 const item = this.safeDict (result, i);
@@ -14457,7 +14457,7 @@ export default class binance extends Exchange {
             }
             throw new NullResponse (this.id + ' fetchOpenInterest() could not find open interest for ' + symbolValue);
         }
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             return this.parseOpenInterest (await this.dapiPublicGetOpenInterest (this.extend (request, params)), market);
         }
         //
@@ -14556,7 +14556,7 @@ export default class binance extends Exchange {
         }
         if (market !== undefined) {
             let symbolKey: Str = 'symbol';
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 symbolKey = 'isolatedSymbol';
             }
             if (!isPortfolioMargin) {

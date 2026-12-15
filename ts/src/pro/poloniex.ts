@@ -258,7 +258,7 @@ export default class poloniex extends poloniexRest {
         }
         await this.authenticate ();
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         let uppercaseType = type.toUpperCase ();
         if (side === undefined) {
             throw new ArgumentsRequired (this.id + ' createOrderWs() side is required');
@@ -831,7 +831,7 @@ export default class poloniex extends poloniexRest {
             const marketId = this.safeString (item, 'symbol');
             if (marketId !== undefined) {
                 const trade = this.parseWsTrade (item);
-                const symbol = this.safeString (trade, 'symbol');
+                const symbol = trade['symbol'];
                 if (symbol === undefined) {
                     continue;
                 }
@@ -1101,7 +1101,7 @@ export default class poloniex extends poloniexRest {
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.market (marketId);
-            const symbol = this.safeString (market, 'symbol', '');
+            const symbol = market['symbol'];
             const messageHash = 'orders::' + symbol;
             client.resolve (orders, messageHash);
         }
@@ -1209,7 +1209,7 @@ export default class poloniex extends poloniexRest {
             const marketId = this.safeString (data[i], 'symbol');
             if (marketId !== undefined) {
                 const ticker = this.parseTicker (this.safeDict (data, i, {}));
-                const symbol = this.safeString (ticker, 'symbol');
+                const symbol = ticker['symbol'];
                 if (symbol !== undefined) {
                     this.tickers[symbol] = ticker;
                 }

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lowerSourceFile } from '../ir/lower.js';
 import { createInMemoryIRProgram, createIRProgram } from '../ir/program.js';
+import { GoPrinter } from '../ir/printers/go.js';
+import { JavaPrinter } from '../ir/printers/java.js';
 import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
 
 function declaration(body: readonly IRStmt[], name: string) {
@@ -58,4 +60,26 @@ test('bitbank candle window and resolved timestamp stay integral', () => {
         assert.deepEqual(stmt.init!.type, IR_INT, name);
     }
     assert.deepEqual(declaration(body, 'limitResolved').init!.type, irNullable(IR_INT));
+});
+
+test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and Java', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Bool = boolean | undefined;
+        interface MarketInterface { spot: boolean; linear: Bool; }
+        class Exchange {
+            demo(market: MarketInterface): boolean {
+                const isSpot: boolean = market['spot'];
+                if (market['spot'] && market['linear']) {
+                    return isSpot;
+                }
+                return false;
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const goOut = new GoPrinter().printModule(mod);
+    assert.match(goOut, /var isSpot bool = \*this\.SafeBool\(market, "spot", false\)/);
+    assert.match(goOut, /\*this\.SafeBool\(market, "linear", false\)/);
+    const javaOut = new JavaPrinter().printModule(mod);
+    assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("spot"\)/);
+    assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
 });

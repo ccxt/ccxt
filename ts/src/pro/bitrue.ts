@@ -207,7 +207,7 @@ export default class bitrue extends bitrueRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         const url = await this.authenticate ();
         const messageHash = 'orders';
@@ -334,7 +334,7 @@ export default class bitrue extends bitrueRest {
         let url: Str = undefined;
         let channel: Str = undefined;
         let cbId: Str = undefined;
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             const baseIdLower = this.safeStringLower (market, 'baseId', '');
             const quoteIdLower = this.safeStringLower (market, 'quoteId', '');
             const wsId = 'e_' + baseIdLower + quoteIdLower;
@@ -469,7 +469,7 @@ export default class bitrue extends bitrueRest {
             return undefined;
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             return rawQuantity;
         }
         const contractSize = this.safeNumber (market, 'contractSize', 1);
@@ -533,8 +533,8 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
-        if (!this.safeBool (market, 'swap', false)) {
+        const symbolValue: string = market['symbol'];
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' watchTrades is only supported for swap markets');
         }
         const baseIdLower = this.safeStringLower (market, 'baseId', '');
@@ -574,7 +574,7 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         if (market['swap'] !== true) {
             throw new NotSupported (this.id + ' unWatchTrades is only supported for swap markets');
         }
@@ -683,7 +683,7 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' watchOHLCV is only supported for swap markets');
         }
         const futuresTimeframes = this.safeDict (this.options, 'futuresTimeframes', {});
@@ -729,7 +729,7 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         if (market['swap'] !== true) {
             throw new NotSupported (this.id + ' unWatchOHLCV is only supported for swap markets');
         }
@@ -830,7 +830,7 @@ export default class bitrue extends bitrueRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' watchTicker is only supported for swap markets');
         }
         const baseIdLower = this.safeStringLower (market, 'baseId', '');

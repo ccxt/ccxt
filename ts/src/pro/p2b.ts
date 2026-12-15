@@ -142,7 +142,7 @@ export default class p2b extends p2bRest {
         tickerSubs[tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         const request = Object.keys (tickerSubs);
         this.options['tickerSubs'] = tickerSubs;
-        return await this.subscribe (nameOption + '.subscribe', nameOption + '::' + this.safeString (market, 'symbol', ''), request, paramsName) as Ticker;
+        return await this.subscribe (nameOption + '.subscribe', nameOption + '::' + market['symbol'], request, paramsName) as Ticker;
     }
 
     /**
@@ -168,7 +168,7 @@ export default class p2b extends p2bRest {
         const args: List = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (symbolsNormalized[i]);
-            messageHashes.push (nameOption + '::' + this.safeString (market, 'symbol', ''));
+            messageHashes.push (nameOption + '::' + market['symbol']);
             args.push (market['id']);
         }
         const url = this.safeString (this.urls['api'], 'ws', '');

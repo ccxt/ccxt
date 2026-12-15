@@ -2182,7 +2182,7 @@ export default class pacifica extends Exchange {
         for (let i = 0; i < data.length; i++) {
             const info = data[i];
             const ticker = this.parseTicker (info);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }

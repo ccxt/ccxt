@@ -1039,7 +1039,7 @@ export default class nado extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            productIds.push (this.parseToInt (this.safeString (market, 'id')));
+            productIds.push (this.parseToInt (market['id']));
         }
         const [ subaccount, paramsSubaccount ] = this.handleOptionStringAndParams (params, 'fetchOrders', 'subaccount', 'default');
         const sender = this.createSubaccount (this.walletAddress, subaccount);
@@ -1212,7 +1212,7 @@ export default class nado extends Exchange {
             ],
         };
         if (market !== undefined) {
-            ordersRequest['product_ids'] = [ this.parseToInt (this.safeString (market, 'id')) ];
+            ordersRequest['product_ids'] = [ this.parseToInt (market['id']) ];
         }
         if (limit !== undefined) {
             ordersRequest['limit'] = Math.min (limit, 500);
@@ -1321,7 +1321,7 @@ export default class nado extends Exchange {
             ],
         };
         if (market !== undefined) {
-            matchesRequest['product_ids'] = [ this.parseToInt (this.safeString (market, 'id')) ];
+            matchesRequest['product_ids'] = [ this.parseToInt (market['id']) ];
         }
         if (limit !== undefined) {
             matchesRequest['limit'] = Math.min (limit, 500);
@@ -1907,7 +1907,7 @@ export default class nado extends Exchange {
     override async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const tickers = await this.fetchTickers ([ symbolValue ], params);
         const ticker = this.safeDict (tickers, symbolValue) as Ticker;
         if (ticker === undefined) {
@@ -1929,7 +1929,7 @@ export default class nado extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const tickerId = this.safeString (market['info'], 'ticker_id');
@@ -1982,7 +1982,7 @@ export default class nado extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingHistory() supports swap contracts only');
         }
         const [ subaccount, paramsSubaccount ] = this.handleOptionStringAndParams (params, 'fetchFundingHistory', 'subaccount', 'default');
@@ -2085,7 +2085,7 @@ export default class nado extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchOpenInterest() supports swap contracts only');
         }
         const tickerId = this.safeString (market['info'], 'ticker_id');
@@ -2627,7 +2627,7 @@ export default class nado extends Exchange {
                 code = 'USDT0';
             } else if (code === currencyId) {
                 const market = this.safeMarket (currencyId, undefined, undefined, 'spot');
-                if (this.safeBool (market, 'spot', false)) {
+                if (market['spot']) {
                     code = this.safeString (market, 'base', code);
                 }
             }

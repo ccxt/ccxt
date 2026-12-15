@@ -2191,7 +2191,10 @@ function coerceValue(ctx: GoEmitCtx, value: GoExprResult, dst: string): string {
         const { container, key } = value.indexed;
         if (dst === 'string') return `*this.SafeString(${container}, ${key}, "")`;
         if (dst === '*string') return `this.SafeString(${container}, ${key})`;
+        if (dst === 'bool') return `*this.SafeBool(${container}, ${key}, false)`;
         if (dst === '*bool') return `this.SafeBool(${container}, ${key})`;
+        if (dst === '*int64') return `this.SafeInteger(${container}, ${key})`;
+        if (dst === '*float64') return `this.SafeNumber(${container}, ${key})`;
     }
     return coerceGoExpr(ctx, value.code, value.goType, dst);
 }
@@ -2509,9 +2512,9 @@ function emitTruthiness(ctx: GoEmitCtx, expr: IRExpr): string {
     if (r.goType === '*bool' && expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef'
         && expr.method === 'safeBool' && !expr.isImplicitApi && !ctx.ownSigs.has(expr.method)
         && expr.args.length === 3 && expr.args[2].kind === 'boolLit') return `*${r.code}`;
-    // Required flags in a dictionary can be stored as bool or *bool. A
-    // missing field is false, not a dynamic truthiness conversion.
-    if (expr.type.kind === 'bool' && r.goType === 'any' && r.indexed) {
+    // Required or nullable boolean flags in a dictionary can be stored as bool or *bool.
+    // A missing or nil field is false, not a dynamic truthiness conversion.
+    if (unwrapNullable(expr.type).kind === 'bool' && r.goType === 'any' && r.indexed) {
         return `*this.SafeBool(${r.indexed.container}, ${r.indexed.key}, false)`;
     }
     return truthyOfRendered(ctx, r.code, r.goType);

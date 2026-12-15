@@ -588,7 +588,7 @@ export default class coinmate extends Exchange {
         for (let i = 0; i < keys.length; i++) {
             const market = this.market (keys[i]);
             const ticker = this.parseTicker (this.safeDict (data, keys[i], {}), market);
-            const symbol = this.safeString (market, 'symbol');
+            const symbol = market['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }

@@ -150,7 +150,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + symbolValue;
         const subscribe: Dict = {
@@ -231,7 +231,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.safeString (this.urls['api'], 'ws', '');
         const messageHash = 'ticker:' + symbolValue;
         const subscribe: Dict = {
@@ -343,7 +343,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.safeString (this.urls['api'], 'ws', '');
         const messageHash = 'trades:' + symbolValue;
         const subscribe: Dict = {
@@ -448,7 +448,7 @@ export default class blockchaincom extends blockchaincomRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         const url = this.safeString (this.urls['api'], 'ws', '');
         const message: Dict = {

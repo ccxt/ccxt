@@ -1311,7 +1311,7 @@ export default class weex extends Exchange {
         const marketId = this.safeString (ticker, 'symbol');
         const markPrice = this.safeString (ticker, 'markPrice');
         let marketType = 'spot';
-        if ((markPrice !== undefined) || ((market !== undefined) && (this.safeBool (market, 'contract', false)))) {
+        if ((markPrice !== undefined) || ((market !== undefined) && (market['contract']))) {
             // 24hr swap tickers carry markPrice, but book tickers do not, so also honor the market resolved by the caller
             marketType = 'swap';
         }
@@ -1410,7 +1410,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new NotSupported (this.id + ' fetchMarkPrice() supports contract markets only');
         }
         const [ priceType, paramsPriceType ] = this.handleOptionStringAndParams (params, 'fetchMarkPrice', 'priceType', 'MARK'); // the endpoint defaults to INDEX
@@ -1543,7 +1543,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return await this.fetchSpotOHLCV (symbol, timeframe, since, limit, params);
         } else {
             return await this.fetchContractOHLCV (symbol, timeframe, since, limit, params);
@@ -1727,7 +1727,7 @@ export default class weex extends Exchange {
         //     ]
         //
         const query = this.extend (request, params);
-        const response: NullableList = this.safeBool (market, 'spot', false) ? await this.publicGetApiV3MarketTrades (query) : await this.contractGetCapiV3MarketTrades (query);
+        const response: NullableList = market['spot'] ? await this.publicGetApiV3MarketTrades (query) : await this.contractGetCapiV3MarketTrades (query);
         const trades: List = (response === undefined) ? [] : this.toArray (response);
         return this.parseTrades (trades, market, since, limit);
     }
@@ -2211,7 +2211,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             return await this.createContractOrder (symbol, type, side, amount, price, params);
         } else {
             const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
@@ -2974,7 +2974,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchOrders() supports spot markets only');
         }
         const maxLimit = 1000;
@@ -3616,7 +3616,7 @@ export default class weex extends Exchange {
         };
         if (symbol !== undefined) {
             market = this.market (symbol);
-            if (!this.safeBool (market, 'swap', false)) {
+            if (!market['swap']) {
                 throw new NotSupported (this.id + ' fetchFundingHistory() supports swap contracts only');
             }
             request['symbol'] = market['id'];
@@ -3740,7 +3740,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         if (sandboxMode) {
             // the demo trading API does not provide a single-position endpoint
@@ -3947,7 +3947,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             // spot markets return 0 for fees
             throw new NotSupported (this.id + ' fetchTradingFee() is not supported for spot markets');
         }

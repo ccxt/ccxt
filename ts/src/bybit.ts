@@ -2702,7 +2702,7 @@ export default class bybit extends Exchange {
                 } else if (this.safeString (market, 'type') !== currentType) {
                     throw new BadRequest (this.id + ' fetchTickers can only accept a list of symbols of the same type');
                 }
-                if (this.safeBool (market, 'option', false)) {
+                if (market['option']) {
                     const marketBase = this.safeString (market, 'base');
                     if (code !== undefined && code !== marketBase) {
                         throw new BadRequest (this.id + ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://bybit-exchange.github.io/docs/v5/market/tickers');
@@ -2780,7 +2780,7 @@ export default class bybit extends Exchange {
             const spotTickers: Dict[] = [];
             for (let i = 0; i < tickerList.length; i++) {
                 const tickerMarket = this.safeMarket (this.safeString (tickerList[i], 'symbol'), undefined, undefined, 'spot');
-                if (!this.safeBool (tickerMarket, 'contract', false)) {
+                if (!tickerMarket['contract']) {
                     spotTickers.push (tickerList[i]);
                 }
             }
@@ -3129,7 +3129,7 @@ export default class bybit extends Exchange {
         };
         const market = this.market (symbol);
         const fundingTimeFrameMins = this.safeInteger (market['info'], 'fundingInterval');
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         request['symbol'] = market['id'];
         const [ type, paramsValue ] = this.getBybitType ('fetchFundingRateHistory', market, paramsPaginate);
         if (type === 'spot' || type === 'option') {
@@ -3399,7 +3399,7 @@ export default class bybit extends Exchange {
         if (feeCostString !== undefined) {
             const feeRateString = this.safeString (trade, 'feeRate');
             let feeCurrencyCode: Str = undefined;
-            if (this.safeBool (marketResolved, 'spot', false)) {
+            if (marketResolved['spot']) {
                 if (Precise.stringGt (feeCostString, '0')) {
                     if (side === 'buy') {
                         feeCurrencyCode = this.safeString (marketResolved, 'base');
@@ -3414,7 +3414,7 @@ export default class bybit extends Exchange {
                     }
                 }
             } else {
-                if (this.safeBool (marketResolved, 'inverse', false)) {
+                if (marketResolved['inverse']) {
                     feeCurrencyCode = this.safeString (marketResolved, 'base');
                 } else {
                     feeCurrencyCode = this.safeString (marketResolved, 'settle');
@@ -3526,18 +3526,18 @@ export default class bybit extends Exchange {
             'symbol': market['id'],
         };
         let defaultLimit = 25;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             // limit: [1, 50]. Default: 1
             defaultLimit = 50;
             request['category'] = 'spot';
         } else {
-            if (this.safeBool (market, 'option', false)) {
+            if (market['option']) {
                 // limit: [1, 25]. Default: 1
                 request['category'] = 'option';
-            } else if (this.safeBool (market, 'linear', false)) {
+            } else if (market['linear']) {
                 // limit: [1, 500]. Default: 25
                 request['category'] = 'linear';
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 // limit: [1, 500]. Default: 25
                 request['category'] = 'inverse';
             }
@@ -4190,7 +4190,7 @@ export default class bybit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         const req = {
@@ -4219,7 +4219,7 @@ export default class bybit extends Exchange {
             throw new NotSupported (this.id + ' createMarketSellOrderWithCost() supports UTA accounts only');
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketSellOrderWithCost() supports spot orders only');
         }
         const req = {
@@ -4277,7 +4277,7 @@ export default class bybit extends Exchange {
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params, enableUnifiedAccount);
         const switchToOco = (isStopLossOrder && isTakeProfitOrder) || this.safeBool (params, 'tradingStopEndpoint', false);
         let defaultMethod: Str = undefined;
-        if ((isTrailingOrder || (switchToOco)) && (!this.safeBool (market, 'spot', false))) {
+        if ((isTrailingOrder || (switchToOco)) && (!market['spot'])) {
             defaultMethod = 'privatePostV5PositionTradingStop';
         } else {
             defaultMethod = 'privatePostV5OrderCreate';
@@ -4308,7 +4308,7 @@ export default class bybit extends Exchange {
             throw new ArgumentsRequired (this.id + ' requires a side argument');
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const lowerCaseType = type.toLowerCase ();
         const request: Dict = {
             'symbol': market['id'],
@@ -4373,7 +4373,7 @@ export default class bybit extends Exchange {
         const amountString = amountIsPositive ? this.getAmount (symbolValue, amount) : undefined;
         const priceString = (price !== undefined) ? this.getPrice (symbolValue, this.numberToString (price)) : undefined;
         if (endpointIsTradingStop) {
-            if (hasStopLoss || hasTakeProfit || isTriggerOrder || (this.safeBool (market, 'spot', false))) {
+            if (hasStopLoss || hasTakeProfit || isTriggerOrder || (market['spot'])) {
                 throw new InvalidOrder (this.id + ' the API endpoint used only supports contract trailingAmount, stopLossPrice and takeProfitPrice orders');
             }
             if (isStopLossOrder || isTakeProfitOrder) {
@@ -4440,7 +4440,7 @@ export default class bybit extends Exchange {
             } else if (timeInForce === 'ioc') {
                 request['timeInForce'] = 'IOC';
             }
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 // only works for spot market
                 if (triggerPrice !== undefined) {
                     request['orderFilter'] = 'StopOrder';
@@ -4451,7 +4451,7 @@ export default class bybit extends Exchange {
             const clientOrderId = this.safeString (query, 'clientOrderId');
             if (clientOrderId !== undefined) {
                 request['orderLinkId'] = clientOrderId;
-            } else if (this.safeBool (market, 'option', false)) {
+            } else if (market['option']) {
                 // mandatory field for options
                 request['orderLinkId'] = this.uuid16 ();
             }
@@ -4467,7 +4467,7 @@ export default class bybit extends Exchange {
         // if the cost is inferable, let's keep the old logic and ignore marketUnit, to minimize the impact of the changes
         const isMarketBuyAndCostInferable = (lowerCaseType === 'market') && (side === 'buy') && ((price !== undefined) || (cost !== undefined));
         const isMarketOrder = lowerCaseType === 'market';
-        if ((this.safeBool (market, 'spot', false)) && isMarketOrder && isUTA && !isMarketBuyAndCostInferable) {
+        if ((market['spot']) && isMarketOrder && isUTA && !isMarketBuyAndCostInferable) {
             // UTA account can specify the cost of the order on both sides
             if ((cost !== undefined) || (price !== undefined)) {
                 request['marketUnit'] = 'quoteCoin';
@@ -4482,7 +4482,7 @@ export default class bybit extends Exchange {
                 request['marketUnit'] = 'baseCoin';
                 request['qty'] = amountString;
             }
-        } else if ((this.safeBool (market, 'spot', false)) && isMarketOrder && (side === 'buy')) {
+        } else if ((market['spot']) && isMarketOrder && (side === 'buy')) {
             // classic accounts
             // for market buy it requires the amount of quote currency to spend
             let createMarketBuyOrderRequiresPrice = true;
@@ -4523,7 +4523,7 @@ export default class bybit extends Exchange {
         } else if (isTriggerOrder && !endpointIsTradingStop) {
             const triggerDirection = this.safeString (query, 'triggerDirection');
             query = this.omit (query, [ 'triggerPrice', 'stopPrice', 'triggerDirection' ]);
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 if (triggerDirection !== undefined) {
                     throw new NotSupported (this.id + ' createOrder() : trigger order does not support triggerDirection for spot markets yet');
                 }
@@ -4560,12 +4560,12 @@ export default class bybit extends Exchange {
                     request['slLimitPrice'] = this.getPrice (symbolValue, slLimitPrice);
                 } else {
                     // for spot market, we need to add this
-                    if (this.safeBool (market, 'spot', false)) {
+                    if (market['spot']) {
                         request['slOrderType'] = 'Market';
                     }
                 }
                 // for spot market, we need to add this
-                if ((this.safeBool (market, 'spot', false)) && isMarketOrder) {
+                if ((market['spot']) && isMarketOrder) {
                     throw new InvalidOrder (this.id + ' createOrder(): attached stopLoss is not supported for spot market orders');
                 }
             }
@@ -4579,17 +4579,17 @@ export default class bybit extends Exchange {
                     request['tpLimitPrice'] = this.getPrice (symbolValue, tpLimitPrice);
                 } else {
                     // for spot market, we need to add this
-                    if (this.safeBool (market, 'spot', false)) {
+                    if (market['spot']) {
                         request['tpOrderType'] = 'Market';
                     }
                 }
                 // for spot market, we need to add this
-                if ((this.safeBool (market, 'spot', false)) && isMarketOrder) {
+                if ((market['spot']) && isMarketOrder) {
                     throw new InvalidOrder (this.id + ' createOrder(): attached takeProfit is not supported for spot market orders');
                 }
             }
         }
-        if ((!this.safeBool (market, 'spot', false)) && (hedged)) {
+        if ((!market['spot']) && (hedged)) {
             if (reduceOnly) {
                 query = this.omit (query, 'reduceOnly');
             }
@@ -4935,7 +4935,7 @@ export default class bybit extends Exchange {
             // conditional orders
             // 'orderFilter': '', // Valid for spot only. Order,tpslOrder. If not passed, Order by default
         };
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             // only works for spot market
             const isTrigger = this.safeBool2 (params, 'stop', 'trigger', false);
             request['orderFilter'] = (isTrigger) ? 'StopOrder' : 'Order';
@@ -4943,7 +4943,7 @@ export default class bybit extends Exchange {
         if (id !== undefined) { // The user can also use argument params["orderLinkId"]
             request['orderId'] = id;
         }
-        const paramsOmitted = (this.safeBool (market, 'spot', false)) ? this.omit (params, [ 'stop', 'trigger' ]) : params;
+        const paramsOmitted = (market['spot']) ? this.omit (params, [ 'stop', 'trigger' ]) : params;
         const [ category, paramsCategory ] = this.getBybitType ('cancelOrderRequest', market, paramsOmitted);
         request['category'] = category;
         return this.extend (request, paramsCategory);
@@ -5308,7 +5308,7 @@ export default class bybit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new NotSupported (this.id + ' fetchOrder() is not supported for spot markets');
         }
         const request: Dict = {
@@ -6088,7 +6088,7 @@ export default class bybit extends Exchange {
         const chains: Dict[] = this.safeList (result, 'chains', []);
         const coin = this.safeString (result, 'coin');
         const currencyFromResponse = this.currency (coin);
-        const parsed = this.parseDepositAddresses (chains, [ this.safeString (currencyFromResponse, 'code', '') ], false, {
+        const parsed = this.parseDepositAddresses (chains, [ currencyFromResponse['code'] ], false, {
             'currency': currencyFromResponse['code'],
         });
         return this.indexBy (parsed, 'network') as DepositAddresses;
@@ -6110,7 +6110,7 @@ export default class bybit extends Exchange {
         const currency = this.currency (code);
         const [ networkCode, paramsOmited ] = this.handleNetworkCodeAndParams (params);
         const indexedAddresses = await this.fetchDepositAddressesByNetwork (code, paramsOmited);
-        const selectedNetworkCode = this.selectNetworkKeyFromNetworks (this.safeString (currency, 'code', ''), networkCode, indexedAddresses, true);
+        const selectedNetworkCode = this.selectNetworkKeyFromNetworks (currency['code'], networkCode, indexedAddresses, true);
         return this.safeDict (indexedAddresses, selectedNetworkCode) as DepositAddress;
     }
 
@@ -6823,7 +6823,7 @@ export default class bybit extends Exchange {
         if (symbol !== undefined) {
             const symbolMarket = this.market (symbol);
             market = symbolMarket;
-            symbol = this.safeString (symbolMarket, 'symbol');
+            symbol = symbolMarket['symbol'];
             request['symbol'] = symbolMarket['id'];
         }
         const [ type, paramsValue ] = this.getBybitType ('fetchPositions', market, paramsPaginate);
@@ -7059,7 +7059,7 @@ export default class bybit extends Exchange {
         let notional: Str = undefined;
         const contractSize = this.safeString (marketResolved, 'contractSize');
         const markPrice = this.safeString (position, 'markPrice');
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             notional = Precise.stringDiv (Precise.stringMul (size, contractSize), markPrice);
         } else {
             notional = this.safeString2 (position, 'positionValue', 'cumExitValue');
@@ -7099,7 +7099,7 @@ export default class bybit extends Exchange {
             } else {
                 const bustPrice = this.omitZero (this.safeString (position, 'bustPrice'));
                 const closingFee = this.omitZero (this.safeString (position, 'occClosingFee'));
-                if (this.safeBool (marketResolved, 'linear', false)) {
+                if (marketResolved['linear']) {
                     // derived from the following formula:
                     //  (Entry price - Bust price) * Contracts = Collateral
                     //  (Entry price - Liq price) * Contracts = Collateral - Maintenance Margin
@@ -7327,9 +7327,9 @@ export default class bybit extends Exchange {
         };
         request['buyLeverage'] = leverageString;
         request['sellLeverage'] = leverageString;
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             request['category'] = 'linear';
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             request['category'] = 'inverse';
         } else {
             throw new NotSupported (this.id + ' setLeverage() only support linear and inverse market');
@@ -7399,7 +7399,7 @@ export default class bybit extends Exchange {
         }
         const market = this.market (symbol);
         let subType: Str = 'inverse';
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             subType = 'linear';
         }
         const category = this.safeString (params, 'category', subType);
@@ -7479,7 +7479,7 @@ export default class bybit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const timeframe = this.safeString (params, 'interval', '1h');
@@ -7489,7 +7489,7 @@ export default class bybit extends Exchange {
             throw new BadRequest (this.id + ' fetchOpenInterest() cannot use the ' + timeframe + ' timeframe');
         }
         let subType: Str = 'inverse';
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             subType = 'linear';
         }
         const category = this.safeString (params, 'category', subType);
@@ -7561,7 +7561,7 @@ export default class bybit extends Exchange {
             return await this.fetchPaginatedCallCursor ('fetchOpenInterestHistory', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 200) as OpenInterest[];
         }
         const market = this.market (symbol);
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'option', false))) {
+        if ((market['spot']) || (market['option'])) {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory() symbol does not support market ' + symbol);
         }
         const request: Dict = {
@@ -8090,9 +8090,9 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             request['category'] = 'linear';
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             request['category'] = 'inverse';
         }
         const response = await this.publicGetV5MarketRiskLimit (this.extend (request, params));
@@ -8139,7 +8139,7 @@ export default class bybit extends Exchange {
         }
         const request: Dict = {};
         const market = this.market (symbol);
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'option', false))) {
+        if ((market['spot']) || (market['option'])) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() symbol does not support market ' + symbol);
         }
         request['symbol'] = market['id'];
@@ -9011,10 +9011,10 @@ export default class bybit extends Exchange {
         let symbol: Str = undefined;
         if (symbols !== undefined) {
             const market = this.market (symbols[0]);
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 throw new NotSupported (this.id + ' fetchLeverageTiers() is not supported for spot market');
             }
-            symbol = this.safeString (market, 'symbol');
+            symbol = market['symbol'];
         }
         const data = await this.getLeverageTiersPaginated (symbol, this.extend ({ 'paginate': true, 'paginationCalls': 200 }, params));
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
@@ -9179,7 +9179,7 @@ export default class bybit extends Exchange {
         const marketId = this.safeString (income, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, 'contract');
         let code: string = 'USDT';
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             code = this.safeString (marketResolved, 'quote', 'USDT');
         }
         const timestamp = this.safeInteger (income, 'execTime');

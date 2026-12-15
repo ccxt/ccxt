@@ -357,7 +357,7 @@ export default class woofipro extends woofiproRest {
         const result: Ticker[] = [];
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseWsBidAsk (this.extend (data[i], { 'ts': timestamp }));
-            const tickerSymbol = this.safeString (ticker, 'symbol');
+            const tickerSymbol = ticker['symbol'];
             if (tickerSymbol !== undefined) {
                 this.tickers[tickerSymbol] = ticker;
             }
@@ -709,7 +709,7 @@ export default class woofipro extends woofiproRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : undefined;
         if (symbol !== undefined) {
             messageHash += ':' + this.safeString (this.market (symbol), 'symbol', '');
         }
@@ -754,7 +754,7 @@ export default class woofipro extends woofiproRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : undefined;
         if (symbol !== undefined) {
             messageHash += ':' + this.safeString (this.market (symbol), 'symbol', '');
         }
@@ -840,7 +840,7 @@ export default class woofipro extends woofiproRest {
         const orderId = this.safeString (order, 'orderId');
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.market (marketId);
-        const symbol = this.safeString (marketResolved, 'symbol');
+        const symbol = marketResolved['symbol'];
         const timestamp = this.safeInteger (order, 'timestamp');
         const fee: Dict = {
             'cost': this.safeString (order, 'totalFee'),
@@ -945,8 +945,8 @@ export default class woofipro extends woofiproRest {
 
     handleOrder (client: Client, message: Dict, topic: string): void {
         const parsed = this.parseWsOrder (message);
-        const symbol = this.safeString (parsed, 'symbol');
-        const orderId = this.safeString (parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (symbol !== undefined) {
             if (this.orders === undefined) {
                 const limit = this.safeInteger (this.options, 'ordersLimit', 1000);

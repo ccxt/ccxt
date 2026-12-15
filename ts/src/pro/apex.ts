@@ -380,7 +380,7 @@ export default class apex extends apexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.getWsPublicUrl ();
         const messageHash = 'ticker:' + symbolValue;
         const marketId: Str = this.safeString (market, 'id2', '');
@@ -451,10 +451,10 @@ export default class apex extends apexRest {
         const updateType = this.safeString (message, 'type', '');
         const data = this.safeDict (message, 'data', {});
         let parsed = this.parseTicker (data);
-        let symbol = this.safeString (parsed, 'symbol');
+        let symbol = parsed['symbol'];
         if ((updateType === 'snapshot')) {
             parsed = this.parseTicker (data);
-            symbol = this.safeString (parsed, 'symbol');
+            symbol = parsed['symbol'];
         } else if (updateType === 'delta') {
             const topicParts = topic.split ('.');
             const topicLength = topicParts.length;
@@ -742,7 +742,7 @@ export default class apex extends apexRest {
         const symbols: Dict = {};
         for (let i = 0; i < lists.length; i++) {
             const parsed = this.parseWsTrade (this.safeDict (lists, i, {}));
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             symbols[symbol as string] = true;
             trades.append (parsed);
         }
@@ -795,7 +795,7 @@ export default class apex extends apexRest {
         const symbols: Dict = {};
         for (let i = 0; i < lists.length; i++) {
             const parsed = this.parseOrder (this.safeDict (lists, i, {}));
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             symbols[symbol as string] = true;
             orders.append (parsed);
         }

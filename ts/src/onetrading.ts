@@ -734,7 +734,7 @@ export default class onetrading extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
-            const tierObject = (this.safeBool (market, 'spot', false)) ? firstSpotTier : firstFuturesTier;
+            const tierObject = (market['spot']) ? firstSpotTier : firstFuturesTier;
             result[symbol] = {
                 'info': spotFees,
                 'symbol': symbol,
@@ -802,8 +802,8 @@ export default class onetrading extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
-            const makerFee = (this.safeBool (market, 'spot', false)) ? spotMakerFee : futuresMakerFee;
-            const takerFee = (this.safeBool (market, 'spot', false)) ? spotTakerFee : futuresTakerFee;
+            const makerFee = (market['spot']) ? spotMakerFee : futuresMakerFee;
+            const takerFee = (market['spot']) ? spotTakerFee : futuresTakerFee;
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -967,7 +967,7 @@ export default class onetrading extends Exchange {
         const rawTickers: List = this.toArray (response);
         for (let i = 0; i < rawTickers.length; i++) {
             const ticker = this.parseTicker (this.safeDict (rawTickers, i, {}));
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }

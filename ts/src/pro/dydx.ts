@@ -54,7 +54,7 @@ export default class dydx extends dydxRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const market = this.market (symbol);
-        const messageHash = 'trade:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'trade:' + market['symbol'];
         const request: Dict = {
             'type': 'subscribe',
             'channel': 'v4_trades',
@@ -83,7 +83,7 @@ export default class dydx extends dydxRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const market = this.market (symbol);
-        const messageHash = 'trade:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'trade:' + market['symbol'];
         const request: Dict = {
             'type': 'unsubscribe',
             'channel': 'v4_trades',
@@ -185,7 +185,7 @@ export default class dydx extends dydxRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const market = this.market (symbol);
-        const messageHash = 'orderbook:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'orderbook:' + market['symbol'];
         const request: Dict = {
             'type': 'subscribe',
             'channel': 'v4_orderbook',
@@ -210,7 +210,7 @@ export default class dydx extends dydxRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const market = this.market (symbol);
-        const messageHash = 'orderbook:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'orderbook:' + market['symbol'];
         const request: Dict = {
             'type': 'unsubscribe',
             'channel': 'v4_orderbook',
@@ -297,7 +297,7 @@ export default class dydx extends dydxRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const market = this.market (symbol);
-        const messageHash = 'ohlcv:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'ohlcv:' + market['symbol'];
         const resolution = this.safeString (this.timeframes, timeframe, timeframe);
         const request: Dict = {
             'type': 'subscribe',
@@ -329,7 +329,7 @@ export default class dydx extends dydxRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const market = this.market (symbol);
-        const messageHash = 'ohlcv:' + this.safeString (market, 'symbol', '');
+        const messageHash = 'ohlcv:' + market['symbol'];
         const resolution = this.safeString (this.timeframes, timeframe, timeframe);
         const request: Dict = {
             'type': 'unsubscribe',

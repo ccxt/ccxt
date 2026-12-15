@@ -772,9 +772,9 @@ export default class krakenfutures extends Exchange {
         let baseVolume: Str = undefined;
         const isIndex = this.safeBool (marketResolved, 'index', false);
         if (!isIndex) {
-            if (this.safeBool (marketResolved, 'linear', false)) {
+            if (marketResolved['linear']) {
                 baseVolume = volume;
-            } else if (this.safeBool (marketResolved, 'inverse', false)) {
+            } else if (marketResolved['inverse']) {
                 baseVolume = Precise.stringDiv (quoteVolume, vwap);
             }
         }
@@ -1295,7 +1295,7 @@ export default class krakenfutures extends Exchange {
             throw new ArgumentsRequired (this.id + ' requires a side argument');
         }
         const market = this.market (symbol);
-        const symbolValue: Str = this.safeString (market, 'symbol');
+        const symbolValue: Str = market['symbol'];
         let typeValue: Str = this.safeString (params, 'orderType', type);
         const timeInForce = this.safeString (params, 'timeInForce');
         const [ postOnly, paramsPostOnly ] = this.handlePostOnly (typeValue === 'market', typeValue === 'post', params);
@@ -3180,7 +3180,7 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request: Dict = {
@@ -3637,7 +3637,7 @@ export default class krakenfutures extends Exchange {
             const marketId = this.safeString (market, 'id', '');
             const splitId = marketId.split ('_');
             const splitMarketId: string = this.safeString (splitId, 1, '');
-            if (this.safeBool (market, 'inverse', false)) {
+            if (market['inverse']) {
                 return 'fi_' + splitMarketId;
             } else {
                 return 'fv_' + splitMarketId;
@@ -3788,7 +3788,7 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketIdUpper = this.safeString (market, 'id');
+        const marketIdUpper = market['id'];
         if (marketIdUpper === undefined) {
             throw new ArgumentsRequired (this.id + ' marketId is required');
         }

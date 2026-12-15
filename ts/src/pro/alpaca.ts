@@ -104,7 +104,7 @@ export default class alpaca extends alpacaRest {
         //    ]
         //
         const ticker = this.parseTicker (message);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         const tickerSymbol = this.safeString (ticker, 'symbol', '');
         const messageHash = 'ticker:' + tickerSymbol;
         if (symbol !== undefined) {
@@ -170,7 +170,7 @@ export default class alpaca extends alpacaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const request: Dict = {
             'action': 'subscribe',
             'bars': [ market['id'] ],
@@ -231,7 +231,7 @@ export default class alpaca extends alpacaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook' + ':' + symbolValue;
         const request: Dict = {
             'action': 'subscribe',
@@ -310,7 +310,7 @@ export default class alpaca extends alpacaRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const request: Dict = {
             'action': 'subscribe',
@@ -371,7 +371,7 @@ export default class alpaca extends alpacaRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             messageHash = 'myTrades:' + marketSymbol;
         }
@@ -409,7 +409,7 @@ export default class alpaca extends alpacaRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             messageHash = 'orders:' + marketSymbol;
         }

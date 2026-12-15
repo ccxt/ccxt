@@ -1562,7 +1562,7 @@ export default class whitebit extends Exchange {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 const market = this.market (symbol);
-                if (!this.safeBool (market, 'contract', false)) {
+                if (!market['contract']) {
                     onlyContractSymbols = false;
                     break;
                 }
@@ -1592,7 +1592,7 @@ export default class whitebit extends Exchange {
             const marketId = marketIds[i];
             const market = this.safeMarket (marketId);
             const ticker = this.parseTicker (this.safeDict (response, marketId, {}), market);
-            const symbol: Str = this.safeString (ticker, 'symbol');
+            const symbol: Str = ticker['symbol'];
             result[(symbol as string)] = ticker;
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
@@ -2125,7 +2125,7 @@ export default class whitebit extends Exchange {
             request['clientOrderId'] = clientOrderId;
         }
         const paramsOmitted: Dict = (clientOrderId !== undefined) ? this.omit (paramsCost, [ 'clientOrderId' ]) : paramsCost;
-        const marketType = this.safeString (market, 'type');
+        const marketType = market['type'];
         const isLimitOrder = type === 'limit';
         const isMarketOrder = type === 'market';
         const triggerPrice = this.safeNumberN (paramsOmitted, [ 'triggerPrice', 'stopPrice', 'activation_price' ]);
@@ -2559,7 +2559,7 @@ export default class whitebit extends Exchange {
             market = this.market (symbol);
             request['market'] = market['id'];
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : symbol;
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 100); // default 50 max 100
         }

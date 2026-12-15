@@ -1234,7 +1234,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const maxLimit = (this.safeBool (market, 'inverse', false)) ? 1000 : 1440;
+        const maxLimit = (market['inverse']) ? 1000 : 1440;
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
             // klines return up to 1440 candles only for 1m, 1000 for 5m and above
@@ -1265,7 +1265,7 @@ export default class bingx extends Exchange {
             } else {
                 request['endTime'] = until;
             }
-        } else if ((this.safeBool (market, 'inverse', false)) && (since !== undefined)) {
+        } else if ((market['inverse']) && (since !== undefined)) {
             const duration = this.parseTimeframe (timeframe) * 1000;
             request['endTime'] = this.sum (since, duration * requestLimit);
         }
@@ -1402,7 +1402,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             throw new NotSupported (this.id + ' fetchTrades() is not supported for inverse swap markets');
         }
         const request: Dict = {
@@ -1599,13 +1599,13 @@ export default class bingx extends Exchange {
         }
         let amount = isSpotExecution ? this.safeString (trade, 'l') : this.safeStringN (trade, [ 'qty', 'amount', 'q' ]);
         const volume = this.safeString (trade, 'volume');
-        if ((market !== undefined) && (this.safeBool (market, 'swap', false)) && (volume !== undefined)) {
+        if ((market !== undefined) && (market['swap']) && (volume !== undefined)) {
             // Linear volume is the base quantity (contractSize 1); inverse volume is the contract count.
             // safeTrade applies contractSize when calculating inverse cost.
             amount = volume;
         }
         let price = isSpotExecution ? this.safeString (trade, 'L') : this.safeStringN (trade, [ 'price', 'p', 'tradePrice' ]);
-        if ((market !== undefined) && (this.safeBool (market, 'linear', false)) && (this.safeString (trade, 'x') === 'TRADE')) {
+        if ((market !== undefined) && (market['linear']) && (this.safeString (trade, 'x') === 'TRADE')) {
             const lastAmount = this.safeString (trade, 'l');
             const lastPrice = this.safeString (trade, 'L');
             if ((lastAmount !== undefined) && (lastPrice !== undefined)) {
@@ -1892,7 +1892,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             throw new NotSupported (this.id + ' fetchFundingRateHistory() is not supported for inverse swap markets');
         }
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchFundingRateHistory', 'paginate', false);
@@ -2153,7 +2153,7 @@ export default class bingx extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        const response: Dict = await this.fetchTickerResponse (this.safeBool (market, 'spot', false), this.safeBool (market, 'inverse', false), this.extend (request, params));
+        const response: Dict = await this.fetchTickerResponse (market['spot'], this.safeBool (market, 'inverse', false), this.extend (request, params));
         //
         // spot and swap
         //
@@ -2487,7 +2487,7 @@ export default class bingx extends Exchange {
         const close = this.safeString (ticker, 'lastPrice');
         let quoteVolume = this.safeString (ticker, 'quoteVolume');
         let baseVolume = this.safeString (ticker, 'volume');
-        if (this.safeBool (marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             // Coin-M volume is in contracts; quoteVolume is in the base currency.
             // read the resolved market: parseTickers and fetchTickers reach here with no market argument
             const contractSize = this.safeString (marketResolved, 'contractSize');
@@ -2802,7 +2802,7 @@ export default class bingx extends Exchange {
             request['startTs'] = since;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTs', request, params);
-        if (!this.safeBool (market, 'linear', false)) {
+        if (!market['linear']) {
             throw new NotSupported (this.id + ' fetchPositionHistory() is not supported for inverse swap positions');
         }
         const response: Dict = await this.swapV1PrivateGetTradePositionHistory (this.extend (requestUntil, paramsUntil));
@@ -2952,13 +2952,13 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchPosition() supports swap markets only');
         }
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             const response: Dict = await this.cswapV1PrivateGetUserPositions (this.extend (request, params));
             //
             //     {
@@ -3229,7 +3229,7 @@ export default class bingx extends Exchange {
          */
         const market = this.market (symbol);
         const cost = this.safeString2 (params, 'cost', 'quoteOrderQty');
-        if ((this.safeBool (market, 'inverse', false)) && (cost !== undefined)) {
+        if ((market['inverse']) && (cost !== undefined)) {
             throw new NotSupported (this.id + ' createOrder() with cost or quoteOrderQty is not supported for inverse swap markets');
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('createOrder', market, params);
@@ -3420,7 +3420,7 @@ export default class bingx extends Exchange {
                     }
                     const slQuantity = this.safeString (stopLossDict, 'quantity', stringifiedAmount);
                     let slQuantityRequest = this.parseToNumeric (slQuantity);
-                    if (!this.safeBool (market, 'inverse', false)) {
+                    if (!market['inverse']) {
                         slQuantityRequest = this.parseToNumeric (this.amountToPrecision (symbol, slQuantity));
                     }
                     slRequest['quantity'] = slQuantityRequest;
@@ -3442,7 +3442,7 @@ export default class bingx extends Exchange {
                     }
                     const tkQuantity = this.safeString (takeProfitDict, 'quantity', stringifiedAmount);
                     let tkQuantityRequest = this.parseToNumeric (tkQuantity);
-                    if (!this.safeBool (market, 'inverse', false)) {
+                    if (!market['inverse']) {
                         tkQuantityRequest = this.parseToNumeric (this.amountToPrecision (symbol, tkQuantity));
                     }
                     tpRequest['quantity'] = tkQuantityRequest;
@@ -3467,7 +3467,7 @@ export default class bingx extends Exchange {
                 request['quoteOrderQty'] = this.parseToNumeric (this.costToPrecision (symbol, cost));
             } else if (!closePosition) {
                 let amountReq = amount;
-                if (!this.safeBool (market, 'inverse', false)) {
+                if (!market['inverse']) {
                     amountReq = this.parseToNumeric (this.amountToPrecision (symbol, amount));
                 }
                 request['quantity'] = amountReq; // precision not available for inverse contracts
@@ -3532,7 +3532,7 @@ export default class bingx extends Exchange {
         }
         const market = this.market (symbol);
         const test = this.safeBool (params, 'test', false);
-        if (test && ((!this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'inverse', false)))) {
+        if (test && ((!market['swap']) || (market['inverse']))) {
             throw new NotSupported (this.id + ' createOrder() only supports test orders for linear swap markets');
         }
         const paramsOmitted: Dict = this.omit (params, 'test');
@@ -3604,8 +3604,8 @@ export default class bingx extends Exchange {
         //
         const data = this.safeDict (response, 'data', {});
         let result: Dict = {};
-        if (this.safeBool (market, 'swap', false)) {
-            if (this.safeBool (market, 'inverse', false)) {
+        if (market['swap']) {
+            if (market['inverse']) {
                 result = response;
             } else {
                 result = this.safeDict (data, 'order', data) as Dict;
@@ -3694,11 +3694,11 @@ export default class bingx extends Exchange {
         const symbols = this.marketSymbols (marketIds, undefined, false, true, true);
         const symbolsLength = symbols.length;
         const market = this.market (symbols[0]);
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             throw new NotSupported (this.id + ' createOrders() is not supported for inverse swap markets');
         }
         const request: Dict = {};
-        const swap = this.safeBool (market, 'swap', false);
+        const swap = market['swap'];
         if (swap) {
             if (symbolsLength > 5) {
                 throw new InvalidOrder (this.id + ' createOrders() can not create more than 5 orders at once for swap markets');
@@ -4100,14 +4100,14 @@ export default class bingx extends Exchange {
         let feeCurrencyCode: Str = this.safeString2 (orderData, 'feeAsset', 'N');
         const feeCost = this.safeStringN (orderData, [ 'fee', 'commission', 'n' ]);
         if ((feeCurrencyCode === undefined)) {
-            if (this.safeBool (marketResolved, 'spot', false)) {
+            if (marketResolved['spot']) {
                 if (side === 'buy') {
                     feeCurrencyCode = this.safeString (marketResolved, 'base');
                 } else {
                     feeCurrencyCode = this.safeString (marketResolved, 'quote');
                 }
             } else {
-                const feeKey = (this.safeBool (marketResolved, 'inverse', false)) ? 'settle' : 'quote';
+                const feeKey = (marketResolved['inverse']) ? 'settle' : 'quote';
                 feeCurrencyCode = this.safeString (marketResolved, feeKey);
             }
         }
@@ -4544,7 +4544,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             throw new NotSupported (this.id + ' cancelOrders() is not supported for inverse swap markets');
         }
         const request: Dict = {
@@ -4568,7 +4568,7 @@ export default class bingx extends Exchange {
             const listId: string = this.safeString (idsToParse, i, '');
             orderIdList.push (listId);
         }
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             let spotReqKey: Str = 'orderIds';
             if (areClientOrderIds) {
                 spotReqKey = 'clientOrderIDs';
@@ -4905,7 +4905,7 @@ export default class bingx extends Exchange {
         if (type !== 'swap') {
             throw new NotSupported (this.id + ' fetchOrders() is only supported for swap markets');
         }
-        if ((subType === 'inverse') || ((market !== undefined) && (this.safeBool (market, 'inverse', false)))) {
+        if ((subType === 'inverse') || ((market !== undefined) && (market['inverse']))) {
             throw new NotSupported (this.id + ' fetchOrders() is not supported for inverse swap markets');
         }
         if (limit !== undefined) {
@@ -5628,7 +5628,7 @@ export default class bingx extends Exchange {
         //     }
         //
         const data = this.safeList (this.safeDict (response, 'data'), 'data', []);
-        const parsed = this.parseDepositAddresses (data, [ this.safeString (currency, 'code', '') ], false);
+        const parsed = this.parseDepositAddresses (data, [ currency['code'] ], false);
         return this.indexBy (parsed, 'network') as DepositAddresses;
     }
 
@@ -6041,7 +6041,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         const positionSide = this.safeString (params, 'positionSide');
         if ((market['inverse'] === true) && (positionSide === undefined)) {
             throw new ArgumentsRequired (this.id + ' setMargin() requires a positionSide parameter for Coin-M markets');
@@ -6122,7 +6122,7 @@ export default class bingx extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             const response: Dict = await this.cswapV1PrivateGetTradeLeverage (this.extend (request, params));
             //
             //     {
@@ -6232,7 +6232,7 @@ export default class bingx extends Exchange {
             'side': side,
             'leverage': leverage,
         };
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             return await this.cswapV1PrivatePostTradeLeverage (this.extend (request, paramsOmitted));
             //
             //     {
@@ -6340,25 +6340,25 @@ export default class bingx extends Exchange {
             const now = this.milliseconds ();
             if (since !== undefined) {
                 let startTimeReq: Str = 'startTs';
-                if (this.safeBool (market, 'spot', false)) {
+                if (market['spot']) {
                     startTimeReq = 'startTime';
                 }
                 request[startTimeReq] = since;
-            } else if (this.safeBool (market, 'swap', false)) {
+            } else if (market['swap']) {
                 request['startTs'] = now - 30 * 24 * 60 * 60 * 1000; // 30 days for swap
             }
             const until = this.safeInteger (paramsSubType, 'until');
             const paramsUntil = this.omit (paramsSubType, 'until');
             if (until !== undefined) {
                 let endTimeReq: Str = 'endTs';
-                if (this.safeBool (market, 'spot', false)) {
+                if (market['spot']) {
                     endTimeReq = 'endTime';
                 }
                 request[endTimeReq] = until;
-            } else if (this.safeBool (market, 'swap', false)) {
+            } else if (market['swap']) {
                 request['endTs'] = now;
             }
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 if (limit !== undefined) {
                     request['limit'] = limit; // default 500, maximum 1000
                 }
@@ -6526,7 +6526,7 @@ export default class bingx extends Exchange {
         };
         const network = this.safeStringUpper (paramsWalletType, 'network');
         if (network !== undefined) {
-            request['network'] = this.networkCodeToId (network, this.safeString (currency, 'code'));
+            request['network'] = this.networkCodeToId (network, currency['code']);
         }
         if (tagWithdrawTag !== undefined) {
             request['addressTag'] = tagWithdrawTag;
@@ -6732,7 +6732,7 @@ export default class bingx extends Exchange {
         const positionId = this.safeString (params, 'positionId');
         const request: Dict = {};
         if (positionId !== undefined) {
-            if ((!this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'inverse', false))) {
+            if ((!market['swap']) || (market['inverse'])) {
                 throw new NotSupported (this.id + ' closePosition() with a positionId is only supported for linear swap markets');
             }
             const response: Dict = await this.swapV1PrivatePostTradeClosePosition (this.extend (request, params));
@@ -6755,7 +6755,7 @@ export default class bingx extends Exchange {
             return this.parseOrder (this.safeDict (response, 'data', {}), market);
         } else {
             request['symbol'] = market['id'];
-            if (this.safeBool (market, 'inverse', false)) {
+            if (market['inverse']) {
                 const response: Dict = await this.cswapV1PrivatePostTradeCloseAllPositions (this.extend (request, params));
                 //
                 //     {
@@ -6872,7 +6872,7 @@ export default class bingx extends Exchange {
             market = this.market (symbol);
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchPositionMode', market, params);
-        if ((subType === 'inverse') || ((market !== undefined) && (this.safeBool (market, 'inverse', false)))) {
+        if ((subType === 'inverse') || ((market !== undefined) && (market['inverse']))) {
             throw new NotSupported (this.id + ' fetchPositionMode() is not supported for inverse swap markets');
         }
         const response = await this.swapV1PrivateGetPositionSideDual (paramsSubType);
@@ -6911,7 +6911,7 @@ export default class bingx extends Exchange {
             market = this.market (symbol);
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('setPositionMode', market, params);
-        if ((subType === 'inverse') || ((market !== undefined) && (this.safeBool (market, 'inverse', false)))) {
+        if ((subType === 'inverse') || ((market !== undefined) && (market['inverse']))) {
             throw new NotSupported (this.id + ' setPositionMode() is not supported for inverse swap markets');
         }
         let dualSidePosition: Str = undefined;
@@ -6971,7 +6971,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             throw new NotSupported (this.id + ' editOrder() is not supported for inverse swap markets');
         }
         const cancelClientOrderId = this.safeString2 (params, 'cancelClientOrderId', 'cancelClientOrderID');
@@ -6979,7 +6979,7 @@ export default class bingx extends Exchange {
         const request = this.createOrderRequest (symbol, type, side, amount, price, paramsOmitted);
         if (cancelClientOrderId !== undefined) {
             let cancelClientOrderIdRequest = 'cancelClientOrderId';
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 cancelClientOrderIdRequest = 'cancelClientOrderID';
             }
             request[cancelClientOrderIdRequest] = cancelClientOrderId;
@@ -6987,7 +6987,7 @@ export default class bingx extends Exchange {
             request['cancelOrderId'] = id;
         }
         request['cancelReplaceMode'] = this.safeString (paramsOmitted, 'cancelReplaceMode', 'STOP_ON_FAILURE');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             const response: Dict = await this.swapV1PrivatePostTradeCancelReplace (request);
             //
             //    {
@@ -7167,7 +7167,7 @@ export default class bingx extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const response: Dict = await this.spotV1PrivateGetUserCommissionRate (this.extend (request, params));
             //
             //     {
@@ -7183,7 +7183,7 @@ export default class bingx extends Exchange {
             const commission = this.safeDict (response, 'data', {});
             return this.parseTradingFee (this.extend ({}, commission), market);
         } else {
-            if (this.safeBool (market, 'inverse', false)) {
+            if (market['inverse']) {
                 const response: Dict = await this.cswapV1PrivateGetUserCommissionRate (params);
                 //
                 //     {
@@ -7289,10 +7289,10 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() supports swap markets only');
         }
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             throw new NotSupported (this.id + ' fetchMarketLeverageTiers() is not supported for inverse swap markets');
         }
         const request: Dict = {

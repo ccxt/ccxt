@@ -226,7 +226,7 @@ export default class derive extends deriveRest {
         for (let i = 0; i < symbolsResolved.length; i++) {
             const market = this.market (symbolsResolved[i]);
             const marketId = this.safeString (market, 'id', '');
-            const marketSymbol = this.safeString (market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             topics.push ('ticker_slim.' + marketId + '.100');
             messageHashes.push ('bidask:' + marketSymbol);
         }
@@ -297,7 +297,7 @@ export default class derive extends deriveRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const ticker = this.parseTicker (data, market);
-        const tickerSymbol = this.safeString (ticker, 'symbol');
+        const tickerSymbol = ticker['symbol'];
         if (tickerSymbol !== undefined) {
             this.tickers[tickerSymbol] = ticker;
             const bidAsk = this.safeTicker ({
@@ -687,8 +687,8 @@ export default class derive extends deriveRest {
         for (let i = 0; i < rawOrders.length; i++) {
             const data = rawOrders[i];
             const parsed = this.parseOrder (data);
-            const symbol = this.safeString (parsed, 'symbol');
-            const orderId = this.safeString (parsed, 'id');
+            const symbol = parsed['symbol'];
+            const orderId = parsed['id'];
             if (symbol !== undefined) {
                 if (this.orders === undefined) {
                     const limit = this.safeInteger (this.options, 'ordersLimit', 1000);

@@ -260,7 +260,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'ticker' + '::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'ticker' + '::' + market['symbol'];
         return await this.watchPublic (market, messageHash, '7', params) as Ticker;
     }
 
@@ -278,7 +278,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'ticker' + '::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'ticker' + '::' + market['symbol'];
         const subscription = {
             'topic': 'ticker',
         };
@@ -405,7 +405,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'trades' + '::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'trades' + '::' + market['symbol'];
         const trades = await this.watchPublic (market, messageHash, '2', params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -428,7 +428,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'trades' + '::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'trades' + '::' + market['symbol'];
         const subscription = {
             'topic': 'trades',
         };
@@ -572,7 +572,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const interval = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
@@ -600,7 +600,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const interval = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
@@ -703,7 +703,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'orderbook' + '::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'orderbook' + '::' + market['symbol'];
         const [ suffix, paramsValue ] = this.orderBookSuffix (market, 'watchOrderBook', params);
         const orderbook = await this.watchPublic (market, messageHash, '25', paramsValue, suffix) as WsOrderBook;
         return orderbook.limit ();
@@ -724,7 +724,7 @@ export default class deepcoin extends deepcoinRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'orderbook' + '::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'orderbook' + '::' + market['symbol'];
         const [ suffix, paramsValue ] = this.orderBookSuffix (market, 'unWatchOrderBook', params);
         const subscription = {
             'topic': 'orderbook',

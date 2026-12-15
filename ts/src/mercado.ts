@@ -599,7 +599,7 @@ export default class mercado extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'coin_pair': market['id'],
         };
@@ -941,7 +941,7 @@ export default class mercado extends Exchange {
         const market = this.market (symbol);
         const request: Dict = {
             'resolution': this.safeString (this.timeframes, timeframe, timeframe),
-            'symbol': this.safeString (market, 'base', '') + '-' + this.safeString (market, 'quote', ''), // exceptional endpoint, that needs custom symbol syntax
+            'symbol': market['base'] + '-' + market['quote'], // exceptional endpoint, that needs custom symbol syntax
         };
         // set some default limit, as it's required if user doesn't provide it
         const limitResolved = (limit === undefined) ? 100 : limit;
@@ -1041,7 +1041,7 @@ export default class mercado extends Exchange {
         const ordersRaw: Dict[] = this.safeList (responseData, 'orders', []);
         const orders = this.parseOrders (ordersRaw, market, since, limit);
         const trades = this.ordersToTrades (orders);
-        return this.filterBySymbolSinceLimit (trades, this.safeString (market, 'symbol'), since, limit) as Trade[];
+        return this.filterBySymbolSinceLimit (trades, market['symbol'], since, limit) as Trade[];
     }
 
     ordersToTrades (orders: Order[]): Trade[] {

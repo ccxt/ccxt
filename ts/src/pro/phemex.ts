@@ -532,7 +532,7 @@ export default class phemex extends phemexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
         let name = 'spot_market24h';
@@ -622,7 +622,7 @@ export default class phemex extends phemexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const url = this.safeString (apiUrls, 'ws', '');
@@ -670,7 +670,7 @@ export default class phemex extends phemexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const url = this.safeString (apiUrls, 'ws', '');
@@ -715,7 +715,7 @@ export default class phemex extends phemexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const url = this.safeString (apiUrls, 'ws', '');
@@ -779,7 +779,7 @@ export default class phemex extends phemexRest {
     override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const isSwap = market['swap'];
         const isUsdtSwap = (isSwap === true) && (market['settle'] === 'USDT');
@@ -809,7 +809,7 @@ export default class phemex extends phemexRest {
     override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
         const isSwap = market['swap'];
         const isUsdtSwap = (isSwap === true) && (market['settle'] === 'USDT');
@@ -976,7 +976,7 @@ export default class phemex extends phemexRest {
         const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            messageHash = 'trades:' + this.safeString (market, 'symbol', '');
+            messageHash = 'trades:' + market['symbol'];
         }
         const isUsdtMarket = (market !== undefined) && (market['settle'] === 'USDT');
         let settleRequest: Dict = {};
@@ -1112,7 +1112,7 @@ export default class phemex extends phemexRest {
             const market = this.safeMarket (marketId);
             const parsed = this.parseTrade (rawTrade);
             cachedTrades.append (parsed);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (type === undefined) {
                 const marketSettle = this.safeString (market, 'settle');
                 if (marketSettle === 'USDT') {
@@ -1157,7 +1157,7 @@ export default class phemex extends phemexRest {
         const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            messageHash = 'orders:' + this.safeString (market, 'symbol', '');
+            messageHash = 'orders:' + market['symbol'];
         }
         const isUsdtMarket = (market !== undefined) && (market['settle'] === 'USDT');
         let settleRequest: Dict = {};
@@ -1392,7 +1392,7 @@ export default class phemex extends phemexRest {
                 if (isUsdt) {
                     type = 'perpetual';
                 } else {
-                    type = this.safeString (market, 'type');
+                    type = market['type'];
                 }
             }
             marketIds[symbol] = true;

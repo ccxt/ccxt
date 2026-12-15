@@ -442,7 +442,7 @@ export default class nado extends nadoRest {
             if (symbolsLength === 1) {
                 const symbolMarket = this.market (symbolsNormalized[0]);
                 market = symbolMarket;
-                messageHash = 'ticker:' + this.safeString (symbolMarket, 'symbol', '');
+                messageHash = 'ticker:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -481,7 +481,7 @@ export default class nado extends nadoRest {
             if (symbolsLength === 1) {
                 const symbolMarket = this.market (symbolsNormalized[0]);
                 market = symbolMarket;
-                messageHash = 'ticker:' + this.safeString (symbolMarket, 'symbol', '');
+                messageHash = 'ticker:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -508,7 +508,7 @@ export default class nado extends nadoRest {
             if (symbolsLength === 1) {
                 const symbolMarket = this.market (symbolsNormalized[0]);
                 market = symbolMarket;
-                messageHash = 'bidask:' + this.safeString (symbolMarket, 'symbol', '');
+                messageHash = 'bidask:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -547,7 +547,7 @@ export default class nado extends nadoRest {
             if (symbolsLength === 1) {
                 const symbolMarket = this.market (symbolsNormalized[0]);
                 market = symbolMarket;
-                messageHash = 'bidask:' + this.safeString (symbolMarket, 'symbol', '');
+                messageHash = 'bidask:' + symbolMarket['symbol'];
                 streamType = 'best_bid_offer';
             }
         }
@@ -577,7 +577,7 @@ export default class nado extends nadoRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             if (marketSymbol !== undefined) {
                 messageHash += ':' + marketSymbol;
@@ -618,7 +618,7 @@ export default class nado extends nadoRest {
         let productId: Int = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol');
+            const marketSymbol = market['symbol'];
             if (marketSymbol !== undefined) {
                 messageHash += ':' + marketSymbol;
             }
@@ -657,7 +657,7 @@ export default class nado extends nadoRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             if (marketSymbol !== undefined) {
                 messageHash += ':' + marketSymbol;
@@ -698,7 +698,7 @@ export default class nado extends nadoRest {
         let productId: Int = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol');
+            const marketSymbol = market['symbol'];
             if (marketSymbol !== undefined) {
                 messageHash += ':' + marketSymbol;
             }
@@ -738,7 +738,7 @@ export default class nado extends nadoRest {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 const market = this.market (symbolsNormalized[0]);
-                const marketSymbol = this.safeString (market, 'symbol');
+                const marketSymbol = market['symbol'];
                 if (marketSymbol !== undefined) {
                     messageHash += ':' + marketSymbol;
                 }
@@ -780,7 +780,7 @@ export default class nado extends nadoRest {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 const market = this.market (symbolsNormalized[0]);
-                const marketSymbol = this.safeString (market, 'symbol');
+                const marketSymbol = market['symbol'];
                 if (marketSymbol !== undefined) {
                     messageHash += ':' + marketSymbol;
                 }
@@ -1155,7 +1155,7 @@ export default class nado extends nadoRest {
             'type': streamType,
         };
         if (market !== undefined) {
-            stream['product_id'] = this.parseToInt (this.safeString (market, 'id'));
+            stream['product_id'] = this.parseToInt (market['id']);
         }
         return {
             'method': method,
@@ -1545,7 +1545,7 @@ export default class nado extends nadoRest {
     handlePosition (client: Client, message: Dict): void {
         const marketId = this.safeString (message, 'product_id');
         const market = this.safeMarket (marketId);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             return;
         }
         const position = this.parseWsPosition (message, market);
@@ -1597,7 +1597,7 @@ export default class nado extends nadoRest {
 
     handleBidAsk (client: Client, message: Dict): void {
         const ticker = this.parseWsBidAsk (message);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol === undefined) {
             return;
         }

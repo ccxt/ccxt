@@ -1775,7 +1775,7 @@ export default class cex extends Exchange {
         const request: Dict = {
             'accountId': accountId,
             'currency': currency['id'], // documentation is wrong about this param
-            'blockchain': this.networkCodeToId (networkCode, this.safeString (currency, 'code')),
+            'blockchain': this.networkCodeToId (networkCode, currency['code']),
         };
         const response = await this.privatePostGetDepositAddress (this.extend (request, paramsNetworkCode));
         //

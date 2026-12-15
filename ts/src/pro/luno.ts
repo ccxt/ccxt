@@ -103,7 +103,7 @@ export default class luno extends lunoRest {
         }
         const symbol: string = this.safeString (subscription, 'symbol', '');
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         if (!(symbolValue in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -432,7 +432,7 @@ export default class luno extends lunoRest {
             // deltas until the fresh snapshot resets the book in place
             orderbook['nonce'] = undefined;
             const market = this.market (symbol);
-            const symbolValue = this.safeString (market, 'symbol', '');
+            const symbolValue = market['symbol'];
             const marketId = this.safeString (market, 'id', '');
             const subscriptionHash = '/stream/' + marketId;
             if (subscriptionHash in client.subscriptions) {

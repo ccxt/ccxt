@@ -371,7 +371,7 @@ export default class toobit extends toobitRest {
         //
         const marketId = this.safeString (message, 'symbol');
         const market = this.market (marketId);
-        const symbol = this.safeString (market, 'symbol', '');
+        const symbol = market['symbol'];
         const params = this.safeDict (message, 'params', {});
         const timeframeId = this.safeString (params, 'klineType');
         const timeframe = this.findTimeframe (timeframeId);

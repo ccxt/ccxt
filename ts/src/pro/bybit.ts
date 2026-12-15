@@ -197,7 +197,7 @@ export default class bybit extends bybitRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
             isUsdcSettled = market['settle'] === 'USDC';
-            type = this.safeString (market, 'type');
+            type = market['type'];
         } else {
             const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (methodValue, undefined, params);
             type = marketType;
@@ -388,13 +388,13 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'ticker:' + symbolValue;
         const url = await this.getUrlByMarketType (symbolValue, false, 'watchTicker', params);
         const paramsValue: Dict = this.cleanParams (params);
         const options = this.safeDict (this.options, 'watchTicker', {});
         const topic = this.safeString (options, 'name', 'tickers');
-        if ((!this.safeBool (market, 'spot', false)) && topic !== 'tickers') {
+        if ((!market['spot']) && topic !== 'tickers') {
             throw new BadRequest (this.id + ' watchTicker() only supports name tickers for contract markets');
         }
         const topics = [ topic + '.' + this.safeString (market, 'id', '') ];
@@ -764,7 +764,7 @@ export default class bybit extends bybitRest {
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
             const data = this.safeList (symbolsAndTimeframes, i);
             const market = this.market (this.safeString (data, 0, ''));
-            const symbolString: string = this.safeString (market, 'symbol', '');
+            const symbolString: string = market['symbol'];
             const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
             const marketId = this.safeString (market, 'id', '');
@@ -804,7 +804,7 @@ export default class bybit extends bybitRest {
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
             const data = this.safeList (symbolsAndTimeframes, i);
             const market = this.market (this.safeString (data, 0, ''));
-            const symbolString: string = this.safeString (market, 'symbol', '');
+            const symbolString: string = market['symbol'];
             const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
             const marketId = this.safeString (market, 'id', '');
@@ -965,11 +965,11 @@ export default class bybit extends bybitRest {
             };
             const selectedLimits = this.safeList2 (limits, market['type'], 'default', []);
             if (!this.inArray (limit, selectedLimits)) {
-                throw new BadRequest (this.id + ' watchOrderBookForSymbols(): for ' + this.safeString (market, 'type', '') + ' markets limit can be one of: ' + this.json (selectedLimits));
+                throw new BadRequest (this.id + ' watchOrderBookForSymbols(): for ' + market['type'] + ' markets limit can be one of: ' + this.json (selectedLimits));
             }
         }
         const limitParam = this.safeInteger ({ 'limit': limit }, 'limit');
-        const limitDefault: number = (this.safeBool (market, 'option', false)) ? 100 : 50;
+        const limitDefault: number = (market['option']) ? 100 : 50;
         const limitValue: number = (limitParam === undefined) ? limitDefault : limitParam;
         const topicPrefix = 'orderbook.' + limitValue.toString () + '.';
         const topics: string[] = [];
@@ -1007,7 +1007,7 @@ export default class bybit extends bybitRest {
         let defaultLimit = 500;
         if (limitParam === undefined) {
             const firstMarket = this.market (symbolsNormalized[0]);
-            defaultLimit = (this.safeBool (firstMarket, 'spot', false)) ? 50 : 500;
+            defaultLimit = (firstMarket['spot']) ? 50 : 500;
         }
         const limit = (limitParam === undefined) ? defaultLimit : limitParam;
         channel += limit.toString ();
@@ -1574,7 +1574,7 @@ export default class bybit extends bybitRest {
                 }
                 parsed = this.parseTrade (rawTrade);
             }
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol === undefined) {
                 continue;
             }
@@ -1792,7 +1792,7 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = await this.getUrlByMarketType (symbolValue, false, 'watchLiquidations', params);
         const [ method, paramsMethod ] = this.handleOptionStringAndParams (this.cleanParams (params), 'watchLiquidations', 'method', 'allLiquidation');
         const messageHash = 'liquidations::' + symbolValue;
@@ -2110,7 +2110,7 @@ export default class bybit extends bybitRest {
         const symbols: Dict = {};
         for (let i = 0; i < rawOrders.length; i++) {
             const parsed = this.parseOrder (this.safeDict (rawOrders, i, {}));
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol === undefined) {
                 continue;
             }

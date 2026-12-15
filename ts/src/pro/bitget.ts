@@ -110,7 +110,7 @@ export default class bitget extends bitgetRest {
     }
 
     getInstType (methodName: Str, market: Market, uta: boolean = false, params: Dict = {}): [Str, Dict] {
-        const useProductType = (market === undefined) || (this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false));
+        const useProductType = (market === undefined) || (market['swap']) || (market['future']);
         let instTypeDefault: Str = 'SPOT';
         let paramsProductType: Dict = params;
         if (useProductType) {
@@ -141,7 +141,7 @@ export default class bitget extends bitgetRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'ticker:' + symbolValue;
         const [ uta, paramsUta ] = this.handleOptionBoolAndParams (params, 'watchTicker', 'uta', false);
         const [ instType, paramsValue ] = this.getInstType ('watchTicker', market, uta, paramsUta);
@@ -287,7 +287,7 @@ export default class bitget extends bitgetRest {
         //
         this.handleBidAsk (client, message);
         const ticker = this.parseWsTicker (message);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
         }
@@ -485,7 +485,7 @@ export default class bitget extends bitgetRest {
 
     handleBidAsk (client: Client, message: Dict): void {
         const ticker = this.parseWsBidAsk (message);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
         }
@@ -539,7 +539,7 @@ export default class bitget extends bitgetRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const timeframes = this.safeDict (this.options, 'timeframes');
         const interval = this.safeString (timeframes, timeframe);
         let messageHash: Str = undefined;
@@ -837,7 +837,7 @@ export default class bitget extends bitgetRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const messageHash = 'unsubscribe:' + messageHashTopic + ':' + marketSymbol;
         const [ uta, paramsUta ] = this.handleOptionBoolAndParams (params, methodName, 'uta', false);
         const [ privateChannel, paramsPrivateChannel ] = this.handleOptionBoolAndParams (paramsUta, methodName, 'privateChannel', false);
@@ -1720,9 +1720,9 @@ export default class bitget extends bitgetRest {
         let symbolResolved: Str = symbol;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            marketId = this.safeString (market, 'id');
-            const marketSymbol: string = this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            marketId = market['id'];
+            const marketSymbol: string = market['symbol'];
             messageHash = messageHash + ':' + marketSymbol;
         }
         const [ uta, paramsUta ] = this.handleOptionBoolAndParams (paramsTrigger, 'watchOrders', 'uta', false);
@@ -1933,7 +1933,7 @@ export default class bitget extends bitgetRest {
             const market = this.safeMarket (marketId, undefined, undefined, marketType);
             const parsed = this.parseWsOrder (order, market);
             stored.append (parsed);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 marketSymbols[symbol] = true;
             }
@@ -2265,8 +2265,8 @@ export default class bitget extends bitgetRest {
         let symbolResolved: Str = symbol;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            const symbolValue: string = this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            const symbolValue: string = market['symbol'];
             messageHash = messageHash + ':' + symbolValue;
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchMyTrades', market, params);

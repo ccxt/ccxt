@@ -385,7 +385,7 @@ export default class bitfinex extends bitfinexRest {
         const name = 'myTrade';
         const data = this.safeList (message, 2);
         const trade = this.parseWsTrade ({ 'result': data });
-        const symbol = this.safeString (trade, 'symbol');
+        const symbol = trade['symbol'];
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
         const messageHash = name + ':' + marketId;
@@ -525,7 +525,7 @@ export default class bitfinex extends bitfinexRest {
         const createdKey = isPublic ? 1 : 2;
         const priceKey = isPublic ? 3 : 5;
         const amountKey = isPublic ? 2 : 4;
-        marketId = this.safeString (marketResolved, 'id');
+        marketId = marketResolved['id'];
         let type = this.safeString (trade, 6);
         if (type !== undefined) {
             if (type.indexOf ('LIMIT') > -1) {

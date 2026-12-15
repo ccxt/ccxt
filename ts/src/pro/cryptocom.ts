@@ -466,7 +466,7 @@ export default class cryptocom extends cryptocomRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'user.trade';
         if (market !== undefined) {
@@ -613,7 +613,7 @@ export default class cryptocom extends cryptocomRest {
         for (let i = 0; i < data.length; i++) {
             const ticker = this.safeDict (data, i, {});
             const parsed = this.parseWsTicker (ticker, market);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = parsed;
             }
@@ -855,7 +855,7 @@ export default class cryptocom extends cryptocomRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'user.order';
         if (market !== undefined) {

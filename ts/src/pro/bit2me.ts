@@ -273,7 +273,7 @@ export default class bit2me extends bit2meRest {
         let unifiedSymbol: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             messageHash = 'orders:' + marketSymbol;
             unifiedSymbol = marketSymbol;
         }
@@ -403,7 +403,7 @@ export default class bit2me extends bit2meRest {
         let unifiedSymbol: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const marketSymbol = this.safeString (market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             messageHash = 'myTrades:' + marketSymbol;
             unifiedSymbol = marketSymbol;
         }

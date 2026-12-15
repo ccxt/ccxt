@@ -1444,7 +1444,7 @@ export default class paradex extends paradexRest {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeDict (params, 'data', {});
         const bidAsk = this.parseWsBidAsk (data);
-        const symbol = this.safeString (bidAsk, 'symbol');
+        const symbol = bidAsk['symbol'];
         this.bidsasks[(symbol as string)] = bidAsk;
         if (symbol !== undefined) {
             client.resolve (bidAsk, 'bidask:' + symbol);
@@ -1539,7 +1539,7 @@ export default class paradex extends paradexRest {
         const params: Dict = this.safeDict (message, 'params', {});
         const data: Dict = this.safeDict (params, 'data', {});
         const parsed = this.parseOrder (data);
-        const symbol = this.safeString (parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);
@@ -1620,7 +1620,7 @@ export default class paradex extends paradexRest {
         const params: Dict = this.safeDict (message, 'params', {});
         const data: Dict = this.safeDict (params, 'data', {});
         const trade = this.parseTrade (data);
-        const symbol = this.safeString (trade, 'symbol');
+        const symbol = trade['symbol'];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);

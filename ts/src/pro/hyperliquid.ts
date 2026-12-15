@@ -250,11 +250,11 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -284,14 +284,14 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const subMessageHash = 'orderbook:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         const nonce = this.incrementingNonce ();
         const id = this.numberToString (nonce);
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -336,7 +336,7 @@ export default class hyperliquid extends hyperliquidRest {
         const coin = this.safeString (entry, 'coin');
         const marketId = this.coinToMarketId (coin);
         const market = this.market (marketId);
-        const symbol: string = this.safeString (market, 'symbol', '');
+        const symbol: string = market['symbol'];
         const rawData = this.safeList (entry, 'levels', []);
         const data: Dict = {
             'bids': this.safeList (rawData, 0, []),
@@ -369,10 +369,10 @@ export default class hyperliquid extends hyperliquidRest {
         }
         const bidAskSymbol = this.singleBidAskSymbol ('watchBidsAsks', symbols);
         const market = this.market (bidAskSymbol);
-        const symbol: string = this.safeString (market, 'symbol', '');
+        const symbol: string = market['symbol'];
         const messageHash = 'bidask:' + symbol;
         const url = this.urls['api']['ws']['public'];
-        const coin = (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'];
+        const coin = (market['swap']) ? market['baseName'] : market['id'];
         const request: Dict = {
             'method': 'subscribe',
             'subscription': {
@@ -406,13 +406,13 @@ export default class hyperliquid extends hyperliquidRest {
         }
         const bidAskSymbol = this.singleBidAskSymbol ('unWatchBidsAsks', symbols);
         const market = this.market (bidAskSymbol);
-        const symbol: string = this.safeString (market, 'symbol', '');
+        const symbol: string = market['symbol'];
         const subMessageHash = 'bidask:' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         const nonce = this.incrementingNonce ();
         const id = this.numberToString (nonce);
-        const coin = (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'];
+        const coin = (market['swap']) ? market['baseName'] : market['id'];
         const request: Dict = {
             'id': id,
             'method': 'unsubscribe',
@@ -502,7 +502,7 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         // the single-symbol path subscribes to the per-coin context channel, which hyperliquid
         // pushes at block cadence with full ticker fields (mark, oracle, funding, volume),
         // instead of the aggregate allMids broadcast that only carries mids and arrives at the
@@ -510,7 +510,7 @@ export default class hyperliquid extends hyperliquidRest {
         const messageHash = 'ticker:' + symbolValue;
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -541,12 +541,12 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const subMessageHash = 'ticker:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -976,11 +976,11 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -1014,12 +1014,12 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const subMessageHash = 'trade:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -1059,7 +1059,7 @@ export default class hyperliquid extends hyperliquidRest {
         const coin = this.safeString (first, 'coin');
         const marketId = this.coinToMarketId (coin);
         const market = this.market (marketId);
-        const symbol: string = this.safeString (market, 'symbol', '');
+        const symbol: string = market['symbol'];
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const stored = new ArrayCache (limit);
@@ -1156,10 +1156,10 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -1196,10 +1196,10 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.urls['api']['ws']['public'];
         let wireCoin: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString (market, 'baseName', '');
         }
         const request: Dict = {
@@ -1660,9 +1660,9 @@ export default class hyperliquid extends hyperliquidRest {
         let messageHash = 'order';
         if (symbol !== undefined) {
             market = this.market (symbol);
-            messageHash = 'order:' + this.safeString (market, 'symbol', '');
+            messageHash = 'order:' + market['symbol'];
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : symbol;
         const url = this.urls['api']['ws']['public'];
         const request: Dict = {
             'method': 'subscribe',
@@ -1760,7 +1760,7 @@ export default class hyperliquid extends hyperliquidRest {
             const rawOrder = data[i];
             const order = this.parseOrder (rawOrder);
             stored.append (order);
-            const symbol = this.safeString (order, 'symbol');
+            const symbol = order['symbol'];
             marketSymbols[(symbol as string)] = true;
         }
         const keys = Object.keys (marketSymbols);

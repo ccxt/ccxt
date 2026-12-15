@@ -71,7 +71,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
@@ -99,7 +99,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const channel = 'diff_order_book_' + this.safeString (market, 'id', '');
         const subHash = 'orderbook:' + symbolValue;
         return await this.unWatchChannel (channel, subHash, 'orderbook', [ symbolValue ], params);
@@ -248,7 +248,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
@@ -280,7 +280,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const channel = 'live_trades_' + this.safeString (market, 'id', '');
         const subHash = 'trades:' + symbolValue;
         return await this.unWatchChannel (channel, subHash, 'trades', [ symbolValue ], params);
@@ -385,7 +385,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
         const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
@@ -445,7 +445,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const channel = 'private-my_orders';
         const subscription: Dict = {
             'symbol': symbolValue,
@@ -478,7 +478,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         await this.authenticate ();
         const userId = this.safeString (this.options, 'userId');
         if (userId === undefined) {
@@ -507,7 +507,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const channel = 'private-my_trades';
         const messageHash = channel + '_' + this.safeString (market, 'id', '');
         const subscription: Dict = {
@@ -541,7 +541,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         await this.authenticate ();
         const userId = this.safeString (this.options, 'userId');
         if (userId === undefined) {

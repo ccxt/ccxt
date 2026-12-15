@@ -362,7 +362,7 @@ export default class modetrade extends modetradeRest {
         const result: Ticker[] = [];
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseWsBidAsk (this.extend (data[i], { 'ts': timestamp }));
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -502,7 +502,7 @@ export default class modetrade extends modetradeRest {
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
         }
-        return this.filterBySymbolSinceLimit (trades, this.safeString (market, 'symbol'), since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (trades, market['symbol'], since, limitResolved, true);
     }
 
     handleTrade (client: Client, message: Dict): void {
@@ -731,8 +731,8 @@ export default class modetrade extends modetradeRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            messageHash = topic + ':' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = topic + ':' + market['symbol'];
         }
         const request: Dict = {
             'event': 'subscribe',
@@ -774,8 +774,8 @@ export default class modetrade extends modetradeRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            messageHash = 'myTrades' + ':' + this.safeString (market, 'symbol', '');
+            symbolResolved = market['symbol'];
+            messageHash = 'myTrades' + ':' + market['symbol'];
         }
         const request: Dict = {
             'event': 'subscribe',
@@ -969,8 +969,8 @@ export default class modetrade extends modetradeRest {
 
     handleOrder (client: Client, message: Dict, topic: string): void {
         const parsed = this.parseWsOrder (message);
-        const symbol = this.safeString (parsed, 'symbol');
-        const orderId = this.safeString (parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (symbol !== undefined) {
             if (this.orders === undefined) {
                 const limit = this.safeInteger (this.options, 'ordersLimit', 1000);

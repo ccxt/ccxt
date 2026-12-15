@@ -1147,10 +1147,10 @@ export default class btcmarkets extends Exchange {
         let currency: Str = undefined;
         let cost: Str = undefined;
         if (market['quote'] === 'AUD') {
-            currency = this.safeString (market, 'quote');
+            currency = market['quote'];
             cost = this.costToPrecision (symbol, Precise.stringMul (this.numberToString (amount), this.numberToString (price)));
         } else {
-            currency = this.safeString (market, 'base');
+            currency = market['base'];
             cost = this.amountToPrecision (symbol, amount);
         }
         const rate = this.safeNumber (market, takerOrMaker) as number;

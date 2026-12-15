@@ -261,7 +261,7 @@ export default class bullish extends bullishRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'trades::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'trades::' + market['symbol'];
         const url = '/trading-api/v1/market-data/trades';
         const request: Dict = {
             'topic': 'anonymousTrades',
@@ -289,8 +289,8 @@ export default class bullish extends bullishRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol = this.safeString (market, 'symbol', '');
-        const marketId = this.safeString (market, 'id', '');
+        const marketSymbol = market['symbol'];
+        const marketId = market['id'];
         const messageHash = 'trades::' + marketSymbol;
         const url = '/trading-api/v1/market-data/trades';
         const request: Dict = {
@@ -346,7 +346,7 @@ export default class bullish extends bullishRest {
             tradesArray.append (tradesList[i]);
         }
         this.trades[symbol] = tradesArray;
-        const messageHash = 'trades::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'trades::' + market['symbol'];
         client.resolve (tradesArray, messageHash);
     }
 
@@ -364,7 +364,7 @@ export default class bullish extends bullishRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTicker() has no public websocket url');
@@ -449,7 +449,7 @@ export default class bullish extends bullishRest {
         }
         const market = this.market (symbol);
         const url = '/trading-api/v1/market-data/orderbook';
-        const messageHash = 'orderbook::' + this.safeString (market, 'symbol', '');
+        const messageHash = 'orderbook::' + market['symbol'];
         const request: Dict = {
             'topic': 'l2Orderbook', // 'l2Orderbook' returns only snapshots while 'l1Orderbook' returns only updates
             'symbol': market['id'],
@@ -472,8 +472,8 @@ export default class bullish extends bullishRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol = this.safeString (market, 'symbol', '');
-        const marketId = this.safeString (market, 'id', '');
+        const marketSymbol = market['symbol'];
+        const marketId = market['id'];
         const messageHash = 'orderbook::' + marketSymbol;
         const url = '/trading-api/v1/market-data/orderbook';
         const request: Dict = {
@@ -674,7 +674,7 @@ export default class bullish extends bullishRest {
             for (let i = 0; i < rawOrders.length; i++) {
                 const parsedOrder = this.parseOrder (this.safeDict (rawOrders, i, {}));
                 orders.append (parsedOrder);
-                const symbol = this.safeString (parsedOrder, 'symbol');
+                const symbol = parsedOrder['symbol'];
                 if (symbol !== undefined) {
                     symbols[symbol] = true;
                 }
@@ -806,7 +806,7 @@ export default class bullish extends bullishRest {
             for (let i = 0; i < rawTrades.length; i++) {
                 const parsedTrade = this.parseTrade (this.safeDict (rawTrades, i, {}));
                 trades.append (parsedTrade);
-                const symbol = this.safeString (parsedTrade, 'symbol');
+                const symbol = parsedTrade['symbol'];
                 if (symbol !== undefined) {
                     symbols[symbol] = true;
                 }

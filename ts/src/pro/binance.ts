@@ -806,11 +806,11 @@ export default class binance extends binanceRest {
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, true);
         const firstMarket = this.market (symbolsNormalized[0]);
-        let type: string = this.safeString (firstMarket, 'type', '');
-        if (this.safeBool (firstMarket, 'option', false)) {
+        let type: string = firstMarket['type'];
+        if (firstMarket['option']) {
             type = 'option';
-        } else if (this.safeBool (firstMarket, 'contract', false)) {
-            type = (this.safeBool (firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         let name = 'depth';
         let streamHash = 'multipleOrderbook';
@@ -907,11 +907,11 @@ export default class binance extends binanceRest {
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, true);
         const firstMarket = this.market (symbolsNormalized[0]);
-        let type: string = this.safeString (firstMarket, 'type', '');
-        if (this.safeBool (firstMarket, 'option', false)) {
+        let type: string = firstMarket['type'];
+        if (firstMarket['option']) {
             type = 'option';
-        } else if (this.safeBool (firstMarket, 'contract', false)) {
-            type = (this.safeBool (firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         const name = 'depth';
         let streamHash = 'multipleOrderbook';
@@ -1356,12 +1356,12 @@ export default class binance extends binanceRest {
         const [ name, paramsName ] = this.handleOptionStringAndParams (params, 'watchTradesForSymbols', 'name', 'trade');
         const paramsOmitted: Dict = this.omit (paramsName, 'callerMethodName');
         const firstMarket = this.market (symbolsNormalized[0]);
-        let type: string = this.safeString (firstMarket, 'type', '');
+        let type: string = firstMarket['type'];
         const isOption = firstMarket['option'];
         if (isOption === true) {
             type = 'option';
-        } else if (this.safeBool (firstMarket, 'contract', false)) {
-            type = (this.safeBool (firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         const messageHashes: string[] = [];
         const subscribeHashes: string[] = [];
@@ -1446,12 +1446,12 @@ export default class binance extends binanceRest {
         const [ name, paramsName ] = this.handleOptionStringAndParams (params, 'watchTradesForSymbols', 'name', 'trade');
         const paramsOmitted = this.omit (paramsName, 'callerMethodName');
         const firstMarket = this.market (symbolsNormalized[0]);
-        let type: string = this.safeString (firstMarket, 'type', '');
+        let type: string = firstMarket['type'];
         const isOption = firstMarket['option'];
         if (isOption === true) {
             type = 'option';
-        } else if (this.safeBool (firstMarket, 'contract', false)) {
-            type = (this.safeBool (firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         const subMessageHashes: string[] = [];
         const subParams: string[] = [];
@@ -1763,7 +1763,7 @@ export default class binance extends binanceRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'watchOHLCV', 'stock', false);
         if (stock === true) {
             if ((timeframe !== '5m') && (timeframe !== '1h') && (timeframe !== '1d') && (timeframe !== '1w') && (timeframe !== '1M')) {
@@ -1830,13 +1830,13 @@ export default class binance extends binanceRest {
         const symbols = this.getListFromArrayIndex (symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols (symbols, undefined, false, false, true);
         const firstMarket = this.market (marketSymbols[0]);
-        let type: string = this.safeString (firstMarket, 'type', '');
+        let type: string = firstMarket['type'];
         let wsUrlType: Str = type;
-        if (this.safeBool (firstMarket, 'option', false)) {
+        if (firstMarket['option']) {
             type = 'option';
             wsUrlType = 'optionMarket'; // eOptions klines are served from /market/ws
-        } else if (this.safeBool (firstMarket, 'contract', false)) {
-            type = (this.safeBool (firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
             wsUrlType = type;
         }
         const isSpot = (type === 'spot');
@@ -1866,8 +1866,8 @@ export default class binance extends binanceRest {
                 utcSuffix = suffix;
             }
             rawHashes.push (marketId + '@' + klineType + '_' + interval + utcSuffix);
-            messageHashes.push ('ohlcv::' + this.safeString (market, 'symbol', '') + '::' + timeframeString);
-            subscribeHashes.push ('ohlcv::' + this.safeString (market, 'symbol', '') + '::' + timeframeString);
+            messageHashes.push ('ohlcv::' + market['symbol'] + '::' + timeframeString);
+            subscribeHashes.push ('ohlcv::' + market['symbol'] + '::' + timeframeString);
         }
         const url = this.getWsUrl (wsUrlType, this.getFutureWsCategory (klineType)) + '/' + this.stream (wsUrlType, 'multipleOHLCV');
         const requestId = this.requestId (url);
@@ -1912,13 +1912,13 @@ export default class binance extends binanceRest {
         const symbols = this.getListFromArrayIndex (symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols (symbols, undefined, false, false, true);
         const firstMarket = this.market (marketSymbols[0]);
-        let type: string = this.safeString (firstMarket, 'type', '');
+        let type: string = firstMarket['type'];
         let wsUrlType: Str = type;
-        if (this.safeBool (firstMarket, 'option', false)) {
+        if (firstMarket['option']) {
             type = 'option';
             wsUrlType = 'optionMarket'; // eOptions klines are served from /market/ws
-        } else if (this.safeBool (firstMarket, 'contract', false)) {
-            type = (this.safeBool (firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        } else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
             wsUrlType = type;
         }
         const isSpot = (type === 'spot');
@@ -1948,8 +1948,8 @@ export default class binance extends binanceRest {
                 utcSuffix = suffix;
             }
             rawHashes.push (marketId + '@' + klineType + '_' + interval + utcSuffix);
-            subMessageHashes.push ('ohlcv::' + this.safeString (market, 'symbol', '') + '::' + timeframeString);
-            messageHashes.push ('unsubscribe::ohlcv::' + this.safeString (market, 'symbol', '') + '::' + timeframeString);
+            subMessageHashes.push ('ohlcv::' + market['symbol'] + '::' + timeframeString);
+            messageHashes.push ('unsubscribe::ohlcv::' + market['symbol'] + '::' + timeframeString);
         }
         const url = this.getWsUrl (wsUrlType, this.getFutureWsCategory (klineType)) + '/' + this.stream (wsUrlType, 'multipleOHLCV');
         const requestId = this.requestId (url);
@@ -1991,7 +1991,7 @@ export default class binance extends binanceRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         params['callerMethodName'] = 'watchOHLCV';
         return await this.unWatchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], params);
     }
@@ -2048,7 +2048,7 @@ export default class binance extends binanceRest {
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol: string = this.safeString (market, 'symbol', '');
         // coin-margined contracts count "v" in contracts, "q" is the base asset volume that fetchOHLCV returns
-        const inverse = this.safeBool (market, 'inverse');
+        const inverse = market['inverse'];
         const volumeKey = (inverse === true) ? 'q' : 'v';
         const parsed = [
             this.safeInteger (kline, 't'),
@@ -2767,7 +2767,7 @@ export default class binance extends binanceRest {
         // carries `w`, so a miniTicker uses the contract size.
         let baseVolume = this.safeString (message, 'v');
         let quoteVolume = this.safeString (message, 'q');
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market['inverse']) {
             const contracts = baseVolume;
             baseVolume = quoteVolume;
             const weightedAverage = this.safeString (message, 'w');
@@ -2931,7 +2931,7 @@ export default class binance extends binanceRest {
                 tickerMarketType = this.safeString (tickerMarketById, 'type');
             }
             const parsedTicker = this.parseWsTicker (ticker, tickerMarketType);
-            const symbol = this.safeString (parsedTicker, 'symbol');
+            const symbol = parsedTicker['symbol'];
             if (symbol !== undefined) {
                 newTickers[symbol] = parsedTicker;
             }
@@ -3618,7 +3618,7 @@ export default class binance extends binanceRest {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 market = this.market (symbolsNormalized[0]);
-                payload['symbol'] = this.safeString (market, 'id');
+                payload['symbol'] = market['id'];
             }
         }
         let type = this.getMarketType ('fetchPositionsWs', market, params);
@@ -3972,7 +3972,7 @@ export default class binance extends binanceRest {
         const sor = this.safeBool2 (params, 'sor', 'SOR', false);
         const paramsOmitted: Dict = this.omit (params, 'sor', 'SOR');
         const isConditional = this.isConditionalOrder (paramsOmitted);
-        if ((this.safeBool (market, 'inverse', false)) && isConditional) {
+        if ((market['inverse']) && isConditional) {
             throw new NotSupported (this.id + ' createOrderWs() does not support conditional orders for inverse markets, the exchange only accepts them through the REST API, use createOrder() instead');
         }
         const isAlgoOrder = (market['linear'] === true) && ((market['swap'] === true) || (market['future'] === true)) && isConditional;
@@ -5790,7 +5790,7 @@ export default class binance extends binanceRest {
             const trade = this.parseWsTrade (message);
             const orderId = this.safeString (trade, 'order');
             const tradeFee: Dict = this.extend ({}, this.safeDict (trade, 'fee', {}));
-            const symbol = this.safeString (trade, 'symbol');
+            const symbol = trade['symbol'];
             if (orderId !== undefined && tradeFee !== undefined && symbol !== undefined) {
                 const cachedOrders = this.orders;
                 if (cachedOrders !== undefined) {

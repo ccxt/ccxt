@@ -637,10 +637,10 @@ export default class weex extends weexRest {
             const data = this.safeList (symbolsAndTimeframes, i);
             let symbolString = this.safeString (data, 0, '');
             const market = this.market (symbolString);
-            if (this.safeString (market, 'type') !== this.safeString (firstMarket, 'type')) {
+            if (market['type'] !== firstMarket['type']) {
                 throw new BadRequest (this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString (market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString (data, 1, '1');
             const interval = this.safeString (this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString (market, 'id', '');
@@ -706,10 +706,10 @@ export default class weex extends weexRest {
             const data = this.safeList (symbolsAndTimeframes, i);
             let symbolString = this.safeString (data, 0, '');
             const market = this.market (symbolString);
-            if (this.safeString (market, 'type') !== this.safeString (firstMarket, 'type')) {
+            if (market['type'] !== firstMarket['type']) {
                 throw new BadRequest (this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString (market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString (data, 1, '1');
             const interval = this.safeString (this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString (market, 'id', '');
@@ -1245,7 +1245,7 @@ export default class weex extends weexRest {
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict (data, i, {});
             const parsed = this.parseWsMyTrade (trade);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1458,7 +1458,7 @@ export default class weex extends weexRest {
             const rawOrder = this.safeDict (data, i, {});
             const parsed = this.parseWsOrder (rawOrder);
             orders.append (parsed);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }

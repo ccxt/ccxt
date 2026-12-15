@@ -79,7 +79,7 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'ORDER_BOOK' + ':' + symbolValue;
         const marketIdValue: string = this.safeString (market, 'id', '');
         let limitSuffix = '';
@@ -146,7 +146,7 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'TRADE' + ':' + symbolValue;
         const marketIdValue: string = this.safeString (market, 'id', '');
         const trades = await this.watchPublic ('trades', messageHash, marketIdValue) as ArrayCache;
@@ -217,7 +217,7 @@ export default class bitopro extends bitoproRest {
         let messageHash = 'USER_TRADE';
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const symbolValue: string = this.safeString (market, 'symbol', '');
+            const symbolValue: string = market['symbol'];
             messageHash = messageHash + ':' + symbolValue;
         }
         const wsUrl = this.safeString (this.urls['ws'], 'private');
@@ -375,7 +375,7 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'TICKER' + ':' + symbolValue;
         const marketIdValue: string = this.safeString (market, 'id', '');
         return await this.watchPublic ('tickers', messageHash, marketIdValue) as Ticker;

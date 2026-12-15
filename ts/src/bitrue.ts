@@ -1278,20 +1278,20 @@ export default class bitrue extends Exchange {
     }
 
     async requestDepth (market: MarketInterface, limit: Int, query: Dict): Promise<Dict> {
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             const request: Dict = {
                 'contractName': market['id'],
             };
             if (limit !== undefined) {
                 request['limit'] = Math.min (limit, 100); // default 100, max 100, see https://www.bitrue.com/api-docs#order-book
             }
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 return await this.fapiV1PublicGetDepth (this.extend (request, query));
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 return await this.dapiV1PublicGetDepth (this.extend (request, query));
             }
             return {};
-        } else if (this.safeBool (market, 'spot', false)) {
+        } else if (market['spot']) {
             const request: Dict = {
                 'symbol': market['id'],
             };
@@ -1388,11 +1388,11 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             const ticker: NullableDict = await this.requestSwapTicker (market, params);
             return this.parseTicker (this.extend ({}, ticker), market);
         }
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchTicker only support spot & swap markets');
         }
         const request: Dict = {
@@ -1444,9 +1444,9 @@ export default class bitrue extends Exchange {
         const request: Dict = {
             'contractName': market['id'],
         };
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             return await this.fapiV1PublicGetTicker (this.extend (request, query));
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             return await this.dapiV1PublicGetTicker (this.extend (request, query));
         }
         return undefined;
@@ -1472,7 +1472,7 @@ export default class bitrue extends Exchange {
         }
         const market = this.market (symbol);
         const timeframes = this.safeDict (this.options, 'timeframes', {});
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             const timeframesFuture = this.safeDict (timeframes, 'future', {});
             const swapRequest: Dict = {
                 'contractName': market['id'],
@@ -1482,16 +1482,16 @@ export default class bitrue extends Exchange {
             if (limit !== undefined) {
                 swapRequest['limit'] = limit;
             }
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 const linearCandles: List = await this.fapiV1PublicGetKlines (this.extend (swapRequest, params));
                 return this.parseOHLCVs (linearCandles, market, timeframe, since, limit);
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 const inverseCandles: List = await this.dapiV1PublicGetKlines (this.extend (swapRequest, params));
                 return this.parseOHLCVs (inverseCandles, market, timeframe, since, limit);
             }
             return this.parseOHLCVs ([], market, timeframe, since, limit);
         }
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchOHLCV only support spot & swap markets');
         }
         const timeframesSpot = this.safeDict (timeframes, 'spot', {});
@@ -1604,9 +1604,9 @@ export default class bitrue extends Exchange {
         const market = this.market (first);
         const data: Dict = {};
         const tickerKey: string = this.safeString (market, 'id', '');
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             data[tickerKey] = await this.requestSwapTicker (market, params);
-        } else if (this.safeBool (market, 'spot', false)) {
+        } else if (market['spot']) {
             const request: Dict = {
                 'symbol': market['id'],
             };
@@ -1661,9 +1661,9 @@ export default class bitrue extends Exchange {
         if (symbolsNormalized !== undefined) {
             const first = this.safeString (symbolsNormalized, 0);
             const market = this.market (first);
-            if (this.safeBool (market, 'swap', false)) {
+            if (market['swap']) {
                 throw new NotSupported (this.id + ' fetchTickers does not support swap markets, please use fetchTicker instead');
-            } else if (!this.safeBool (market, 'spot', false)) {
+            } else if (!market['spot']) {
                 throw new NotSupported (this.id + ' fetchTickers only support spot & swap markets');
             }
         } else {
@@ -1842,7 +1842,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchTrades only support spot markets');
         }
         const request: Dict = {
@@ -2021,7 +2021,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports swap orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -2073,7 +2073,7 @@ export default class bitrue extends Exchange {
             }
             request['price'] = this.priceToPrecision (symbol, price);
         }
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             const isMarket = uppercaseType === 'MARKET';
             const timeInForce = this.safeStringLower (params, 'timeInForce');
             const postOnly = this.isPostOnly (isMarket, false, params);
@@ -2116,18 +2116,18 @@ export default class bitrue extends Exchange {
             const leverage = this.safeString (paramsNoCost, 'leverage', '1');
             request['leverage'] = this.parseToNumeric (leverage);
             const paramsSwap: Dict = this.omit (paramsNoCost, [ 'leverage', 'reduceOnly', 'reduce_only', 'timeInForce' ]);
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 const linearResponse: Dict = await this.fapiV2PrivatePostOrder (this.extend (request, paramsSwap));
                 const linearOrder = this.safeDict (linearResponse, 'data', {});
                 return this.parseOrder (linearOrder, market);
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 const inverseResponse: Dict = await this.dapiV2PrivatePostOrder (this.extend (request, paramsSwap));
                 const inverseOrder = this.safeDict (inverseResponse, 'data', {});
                 return this.parseOrder (inverseOrder, market);
             }
             return this.parseOrder ({}, market);
         }
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createOrder only support spot & swap markets');
         }
         request['symbol'] = market['id'];
@@ -2196,26 +2196,26 @@ export default class bitrue extends Exchange {
         if (origClientOrderId === undefined) {
             request['orderId'] = id;
         } else {
-            if (this.safeBool (market, 'swap', false)) {
+            if (market['swap']) {
                 request['clientOrderId'] = origClientOrderId;
             } else {
                 request['origClientOrderId'] = origClientOrderId;
             }
         }
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             request['contractName'] = market['id'];
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 const linearResponse: Dict = await this.fapiV2PrivateGetOrder (this.extend (request, paramsOmitted));
                 const linearOrder = this.safeDict (linearResponse, 'data', {});
                 return this.parseOrder (linearOrder, market);
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 const inverseResponse: Dict = await this.dapiV2PrivateGetOrder (this.extend (request, paramsOmitted));
                 const inverseOrder = this.safeDict (inverseResponse, 'data', {});
                 return this.parseOrder (inverseOrder, market);
             }
             return this.parseOrder ({}, market);
         }
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchOrder only support spot & swap markets');
         }
         request['orderId'] = id; // spot market id is mandatory
@@ -2286,7 +2286,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchClosedOrders only support spot markets');
         }
         const request: Dict = {
@@ -2350,14 +2350,14 @@ export default class bitrue extends Exchange {
         const market = this.market (symbol);
         let data: Dict[] = [];
         const request: Dict = {};
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             request['contractName'] = market['id'];
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 data = this.safeList (await this.fapiV2PrivateGetOpenOrders (this.extend (request, params)), 'data', []);
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 data = this.safeList (await this.dapiV2PrivateGetOpenOrders (this.extend (request, params)), 'data', []);
             }
-        } else if (this.safeBool (market, 'spot', false)) {
+        } else if (market['spot']) {
             request['symbol'] = market['id'];
             let response: NullableDict = undefined;
             response = await this.spotV1PrivateGetOpenOrders (this.extend (request, params));
@@ -2440,26 +2440,26 @@ export default class bitrue extends Exchange {
         if (origClientOrderId === undefined) {
             request['orderId'] = id;
         } else {
-            if (this.safeBool (market, 'swap', false)) {
+            if (market['swap']) {
                 request['clientOrderId'] = origClientOrderId;
             } else {
                 request['origClientOrderId'] = origClientOrderId;
             }
         }
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             request['contractName'] = market['id'];
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 const linearResponse: Dict = await this.fapiV2PrivatePostCancel (this.extend (request, paramsOmitted));
                 const linearOrder = this.safeDict (linearResponse, 'data', {});
                 return this.parseOrder (linearOrder, market);
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 const inverseResponse: Dict = await this.dapiV2PrivatePostCancel (this.extend (request, paramsOmitted));
                 const inverseOrder = this.safeDict (inverseResponse, 'data', {});
                 return this.parseOrder (inverseOrder, market);
             }
             return this.parseOrder ({}, market);
         }
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' cancelOrder only support spot & swap markets');
         }
         request['symbol'] = market['id'];
@@ -2503,7 +2503,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' cancelAllOrders only support future markets');
         }
         const request: Dict = {
@@ -2518,11 +2518,11 @@ export default class bitrue extends Exchange {
         //          'data': null
         //      }
         //
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             const linearResponse: Dict = await this.fapiV2PrivatePostAllOpenOrders (this.extend (request, params));
             const orders: Dict[] = this.safeList (linearResponse, 'data', []);
             return this.parseOrders (orders, market);
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             const inverseResponse: Dict = await this.dapiV2PrivatePostAllOpenOrders (this.extend (request, params));
             const orders: Dict[] = this.safeList (inverseResponse, 'data', []);
             return this.parseOrders (orders, market);
@@ -2559,20 +2559,20 @@ export default class bitrue extends Exchange {
             limitResolved = (limit > 1000) ? 1000 : limit;
             request['limit'] = limitResolved;
         }
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             request['contractName'] = market['id'];
-            if (this.safeBool (market, 'linear', false)) {
+            if (market['linear']) {
                 const linearResponse: Dict = await this.fapiV2PrivateGetMyTrades (this.extend (request, params));
                 const trades: Dict[] = this.safeList (linearResponse, 'data', []);
                 return this.parseTrades (trades, market, since, limitResolved);
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market['inverse']) {
                 const inverseResponse: Dict = await this.dapiV2PrivateGetMyTrades (this.extend (request, params));
                 const trades: Dict[] = this.safeList (inverseResponse, 'data', []);
                 return this.parseTrades (trades, market, since, limitResolved);
             }
             return this.parseTrades ([], market, since, limitResolved);
         }
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' fetchMyTrades only support spot & swap markets');
         }
         request['symbol'] = market['id'];
@@ -2938,7 +2938,7 @@ export default class bitrue extends Exchange {
         };
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode !== undefined) {
-            request['chainName'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            request['chainName'] = this.networkCodeToId (networkCode, currency['code']);
         }
         if (tagWithdrawTag !== undefined) {
             request['tag'] = tagWithdrawTag;
@@ -3185,12 +3185,12 @@ export default class bitrue extends Exchange {
             'contractName': market['id'],
             'leverage': leverage,
         };
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' setLeverage only support swap markets');
         }
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             return await this.fapiV2PrivatePostLevelEdit (this.extend (request, params));
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             return await this.dapiV2PrivatePostLevelEdit (this.extend (request, params));
         }
         return {};
@@ -3236,7 +3236,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' setMargin only support swap markets');
         }
         const request: Dict = {
@@ -3250,10 +3250,10 @@ export default class bitrue extends Exchange {
         //         "data": null
         //     }
         //
-        if (this.safeBool (market, 'linear', false)) {
+        if (market['linear']) {
             const response = await this.fapiV2PrivatePostPositionMargin (this.extend (request, params));
             return this.parseMarginModification (response, market);
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market['inverse']) {
             const response = await this.dapiV2PrivatePostPositionMargin (this.extend (request, params));
             return this.parseMarginModification (response, market);
         }

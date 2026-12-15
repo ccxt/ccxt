@@ -54,8 +54,8 @@ export default class gemini extends geminiRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'trades:' + this.safeString (market, 'symbol', '');
-        const marketId = this.safeString (market, 'id');
+        const messageHash = 'trades:' + market['symbol'];
+        const marketId = market['id'];
         if (marketId === undefined) {
             throw new ArgumentsRequired (this.id + ' watchTrades() marketId is required');
         }
@@ -70,7 +70,7 @@ export default class gemini extends geminiRest {
                 },
             ],
         };
-        const subscribeHash = 'l2:' + this.safeString (market, 'symbol', '');
+        const subscribeHash = 'l2:' + market['symbol'];
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
@@ -305,7 +305,7 @@ export default class gemini extends geminiRest {
                 },
             ],
         };
-        const messageHash = 'ohlcv:' + this.safeString (market, 'symbol', '') + ':' + timeframeId;
+        const messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframeId;
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOHLCV() has no websocket url');
@@ -389,8 +389,8 @@ export default class gemini extends geminiRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const messageHash = 'orderbook:' + this.safeString (market, 'symbol', '');
-        const marketId = this.safeString (market, 'id');
+        const messageHash = 'orderbook:' + market['symbol'];
+        const marketId = market['id'];
         if (marketId === undefined) {
             throw new ArgumentsRequired (this.id + ' watchOrderBook() marketId is required');
         }
@@ -405,7 +405,7 @@ export default class gemini extends geminiRest {
                 },
             ],
         };
-        const subscribeHash = 'l2:' + this.safeString (market, 'symbol', '');
+        const subscribeHash = 'l2:' + market['symbol'];
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
@@ -567,7 +567,7 @@ export default class gemini extends geminiRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true, true);
         const firstMarket = this.market (symbolsNormalized[0]);
-        if ((!this.safeBool (firstMarket, 'spot', false)) && (!this.safeBool (firstMarket, 'linear', false))) {
+        if ((!firstMarket['spot']) && (!firstMarket['linear'])) {
             throw new NotSupported (this.id + ' watchMultiple supports only spot or linear-swap symbols');
         }
         const messageHashes: string[] = [];
@@ -713,7 +713,7 @@ export default class gemini extends geminiRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
+        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : undefined;
         const messageHash = 'orders';
         const orders: ArrayCache = await this.watch (url, messageHash, undefined, messageHash);
         let limitResolved = limit;

@@ -1278,7 +1278,7 @@ export default class woo extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         return await this.createOrder (symbol, 'market', 'buy', cost, 1, params);
@@ -1299,7 +1299,7 @@ export default class woo extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketSellOrderWithCost() supports spot orders only');
         }
         return await this.createOrder (symbol, 'market', 'sell', cost, 1, params);
@@ -1449,7 +1449,7 @@ export default class woo extends Exchange {
             // for market buy it requires the amount of quote currency to spend
             const cost = this.safeStringN (paramsMarginMode, [ 'cost', 'order_amount', 'orderAmount' ]);
             const isPriceProvided = price !== undefined;
-            if ((this.safeBool (market, 'spot', false)) && (isPriceProvided || (cost !== undefined))) {
+            if ((market['spot']) && (isPriceProvided || (cost !== undefined))) {
                 let quoteAmount: Str = undefined;
                 if (cost !== undefined) {
                     quoteAmount = this.costToPrecision (symbol, cost);
@@ -2399,7 +2399,7 @@ export default class woo extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' fetchTicker() supports swap markets only, there is no spot ticker endpoint');
         }
         const request: Dict = {
@@ -2464,7 +2464,7 @@ export default class woo extends Exchange {
                 // type" apart from a malformed request, marketSymbols still enforces that the
                 // rest of the list matches
                 const firstMarket = this.market (symbols[0]);
-                if (!this.safeBool (firstMarket, 'swap', false)) {
+                if (!firstMarket['swap']) {
                     throw new NotSupported (this.id + ' fetchTickers() supports swap markets only');
                 }
             }
@@ -2873,7 +2873,7 @@ export default class woo extends Exchange {
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (params);
         const request: Dict = {
             'token': currency['id'],
-            'network': this.networkCodeToId (networkCode, this.safeString (currency, 'code')),
+            'network': this.networkCodeToId (networkCode, currency['code']),
         };
         const response = await this.v3PrivateGetAssetWalletDeposit (this.extend (request, paramsNetworkCode));
         //
@@ -3414,7 +3414,7 @@ export default class woo extends Exchange {
         }
         const paramsOmitted: Dict = this.omit (paramsWithdrawTag, 'network');
         request['token'] = currency['id'];
-        request['network'] = this.networkCodeToId (network, this.safeString (currency, 'code'));
+        request['network'] = this.networkCodeToId (network, currency['code']);
         const response = await this.v3PrivatePostAssetWalletWithdraw (this.extend (request, paramsOmitted));
         //
         //     {
@@ -3872,7 +3872,7 @@ export default class woo extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
         const market = this.market (symbol);
-        const symbolValue: Str = this.safeString (market, 'symbol');
+        const symbolValue: Str = market['symbol'];
         const request: Dict = {
             'symbol': market['id'],
         };
@@ -3969,7 +3969,7 @@ export default class woo extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const response = await this.v3PrivateGetAccountInfo (params);
             //
             //     {
@@ -4002,7 +4002,7 @@ export default class woo extends Exchange {
             //
             const data = this.safeDict (response, 'data', {});
             return this.parseLeverage (data, market);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             const request: Dict = {
                 'symbol': market['id'],
             };
@@ -4052,7 +4052,7 @@ export default class woo extends Exchange {
             const data = this.safeDict (response, 'data', {});
             return this.parseLeverage (data, market);
         } else {
-            const marketType = this.safeString (market, 'type', '');
+            const marketType = market['type'];
             throw new NotSupported (this.id + ' fetchLeverage() is not supported for ' + marketType + ' markets');
         }
     }

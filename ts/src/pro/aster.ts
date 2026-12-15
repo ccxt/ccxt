@@ -175,7 +175,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@ticker');
-            messageHashes.push ('ticker:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('ticker:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'SUBSCRIBE',
@@ -229,7 +229,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@ticker');
-            messageHashes.push ('unsubscribe:ticker:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:ticker:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
@@ -316,7 +316,7 @@ export default class aster extends asterRest {
                 suffix = '@1s';
             }
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@markPrice' + suffix);
-            messageHashes.push ('ticker:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('ticker:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'SUBSCRIBE',
@@ -375,7 +375,7 @@ export default class aster extends asterRest {
                 suffix = '@1s';
             }
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@markPrice' + suffix);
-            messageHashes.push ('unsubscribe:ticker:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:ticker:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
@@ -419,7 +419,7 @@ export default class aster extends asterRest {
         //
         const marketType = this.getAccountTypeFromUrl (client.url);
         const parsed = this.parseWsTicker (message, marketType);
-        const symbol: Str = this.safeString (parsed, 'symbol');
+        const symbol: Str = parsed['symbol'];
         if (symbol !== undefined) {
             const messageHash = 'ticker:' + symbol;
             this.tickers[symbol] = parsed;
@@ -502,7 +502,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@bookTicker');
-            messageHashes.push ('bidask:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('bidask:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'SUBSCRIBE',
@@ -555,7 +555,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@bookTicker');
-            messageHashes.push ('unsubscribe:bidask:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:bidask:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
@@ -582,7 +582,7 @@ export default class aster extends asterRest {
         const marketId = this.safeString (message, 's');
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const ticker = this.parseWsBidAsk (message, market);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
         }
@@ -680,7 +680,7 @@ export default class aster extends asterRest {
                 continue;
             }
             subscriptionArgs.push (marketId + '@aggTrade');
-            messageHashes.push ('trade::' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('trade::' + market['symbol']);
         }
         const request: Dict = {
             'method': 'SUBSCRIBE',
@@ -728,7 +728,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@aggTrade');
-            messageHashes.push ('unsubscribe:trade:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:trade:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
@@ -756,7 +756,7 @@ export default class aster extends asterRest {
         const marketId = this.safeString (message, 's');
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const parsed = this.parseWsTrade (message, market);
-        const symbol = this.safeString (parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -1000,7 +1000,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + depthSuffix);
-            messageHashes.push ('orderbook:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('orderbook:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'SUBSCRIBE',
@@ -1052,7 +1052,7 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + depthSuffix);
-            messageHashes.push ('unsubscribe:orderbook:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:orderbook:' + market['symbol']);
         }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
@@ -1179,11 +1179,11 @@ export default class aster extends asterRest {
                 continue;
             }
             const market = this.market (symbolString);
-            symbolString = this.safeString (market, 'symbol');
+            symbolString = market['symbol'];
             const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@kline_' + timeframeId);
-            messageHashes.push ('ohlcv:' + this.safeString (market, 'symbol', '') + ':' + unfiedTimeframe);
+            messageHashes.push ('ohlcv:' + market['symbol'] + ':' + unfiedTimeframe);
         }
         const request: Dict = {
             'method': 'SUBSCRIBE',
@@ -1234,11 +1234,11 @@ export default class aster extends asterRest {
                 continue;
             }
             const market = this.market (symbolString);
-            symbolString = this.safeString (market, 'symbol');
+            symbolString = market['symbol'];
             const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@kline_' + timeframeId);
-            messageHashes.push ('unsubscribe:ohlcv:' + this.safeString (market, 'symbol', '') + ':' + unfiedTimeframe);
+            messageHashes.push ('unsubscribe:ohlcv:' + market['symbol'] + ':' + unfiedTimeframe);
         }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
@@ -1779,7 +1779,7 @@ export default class aster extends asterRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'orders';
         const [ typeMarketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchOrders', market, params);
@@ -1788,7 +1788,7 @@ export default class aster extends asterRest {
         }
         await this.authenticate (typeMarketType, paramsMarketType);
         if (market !== undefined) {
-            messageHash = 'orders' + '::' + this.safeString (market, 'symbol', '');
+            messageHash = 'orders' + '::' + market['symbol'];
         }
         const url = this.getPrivateUrl (typeMarketType);
         const client = this.client (url);
@@ -1822,7 +1822,7 @@ export default class aster extends asterRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'myTrades';
         const [ typeMarketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchMyTrades', market, params);
@@ -1831,7 +1831,7 @@ export default class aster extends asterRest {
         }
         await this.authenticate (typeMarketType, paramsMarketType);
         if (market !== undefined) {
-            messageHash = 'myTrades' + '::' + this.safeString (market, 'symbol', '');
+            messageHash = 'myTrades' + '::' + market['symbol'];
         }
         const url = this.getPrivateUrl (typeMarketType);
         const client = this.client (url);
@@ -1870,7 +1870,7 @@ export default class aster extends asterRest {
             const trade = this.parseWsTrade (message, fakeMarket);
             const orderId = this.safeString (trade, 'order');
             const tradeFee: Dict = this.extend ({}, this.safeDict (trade, 'fee', {}));
-            const symbol = this.safeString (trade, 'symbol');
+            const symbol = trade['symbol'];
             if (orderId !== undefined && tradeFee !== undefined && symbol !== undefined) {
                 const cachedOrders = this.orders;
                 if (cachedOrders !== undefined) {
