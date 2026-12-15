@@ -5640,6 +5640,14 @@ class BaseExchange {
         $fee = $this->safe_dict($container, 'fee');
         $feeDefined = $fee !== null;
         $feesDefined = $this->safe_list($container, 'fees') !== null;
+        if (!$feeDefined && !$feesDefined) {
+            // the common case for public trades: the fee is empty and `fees` is an empty array
+            $emptyFee = array(
+                'cost' => null,
+                'currency' => null,
+            );
+            return array( $emptyFee, $parsedFees );
+        }
         // parsing only if at least one of them is defined
         if ($feeDefined || $feesDefined) {
             $feeList = array();
