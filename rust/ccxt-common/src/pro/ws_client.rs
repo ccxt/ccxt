@@ -1363,9 +1363,8 @@ pub fn flight_handle(url: &str, hash: &str, led: bool) -> Value {
     Value::from(Flight { url: Some(url.to_string()), hash: Some(hash.to_string()), led, entry: false })
 }
 
-/// A single-flight handle: what `client.future ()` / `client.reusableFuture ()` open (`entry` false) and what a
-/// `client.futures[hash]` read names (`entry` true). Await it with `ws_await_flight`; only an entry settles its
-/// hash through `resolve` / `reject`. A handle without a url or a hash names no flight.
+/// A single-flight handle from `client.future ()`, `client.reusableFuture ()`, or `client.futures[hash]`.
+/// Await with `ws_await_flight`; `resolve` / `reject` settle its own hash when no explicit hash is given.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Flight {
     pub url: Option<String>,
@@ -1376,12 +1375,12 @@ pub struct Flight {
 
 impl Flight {
     pub fn from_value(v: &Value) -> Flight { Flight::from(v) }
-    /// Settles this flight directly on its client (an entry settles its own hash).
+    /// Settles this flight directly on its client.
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         let value = value.into();
         if let Some(u) = self.url.as_deref() {
             if let Some(c) = get_client(u) {
-                let h = if self.entry { self.hash.as_deref() } else { hash.into() };
+                let h = if self.entry { self.hash.as_deref() } else { hash.into().or(self.hash.as_deref()) };
                 if let Some(h) = h {
                     c.resolve(h, value.clone());
                 }
@@ -1393,13 +1392,11 @@ impl Flight {
         let err = err.into();
         if let Some(u) = self.url.as_deref() {
             if let Some(c) = get_client(u) {
-                if self.entry {
-                    if let Some(h) = self.hash.as_deref() { c.reject(h, err.clone()); }
-                } else {
-                    match hash.into() {
-                        Some(h) => c.reject(h, err.clone()),
-                        None => c.reject_pending_futures(err.clone()),
-                    }
+                let h = if self.entry { self.hash.as_deref() } else { hash.into().or(self.hash.as_deref()) };
+                match h {
+                    Some(h) => c.reject(h, err.clone()),
+                    None if !self.entry => c.reject_pending_futures(err.clone()),
+                    None => {}
                 }
             }
         }
@@ -2054,6 +2051,25 @@ mod tests {
         entry.resolve(Value::Str("ok".into()), None);
         assert_eq!(ws_await_flight(&leader).await, Value::Str("ok".into()));
         assert!(!in_op_futures(&c, "auth"));
+        drop_client(url);
+    }
+
+    #[tokio::test]
+    async fn client_handle_reusable_future_resolve_and_reject_direct() {
+        let url = "flight-test-reusable-direct";
+        let c = ensure_slot(url);
+        let ch = ClientHandle::from_value(&client_value(url));
+        let leader = ch.reusable_future("auth");
+        assert!(leader.led);
+        ch.reusable_future("auth").resolve(Value::Str("ok".into()), None);
+        assert_eq!(ws_await_flight(&leader).await, Value::Str("ok".into()));
+        assert!(!in_op_futures(&c, "auth"));
+        let other = ch.future("other");
+        let failing = ch.reusable_future("err");
+        assert!(other.led && failing.led);
+        ch.reusable_future("err").reject(Value::Str("boom".into()), None);
+        assert!(!in_op_futures(&c, "err"));
+        assert!(in_op_futures(&c, "other"));
         drop_client(url);
     }
 
