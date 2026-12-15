@@ -641,7 +641,7 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketId = this.safeString(market, 'id');
+        const marketId = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const method = this.safeString(params, 'method', 'marketPublicGetV1beta3CryptoLocTrades');
         const request = {
@@ -721,7 +721,7 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const id = this.safeString(market, 'id');
+        const id = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const request = {
             'symbols': id,
@@ -793,19 +793,16 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketId = this.safeString(market, 'id');
+        const marketId = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const method = this.safeString(params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
-        let paginate = false;
-        let query = undefined;
-        [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
-        const [paginationCalls, queryPagination] = this.handleOptionIntegerAndParams(query, 'fetchOHLCV', 'paginationCalls', 10);
-        query = queryPagination;
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+        const [paginationCalls, queryPagination] = this.handleOptionIntegerAndParams(paramsPaginate, 'fetchOHLCV', 'paginationCalls', 10);
         const request = {
             'symbols': marketId,
             'loc': loc,
         };
-        query = this.omit(query, ['loc', 'method']);
+        let query = this.omit(queryPagination, ['loc', 'method']);
         let ohlcvs = undefined;
         if (method === 'marketPublicGetV1beta3CryptoLocBars') {
             if (limit !== undefined) {
@@ -1147,7 +1144,7 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const id = this.safeString(market, 'id');
+        const id = market['id'];
         const request = {
             'symbol': id,
             'side': side,
@@ -1790,7 +1787,7 @@ class alpaca extends alpaca$1["default"] {
         super.setSandboxMode(enable);
         this.options['sandboxMode'] = enable;
     }
-    async fetchTransactionsHelper(type, code, since, limit, params) {
+    async fetchTransactionsHelper(type, code = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1818,24 +1815,7 @@ class alpaca extends alpaca$1["default"] {
             //         }
             //     ]
             //
-            const filtered = [];
-            let ledger = [];
-            if (Array.isArray(activities)) {
-                ledger = activities;
-            }
-            for (let i = 0; i < ledger.length; i++) {
-                const entry = ledger[i];
-                const activityType = this.safeString(entry, 'activity_type');
-                const amount = this.safeString(entry, 'net_amount');
-                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise["default"].stringLt(amount, '0'));
-                let entryDirection = 'OUTGOING';
-                if (isIncoming) {
-                    entryDirection = 'INCOMING';
-                }
-                if ((type === 'BOTH') || (entryDirection === type)) {
-                    filtered.push(entry);
-                }
-            }
+            const filtered = this.filterTransferEntries(activities, type, true);
             return this.parseTransactions(filtered, currency, since, limit, params);
         }
         const response = await this.traderPrivateGetV2WalletsTransfers(params);
@@ -1856,22 +1836,28 @@ class alpaca extends alpaca$1["default"] {
         //         "fees": "0.1"
         //     }
         //
-        const results = [];
-        let transfers = [];
-        if (Array.isArray(response)) {
-            transfers = response;
-        }
-        for (let i = 0; i < transfers.length; i++) {
-            const entry = transfers[i];
-            const direction = this.safeString(entry, 'direction');
-            if (direction === type) {
-                results.push(entry);
-            }
-            else if (type === 'BOTH') {
-                results.push(entry);
-            }
-        }
+        const results = this.filterTransferEntries(response, type, false);
         return this.parseTransactions(results, currency, since, limit, params);
+    }
+    filterTransferEntries(response, type, fromLedger) {
+        const filtered = [];
+        if (!Array.isArray(response)) {
+            return filtered;
+        }
+        for (let i = 0; i < response.length; i++) {
+            const entry = this.safeDict(response, i, {});
+            let direction = this.safeString(entry, 'direction');
+            if (fromLedger) {
+                const activityType = this.safeString(entry, 'activity_type');
+                const amount = this.safeString(entry, 'net_amount');
+                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise["default"].stringLt(amount, '0'));
+                direction = isIncoming ? 'INCOMING' : 'OUTGOING';
+            }
+            if ((type === 'BOTH') || (direction === type)) {
+                filtered.push(entry);
+            }
+        }
+        return filtered;
     }
     /**
      * @method

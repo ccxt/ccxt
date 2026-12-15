@@ -1031,8 +1031,7 @@ export default class hollaex extends Exchange {
         if (this.currencies_by_id === undefined) {
             throw new ExchangeError(this.id + ' currencies not loaded');
         }
-        const currenciesById = this.currencies_by_id;
-        const currencyIds = Object.keys(currenciesById);
+        const currencyIds = Object.keys(this.currencies_by_id);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = this.safeString(currencyIds, i, '');
             const code = this.safeCurrencyCode(currencyId);
@@ -2134,7 +2133,7 @@ export default class hollaex extends Exchange {
                 requestPath += '?' + this.urlencode(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
