@@ -1,0 +1,330 @@
+{
+    "exchange": "predictasiax",
+    "asyncOnly": true,
+    "skipKeys": [],
+    "apiKey": "api_test",
+    "secret": "sk_test_secret",
+    "outputType": "json",
+    "methods": {
+        "fetchOrderBook": [
+            {
+                "description": "fetchOrderBook of a YES outcome reads the merged book",
+                "method": "fetchOrderBook",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026/orderbook",
+                "input": [
+                    "BTC_200000_HIT_2026:YES"
+                ]
+            },
+            {
+                "description": "fetchOrderBook of a NO outcome reads the same book",
+                "method": "fetchOrderBook",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026/orderbook",
+                "input": [
+                    "BTC_200000_HIT_2026:NO",
+                    5
+                ]
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "fetchTicker reads the market first",
+                "method": "fetchTicker",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026",
+                "input": [
+                    "BTC_200000_HIT_2026:YES"
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "fetchOHLCV with an explicit range",
+                "method": "fetchOHLCV",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026/price-history?range=1d",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    "1h",
+                    null,
+                    null,
+                    {
+                        "range": "1d"
+                    }
+                ]
+            }
+        ],
+        "fetchTradingFee": [
+            {
+                "description": "fetchTradingFee quotes the curve at a price",
+                "method": "fetchTradingFee",
+                "url": "https://api.predictasiax.com/v1/fees/estimate?market_id=btc-200000-hit-2026&price=0.5&size=10",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    {
+                        "price": "0.5"
+                    }
+                ]
+            }
+        ],
+        "fetchOpenInterest": [
+            {
+                "description": "fetchOpenInterest",
+                "method": "fetchOpenInterest",
+                "url": "https://api.predictasiax.com/v1/markets/btc-200000-hit-2026",
+                "input": [
+                    "BTC_200000_HIT_2026:YES"
+                ]
+            }
+        ],
+        "fetchEvent": [
+            {
+                "description": "fetchEvent by grouped event id",
+                "method": "fetchEvent",
+                "url": "https://api.predictasiax.com/v1/events/us-iran-meeting-location",
+                "input": [
+                    "us-iran-meeting-location"
+                ]
+            }
+        ],
+        "fetchEvents": [
+            {
+                "description": "fetchEvents by query lists grouped events first",
+                "method": "fetchEvents",
+                "url": "https://api.predictasiax.com/v1/events?limit=100",
+                "input": [
+                    {
+                        "query": "bitcoin"
+                    }
+                ]
+            }
+        ],
+        "fetchMarkets": [
+            {
+                "description": "fetchMarkets first page",
+                "method": "fetchMarkets",
+                "url": "https://api.predictasiax.com/v1/markets?limit=100",
+                "input": []
+            }
+        ],
+        "fetchStatus": [
+            {
+                "description": "fetchStatus",
+                "method": "fetchStatus",
+                "url": "https://api.predictasiax.com/v1/health",
+                "input": []
+            }
+        ],
+        "fetchTime": [
+            {
+                "description": "fetchTime",
+                "method": "fetchTime",
+                "url": "https://api.predictasiax.com/v1/health",
+                "input": []
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "fetchBalance signs with the key id (HMAC)",
+                "method": "fetchBalance",
+                "url": "https://api.predictasiax.com/v1/balance",
+                "input": [],
+                "headers": {
+                    "PAX-ADDRESS": "api_test"
+                }
+            },
+            {
+                "description": "fetchBalance of a subaccount",
+                "method": "fetchBalance",
+                "url": "https://api.predictasiax.com/v1/balance?subaccount_slot=3",
+                "input": [
+                    {
+                        "subaccount_slot": 3
+                    }
+                ]
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "fetchPositions of one market",
+                "method": "fetchPositions",
+                "url": "https://api.predictasiax.com/v1/positions?market_id=btc-200000-hit-2026",
+                "input": [
+                    [
+                        "BTC_200000_HIT_2026:YES"
+                    ]
+                ]
+            }
+        ],
+        "fetchOrders": [
+            {
+                "description": "fetchOrders of one market since a time",
+                "method": "fetchOrders",
+                "url": "https://api.predictasiax.com/v1/orders?from_ms=1796000000000&limit=50&market_id=btc-200000-hit-2026",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    1796000000000,
+                    50
+                ]
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "fetchOpenOrders",
+                "method": "fetchOpenOrders",
+                "url": "https://api.predictasiax.com/v1/orders?limit=200&status=open%2Cpartially_filled",
+                "input": []
+            }
+        ],
+        "fetchClosedOrders": [
+            {
+                "description": "fetchClosedOrders",
+                "method": "fetchClosedOrders",
+                "url": "https://api.predictasiax.com/v1/orders?limit=200&market_id=btc-200000-hit-2026&status=filled%2Ccancelled%2Cexpired%2Crejected",
+                "input": [
+                    "BTC_200000_HIT_2026:NO"
+                ]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "fetchOrder reads the order by id",
+                "method": "fetchOrder",
+                "url": "https://api.predictasiax.com/v1/orders/9f0c2b1e-0000-4000-8000-000000000001",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001"
+                ]
+            },
+            {
+                "description": "fetchOrder of a subaccount pages the order list",
+                "method": "fetchOrder",
+                "url": "https://api.predictasiax.com/v1/orders?limit=200&subaccount_slot=2",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001",
+                    null,
+                    {
+                        "subaccount_slot": 2
+                    }
+                ]
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "createOrder limit buy YES",
+                "method": "createOrder",
+                "url": "https://api.predictasiax.com/v1/orders",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    "limit",
+                    "buy",
+                    10,
+                    0.03,
+                    {
+                        "clientOrderId": "ccxt-static-1"
+                    }
+                ],
+                "output": "{\"market_id\":\"btc-200000-hit-2026\",\"side\":\"yes\",\"action\":\"buy\",\"order_type\":\"limit\",\"size\":\"10\",\"price\":\"0.03\",\"client_order_id\":\"ccxt-static-1\"}"
+            },
+            {
+                "description": "createOrder post-only sell NO on the fine grid",
+                "method": "createOrder",
+                "url": "https://api.predictasiax.com/v1/orders",
+                "input": [
+                    "BTC_200000_HIT_2026:NO",
+                    "limit",
+                    "sell",
+                    2.5,
+                    0.975,
+                    {
+                        "postOnly": true,
+                        "clientOrderId": "ccxt-static-2"
+                    }
+                ],
+                "output": "{\"market_id\":\"btc-200000-hit-2026\",\"side\":\"no\",\"action\":\"sell\",\"order_type\":\"post_only\",\"size\":\"2.5\",\"price\":\"0.975\",\"client_order_id\":\"ccxt-static-2\"}"
+            },
+            {
+                "description": "createOrder IOC with a 4-decimal price",
+                "method": "createOrder",
+                "url": "https://api.predictasiax.com/v1/orders",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    "limit",
+                    "buy",
+                    1,
+                    0.0312,
+                    {
+                        "timeInForce": "IOC",
+                        "clientOrderId": "ccxt-static-3"
+                    }
+                ],
+                "output": "{\"market_id\":\"btc-200000-hit-2026\",\"side\":\"yes\",\"action\":\"buy\",\"order_type\":\"ioc\",\"size\":\"1\",\"price\":\"0.0312\",\"client_order_id\":\"ccxt-static-3\"}"
+            },
+            {
+                "description": "createOrder market with a worst price is sent as IOC",
+                "method": "createOrder",
+                "url": "https://api.predictasiax.com/v1/orders",
+                "input": [
+                    "BTC_200000_HIT_2026:NO",
+                    "market",
+                    "buy",
+                    5,
+                    0.98,
+                    {
+                        "clientOrderId": "ccxt-static-4"
+                    }
+                ],
+                "output": "{\"market_id\":\"btc-200000-hit-2026\",\"side\":\"no\",\"action\":\"buy\",\"order_type\":\"ioc\",\"size\":\"5\",\"price\":\"0.98\",\"client_order_id\":\"ccxt-static-4\"}"
+            }
+        ],
+        "createOrders": [
+            {
+                "description": "createOrders batch",
+                "method": "createOrders",
+                "url": "https://api.predictasiax.com/v1/orders/batch",
+                "input": [
+                    [
+                        {
+                            "outcome": "BTC_200000_HIT_2026:YES",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 10,
+                            "price": 0.02,
+                            "params": {
+                                "clientOrderId": "ccxt-static-5"
+                            }
+                        },
+                        {
+                            "outcome": "BTC_200000_HIT_2026:NO",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 4,
+                            "price": 0.96,
+                            "params": {
+                                "clientOrderId": "ccxt-static-6"
+                            }
+                        }
+                    ]
+                ],
+                "output": "{\"orders\":[{\"market_id\":\"btc-200000-hit-2026\",\"side\":\"yes\",\"action\":\"buy\",\"order_type\":\"limit\",\"size\":\"10\",\"price\":\"0.02\",\"client_order_id\":\"ccxt-static-5\"},{\"market_id\":\"btc-200000-hit-2026\",\"side\":\"no\",\"action\":\"buy\",\"order_type\":\"limit\",\"size\":\"4\",\"price\":\"0.96\",\"client_order_id\":\"ccxt-static-6\"}]}"
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancelOrder",
+                "method": "cancelOrder",
+                "url": "https://api.predictasiax.com/v1/orders/9f0c2b1e-0000-4000-8000-000000000001",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001"
+                ]
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "cancelAllOrders of one market",
+                "method": "cancelAllOrders",
+                "url": "https://api.predictasiax.com/v1/orders/cancel-all",
+                "input": [
+                    "BTC_200000_HIT_2026:YES"
+                ],
+                "output": "{\"market_id\":\"btc-200000-hit-2026\"}"
+            }
+        ]
+    }
+}

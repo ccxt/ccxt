@@ -1,0 +1,559 @@
+[
+    {
+        "info": {
+            "id": "btc-200000-hit-2026",
+            "template_id": null,
+            "title": "Will Bitcoin reach $200,000 by end of 2026?",
+            "category": "Crypto",
+            "question": "Will Bitcoin reach $200,000 by end of 2026?",
+            "prices": {
+                "yes": 0.0687,
+                "no": 0.9313
+            },
+            "volume_usd": "14702.511",
+            "open_interest_usd": "2852.73",
+            "status": "open",
+            "opens_at_ms": null,
+            "closes_at_ms": 1798761599000,
+            "created_at_ms": 1796351553153
+        },
+        "id": "btc-200000-hit-2026",
+        "event": "BTC_200000_HIT_2026",
+        "title": "Will Bitcoin reach $200,000 by end of 2026?",
+        "description": "Will Bitcoin reach $200,000 by end of 2026?",
+        "slug": "btc-200000-hit-2026",
+        "category": "Crypto",
+        "tags": [
+            "Crypto"
+        ],
+        "markets": [
+            {
+                "id": "btc-200000-hit-2026",
+                "market": "BTC_200000_HIT_2026",
+                "base": "USDT",
+                "quote": "USDT",
+                "settle": "USDT",
+                "baseId": "btc-200000-hit-2026",
+                "quoteId": "USDT",
+                "settleId": "USDT",
+                "collateral": "USDT",
+                "type": "prediction",
+                "marketType": "binary",
+                "executionModel": null,
+                "spot": false,
+                "margin": false,
+                "swap": false,
+                "future": false,
+                "option": false,
+                "prediction": true,
+                "active": true,
+                "resolved": false,
+                "resolvedOutcome": null,
+                "contract": false,
+                "linear": null,
+                "inverse": null,
+                "contractSize": null,
+                "expiry": 1798761599000,
+                "expiryDatetime": "2026-12-31T23:59:59.000Z",
+                "strike": null,
+                "optionType": null,
+                "taker": 0.002,
+                "maker": 0,
+                "percentage": true,
+                "tierBased": false,
+                "feeSide": "quote",
+                "precision": {
+                    "amount": 0.000001,
+                    "price": 0.001
+                },
+                "limits": {
+                    "leverage": {
+                        "min": 1,
+                        "max": 1
+                    },
+                    "amount": {
+                        "min": null,
+                        "max": null
+                    },
+                    "price": {
+                        "min": 0.0001,
+                        "max": 0.9999
+                    },
+                    "cost": {
+                        "min": 1,
+                        "max": 100000
+                    }
+                },
+                "outcomes": [
+                    {
+                        "id": "btc-200000-hit-2026:yes",
+                        "outcomeId": "btc-200000-hit-2026:yes",
+                        "outcome": "BTC_200000_HIT_2026:YES",
+                        "market": "BTC_200000_HIT_2026",
+                        "label": "YES",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.0687,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "btc-200000-hit-2026",
+                            "side": "yes"
+                        }
+                    },
+                    {
+                        "id": "btc-200000-hit-2026:no",
+                        "outcomeId": "btc-200000-hit-2026:no",
+                        "outcome": "BTC_200000_HIT_2026:NO",
+                        "market": "BTC_200000_HIT_2026",
+                        "label": "NO",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.9313,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "btc-200000-hit-2026",
+                            "side": "no"
+                        }
+                    }
+                ],
+                "created": 1796351553153,
+                "info": {
+                    "id": "btc-200000-hit-2026",
+                    "template_id": null,
+                    "title": "Will Bitcoin reach $200,000 by end of 2026?",
+                    "category": "Crypto",
+                    "question": "Will Bitcoin reach $200,000 by end of 2026?",
+                    "prices": {
+                        "yes": 0.0687,
+                        "no": 0.9313
+                    },
+                    "volume_usd": "14702.511",
+                    "open_interest_usd": "2852.73",
+                    "status": "open",
+                    "opens_at_ms": null,
+                    "closes_at_ms": 1798761599000,
+                    "created_at_ms": 1796351553153
+                }
+            }
+        ],
+        "mutuallyExclusive": true,
+        "active": true,
+        "resolved": false,
+        "volume": 14702.511,
+        "liquidity": 2852.73,
+        "created": 1796351553153,
+        "createdDatetime": "2026-12-04T02:32:33.153Z",
+        "end": 1798761599000,
+        "endDatetime": "2026-12-31T23:59:59.000Z",
+        "image": null,
+        "url": "https://www.predictasiax.com/market/btc-200000-hit-2026"
+    },
+    {
+        "info": {
+            "id": "us-iran-meeting-location",
+            "title": "Where will the next US-Iran diplomatic meeting be held?",
+            "subtitle": "Politics • Geopolitics",
+            "description": "The next high-level diplomatic meeting between the United States and Iran.",
+            "category": "Politics",
+            "event_date": "2026-12-31T23:59:59.000Z",
+            "status": "active",
+            "winning_market_id": null,
+            "image_url": null,
+            "markets": [
+                {
+                    "id": "iran-meeting-oman",
+                    "title": "Will the next US-Iran diplomatic meeting be held in Oman?",
+                    "yes_price": "0.4887",
+                    "volume": "8685.79",
+                    "settlement_status": "open",
+                    "settled_outcome": null,
+                    "settled_at": null,
+                    "void_reason": null,
+                    "image_url": "/market-images/iran-meeting-oman.png"
+                },
+                {
+                    "id": "iran-meeting-qatar",
+                    "title": "Will the next US-Iran diplomatic meeting be held in Qatar?",
+                    "yes_price": "0.1801",
+                    "volume": "35769.63",
+                    "settlement_status": "open",
+                    "settled_outcome": null,
+                    "settled_at": null,
+                    "void_reason": null,
+                    "image_url": "/market-images/iran-meeting-qatar.png"
+                },
+                {
+                    "id": "iran-meeting-turkey",
+                    "title": "Will the next US-Iran diplomatic meeting be held in Turkey?",
+                    "yes_price": "0.08",
+                    "volume": "11003.17",
+                    "settlement_status": "open",
+                    "settled_outcome": null,
+                    "settled_at": null,
+                    "void_reason": null,
+                    "image_url": "/market-images/iran-meeting-turkey.png"
+                }
+            ]
+        },
+        "id": "us-iran-meeting-location",
+        "event": "US_IRAN_MEETING_LOCATION",
+        "title": "Where will the next US-Iran diplomatic meeting be held?",
+        "description": "The next high-level diplomatic meeting between the United States and Iran.",
+        "slug": "us-iran-meeting-location",
+        "category": "Politics",
+        "tags": [
+            "Politics"
+        ],
+        "markets": [
+            {
+                "id": "iran-meeting-oman",
+                "market": "IRAN_MEETING_OMAN",
+                "base": "USDT",
+                "quote": "USDT",
+                "settle": "USDT",
+                "baseId": "iran-meeting-oman",
+                "quoteId": "USDT",
+                "settleId": "USDT",
+                "collateral": "USDT",
+                "type": "prediction",
+                "marketType": "binary",
+                "executionModel": null,
+                "spot": false,
+                "margin": false,
+                "swap": false,
+                "future": false,
+                "option": false,
+                "prediction": true,
+                "active": true,
+                "resolved": false,
+                "resolvedOutcome": null,
+                "contract": false,
+                "linear": null,
+                "inverse": null,
+                "contractSize": null,
+                "expiry": null,
+                "expiryDatetime": null,
+                "strike": null,
+                "optionType": null,
+                "taker": 0.002,
+                "maker": 0,
+                "percentage": true,
+                "tierBased": false,
+                "feeSide": "quote",
+                "precision": {
+                    "amount": 0.000001,
+                    "price": 0.001
+                },
+                "limits": {
+                    "leverage": {
+                        "min": 1,
+                        "max": 1
+                    },
+                    "amount": {
+                        "min": null,
+                        "max": null
+                    },
+                    "price": {
+                        "min": 0.0001,
+                        "max": 0.9999
+                    },
+                    "cost": {
+                        "min": 1,
+                        "max": 100000
+                    }
+                },
+                "outcomes": [
+                    {
+                        "id": "iran-meeting-oman:yes",
+                        "outcomeId": "iran-meeting-oman:yes",
+                        "outcome": "IRAN_MEETING_OMAN:YES",
+                        "market": "IRAN_MEETING_OMAN",
+                        "label": "YES",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.4887,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "iran-meeting-oman",
+                            "side": "yes"
+                        }
+                    },
+                    {
+                        "id": "iran-meeting-oman:no",
+                        "outcomeId": "iran-meeting-oman:no",
+                        "outcome": "IRAN_MEETING_OMAN:NO",
+                        "market": "IRAN_MEETING_OMAN",
+                        "label": "NO",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.5113,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "iran-meeting-oman",
+                            "side": "no"
+                        }
+                    }
+                ],
+                "created": null,
+                "info": {
+                    "id": "iran-meeting-oman",
+                    "title": "Will the next US-Iran diplomatic meeting be held in Oman?",
+                    "yes_price": "0.4887",
+                    "volume": "8685.79",
+                    "settlement_status": "open",
+                    "settled_outcome": null,
+                    "settled_at": null,
+                    "void_reason": null,
+                    "image_url": "/market-images/iran-meeting-oman.png"
+                }
+            },
+            {
+                "id": "iran-meeting-qatar",
+                "market": "IRAN_MEETING_QATAR",
+                "base": "USDT",
+                "quote": "USDT",
+                "settle": "USDT",
+                "baseId": "iran-meeting-qatar",
+                "quoteId": "USDT",
+                "settleId": "USDT",
+                "collateral": "USDT",
+                "type": "prediction",
+                "marketType": "binary",
+                "executionModel": null,
+                "spot": false,
+                "margin": false,
+                "swap": false,
+                "future": false,
+                "option": false,
+                "prediction": true,
+                "active": true,
+                "resolved": false,
+                "resolvedOutcome": null,
+                "contract": false,
+                "linear": null,
+                "inverse": null,
+                "contractSize": null,
+                "expiry": null,
+                "expiryDatetime": null,
+                "strike": null,
+                "optionType": null,
+                "taker": 0.002,
+                "maker": 0,
+                "percentage": true,
+                "tierBased": false,
+                "feeSide": "quote",
+                "precision": {
+                    "amount": 0.000001,
+                    "price": 0.001
+                },
+                "limits": {
+                    "leverage": {
+                        "min": 1,
+                        "max": 1
+                    },
+                    "amount": {
+                        "min": null,
+                        "max": null
+                    },
+                    "price": {
+                        "min": 0.0001,
+                        "max": 0.9999
+                    },
+                    "cost": {
+                        "min": 1,
+                        "max": 100000
+                    }
+                },
+                "outcomes": [
+                    {
+                        "id": "iran-meeting-qatar:yes",
+                        "outcomeId": "iran-meeting-qatar:yes",
+                        "outcome": "IRAN_MEETING_QATAR:YES",
+                        "market": "IRAN_MEETING_QATAR",
+                        "label": "YES",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.1801,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "iran-meeting-qatar",
+                            "side": "yes"
+                        }
+                    },
+                    {
+                        "id": "iran-meeting-qatar:no",
+                        "outcomeId": "iran-meeting-qatar:no",
+                        "outcome": "IRAN_MEETING_QATAR:NO",
+                        "market": "IRAN_MEETING_QATAR",
+                        "label": "NO",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.8199,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "iran-meeting-qatar",
+                            "side": "no"
+                        }
+                    }
+                ],
+                "created": null,
+                "info": {
+                    "id": "iran-meeting-qatar",
+                    "title": "Will the next US-Iran diplomatic meeting be held in Qatar?",
+                    "yes_price": "0.1801",
+                    "volume": "35769.63",
+                    "settlement_status": "open",
+                    "settled_outcome": null,
+                    "settled_at": null,
+                    "void_reason": null,
+                    "image_url": "/market-images/iran-meeting-qatar.png"
+                }
+            },
+            {
+                "id": "iran-meeting-turkey",
+                "market": "IRAN_MEETING_TURKEY",
+                "base": "USDT",
+                "quote": "USDT",
+                "settle": "USDT",
+                "baseId": "iran-meeting-turkey",
+                "quoteId": "USDT",
+                "settleId": "USDT",
+                "collateral": "USDT",
+                "type": "prediction",
+                "marketType": "binary",
+                "executionModel": null,
+                "spot": false,
+                "margin": false,
+                "swap": false,
+                "future": false,
+                "option": false,
+                "prediction": true,
+                "active": true,
+                "resolved": false,
+                "resolvedOutcome": null,
+                "contract": false,
+                "linear": null,
+                "inverse": null,
+                "contractSize": null,
+                "expiry": null,
+                "expiryDatetime": null,
+                "strike": null,
+                "optionType": null,
+                "taker": 0.002,
+                "maker": 0,
+                "percentage": true,
+                "tierBased": false,
+                "feeSide": "quote",
+                "precision": {
+                    "amount": 0.000001,
+                    "price": 0.001
+                },
+                "limits": {
+                    "leverage": {
+                        "min": 1,
+                        "max": 1
+                    },
+                    "amount": {
+                        "min": null,
+                        "max": null
+                    },
+                    "price": {
+                        "min": 0.0001,
+                        "max": 0.9999
+                    },
+                    "cost": {
+                        "min": 1,
+                        "max": 100000
+                    }
+                },
+                "outcomes": [
+                    {
+                        "id": "iran-meeting-turkey:yes",
+                        "outcomeId": "iran-meeting-turkey:yes",
+                        "outcome": "IRAN_MEETING_TURKEY:YES",
+                        "market": "IRAN_MEETING_TURKEY",
+                        "label": "YES",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.08,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "iran-meeting-turkey",
+                            "side": "yes"
+                        }
+                    },
+                    {
+                        "id": "iran-meeting-turkey:no",
+                        "outcomeId": "iran-meeting-turkey:no",
+                        "outcome": "IRAN_MEETING_TURKEY:NO",
+                        "market": "IRAN_MEETING_TURKEY",
+                        "label": "NO",
+                        "active": true,
+                        "winner": null,
+                        "settleFraction": null,
+                        "price": 0.92,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.001
+                        },
+                        "info": {
+                            "marketId": "iran-meeting-turkey",
+                            "side": "no"
+                        }
+                    }
+                ],
+                "created": null,
+                "info": {
+                    "id": "iran-meeting-turkey",
+                    "title": "Will the next US-Iran diplomatic meeting be held in Turkey?",
+                    "yes_price": "0.08",
+                    "volume": "11003.17",
+                    "settlement_status": "open",
+                    "settled_outcome": null,
+                    "settled_at": null,
+                    "void_reason": null,
+                    "image_url": "/market-images/iran-meeting-turkey.png"
+                }
+            }
+        ],
+        "mutuallyExclusive": true,
+        "active": true,
+        "resolved": false,
+        "volume": 99084.5134,
+        "liquidity": null,
+        "created": null,
+        "createdDatetime": null,
+        "end": 1798761599000,
+        "endDatetime": "2026-12-31T23:59:59.000Z",
+        "image": null,
+        "url": "https://www.predictasiax.com/event/us-iran-meeting-location"
+    }
+]

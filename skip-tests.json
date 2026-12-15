@@ -2947,6 +2947,17 @@
             }
         }
     },
+    "predictasiax": {
+        "preferredEventQuery": "bitcoin",
+        "skipMethods": {
+            "orderBook": {
+                "timestamp": "the order book endpoint carries no timestamp; the client stamps it on receipt"
+            },
+            "fetchOHLCV": {
+                "volume": "candles are built from the probability history, which has no volume"
+            }
+        }
+    },
     "predictfun": {
         "skip": "requires apiKeys"
     }

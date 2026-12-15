@@ -90,6 +90,7 @@
     "ts/src/prediction/myriad.ts": 40,
     "ts/src/prediction/opinion.ts": 37,
     "ts/src/prediction/polymarket.ts": 56,
+    "ts/src/prediction/predictasiax.ts": 2,
     "ts/src/prediction/predictfun.ts": 47,
     "ts/src/prediction/sxbet.ts": 49,
     "ts/src/pro/alpaca.ts": 18,
