@@ -3412,6 +3412,8 @@ class NewTranspiler {
             const bounds = this.methodBodyBounds (lines, i, sig[1]);
             if (bounds === undefined) { continue; }
             for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                // Array.isArray already narrowed the filter values to IList, including List<string>.
+                lines[j] = lines[j].replace ('IList<object> filters = this.toArray(values);', 'var filters = (System.Collections.IList)values;');
                 lines[j] = lines[j].replace (
                     /^(\s*)IList<object> objectsValue = (?:this\.toArray\(objects\)|objects);$/,
                     '$1IList<object> objectsValue = (objects is ccxt.pro.SlimConcurrentList<object> live) ? live.ToArray() : objects;'

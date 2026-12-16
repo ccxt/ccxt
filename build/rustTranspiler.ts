@@ -8120,6 +8120,32 @@ function optimizeBatchParsing(content: string): string {
     return content.replace(/(let (\w+): crate::value::List = self\.to_array_t\([^;\n]+\);\s+let mut result: (?:Vec<Value>|crate::value::List) = (?:std::sync::Arc::new\()?Vec::)new\(\)(?=\)?;\s*\{\s*let mut i: i64 = 0;[^{}]{0,120}while \{[^\n]*i < \(\2\.len\(\) as i64\) \} \{)/g, '$1with_capacity($2.len())');
 }
 
+// Specialize only the generated base methods. Keep the original paths for
+// ambiguous market IDs, missing metadata, and heterogeneous filters.
+function optimizeBatchLookups(content: string): string {
+    // Base tests pass the filter values separately from the optional indexed flag.
+    if (content.includes('exchange.filter_by_array(')) {
+        content = content.replace(/exchange\.filter_by_array\(([^;\n]+), &\[(\w+), (Value::Bool\((?:true|false)\))\]\)/g, 'exchange.filter_by_array($1, $2, &[$3])');
+    }
+    if (!content.includes('pub trait ExchangeBase:')) return content;
+    return content
+        .replace(/(    fn safe_symbol\(&self, marketId: Option<&str>, [^\n]+\{\n)/, `$1        if let Some(symbol) = self.cached_single_symbol(marketId) {
+            return symbol;
+        }
+`)
+        .replace(/(    fn safe_currency_code\(&self, currencyId: Option<&str>, [^\n]+\{\n)/, `$1        if let Some(code) = self.cached_currency_code(currencyId) {
+            return Some(code);
+        }
+`)
+        .replace(/if \(self\.markets_by_id\.is_some\(\)\) && \(matches!\(\(&self\.markets_by_id, &Value::from\(marketId\)\), [^\n]+\{\n +let __marketsById = self\.markets_by_id_typed\(\);\n +let markets: &\[crate::types::Market\] = __marketsById\.records_by_id\(marketId\.unwrap_or_default\(\)\)\.unwrap_or_default\(\);/, `let __marketsById = self.markets_by_id_typed();
+            if let Some(markets) = __marketsById.records_by_id(marketId.unwrap_or_default()) {`)
+        .replace(/(    fn filter_by_limit\(&self, array: crate::value::List, [^\n]+\{\n +let limit = [^\n]+;\n)/, `$1        if matches!(limit, Value::Int(n) if n > 0 && n >= array.len() as i64) {
+            return array;
+        }
+`)
+        .replace(/let (trade|order): crate::value::Dict = self\.extend_t\(&?parsed, &\[&params\]\);/g, 'let $1: crate::value::Dict = self.extend_parsed(parsed, &params);');
+}
+
 // Empty fee objects contain only nulls. Share the immutable template within
 // the process. Arc::make_mut detaches a fee if a caller later amends it.
 function shareEmptyTradeFees(content: string): string {
@@ -8259,6 +8285,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h145r06ReduceContainerClonesAndInto,
     reserveRustLiteralMaps,
     optimizeBatchParsing,
+    optimizeBatchLookups,
     fuseNormalizationFields,
     shareEmptyTradeFees,
     splitLongRustLines,
@@ -13666,6 +13693,14 @@ function rustPassesSelfTest(): string[] {
     ok(fuseNormalizationFields(merge).includes('("last", read(&ticker)),\n    ], ticker)'), 'read all fields before moving the ticker');
     const conditional = merge.replace('m.insert', 'if flag { m.insert');
     ok(fuseNormalizationFields(conditional) === conditional, 'leave nonliteral merges unchanged');
+    const lookup = '    fn safe_symbol(&self, marketId: Option<&str>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> Value {\n        self.safe_market(marketId, market, optional_args)\n}';
+    const baseLookup = optimizeBatchLookups('pub trait ExchangeBase:\n' + lookup);
+    ok(baseLookup.includes('self.cached_single_symbol(marketId)') && baseLookup.includes('self.safe_market('), 'keep the market fallback for non-unique IDs');
+    ok(optimizeBatchLookups(lookup) === lookup, 'leave exchange-specific methods untouched');
+    const orderMerge = 'pub trait ExchangeBase:\n    let order: crate::value::Dict = self.extend_t(&parsed, &[&params]);';
+    ok(optimizeBatchLookups(orderMerge).includes('self.extend_parsed(parsed, &params)'), 'move parsed orders into the merge');
+    const extra = orderMerge.replace('&params]', '&params, &extra]');
+    ok(optimizeBatchLookups(extra) === extra, 'keep additional merge operands');
     const keyCall = 'self.safe_string_n_opt(&row, Value::from(vec![Value::Str("a".into()), Value::Str("b".into())]), &[])';
     const fixed = optimizeBatchParsing(keyCall);
     ok(fixed === 'self.safe_string_n_opt(&row, ["a", "b"], &[])', 'literal lookup keys need no Vec');

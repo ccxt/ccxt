@@ -2039,6 +2039,43 @@ impl Exchange {
 
     // ── extend / deep_extend / omit ─────────────────────────────────────────
 
+    // Borrow scalar metadata directly when resolution requires no disambiguation.
+    pub(crate) fn cached_single_symbol(&self, id: Option<&str>) -> Option<Value> {
+        let [market] = self.markets_by_id.as_ref()?.get(id?)?.as_array()?.as_slice() else { return None };
+        let symbol = market.as_map()?.get("symbol")?;
+        symbol.as_str().map(|_| symbol.clone())
+    }
+
+    pub(crate) fn cached_currency_code(&self, id: Option<&str>) -> Option<String> {
+        let currency = self.currencies_by_id.as_ref()?.get(id?)?;
+        currency.as_map()?.get("code")?.as_str().map(str::to_owned)
+    }
+
+    // Only build a set for large string filters. Mixed values need in_array's comparison rules.
+    pub(crate) fn filter_string_rows(&self, rows: &[Value], key: &Value, values: &Value) -> Option<crate::value::List> {
+        let key = key.as_str()?;
+        let values = values.as_array()?;
+        if rows.len() < 64 || values.len() < 16 || values.len() > rows.len() * 4 {
+            return None;
+        }
+        let wanted = values.iter().map(Value::as_str).collect::<Option<std::collections::HashSet<_>>>()?;
+        let mut matches = Vec::with_capacity(rows.len().min(wanted.len()));
+        for row in rows {
+            let field = row.as_map()?.get(key)?.as_str()?;
+            if wanted.contains(field) {
+                matches.push(row.clone());
+            }
+        }
+        Some(Arc::new(matches))
+    }
+
+    pub(crate) fn extend_parsed(&self, parsed: impl crate::value::ExtendHead, params: &Value) -> crate::value::Dict {
+        if params.as_map().is_some_and(|m| m.is_empty()) {
+            return Self::detach_subscription(parsed.into_dict_head());
+        }
+        self.extend_t(parsed, &[params])
+    }
+
     pub fn extend(&self, a: impl crate::value::ExtendHead, optional_args: impl crate::value::MergeOperands) -> Value {
         let mut out = a.into_dict_head();
         optional_args.for_each_map(|m| {
@@ -2049,13 +2086,17 @@ impl Exchange {
                 }
             }
         });
+        Value::Dict(Self::detach_subscription(out))
+    }
+
+    fn detach_subscription(mut out: crate::value::Dict) -> crate::value::Dict {
         // Even an empty merge must detach WebSocket subscription references.
         for tag in ["__ws_sub_ref", "__ws_subs_url"] {
             if out.contains_key(tag) {
                 Arc::make_mut(&mut out).shift_remove(tag);
             }
         }
-        Value::Dict(out)
+        out
     }
 
     pub fn deep_extend(&self, a: impl Into<Value>, optional_args: impl crate::value::MergeOperands) -> Value {
@@ -2183,7 +2224,13 @@ impl Exchange {
         if matches!(values, Value::Null) || num == Some(0.0) || values.as_str() == Some("") {
             return rows;
         }
-        Arc::new(rows.iter().filter(|row| values.any_item(&mut |x| crate::value::KeyRead::read(*row, key).needle_eq(x))).cloned().collect())
+        if let Some(matches) = self.filter_string_rows(&rows, key, values) {
+            return matches;
+        }
+        Arc::new(rows.iter().filter(|row| {
+            let field = crate::value::KeyRead::read(*row, key);
+            values.any_item(&mut |x| field.needle_eq(x))
+        }).cloned().collect())
     }
 
     pub fn array_slice(&self, v: impl crate::value::Rows, start: Value, optional_args: &[Value]) -> crate::value::List {
@@ -3681,6 +3728,58 @@ mod built_list_sort_parity_tests {
 }
 
 #[cfg(test)]
+mod batch_lookup_tests {
+    use super::*;
+    use crate::exchange::BaseCore;
+    use crate::exchange_generated::ExchangeBase;
+    use serde_json::json;
+
+    #[test]
+    fn cached_names_preserve_disambiguation_and_currency_aliases() {
+        let mut ex = BaseCore::new(Exchange::default());
+        let Value::Dict(markets) = Value::from(json!({
+            "AB": [{"symbol":"A/B"}],
+            "XY": [{"symbol":"X/Y","spot":true},{"symbol":"X/Y:Y","swap":true}]
+        })) else { unreachable!() };
+        ex.markets_by_id = Some(markets);
+        let Value::Dict(currencies) = Value::from(json!({"XBT":{"code":"BTC"}})) else { unreachable!() };
+        ex.currencies_by_id = Some(currencies);
+        assert_eq!(ex.safe_currency_code(Some("XBT"), None).as_deref(), Some("BTC"));
+        assert_eq!(ex.safe_symbol(Some("AB"), None, &[]).as_str(), Some("A/B"));
+        assert_eq!(ex.safe_symbol(Some("XY"), None, &[Value::Null, Value::from("swap")]).as_str(), Some("X/Y:Y"));
+        assert_eq!(ex.safe_symbol(Some("A:B"), None, &[Value::from(":")]).as_str(), Some("A/B"));
+    }
+
+    #[test]
+    fn full_limit_is_copy_on_write_and_shorter_limits_still_slice() {
+        let ex = BaseCore::new(Exchange::default());
+        let Value::Arr(rows) = Value::from(json!([{"timestamp":1},{"timestamp":2}])) else { unreachable!() };
+        let mut result = ex.filter_by_limit(rows.clone(), &[Value::Int(2)]);
+        assert!(Arc::ptr_eq(&rows, &result));
+        Arc::make_mut(&mut result).clear();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(ex.filter_by_limit(rows.clone(), &[Value::Int(1)])[0], rows[1]);
+    }
+
+    #[test]
+    fn large_filters_keep_order_duplicates_and_numeric_matches() {
+        let ex = BaseCore::new(Exchange::default());
+        let values = Value::Array((0..64).map(|i| Value::from(i.to_string())).collect());
+        let rows = Value::Array((0..128).map(|i| Value::from(json!({"k":(i%80).to_string()}))).collect());
+        let key = Value::from("k");
+        let typed = ex.filter_by_array_list(&rows, key.clone(), values.clone());
+        let filtered = ex.filter_by_array(rows, key.clone(), values.clone(), &[Value::Bool(false)]);
+        let matched = filtered.as_array().unwrap();
+        assert_eq!(matched.len(), 112);
+        assert_eq!(typed.as_ref(), matched);
+        assert_eq!(matched[64].at("k").as_str(), Some("0"));
+        let mixed = Value::Array(vec![Value::from(json!({"k":1})); 128]);
+        let filtered = ex.filter_by_array(mixed, key, values, &[Value::Bool(false)]);
+        assert!(filtered.as_array().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
 mod extend_copy_tests {
     use super::*;
 
@@ -3720,6 +3819,9 @@ mod extend_copy_tests {
         let tagged = Value::Dict(Arc::new(m));
         let copy = ex.extend_t(Value::Map(indexmap::IndexMap::new()), &[&tagged]);
         assert_eq!(copy.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
+        let empty = Value::Map(Default::default());
+        let parsed = ex.extend_parsed(tagged.clone(), &empty);
+        assert_eq!(parsed, copy);
         let head = ex.extend_t(&tagged, &[Value::Null]);
         assert_eq!(head.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
     }

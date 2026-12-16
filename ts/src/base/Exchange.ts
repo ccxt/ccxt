@@ -6824,9 +6824,35 @@ export class BaseExchange {
                 return objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        const rowsLength = objectsValue.length;
+        let useLookup = false;
+        const lookup: Dict = {};
+        if ((rowsLength >= 64) && Array.isArray (values)) {
+            const valuesLength = values.length;
+            if (valuesLength >= 16) {
+                useLookup = true;
+                const filters = this.toArray (values);
+                for (let j = 0; j < filters.length; j++) {
+                    const candidate = filters[j];
+                    if (typeof candidate !== 'string') {
+                        useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[':' + candidate] = true;
+                }
+            }
+        }
         const results: Dict[] = [];
         for (let i = 0; i < objectsValue.length; i++) {
-            if (this.inArray (objectsValue[i][key], values)) {
+            const fieldValue = objectsValue[i][key];
+            if (useLookup && (typeof fieldValue === 'string')) {
+                const lookupKey = ':' + fieldValue;
+                if (lookupKey in lookup) {
+                    results.push (objectsValue[i]);
+                }
+            } else if (this.inArray (fieldValue, values)) {
                 results.push (objectsValue[i]);
             }
         }
