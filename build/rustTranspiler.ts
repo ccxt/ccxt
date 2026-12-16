@@ -8103,6 +8103,50 @@ function reserveRustLiteralMaps(content: string): string {
     });
 }
 
+// Static fallback keys can use a stack array. Dynamic and mixed keys keep the
+// boxed path. The four generated helpers forward their keys to runtime readers.
+function optimizeBatchParsing(content: string): string {
+    if (!content.includes('_n(') && !content.includes('_n_opt(') && !content.includes('to_array_t(')) return content;
+    const masked = vecPushMaskText(content);
+    const calls = /\bself\.safe_(?:string(?:_lower|_upper)?|bool|integer|number|timestamp|float|value|dict|list)_n(?:_opt)?\(&?\w+, Value::from\(vec!\[(Value::Str\("[^"\\\n]*"\.into\(\)\)(?:, Value::Str\("[^"\\\n]*"\.into\(\)\))*)\]\)/g;
+    content = content.replace(calls, (call, keys, offset) => {
+        if (!masked.startsWith('self.', offset)) return call;
+        const literals = keys.replace(/Value::Str\(("[^"]*")\.into\(\)\)/g, '$1');
+        return call.slice(0, call.indexOf('Value::from(')) + '[' + literals + ']';
+    });
+    content = content.replace(/^(    fn safe_(?:number|bool|dict|list)_n\(&self, \w+: impl KeyRead, )mut (keys|arr): Value,/gm, '$1$2: impl crate::value::LookupKeys,');
+    // Match only the adjacent input / output declarations and a loop bounded
+    // by that same input. Both native and shared vectors occur in the base.
+    return content.replace(/(let (\w+): crate::value::List = self\.to_array_t\([^;\n]+\);\s+let mut result: (?:Vec<Value>|crate::value::List) = (?:std::sync::Arc::new\()?Vec::)new\(\)(?=\)?;\s*\{\s*let mut i: i64 = 0;[^{}]{0,120}while \{[^\n]*i < \(\2\.len\(\) as i64\) \} \{)/g, '$1with_capacity($2.len())');
+}
+
+// Empty fee objects contain only nulls. Share the immutable template within
+// the process. Arc::make_mut detaches a fee if a caller later amends it.
+function shareEmptyTradeFees(content: string): string {
+    if (!content.includes('fn safe_trade(')) return content;
+    const empty = /let emptyFee: indexmap::IndexMap<String, Value> = \(\{\s*let mut m = indexmap::IndexMap::new\(\);\s*((?:m\.insert\("\w+"\.to_string\(\), Value::Null\);\s*)+)m\s*\}\);\s*std::sync::Arc::make_mut\(&mut trade\)\.insert\("fee"\.into\(\), Value::Map\(emptyFee\)\);\s*std::sync::Arc::make_mut\(&mut trade\)\.insert\("fees"\.into\(\), Value::from\(vec!\[\]\)\);/g;
+    return content.replace(empty, (_, inserts) => `static EMPTY: std::sync::LazyLock<(Value, Value)> = std::sync::LazyLock::new(|| {
+                let mut m = indexmap::IndexMap::new();
+                ${inserts.trim()}
+                (Value::Map(m), Value::from(vec![]))
+            });
+            let fields = std::sync::Arc::make_mut(&mut trade);
+            fields.insert("fee".into(), EMPTY.0.clone());
+            fields.insert("fees".into(), EMPTY.1.clone());`);
+}
+
+// Evaluate all normalized fields before consuming the input dictionary. Only
+// lower a complete, flat literal. Other shapes keep the normal extend path.
+function fuseNormalizationFields(content: string): string {
+    if (!content.includes('fn safe_order(') && !content.includes('fn safe_ticker(')) return content;
+    const merge = /return self\.extend_t\((orderDict\.clone\(\)|&ticker), &\[Value::Map\(\{\s*let mut m = indexmap::IndexMap::with_capacity\(\d+\);\n((?: +m\.insert\("[a-zA-Z0-9_]+"\.to_string\(\), [^;\n]+\);\n)+) +m\n\}\)\]\);/g;
+    return content.replace(merge, (original, head, inserts) => {
+        const fields = inserts.replace(/m\.insert\(("[a-zA-Z0-9_]+")\.to_string\(\), (.+)\);/g, '($1, $2),');
+        const input = head === '&ticker' ? 'ticker' : 'orderDict';
+        return 'return crate::value::with_fields([\n' + fields + '    ], ' + input + ');';
+    });
+}
+
 const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     borrowLiteralBoxes,
     typedUrlsField,
@@ -8214,6 +8258,9 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h145r05ReduceScalarFieldClones,
     h145r06ReduceContainerClonesAndInto,
     reserveRustLiteralMaps,
+    optimizeBatchParsing,
+    fuseNormalizationFields,
+    shareEmptyTradeFees,
     splitLongRustLines,
     h145r02SplitLongStringLines,
 ];
@@ -12432,7 +12479,8 @@ impl std::ops::DerefMut for ${coreName} {
                     // `index_by` returns `Dict` on the concrete exchange; a test's `Value` local boxes it.
                     .replace(/(: Value = )(exchange\.index_by\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/(: Value = )(exchange\.group_by\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/(: Value = )(exchange\.safe_ticker\([^;\n]*\));/g, '$1Value::Dict($2);')
+                    .replace(/(: Value = )(exchange\.safe_(?:ticker|order)\([^;\n]*\));/g, '$1Value::Dict($2);')
+                    .replace(/(: Value = )exchange\.safe_trade\((\w+)(?:\.clone\(\))?, None\);/g, '$1Value::Dict(exchange.safe_trade(ccxt::value::ExtendHead::into_dict_head(&$2), None));')
                     .replace(/(: Value = )(exchange\.safe_position\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/exchange\.merge_balance_account\((\w+), /g, 'exchange.merge_balance_account((if let Value::Dict(__d) = $1 { __d } else { Default::default() }), ');
                 overwriteFileAndFolder(outFile, file);
@@ -13610,6 +13658,23 @@ function rustPassesSelfTest(): string[] {
     for (const [name, fn] of Object.entries(lists)) for (const p of fn()) problems.push(`${name}: ${p}`);
     if (mapParamDispatchSelfTest() !== 0) problems.push('mapParamDispatchSelfTest');
     const ok = (cond: boolean, msg: string) => { if (!cond) problems.push(msg); };
+    const empty = 'fn safe_trade() { let emptyFee: indexmap::IndexMap<String, Value> = ({ let mut m = indexmap::IndexMap::new(); m.insert("cost".to_string(), Value::Null); m }); std::sync::Arc::make_mut(&mut trade).insert("fee".into(), Value::Map(emptyFee)); std::sync::Arc::make_mut(&mut trade).insert("fees".into(), Value::from(vec![])); }';
+    ok(shareEmptyTradeFees(empty).includes('EMPTY.0.clone()'), 'share only constant empty fee templates');
+    const nonempty = empty.replace('Value::Null', 'cost');
+    ok(shareEmptyTradeFees(nonempty) === nonempty, 'keep calculated fees local to the trade');
+    const merge = 'fn safe_ticker() { return self.extend_t(&ticker, &[Value::Map({\n    let mut m = indexmap::IndexMap::with_capacity(4);\n        m.insert("last".to_string(), read(&ticker));\n    m\n})]); }';
+    ok(fuseNormalizationFields(merge).includes('("last", read(&ticker)),\n    ], ticker)'), 'read all fields before moving the ticker');
+    const conditional = merge.replace('m.insert', 'if flag { m.insert');
+    ok(fuseNormalizationFields(conditional) === conditional, 'leave nonliteral merges unchanged');
+    const keyCall = 'self.safe_string_n_opt(&row, Value::from(vec![Value::Str("a".into()), Value::Str("b".into())]), &[])';
+    const fixed = optimizeBatchParsing(keyCall);
+    ok(fixed === 'self.safe_string_n_opt(&row, ["a", "b"], &[])', 'literal lookup keys need no Vec');
+    const dynamic = keyCall.replace('Value::Str("b".into())', 'key.clone()');
+    ok(optimizeBatchParsing(dynamic) === dynamic && optimizeBatchParsing('// ' + keyCall) === '// ' + keyCall, 'preserve dynamic keys and comments');
+    const batch = 'let rows: crate::value::List = self.to_array_t(items);\nlet mut result: Vec<Value> = Vec::new();\n{ let mut i: i64 = 0; while { i < (rows.len() as i64) } {';
+    ok(optimizeBatchParsing(batch).includes('Vec::with_capacity(rows.len())'), 'reserve input length for batch parsers');
+    const other = batch.replace('rows.len()', 'other.len()');
+    ok(optimizeBatchParsing(other) === other, 'do not reserve unrelated input length');
     const mapStart = 'let mut m = indexmap::IndexMap::new();';
     const literal = (keys: string[], tail = '') => ['{', mapStart, ...keys.map(k => `m.insert("${k}".to_string(), Value::Null);`), tail, 'm', '}'].join('\n');
     const nested = literal(['a', 'b', 'c', 'd'], `m.insert("e".to_string(), Value::Map(${literal(['q', 'r', 's', 't'])}));`);

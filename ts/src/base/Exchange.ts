@@ -4945,21 +4945,17 @@ export class BaseExchange {
         const shouldParseFees = parseFee || parseFees;
         const tradeFeeCopies: List = [];
         let trades: Dict[] = [];
-        const isTriggerOrSLTpOrder = ((this.safeString (orderDict, 'triggerPrice') !== undefined || (this.safeString (orderDict, 'stopLossPrice') !== undefined)) || (this.safeString (orderDict, 'takeProfitPrice') !== undefined));
         if (parseFilled || parseCost || shouldParseFees) {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            const firstTrade = this.safeDict (this.safeValue (orderDict, 'trades'), 0);
-            // parse trades if they haven't already been parsed
-            const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
-            if (!tradesAreParsed) {
-                trades = this.parseTrades (this.safeList (orderDict, 'trades', []), market);
-            } else {
-                trades = this.safeList (orderDict, 'trades', []);
+            trades = this.safeList (orderDict, 'trades', []);
+            // Skip trade parsing for orders with no fills.
+            const rawTradesLength = trades.length;
+            if (rawTradesLength > 0) {
+                const firstTrade = this.safeDict (this.safeValue (orderDict, 'trades'), 0);
+                const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
+                if (!tradesAreParsed) {
+                    trades = this.parseTrades (trades, market);
+                }
             }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             const tradesLength = trades.length;
             if (tradesLength > 0) {
                 if (parseFilled) {
@@ -5022,7 +5018,11 @@ export class BaseExchange {
                 }
             }
         }
-        if (shouldParseFees) {
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        const tradeFeeCount = tradeFeeCopies.length;
+        if (parseFee && parseFees && (tradeFeeCount === 0)) {
+            orderDict['fees'] = [];
+        } else if (shouldParseFees) {
             const fees: Dict[] = this.arrayConcat (this.safeList (orderDict, 'fees', []), tradeFeeCopies);
             let reducedFees: Dict[] = fees;
             if (this.reduceFees) {
@@ -5065,50 +5065,24 @@ export class BaseExchange {
                 remaining = '0';
             }
         }
-        // ensure that the average field is calculated correctly
-        const inverse = this.safeBool (market, 'inverse', false);
-        const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if (average === undefined) {
-            if ((filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0')) {
-                const filledTimesContractSize = Precise.stringMul (filled, contractSize);
-                if (inverse) {
-                    average = Precise.stringDiv (filledTimesContractSize, cost);
-                } else {
-                    average = Precise.stringDiv (cost, filledTimesContractSize);
-                }
-            }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        const costPriceExists = (average !== undefined) || (price !== undefined);
-        if (parseCost && (filled !== undefined) && costPriceExists) {
-            let multiplyPrice: Str = undefined;
-            if (average === undefined) {
-                multiplyPrice = price;
-            } else {
-                multiplyPrice = average;
-            }
-            // contract trading
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        const calculateAverage = (average === undefined) && (filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0');
+        const calculateCost = parseCost && (filled !== undefined) && ((average !== undefined) || (price !== undefined) || calculateAverage);
+        if (calculateAverage || calculateCost) {
+            const inverse = this.safeBool (market, 'inverse', false);
+            const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
             const filledTimesContractSize = Precise.stringMul (filled, contractSize);
-            if (inverse) {
-                cost = Precise.stringDiv (filledTimesContractSize, multiplyPrice);
-            } else {
-                cost = Precise.stringMul (filledTimesContractSize, multiplyPrice);
+            if (calculateAverage) {
+                average = (inverse) ? Precise.stringDiv (filledTimesContractSize, cost) : Precise.stringDiv (cost, filledTimesContractSize);
+            }
+            if (parseCost && ((average !== undefined) || (price !== undefined))) {
+                const multiplyPrice = (average === undefined) ? price : average;
+                cost = (inverse) ? Precise.stringDiv (filledTimesContractSize, multiplyPrice) : Precise.stringMul (filledTimesContractSize, multiplyPrice);
             }
         }
         // support for market orders
         const orderType = this.safeString (orderDict, 'type');
-        const emptyPrice = (price === undefined) || Precise.stringEquals (price, '0');
-        if (emptyPrice && (orderType === 'market')) {
+        if ((orderType === 'market') && ((price === undefined) || Precise.stringEquals (price, '0'))) {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -5139,9 +5113,9 @@ export class BaseExchange {
         trades = numericTrades;
         let timeInForce = this.safeString (orderDict, 'timeInForce');
         let postOnly = this.safeValue (orderDict, 'postOnly');
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if (timeInForce === undefined) {
-            if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
+            if ((orderType === 'market') && (this.safeString (orderDict, 'triggerPrice') === undefined) && (this.safeString (orderDict, 'stopLossPrice') === undefined) && (this.safeString (orderDict, 'takeProfitPrice') === undefined)) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
@@ -5167,7 +5141,7 @@ export class BaseExchange {
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': this.safeString (orderDict, 'type'),
+            'type': orderType,
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -5317,22 +5291,30 @@ export class BaseExchange {
         const amount = this.safeString (trade, 'amount');
         const price = this.safeString (trade, 'price');
         let cost = this.safeString (trade, 'cost');
-        if (cost === undefined) {
-            // contract trading
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if ((cost === undefined) && (price !== undefined) && (amount !== undefined)) {
             const contractSize = this.safeString (market, 'contractSize');
-            let multiplyPrice = price;
-            if (contractSize !== undefined) {
+            if (contractSize === undefined) {
+                cost = Precise.stringMul (price, amount);
+            } else {
                 const inverse = this.safeBool (market, 'inverse', false);
-                if (inverse) {
-                    multiplyPrice = Precise.stringDiv ('1', price);
-                }
-                multiplyPrice = Precise.stringMul (multiplyPrice, contractSize);
+                const multiplyPrice = (inverse) ? Precise.stringDiv ('1', price) : price;
+                cost = Precise.stringMul (Precise.stringMul (multiplyPrice, contractSize), amount);
             }
-            cost = Precise.stringMul (multiplyPrice, amount);
         }
-        const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
-        trade['fee'] = resultFee;
-        trade['fees'] = resultFees;
+        // Bypass fee parsing for public trades without fee data.
+        if ((this.safeDict (trade, 'fee') === undefined) && (this.safeList (trade, 'fees') === undefined)) {
+            const emptyFee: Dict = {
+                'cost': undefined,
+                'currency': undefined,
+            };
+            trade['fee'] = emptyFee;
+            trade['fees'] = [];
+        } else {
+            const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
+            trade['fee'] = resultFee;
+            trade['fees'] = resultFees;
+        }
         trade['amount'] = this.parseNumber (amount);
         trade['price'] = this.parseNumber (price);
         trade['cost'] = this.parseNumber (cost);
@@ -5566,7 +5548,8 @@ export class BaseExchange {
         let vwap = this.safeString (ticker, 'vwap');
         const baseVolume = this.safeString (ticker, 'baseVolume');
         const quoteVolume = this.safeString (ticker, 'quoteVolume');
-        if (vwap === undefined) {
+        // Skip decimal division when either volume is missing.
+        if ((vwap === undefined) && (baseVolume !== undefined) && (quoteVolume !== undefined)) {
             vwap = Precise.stringDiv (this.omitZero (quoteVolume), baseVolume);
         }
         // calculate open
