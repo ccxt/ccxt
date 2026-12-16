@@ -4441,11 +4441,12 @@ export default class raydium extends Exchange {
      * @returns {object[]} response rows
      */
     extractRows (response: any): Dict[] {
-        const data = this.extractData (response);
-        const rows = this.safeList ({ 'data': data }, 'data');
+        const extracted = { 'data': this.extractData (response) };
+        const rows = this.safeList (extracted, 'data');
         if (rows !== undefined) {
             return rows;
         }
+        const data = this.safeDict (extracted, 'data');
         const candidates = [ 'rows', 'data', 'mintList', 'items', 'rpcs' ];
         for (let i = 0; i < candidates.length; i++) {
             const candidateRows = this.safeList (data, candidates[i]);
