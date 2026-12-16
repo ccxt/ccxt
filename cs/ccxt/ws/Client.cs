@@ -985,26 +985,59 @@ public partial class BaseExchange
         private const int InboundBufferCapacity = 1024;
         private const int MaxDrainBatch = 1024;
 
-        private sealed class InboundFrame
+        private readonly struct InboundFrame
         {
             public readonly WebSocketMessageType MessageType;
             public readonly string Text;
             public readonly byte[] Binary;
             public readonly byte[] LastChunk;
 
-            public InboundFrame(WebSocketReceiveResult result, MemoryStream memory, byte[] buffer)
+            private InboundFrame(WebSocketMessageType messageType, string text, byte[] binary, byte[] lastChunk)
             {
-                MessageType = result.MessageType;
-                if (MessageType == WebSocketMessageType.Text)
+                MessageType = messageType;
+                Text = text;
+                Binary = binary;
+                LastChunk = lastChunk;
+            }
+
+            public static InboundFrame FromSingleChunk(WebSocketReceiveResult result, byte[] buffer)
+            {
+                if (result.MessageType == WebSocketMessageType.Text)
                 {
-                    Text = Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+                    return new InboundFrame(WebSocketMessageType.Text, Encoding.UTF8.GetString(buffer, 0, result.Count), null, null);
                 }
-                else if (MessageType == WebSocketMessageType.Binary)
+                if (result.MessageType == WebSocketMessageType.Binary)
+                {
+                    var copy = new byte[result.Count];
+                    Buffer.BlockCopy(buffer, 0, copy, 0, result.Count);
+                    return new InboundFrame(WebSocketMessageType.Binary, null, copy, copy);
+                }
+                return new InboundFrame(result.MessageType, null, null, null);
+            }
+
+            public static InboundFrame FromMemory(WebSocketReceiveResult result, MemoryStream memory, byte[] buffer)
+            {
+                if (result.MessageType == WebSocketMessageType.Text)
+                {
+                    return new InboundFrame(WebSocketMessageType.Text, Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length), null, null);
+                }
+                if (result.MessageType == WebSocketMessageType.Binary)
                 {
                     // Raw delivery uses the last chunk; compressed formats need the whole message.
-                    Binary = memory.ToArray();
-                    LastChunk = result.Count == Binary.Length ? Binary : buffer.Take(result.Count).ToArray();
+                    var binary = memory.ToArray();
+                    byte[] lastChunk;
+                    if (result.Count == binary.Length)
+                    {
+                        lastChunk = binary;
+                    }
+                    else
+                    {
+                        lastChunk = new byte[result.Count];
+                        Buffer.BlockCopy(buffer, 0, lastChunk, 0, result.Count);
+                    }
+                    return new InboundFrame(WebSocketMessageType.Binary, null, binary, lastChunk);
                 }
+                return new InboundFrame(result.MessageType, null, null, null);
             }
         }
 
@@ -1072,20 +1105,30 @@ public partial class BaseExchange
             Exception readerError = null;
             var readerTask = Task.Run(async () =>
             {
+                MemoryStream memory = null;
                 try
                 {
                     var buffer = new byte[10485760];
                     while (webSocket.State == WebSocketState.Open)
                     {
-                        using var memory = new MemoryStream();
-                        WebSocketReceiveResult result;
-                        do
+                        var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stopReader.Token);
+                        InboundFrame frame;
+                        if (result.EndOfMessage)
                         {
-                            result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stopReader.Token);
+                            frame = InboundFrame.FromSingleChunk(result, buffer);
+                        }
+                        else
+                        {
+                            memory ??= new MemoryStream();
+                            memory.SetLength(0);
                             memory.Write(buffer, 0, result.Count);
-                        } while (!result.EndOfMessage);
-
-                        var frame = new InboundFrame(result, memory, buffer);
+                            do
+                            {
+                                result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stopReader.Token);
+                                memory.Write(buffer, 0, result.Count);
+                            } while (!result.EndOfMessage);
+                            frame = InboundFrame.FromMemory(result, memory, buffer);
+                        }
                         await slotsAvailable.WaitAsync(stopReader.Token);
                         lock (inboundLock)
                         {
@@ -1111,6 +1154,7 @@ public partial class BaseExchange
                 }
                 finally
                 {
+                    memory?.Dispose();
                     lock (inboundLock)
                     {
                         readerDone = true;
@@ -1125,6 +1169,7 @@ public partial class BaseExchange
                 while (true)
                 {
                     await itemsAvailable.WaitAsync();
+                    InboundFrame first;
                     lock (inboundLock)
                     {
                         if (inboundQueue.Count == 0 && readerDone)
@@ -1135,30 +1180,47 @@ public partial class BaseExchange
                             }
                             break;
                         }
-                        // Close is terminal and must run separately, after preceding data settles.
-                        int count = Math.Min(inboundQueue.Count, MaxDrainBatch);
-                        batch.Add(inboundQueue.Dequeue());
-                        while (batch.Count < count && inboundQueue.Peek().MessageType != WebSocketMessageType.Close && itemsAvailable.Wait(0))
-                        {
-                            batch.Add(inboundQueue.Dequeue());
-                        }
-                        slotsAvailable.Release(batch.Count);
+                        first = inboundQueue.Dequeue();
+                        slotsAvailable.Release(1);
                     }
-                    if (batch[0].MessageType == WebSocketMessageType.Close)
+                    if (first.MessageType == WebSocketMessageType.Close)
                     {
                         this.onClose(this, null);
                         await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                         this.isConnected = false;
                         break;
                     }
+                    // Drain frames arriving during dispatch up to MaxDrainBatch, stopping before Close.
                     this.dispatchBatch(() =>
                     {
-                        foreach (var frame in batch)
+                        this.processInboundFrame(first);
+                        int drained = 1;
+                        while (drained < MaxDrainBatch)
                         {
-                            this.processInboundFrame(frame);
+                            lock (inboundLock)
+                            {
+                                int remaining = Math.Min(inboundQueue.Count, MaxDrainBatch - drained);
+                                while (batch.Count < remaining && inboundQueue.Peek().MessageType != WebSocketMessageType.Close && itemsAvailable.Wait(0))
+                                {
+                                    batch.Add(inboundQueue.Dequeue());
+                                }
+                                if (batch.Count > 0)
+                                {
+                                    slotsAvailable.Release(batch.Count);
+                                }
+                            }
+                            if (batch.Count == 0)
+                            {
+                                break;
+                            }
+                            for (int i = 0; i < batch.Count; i++)
+                            {
+                                this.processInboundFrame(batch[i]);
+                            }
+                            drained += batch.Count;
+                            batch.Clear();
                         }
                     });
-                    batch.Clear();
                 }
             }
             catch (Exception ex)

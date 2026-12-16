@@ -147,6 +147,8 @@ public class WsClient {
             Thread.ofVirtual().name("ws-msg-", 0).factory());
     private static final int MAX_DRAIN_BATCH = 1024;
     private static final Object NULL_MESSAGE = new Object();
+    private record RawTextFrame(String text) {}
+    private record RawBinaryFrame(byte[] data) {}
     private final Object inboundLock = new Object();
     private final java.util.ArrayDeque<Object> inboundQueue = new java.util.ArrayDeque<>();
     private boolean drainScheduled = false;
@@ -547,24 +549,43 @@ public class WsClient {
         }
     }
 
+    private Object[] takeInboundBatchLocked(int max) {
+        Object[] batch = new Object[Math.min(inboundQueue.size(), max)];
+        for (int i = 0; i < batch.length; i++) {
+            batch[i] = inboundQueue.removeFirst();
+        }
+        return batch;
+    }
+
     private void drainInboundQueue() {
         while (true) {
-            Object[] batch;
+            Object[] firstChunk;
             synchronized (inboundLock) {
                 if (inboundQueue.isEmpty()) {
                     drainScheduled = false;
                     return;
                 }
-                batch = new Object[Math.min(inboundQueue.size(), MAX_DRAIN_BATCH)];
-                for (int i = 0; i < batch.length; i++) {
-                    batch[i] = inboundQueue.removeFirst();
-                }
+                firstChunk = takeInboundBatchLocked(MAX_DRAIN_BATCH);
             }
-            // Settle consumers and release the frame lock between bounded snapshots.
+            // Drain frames arriving during decode/dispatch up to MAX_DRAIN_BATCH before settling.
             try {
                 runFrame(() -> {
-                    for (Object message : batch) {
-                        processQueuedMessage(message == NULL_MESSAGE ? null : message);
+                    int drained = 0;
+                    Object[] chunk = firstChunk;
+                    while (true) {
+                        for (Object message : chunk) {
+                            processQueuedMessage(message == NULL_MESSAGE ? null : message);
+                        }
+                        drained += chunk.length;
+                        if (drained >= MAX_DRAIN_BATCH) {
+                            return;
+                        }
+                        synchronized (inboundLock) {
+                            if (inboundQueue.isEmpty()) {
+                                return;
+                            }
+                            chunk = takeInboundBatchLocked(MAX_DRAIN_BATCH - drained);
+                        }
                     }
                 });
             } catch (RuntimeException | Error e) {
@@ -828,12 +849,52 @@ public class WsClient {
         }
     }
 
+    private Object decodeInboundMessage(Object message) {
+        if (message instanceof RawTextFrame raw) {
+            String text = raw.text();
+            try {
+                return JsonHelper.deserialize(text);
+            } catch (Exception e) {
+                return text;
+            }
+        }
+        if (message instanceof RawBinaryFrame raw) {
+            byte[] data = raw.data();
+            if (!this.decompressBinary) {
+                return data;
+            }
+            String text;
+            if (looksLikeGzip(data)) {
+                try {
+                    text = decompressGzip(data);
+                } catch (Exception e) {
+                    text = new String(data, StandardCharsets.UTF_8);
+                }
+            } else if (looksLikeRawDeflate(data)) {
+                try {
+                    text = decompressDeflate(data);
+                } catch (Exception e) {
+                    text = new String(data, StandardCharsets.UTF_8);
+                }
+            } else {
+                text = new String(data, StandardCharsets.UTF_8);
+            }
+            try {
+                return JsonHelper.deserialize(text);
+            } catch (Exception e) {
+                return text;
+            }
+        }
+        return message;
+    }
+
     private void processQueuedMessage(Object message) {
         try {
+            Object decoded = decodeInboundMessage(message);
             if (this.verbose) {
-                System.out.println(getFormattedDate() + "OnMessage:" + message);
+                System.out.println(getFormattedDate() + "OnMessage:" + decoded);
             }
-            this.handleMessageCallback.accept(this, message);
+            this.handleMessageCallback.accept(this, decoded);
         } catch (Exception e) {
             if (this.verbose) {
                 System.err.println("handleMessage error: " + e.getMessage());
@@ -974,56 +1035,13 @@ public class WsClient {
             WebSocketFrame frame = (WebSocketFrame) msg;
 
             if (frame instanceof TextWebSocketFrame textFrame) {
-                String text = textFrame.text();
-                Object parsed = text;
-                try {
-                    parsed = JsonHelper.deserialize(text);
-                } catch (Exception e) {
-                    // Not JSON — pass raw string
-                }
-                wsClient.onMessage(parsed);
+                // Defer JSON decoding to the drain loop so Netty reads bursts into the queue.
+                wsClient.onMessage(new RawTextFrame(textFrame.text()));
 
             } else if (frame instanceof BinaryWebSocketFrame binaryFrame) {
                 byte[] data = new byte[binaryFrame.content().readableBytes()];
                 binaryFrame.content().readBytes(data);
-
-                if (!wsClient.decompressBinary) {
-                    wsClient.onMessage(data);
-                    return;
-                }
-
-                // Try decompression. The looksLikeRawDeflate heuristic checks
-                // only 2 bits of the first byte and false-positives on plain
-                // JSON: `{` (0x7B) and `[` (0x5B) both pass it. If the WS server
-                // has permessage-deflate negotiated, Netty already decompressed
-                // the frame and the bytes here are JSON — re-inflating crashes
-                // with `Deflate decompression failed`. Fall back to UTF-8 when
-                // decompression throws so a bad heuristic guess doesn't kill
-                // the whole subscription.
-                String text;
-                if (looksLikeGzip(data)) {
-                    try {
-                        text = decompressGzip(data);
-                    } catch (Exception e) {
-                        text = new String(data, StandardCharsets.UTF_8);
-                    }
-                } else if (looksLikeRawDeflate(data)) {
-                    try {
-                        text = decompressDeflate(data);
-                    } catch (Exception e) {
-                        text = new String(data, StandardCharsets.UTF_8);
-                    }
-                } else {
-                    text = new String(data, StandardCharsets.UTF_8);
-                }
-
-                Object parsed = text;
-                try {
-                    parsed = JsonHelper.deserialize(text);
-                } catch (Exception e) {
-                    // Not JSON
-                }
-                wsClient.onMessage(parsed);
+                wsClient.onMessage(new RawBinaryFrame(data));
 
             } else if (frame instanceof PingWebSocketFrame pingFrame) {
                 // RFC 6455 §5.5.3: a Pong frame sent in response to a Ping frame

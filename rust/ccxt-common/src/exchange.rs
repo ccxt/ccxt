@@ -1768,13 +1768,21 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
         const WS_MAX_DRAIN_BATCH: usize = 1024;
         loop {
-            // Check for settlement after one snapshot, even if the reader keeps filling the queue.
-            let backlog = client.drain_incoming_batch(WS_MAX_DRAIN_BATCH);
-            if !backlog.is_empty() {
-                let mut client_handle = crate::pro::ws_client::ClientHandle::from_value(
-                    &crate::pro::ws_client::client_value(&url));
+            // Drain queued frames until empty or WS_MAX_DRAIN_BATCH before settling.
+            let mut drained = 0usize;
+            let mut client_handle: Option<crate::pro::ws_client::ClientHandle> = None;
+            while drained < WS_MAX_DRAIN_BATCH {
+                let backlog = client.drain_incoming_batch(WS_MAX_DRAIN_BATCH - drained);
+                if backlog.is_empty() {
+                    break;
+                }
+                let handle = client_handle.get_or_insert_with(|| {
+                    crate::pro::ws_client::ClientHandle::from_value(
+                        &crate::pro::ws_client::client_value(&url))
+                });
+                drained += backlog.len();
                 for queued in backlog {
-                    self.ws_handle_message(&mut client_handle, queued).await;
+                    self.ws_handle_message(handle, queued).await;
                 }
             }
             // Run due coroutines inline, including any they schedule, even on deadline wakeups.

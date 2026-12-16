@@ -207,12 +207,8 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	for frame := range inbound {
 		this.DispatchBatch(func() {
 			this.dispatchInboundFrame(frame)
-			// Bound the snapshot so continuous traffic cannot starve waiters.
-			pending := len(inbound)
-			if pending > wsMaxDrainBatch-1 {
-				pending = wsMaxDrainBatch - 1
-			}
-			for i := 0; i < pending; i++ {
+			// Drain ready frames without blocking, capped so continuous traffic cannot starve waiters.
+			for drained := 1; drained < wsMaxDrainBatch; drained++ {
 				select {
 				case queued, ok := <-inbound:
 					if !ok {
