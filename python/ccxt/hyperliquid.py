@@ -5326,6 +5326,65 @@ class hyperliquid(Exchange, ImplicitAPI):
         response = self.privatePostExchange(self.extend(request, params))
         return response
 
+    def set_funding_premium_formulas(self, formulas: dict, params: dict = {}) -> dict:
+        """
+        sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+
+        :param dict formulas: a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        self.load_markets()
+        formulaIds = {
+            'impactMid': 'm',
+            'impactSpread': 's',
+            'm': 'm',
+            's': 's',
+        }
+        keys = list(formulas.keys())
+        formulasByAsset = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            formula = self.safe_string(formulas, key, '')
+            formulaId = self.safe_string(formulaIds, formula)
+            if formulaId is None:
+                raise BadRequest(self.id + ' setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ' + formula + ' for ' + key)
+            market = self.safe_dict(self.markets, key)
+            asset = self.safe_string(market, 'baseName', key)
+            formulasByAsset[asset] = formulaId
+        # the exchange requires the list to be sorted by asset before signing
+        assets = self.sort(list(formulasByAsset.keys()))
+        assetsLength = len(assets)
+        if assetsLength == 0:
+            raise ArgumentsRequired(self.id + ' setFundingPremiumFormulas() requires at least one asset in the formulas argument')
+        sortedFormulas = []
+        for i in range(0, assetsLength):
+            asset = assets[i]
+            sortedFormulas.append([asset, self.safe_string(formulasByAsset, asset)])
+        nonce = self.incrementing_nonce()
+        request = {
+            'nonce': nonce,
+        }
+        action = {
+            'type': 'perpDeploy',
+            'setFundingPremiumFormulas': sortedFormulas,
+        }
+        signature = self.sign_l1_action(action, nonce)
+        request['action'] = action
+        request['signature'] = signature
+        #
+        #     {
+        #         "status": "ok",
+        #         "response": {
+        #             "type": "default"
+        #         }
+        #     }
+        #
+        response = self.privatePostExchange(self.extend(request, params))
+        return response
+
     def build_approve_agent_sig(self, message: dict) -> dict:
         messageTypes = {
             'HyperliquidTransaction:ApproveAgent': [
