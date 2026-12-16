@@ -6506,10 +6506,11 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public io.github.ccxt.types.CurrencyInterface safeCurrencyStructure(Map<String, Object> currency) {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        Map<String, Object> networks = this.safeDict(currency, "networks", new HashMap<String, Object>());
-        List<String> keys = new ArrayList<String>((networks).keySet());
-        Long length = Long.valueOf((long) (keys).size());
-        if (!java.util.Objects.equals(length, 0L)) {
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if (((currency) != null && (currency).containsKey("networks"))) {
+            Map<String, Object> networks = this.safeDict(currency, "networks", new HashMap<String, Object>());
+            List<String> keys = new ArrayList<String>((networks).keySet());
+            Long length = Long.valueOf((long) (keys).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
                 String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
                 Map<String, Object> network = this.safeDict(networks, key, new HashMap<String, Object>());
@@ -6576,31 +6577,36 @@ public class BaseExchange implements SharedExchangeSurface {
                 (currency).put("limits", this.extend(limitsMain, _m0));
             }
         }
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("info", null);
-        _m1.put("id", null);
-        _m1.put("numericId", null);
-        _m1.put("code", null);
-        _m1.put("precision", null);
-        _m1.put("type", null);
-        _m1.put("name", null);
-        _m1.put("active", null);
-        _m1.put("deposit", null);
-        _m1.put("withdraw", null);
-        _m1.put("fee", null);
-        _m1.put("fees", new HashMap<String, Object>());
-        _m1.put("networks", new HashMap<String, Object>());
-        Map<String, Object> _m2 = new HashMap<String, Object>();
-        Map<String, Object> _m3 = new HashMap<String, Object>();
-        _m3.put("min", null);
-        _m3.put("max", null);
-        _m2.put("deposit", _m3);
+        // Avoid building nested limits when the exchange already supplied them.
+        Map<String, Object> defaultLimits = (Map<String, Object>) null;
+        if (!((((currency) != null && (currency).containsKey("limits"))))) {
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("min", null);
+            _m2.put("max", null);
+            _m1.put("deposit", _m2);
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            _m3.put("min", null);
+            _m3.put("max", null);
+            _m1.put("withdraw", _m3);
+            defaultLimits = _m1;
+        }
         Map<String, Object> _m4 = new HashMap<String, Object>();
-        _m4.put("min", null);
-        _m4.put("max", null);
-        _m2.put("withdraw", _m4);
-        _m1.put("limits", _m2);
-        Map<String, Object> _raw5 = this.extend(_m1, currency);
+        _m4.put("info", null);
+        _m4.put("id", null);
+        _m4.put("numericId", null);
+        _m4.put("code", null);
+        _m4.put("precision", null);
+        _m4.put("type", null);
+        _m4.put("name", null);
+        _m4.put("active", null);
+        _m4.put("deposit", null);
+        _m4.put("withdraw", null);
+        _m4.put("fee", null);
+        _m4.put("fees", new HashMap<String, Object>());
+        _m4.put("networks", new HashMap<String, Object>());
+        _m4.put("limits", defaultLimits);
+        Map<String, Object> _raw5 = this.extend(_m4, currency);
         return ((_raw5) == null ? null : new io.github.ccxt.types.CurrencyInterface(_raw5));
     }
 
@@ -6921,21 +6927,17 @@ public class BaseExchange implements SharedExchangeSurface {
         Boolean shouldParseFees = ((Boolean.TRUE.equals(parseFee)) || (Boolean.TRUE.equals(parseFees)));
         List<Object> tradeFeeCopies = new ArrayList<Object>();
         List<Object> trades = new ArrayList<Object>();
-        Boolean isTriggerOrSLTpOrder = ((((((((this.safeString(orderDict, "triggerPrice")) != null)) || ((((this.safeString(orderDict, "stopLossPrice")) != null)))))) || ((((this.safeString(orderDict, "takeProfitPrice")) != null)))));
         if (((((Boolean.TRUE.equals(parseFilled)) || (Boolean.TRUE.equals(parseCost)))) || (Boolean.TRUE.equals(shouldParseFees)))) {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            Map<String, Object> firstTrade = this.safeDict(this.safeList(orderDict, "trades", (List<Object>) null), 0L, (Map<String, Object>) null);
-            // parse trades if they haven't already been parsed
-            Boolean tradesAreParsed = ((((((((firstTrade) != null))) && ((((firstTrade) != null && (firstTrade).containsKey("info")))))) && ((((firstTrade) != null && (firstTrade).containsKey("id"))))));
-            if (!(Boolean.TRUE.equals(tradesAreParsed))) {
-                trades = this.parseTrades(this.safeList(orderDict, "trades", new ArrayList<Object>()), market, null, null, new HashMap<String, Object>());
-            } else {
-                trades = this.safeList(orderDict, "trades", new ArrayList<Object>());
+            trades = this.safeList(orderDict, "trades", new ArrayList<Object>());
+            // Skip trade parsing for orders with no fills.
+            Long rawTradesLength = Long.valueOf((long) (trades).size());
+            if (((rawTradesLength) != null && ((rawTradesLength).longValue() > (0L)))) {
+                Map<String, Object> firstTrade = this.safeDict(trades, 0L, (Map<String, Object>) null);
+                Boolean tradesAreParsed = ((((((((firstTrade) != null))) && ((((firstTrade) != null && (firstTrade).containsKey("info")))))) && ((((firstTrade) != null && (firstTrade).containsKey("id"))))));
+                if (!(Boolean.TRUE.equals(tradesAreParsed))) {
+                    trades = this.parseTrades(trades, market, null, null, new HashMap<String, Object>());
+                }
             }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             Long tradesLength = Long.valueOf((long) (trades).size());
             if (((tradesLength) != null && ((tradesLength).longValue() > (0L)))) {
                 if (Boolean.TRUE.equals(parseFilled)) {
@@ -6998,7 +7000,11 @@ public class BaseExchange implements SharedExchangeSurface {
                 }
             }
         }
-        if (Boolean.TRUE.equals(shouldParseFees)) {
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        Long tradeFeeCount = Long.valueOf((long) (tradeFeeCopies).size());
+        if (((((Boolean.TRUE.equals(parseFee)) && (Boolean.TRUE.equals(parseFees)))) && ((java.util.Objects.equals(tradeFeeCount, 0L))))) {
+            (orderDict).put("fees", new ArrayList<Object>());
+        } else if (Boolean.TRUE.equals(shouldParseFees)) {
             List<Object> fees = this.arrayConcat(this.safeList(orderDict, "fees", new ArrayList<Object>()), tradeFeeCopies);
             List<Object> reducedFees = fees;
             if (this.reduceFees) {
@@ -7041,50 +7047,24 @@ public class BaseExchange implements SharedExchangeSurface {
                 remaining = "0";
             }
         }
-        // ensure that the average field is calculated correctly
-        Boolean inverse = this.safeBool(market, "inverse", false);
-        String contractSize = this.numberToString(this.safeValue(market, "contractSize", 1L));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if (((average) == null)) {
-            if ((((((((filled) != null))) && ((((cost) != null))))) && (Precise.stringGt(filled, "0")))) {
-                String filledTimesContractSize = Precise.stringMul(filled, contractSize);
-                if (Boolean.TRUE.equals(inverse)) {
-                    average = Precise.stringDiv(filledTimesContractSize, cost);
-                } else {
-                    average = Precise.stringDiv(cost, filledTimesContractSize);
-                }
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        Boolean calculateAverage = (((((((((average) == null))) && ((((filled) != null))))) && ((((cost) != null))))) && (Precise.stringGt(filled, "0")));
+        Boolean calculateCost = ((((Boolean.TRUE.equals(parseCost)) && ((((filled) != null))))) && (((((((((average) != null))) || ((((price) != null))))) || (Boolean.TRUE.equals(calculateAverage))))));
+        if (((Boolean.TRUE.equals(calculateAverage)) || (Boolean.TRUE.equals(calculateCost)))) {
+            Boolean inverse = this.safeBool(market, "inverse", false);
+            String contractSize = this.numberToString(this.safeValue(market, "contractSize", 1L));
+            String filledTimesContractSize = Precise.stringMul(filled, contractSize);
+            if (Boolean.TRUE.equals(calculateAverage)) {
+                average = (((Boolean.TRUE.equals(inverse))) ? (Precise.stringDiv(filledTimesContractSize, cost)) : (Precise.stringDiv(cost, filledTimesContractSize)));
             }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        Boolean costPriceExists = (((((average) != null))) || ((((price) != null))));
-        if (((((Boolean.TRUE.equals(parseCost)) && ((((filled) != null))))) && (Boolean.TRUE.equals(costPriceExists)))) {
-            String multiplyPrice = null;
-            if (((average) == null)) {
-                multiplyPrice = price;
-            } else {
-                multiplyPrice = average;
-            }
-            // contract trading
-            String filledTimesContractSize2 = Precise.stringMul(filled, contractSize);
-            if (Boolean.TRUE.equals(inverse)) {
-                cost = Precise.stringDiv(filledTimesContractSize2, multiplyPrice);
-            } else {
-                cost = Precise.stringMul(filledTimesContractSize2, multiplyPrice);
+            if (((Boolean.TRUE.equals(parseCost)) && (((((((average) != null))) || ((((price) != null)))))))) {
+                String multiplyPrice = (((((average) == null))) ? (price) : (average));
+                cost = (((Boolean.TRUE.equals(inverse))) ? (Precise.stringDiv(filledTimesContractSize, multiplyPrice)) : (Precise.stringMul(filledTimesContractSize, multiplyPrice)));
             }
         }
         // support for market orders
         String orderType = this.safeString(orderDict, "type");
-        Boolean emptyPrice = (((((price) == null))) || (Precise.stringEquals(price, "0")));
-        if (((Boolean.TRUE.equals(emptyPrice)) && ((java.util.Objects.equals(orderType, "market"))))) {
+        if ((((java.util.Objects.equals(orderType, "market"))) && (((((((price) == null))) || (Precise.stringEquals(price, "0"))))))) {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -7116,9 +7096,9 @@ public class BaseExchange implements SharedExchangeSurface {
         String timeInForce = this.safeString(orderDict, "timeInForce");
         Boolean requestedPostOnly = this.safeBool(orderDict, "postOnly", null);
         Boolean postOnly = requestedPostOnly;
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if (((timeInForce) == null)) {
-            if (((!(Boolean.TRUE.equals(isTriggerOrSLTpOrder))) && ((java.util.Objects.equals(this.safeString(orderDict, "type"), "market"))))) {
+            if ((((((((java.util.Objects.equals(orderType, "market"))) && ((((this.safeString(orderDict, "triggerPrice")) == null))))) && ((((this.safeString(orderDict, "stopLossPrice")) == null))))) && ((((this.safeString(orderDict, "takeProfitPrice")) == null))))) {
                 timeInForce = "IOC";
             }
             // allow postOnly override
@@ -7143,7 +7123,7 @@ public class BaseExchange implements SharedExchangeSurface {
         _m0.put("timestamp", timestamp);
         _m0.put("datetime", datetime);
         _m0.put("symbol", symbol);
-        _m0.put("type", this.safeString(orderDict, "type"));
+        _m0.put("type", orderType);
         _m0.put("side", side);
         _m0.put("lastTradeTimestamp", lastTradeTimeTimestamp);
         _m0.put("lastUpdateTimestamp", lastUpdateTimestamp);
@@ -7299,24 +7279,31 @@ public class BaseExchange implements SharedExchangeSurface {
         String amount = this.safeString(trade, "amount");
         String price = this.safeString(trade, "price");
         String cost = this.safeString(trade, "cost");
-        if (((cost) == null)) {
-            // contract trading
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if ((((((((cost) == null))) && ((((price) != null))))) && ((((amount) != null))))) {
             String contractSize = this.safeString(market, "contractSize");
-            String multiplyPrice = price;
-            if (((contractSize) != null)) {
+            if (((contractSize) == null)) {
+                cost = Precise.stringMul(price, amount);
+            } else {
                 Boolean inverse = this.safeBool(market, "inverse", false);
-                if (Boolean.TRUE.equals(inverse)) {
-                    multiplyPrice = Precise.stringDiv("1", price);
-                }
-                multiplyPrice = Precise.stringMul(multiplyPrice, contractSize);
+                String multiplyPrice = (((Boolean.TRUE.equals(inverse))) ? (Precise.stringDiv("1", price)) : (price));
+                cost = Precise.stringMul(Precise.stringMul(multiplyPrice, contractSize), amount);
             }
-            cost = Precise.stringMul(multiplyPrice, amount);
         }
-        List<?> _arr0 = (List<?>) (this.parsedFeeAndFees(trade));
-        Map<String, Object> resultFee = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        List<Object> resultFees = (List<Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        (trade).put("fee", resultFee);
-        (trade).put("fees", resultFees);
+        // Bypass fee parsing for public trades without fee data.
+        if ((((((this.safeDict(trade, "fee", (Map<String, Object>) null)) == null))) && ((((this.safeList(trade, "fees", (List<Object>) null)) == null))))) {
+            Map<String, Object> emptyFee = new HashMap<String, Object>();
+            emptyFee.put("cost", null);
+            emptyFee.put("currency", null);
+            (trade).put("fee", emptyFee);
+            (trade).put("fees", new ArrayList<Object>());
+        } else {
+            List<?> _arr0 = (List<?>) (this.parsedFeeAndFees(trade));
+            Map<String, Object> resultFee = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
+            List<Object> resultFees = (List<Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+            (trade).put("fee", resultFee);
+            (trade).put("fees", resultFees);
+        }
         (trade).put("amount", this.parseNumber(amount));
         (trade).put("price", this.parseNumber(price));
         (trade).put("cost", this.parseNumber(cost));
@@ -7535,7 +7522,8 @@ public class BaseExchange implements SharedExchangeSurface {
         String vwap = this.safeString(ticker, "vwap");
         String baseVolume = this.safeString(ticker, "baseVolume");
         String quoteVolume = this.safeString(ticker, "quoteVolume");
-        if (((vwap) == null)) {
+        // Skip decimal division when either volume is missing.
+        if ((((((((vwap) == null))) && ((((baseVolume) != null))))) && ((((quoteVolume) != null))))) {
             vwap = Precise.stringDiv(this.omitZero(quoteVolume), baseVolume);
         }
         // calculate open
@@ -8836,10 +8824,36 @@ public class BaseExchange implements SharedExchangeSurface {
                 return objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        Long rowsLength = Long.valueOf((long) (objectsValue).size());
+        Boolean useLookup = false;
+        Map<String, Object> lookup = new HashMap<String, Object>();
+        if ((((((rowsLength) != null && ((rowsLength).longValue() >= (64L))))) && (((values) instanceof List)))) {
+            Long valuesLength = Long.valueOf((long) ((List<?>) (values)).size());
+            if (((valuesLength) != null && ((valuesLength).longValue() >= (16L)))) {
+                useLookup = true;
+                List<Object> filters = (List<Object>) (Object) (this.toArray(values));
+                for (int j = 0; j < (int) ((long) (filters).size()); j++) {
+                    Object candidate = ((filters) == null || (j) < 0 || (j) >= (filters).size() ? null : (filters).get(j));
+                    if (!((candidate) instanceof String)) {
+                        useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    (lookup).put((":" + candidate), true);
+                }
+            }
+        }
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (objectsValue).size()); i++) {
             Map<String, Object> item = (Map<String, Object>) (((objectsValue) == null || (i) < 0 || (i) >= (objectsValue).size() ? null : (objectsValue).get(i)));
-            if (this.inArray(((item) == null ? null : (item).get(key)), values)) {
+            Object fieldValue = ((item) == null ? null : (item).get(key));
+            if (((Boolean.TRUE.equals(useLookup)) && ((((fieldValue) instanceof String))))) {
+                String lookupKey = (":" + fieldValue);
+                if (((lookup) != null && (lookup).containsKey(lookupKey))) {
+                    (results).add(item);
+                }
+            } else if (this.inArray(fieldValue, values)) {
                 (results).add(item);
             }
         }
@@ -9109,9 +9123,11 @@ public class BaseExchange implements SharedExchangeSurface {
         if ((((((currencyId) == null))) && ((((currency) != null))))) {
             return currency;
         }
-        if ((((((((currencyId) != null))) && ((((this.currencies_by_id) != null))))) && ((((this.currencies_by_id) != null && (this.currencies_by_id).containsKey(currencyId)))))) {
-            if (((((this.currencies_by_id) == null ? null : (this.currencies_by_id).get(currencyId))) != null)) {
-                return (Map<String, Object>) (((this.currencies_by_id) == null ? null : (this.currencies_by_id).get(currencyId)));
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if ((((((currencyId) != null))) && ((((this.currencies_by_id) != null))))) {
+            Map<String, Object> cached = this.safeDict(this.currencies_by_id, currencyId, (Map<String, Object>) null);
+            if (((cached) != null)) {
+                return cached;
             }
         }
         String code = currencyId;
@@ -10026,8 +10042,18 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public String safeCurrencyCode(String currencyId, Map<String, Object> currency) {
-        Map<String, Object> currencyResolved = this.safeCurrency(currencyId, currency);
-        return this.safeString(currencyResolved, "code");
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if (((currencyId) == null)) {
+            return this.safeString(currency, "code");
+        }
+        if (((this.currencies_by_id) != null)) {
+            Map<String, Object> cached = this.safeDict(this.currencies_by_id, currencyId, (Map<String, Object>) null);
+            if (((cached) != null)) {
+                return this.safeString(cached, "code");
+            }
+        }
+        String code = this.commonCurrencyCode((currencyId).toUpperCase());
+        return (((java.util.Objects.equals(code, ""))) ? (null) : (code));
     }
 
     public List<Object> filterBySymbolSinceLimit(Object array, String symbol, Long since, Long limit, Boolean tail) {
