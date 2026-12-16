@@ -5689,6 +5689,72 @@ public class Hyperliquid extends HyperliquidApi {
         return response;
     }
 
+    /**
+     * @method
+     * @name hyperliquid#setFundingPremiumFormulas
+     * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+     * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a response object
+     */
+    public CompletableFuture<Map<String, Object>> setFundingPremiumFormulas(Map<String, Object> formulas, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.setFundingPremiumFormulasCore(formulas, parameters)).thenApply(res -> (Map<String, Object>) res);
+    }
+
+    private Object setFundingPremiumFormulasCore(Map<String, Object> formulas, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        Map<String, Object> formulaIds = new HashMap<String, Object>();
+        formulaIds.put("impactMid", "m");
+        formulaIds.put("impactSpread", "s");
+        formulaIds.put("m", "m");
+        formulaIds.put("s", "s");
+        List<String> keys = new ArrayList<String>((formulas).keySet());
+        Map<String, Object> formulasByAsset = new HashMap<String, Object>();
+        for (int i = 0; i < (int) ((long) (keys).size()); i++) {
+            String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
+            String formula = this.safeString(formulas, key, "");
+            String formulaId = this.safeString(formulaIds, formula);
+            if (((formulaId) == null)) {
+                throw new BadRequest(((((this.id + " setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ") + formula) + " for ") + key));
+            }
+            Map<String, Object> market = this.safeDict(this.markets, key, (Map<String, Object>) null);
+            String asset = this.safeString(market, "baseName", key);
+            (formulasByAsset).put(asset, formulaId);
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        List<String> assets = this.sort(new ArrayList<String>((formulasByAsset).keySet()));
+        Long assetsLength = Long.valueOf((long) (assets).size());
+        if (java.util.Objects.equals(assetsLength, 0L)) {
+            throw new ArgumentsRequired((this.id + " setFundingPremiumFormulas() requires at least one asset in the formulas argument"));
+        }
+        List<Object> sortedFormulas = new ArrayList<Object>();
+        for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(assetsLength, 0L).intValue(); i2++) {
+            String asset2 = ((assets) == null || (i2) < 0 || (i2) >= (assets).size() ? null : (assets).get(i2));
+            (sortedFormulas).add(new ArrayList<String>(Arrays.asList(asset2, this.safeString(formulasByAsset, asset2))));
+        }
+        Long nonce = this.incrementingNonce();
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("nonce", nonce);
+        Map<String, Object> action = new HashMap<String, Object>();
+        action.put("type", "perpDeploy");
+        action.put("setFundingPremiumFormulas", sortedFormulas);
+        Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
+        (request).put("action", action);
+        (request).put("signature", signature);
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        return response;
+    }
+
     public Map<String, Object> buildApproveAgentSig(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();

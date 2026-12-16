@@ -7401,6 +7401,94 @@ func (this *Hyperliquid) reserveRequestWeightBody(ch chan AsyncResult[map[string
 	return nil
 }
 
+/**
+ * @method
+ * @name hyperliquid#setFundingPremiumFormulas
+ * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+ * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) SetFundingPremiumFormulasAsync(formulas map[string]any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
+	go this.setFundingPremiumFormulasBody(ch, formulas, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) setFundingPremiumFormulasBody(ch chan AsyncResult[map[string]any], formulas map[string]any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var formulaIds map[string]any = map[string]any{
+		"impactMid":    "m",
+		"impactSpread": "s",
+		"m":            "m",
+		"s":            "s",
+	}
+	keys1 := make([]string, 0, len(formulas))
+	for k := range formulas {
+		keys1 = append(keys1, k)
+	}
+	var keys []string = keys1
+	var formulasByAsset map[string]any = map[string]any{}
+	for i := int64(0); i < int64(len(keys)); i++ {
+		var key string = keys[i]
+		var formula *string = this.SafeString(formulas, key, "")
+		var formulaId *string = this.SafeString(formulaIds, formula)
+		if formulaId == nil {
+			panic(BadRequest(this.Id + " setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got " + *formula + " for " + key))
+		}
+		market, _ := SafeMapView(this.Markets)[key].(map[string]any)
+		var asset *string = this.SafeString(market, "baseName", key)
+		formulasByAsset[*asset] = formulaId
+	}
+	// the exchange requires the list to be sorted by asset before signing
+	keys2 := make([]string, 0, len(formulasByAsset))
+	for k := range formulasByAsset {
+		keys2 = append(keys2, k)
+	}
+	var assets []any = this.Sort(keys2)
+	var assetsLength int64 = int64(len(assets))
+	if assetsLength == 0 {
+		panic(ArgumentsRequired(this.Id + " setFundingPremiumFormulas() requires at least one asset in the formulas argument"))
+	}
+	var sortedFormulas []any = []any{}
+	for i := int64(0); i < assetsLength; i++ {
+		var asset string = *this.SafeString(assets, i, "")
+		sortedFormulas = append(sortedFormulas, []any{asset, this.SafeString(formulasByAsset, asset)})
+	}
+	var nonce int64 = this.IncrementingNonce()
+	var request map[string]any = map[string]any{
+		"nonce": nonce,
+	}
+	var action map[string]any = map[string]any{
+		"type":                      "perpDeploy",
+		"setFundingPremiumFormulas": sortedFormulas,
+	}
+	var signature map[string]any = this.SignL1Action(action, nonce)
+	request["action"] = action
+	request["signature"] = signature
+	//
+	//     {
+	//         "status": "ok",
+	//         "response": {
+	//             "type": "default"
+	//         }
+	//     }
+	//
+	r1 := <-this.PrivatePostExchange(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+	ch <- AsyncResult[map[string]any]{Value: response}
+	return nil
+}
+
 func (this *Hyperliquid) BuildApproveAgentSig(message map[string]any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:ApproveAgent": []any{map[string]any{
