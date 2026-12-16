@@ -729,13 +729,13 @@ export default class raydium extends Exchange {
             }, query);
             if (this.safeString (query, 'mint1') !== undefined) {
                 const response = await this.apiV3PublicGetPoolsInfoMint (request);
-                const poolRows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+                const poolRows = this.extractRows (response);
                 for (let i = 0; i < poolRows.length; i++) {
                     rows.push (this.safeDict (poolRows, i, {}));
                 }
             } else {
                 const response = await this.apiV3PublicGetPoolsInfoList (request);
-                const poolRows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+                const poolRows = this.extractRows (response);
                 for (let i = 0; i < poolRows.length; i++) {
                     rows.push (this.safeDict (poolRows, i, {}));
                 }
@@ -850,7 +850,7 @@ export default class raydium extends Exchange {
         if ((kind === 'launchlab') || (kind === 'all')) {
             const request = this.extend ({ 'sort': 'new' }, query);
             const response = await this.launchMintPublicGetGetList (request);
-            const launchRows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+            const launchRows = this.extractRows (response);
             for (let i = 0; i < launchRows.length; i++) {
                 rows.push (this.safeDict (launchRows, i, {}));
             }
@@ -1146,10 +1146,10 @@ export default class raydium extends Exchange {
         let rows: Dict[] = [];
         if (mints !== undefined) {
             const response = await this.apiV3PublicGetMintIds ({ 'mints': mints });
-            rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+            rows = this.extractRows (response);
         } else if (query !== undefined) {
             const listResponse = await this.apiV3PublicGetMintList ();
-            const listRows = this.safeList ({ 'rows': this.extractRows (listResponse) }, 'rows', []);
+            const listRows = this.extractRows (listResponse);
             const normalizedQuery = query.toLowerCase ();
             for (let i = 0; i < listRows.length; i++) {
                 const row = this.safeDict (listRows, i, {});
@@ -1163,16 +1163,16 @@ export default class raydium extends Exchange {
             let rowsLength = rows.length;
             if (rowsLength === 0) {
                 const searchResponse = await this.launchMintPublicGetGetSearch ({ 'text': query });
-                rows = this.safeList ({ 'rows': this.extractRows (searchResponse) }, 'rows', []);
+                rows = this.extractRows (searchResponse);
                 rowsLength = rows.length;
             }
             if (rowsLength === 0 && query.length >= 32) {
                 const response = await this.apiV3PublicGetMintIds ({ 'mints': query });
-                rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+                rows = this.extractRows (response);
             }
         } else {
             const response = await this.apiV3PublicGetMintList ();
-            rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+            rows = this.extractRows (response);
         }
         //
         //     {
@@ -1406,7 +1406,7 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const rowsLength = rows.length;
         if (rowsLength === 0) {
             throw new BadSymbol (this.id + ' fetchTicker() could not find pool ' + poolId);
@@ -1706,7 +1706,7 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const result: Ticker[] = [];
         for (let i = 0; i < rows.length; i++) {
             const parsedMarket = this.parseMarket (this.safeDict (rows, i, {}));
@@ -1772,7 +1772,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const result: Trade[] = [];
         for (let i = 0; i < rows.length; i++) {
             const trade = this.parseTrade (this.safeDict (rows, i, {}), market);
@@ -1840,7 +1840,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const result: Trade[] = [];
         for (let i = 0; i < rows.length; i++) {
             const trade = this.parseTrade (this.safeDict (rows, i, {}), market);
@@ -1965,7 +1965,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const result: OHLCV[] = [];
         for (let i = 0; i < rows.length; i++) {
             const candle: Dict = rows[i];
@@ -2283,7 +2283,7 @@ export default class raydium extends Exchange {
         //         }
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
             const row: Dict = rows[i];
@@ -2414,7 +2414,7 @@ export default class raydium extends Exchange {
             }
             return result;
         }
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         for (let i = 0; i < rows.length; i++) {
             const row: Dict = rows[i];
             const nestedPool = this.safeDict (row, 'pool');
@@ -2592,7 +2592,7 @@ export default class raydium extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.safeList ({ 'rows': this.extractRows (response) }, 'rows', []);
+        const rows = this.extractRows (response);
         const rowsLength = rows.length;
         if (rowsLength === 0) {
             const poolId = this.safeString ({ 'id': id }, 'id', '');
@@ -4236,8 +4236,7 @@ export default class raydium extends Exchange {
      */
     async fetchClmmLimitOrder (orderId: string, walletAddress: string, params: Dict = {}): Promise<Dict> {
         const orderIdFilter = this.safeString ({ 'orderId': orderId }, 'orderId', '');
-        const activeResponse = await this.fetchClmmLimitOrders (walletAddress, params);
-        const active = this.safeList ({ 'rows': activeResponse }, 'rows', []);
+        const active = await this.fetchClmmLimitOrders (walletAddress, params);
         for (let i = 0; i < active.length; i++) {
             const activeOrder = this.safeDict (active, i, {});
             const parsed = this.parseCLMMLimitOrder (activeOrder);
@@ -4245,8 +4244,7 @@ export default class raydium extends Exchange {
                 return parsed;
             }
         }
-        const historyResponse = await this.fetchClmmLimitOrderHistory (walletAddress, params);
-        const history = this.safeList ({ 'rows': historyResponse }, 'rows', []);
+        const history = await this.fetchClmmLimitOrderHistory (walletAddress, params);
         for (let i = 0; i < history.length; i++) {
             const historicalOrder = this.safeDict (history, i, {});
             const parsed = this.parseCLMMLimitOrder (historicalOrder, true);

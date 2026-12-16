@@ -1269,6 +1269,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     encode: { fixedArgs: ['scalar'], retTy: 'Bytes' },
     decode: { fixedArgs: ['into_val'], retTy: 'Value' },
     stringToBase64: { fixedArgs: ['scalar'], restKind: 'slice_val', retTy: 'String' },
+    stringToBinary: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Bytes' },
     base64ToBinary: { fixedArgs: ['scalar'], restKind: 'slice_val', retTy: 'Bytes' },
     binaryToBase64: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'String' },
     binaryToBase16: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'String' },

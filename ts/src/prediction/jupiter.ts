@@ -353,10 +353,10 @@ export default class jupiter extends Exchange {
         //     }
         //
         const raw = this.safeDict (response, 'data', response);
-        const rows = Array.isArray (raw) ? raw : this.safeList (raw, 'markets', this.safeList (raw, 'data', []));
+        const rows = this.safeList (raw, 'markets', this.safeList (raw, 'data', []));
         const event = this.parseJupiterEvent ({ 'eventId': eventId, 'markets': rows });
         this.indexEventOutcomes (event);
-        return event['markets'];
+        return this.safeList (event, 'markets', []);
     }
 
     /**

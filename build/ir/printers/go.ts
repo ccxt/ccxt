@@ -1103,7 +1103,8 @@ class GoEmitCtx {
         if (!sig?.declaringClass || call.isImplicitApi || Object.prototype.hasOwnProperty.call(BASE_METHOD_GO_RET, call.method)) return undefined;
         if (sig.declaringClass === 'Exchange' || sig.declaringClass === 'BaseExchange') {
             // These base methods use the declared IR signature verbatim.
-            if (call.method !== 'isTriggerOrder' && call.method !== 'orderbookChecksumMessage') return undefined;
+            if (!['isTriggerOrder', 'orderbookChecksumMessage', 'solanaSeedHex', 'parseHexByte',
+                'signSolanaTransaction', 'signSolanaMessage'].includes(call.method)) return undefined;
         }
         const cached = this.inheritedSigs.get(sig);
         if (cached?.tsName === call.method) return cached;
@@ -8192,4 +8193,3 @@ export class GoPrinter implements IRPrinter {
         return sections.join('\n\n') + '\n';
     }
 }
-

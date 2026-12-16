@@ -1,1 +1,5 @@
-{}
+{
+    "ts/src/jupiter.ts": 4,
+    "ts/src/prediction/jupiter.ts": 16,
+    "ts/src/raydium.ts": 3
+}

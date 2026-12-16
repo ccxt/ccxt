@@ -1,3 +1,6 @@
 {
-    "ts/src/base/Exchange.ts": 144
+    "ts/src/base/Exchange.ts": 144,
+    "ts/src/jupiter.ts": 8,
+    "ts/src/prediction/jupiter.ts": 15,
+    "ts/src/raydium.ts": 19
 }
