@@ -7,570 +7,67 @@ public partial class deepcoin : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "deepcoin" },
-            { "name", "DeepCoin" },
-            { "countries", new List<object>() {"SG"} },
-            { "rateLimit", 200 },
-            { "version", "v1" },
-            { "certified", false },
-            { "pro", true },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", true },
-                { "margin", true },
-                { "swap", true },
-                { "future", false },
-                { "option", false },
-                { "addMargin", false },
-                { "cancelAllOrders", true },
-                { "cancelAllOrdersAfter", false },
-                { "cancelOrder", true },
-                { "cancelOrders", true },
-                { "cancelWithdraw", false },
-                { "closePosition", true },
-                { "createConvertTrade", false },
-                { "createDepositAddress", false },
-                { "createLimitBuyOrder", true },
-                { "createLimitOrder", true },
-                { "createLimitSellOrder", true },
-                { "createMarketBuyOrder", true },
-                { "createMarketBuyOrderWithCost", true },
-                { "createMarketOrder", true },
-                { "createMarketOrderWithCost", true },
-                { "createMarketSellOrder", true },
-                { "createMarketSellOrderWithCost", true },
-                { "createOrder", true },
-                { "createOrders", false },
-                { "createOrderWithTakeProfitAndStopLoss", true },
-                { "createPostOnlyOrder", true },
-                { "createReduceOnlyOrder", true },
-                { "createStopLossOrder", false },
-                { "createTakeProfitOrder", false },
-                { "createTrailingAmountOrder", false },
-                { "createTrailingPercentOrder", false },
-                { "createTriggerOrder", true },
-                { "editOrder", true },
-                { "fetchAccounts", false },
-                { "fetchBalance", true },
-                { "fetchCanceledAndClosedOrders", true },
-                { "fetchCanceledOrders", true },
-                { "fetchClosedOrder", true },
-                { "fetchClosedOrders", true },
-                { "fetchConvertCurrencies", false },
-                { "fetchConvertQuote", false },
-                { "fetchConvertTrade", false },
-                { "fetchConvertTradeHistory", false },
-                { "fetchCurrencies", false },
-                { "fetchDepositAddress", true },
-                { "fetchDepositAddresses", true },
-                { "fetchDeposits", true },
-                { "fetchDepositsWithdrawals", false },
-                { "fetchDepositWithdrawFees", false },
-                { "fetchFundingHistory", false },
-                { "fetchFundingRate", true },
-                { "fetchFundingRateHistory", true },
-                { "fetchFundingRates", true },
-                { "fetchIndexOHLCV", true },
-                { "fetchLedger", true },
-                { "fetchLeverage", false },
-                { "fetchLeverageTiers", false },
-                { "fetchMarginAdjustmentHistory", false },
-                { "fetchMarginMode", false },
-                { "fetchMarkets", true },
-                { "fetchMarkOHLCV", true },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", true },
-                { "fetchOpenInterest", false },
-                { "fetchOpenInterestHistory", false },
-                { "fetchOpenOrder", true },
-                { "fetchOpenOrders", true },
-                { "fetchOrder", false },
-                { "fetchOrderBook", true },
-                { "fetchOrders", false },
-                { "fetchOrderTrades", true },
-                { "fetchPosition", false },
-                { "fetchPositionHistory", false },
-                { "fetchPositionMode", false },
-                { "fetchPositions", true },
-                { "fetchPositionsForSymbol", true },
-                { "fetchPositionsHistory", false },
-                { "fetchPremiumIndexOHLCV", false },
-                { "fetchStatus", false },
-                { "fetchTicker", false },
-                { "fetchTickers", true },
-                { "fetchTime", false },
-                { "fetchTrades", true },
-                { "fetchTradingFee", false },
-                { "fetchTradingFees", false },
-                { "fetchTransactions", false },
-                { "fetchTransfers", false },
-                { "fetchWithdrawals", true },
-                { "reduceMargin", false },
-                { "sandbox", false },
-                { "setLeverage", true },
-                { "setMargin", false },
-                { "setMarginMode", false },
-                { "setPositionMode", false },
-                { "transfer", true },
-                { "withdraw", false },
-            } },
-            { "timeframes", new Dictionary<string, object>() {
-                { "1m", "1m" },
-                { "5m", "5m" },
-                { "15m", "15m" },
-                { "30m", "30m" },
-                { "1h", "1H" },
-                { "4h", "4H" },
-                { "12h", "12H" },
-                { "1d", "1D" },
-                { "1w", "1W" },
-                { "1M", "1M" },
-                { "1y", "1Y" },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/ddf3e178-c3b6-409d-8f9f-af8b7cf80454" },
-                { "api", new Dictionary<string, object>() {
-                    { "public", "https://api.deepcoin.com" },
-                    { "private", "https://api.deepcoin.com" },
-                } },
-                { "www", "https://www.deepcoin.com/" },
-                { "doc", "https://www.deepcoin.com/docs" },
-                { "referral", new Dictionary<string, object>() {
-                    { "url", "https://s.deepcoin.com/UzkyODgy" },
-                    { "discount", 0.1 },
-                } },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "public", new Dictionary<string, object>() {
-                    { "get", new Dictionary<string, object>() {
-                        { "deepcoin/market/books", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/candles", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/instruments", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/tickers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/index-candles", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/mark-price-candles", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/mark-price", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/open-interest-volume", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/long-short-ratio", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/taker-volume", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "deepcoin/market/step-margin", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/funding-rate", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/fund-rate/current-funding-rate", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/fund-rate/history", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                    } },
-                } },
-                { "private", new Dictionary<string, object>() {
-                    { "get", new Dictionary<string, object>() {
-                        { "deepcoin/account/balances", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/account/all-balances", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/account/bills", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/account/positions", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/account/trade-fee", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/account/leverage-info", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/account/positions-history", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/fills", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/orderByID", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/finishOrderByID", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/orders-history", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/v2/orders-pending", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/trigger-orders-pending", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/trigger-orders-history", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/support-contracts", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/leader-position", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/estimate-profit", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/history-profit", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/follower-rank", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/internal-transfer/support", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/internal-transfer/history-order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/rebate/config", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/agents/users", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/agents/users/rebate-list", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/agents/users/rebates", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/asset/deposit-list", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/asset/withdraw-list", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/asset/recharge-chain-list", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/listenkey/acquire", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/listenkey/extend", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/sub-account/sub-account-apikey", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                    } },
-                    { "post", new Dictionary<string, object>() {
-                        { "deepcoin/account/set-leverage", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/replace-order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/cancel-order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/batch-cancel-order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/cancel-trigger-order", new Dictionary<string, object>() {
-                            { "cost", ((double)1 / 6) },
-                        } },
-                        { "deepcoin/trade/swap/cancel-all", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/trigger-order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/amend-trigger-order", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/batch-close-position", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/replace-order-sltp", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/close-position-by-ids", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/increase-position", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/trade/merge-positions", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/leader-settings", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/copytrading/set-contracts", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/internal-transfer", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/rebate/config", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/asset/transfer", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/sub-account/create-sub-account", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/sub-account/sub-account-apikey", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "deepcoin/sub-account/delete-sub-account-apikey", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                    } },
-                } },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "taker", this.parseNumber("0.0015") },
-                    { "maker", this.parseNumber("0.0010") },
-                } },
-            } },
-            { "features", new Dictionary<string, object>() {
-                { "spot", new Dictionary<string, object>() {
-                    { "sandbox", false },
-                    { "createOrder", new Dictionary<string, object>() {
-                        { "marginMode", true },
-                        { "triggerPrice", true },
-                        { "triggerPriceType", new Dictionary<string, object>() {
-                            { "last", true },
-                            { "mark", false },
-                            { "index", false },
-                        } },
-                        { "triggerDirection", false },
-                        { "stopLossPrice", true },
-                        { "takeProfitPrice", true },
-                        { "attachedStopLossTakeProfit", new Dictionary<string, object>() {
-                            { "triggerPriceType", new Dictionary<string, object>() {
-                                { "last", false },
-                                { "mark", false },
-                                { "index", false },
-                            } },
-                            { "price", true },
-                        } },
-                        { "timeInForce", new Dictionary<string, object>() {
-                            { "IOC", true },
-                            { "FOK", true },
-                            { "PO", true },
-                            { "GTD", false },
-                        } },
-                        { "hedged", true },
-                        { "trailing", false },
-                        { "marketBuyRequiresPrice", false },
-                    } },
-                    { "createOrders", null },
-                    { "fetchMyTrades", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 60 },
-                        { "untilDays", null },
-                        { "symbolRequired", true },
-                    } },
-                    { "fetchOrder", null },
-                    { "fetchOpenOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "trigger", true },
-                        { "trailing", false },
-                        { "symbolRequired", true },
-                    } },
-                    { "fetchOrders", null },
-                    { "fetchClosedOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", null },
-                        { "daysBackCanceled", null },
-                        { "untilDays", null },
-                        { "trigger", true },
-                        { "trailing", false },
-                        { "symbolRequired", true },
-                    } },
-                    { "fetchOHLCV", new Dictionary<string, object>() {
-                        { "limit", 300 },
-                    } },
-                } },
-                { "swap", new Dictionary<string, object>() {
-                    { "linear", new Dictionary<string, object>() {
-                        { "extends", "spot" },
-                    } },
-                    { "inverse", new Dictionary<string, object>() {
-                        { "extends", "spot" },
-                    } },
-                } },
-            } },
-            { "requiredCredentials", new Dictionary<string, object>() {
-                { "apiKey", true },
-                { "secret", true },
-                { "password", true },
-            } },
-            { "precisionMode", TICK_SIZE },
-            { "options", new Dictionary<string, object>() {
-                { "recvWindow", 5000 },
-                { "defaultNetworks", new Dictionary<string, object>() {
-                    { "ETH", "ERC20" },
-                    { "USDT", "TRC20" },
-                    { "USDC", "ERC20" },
-                } },
-                { "networks", new Dictionary<string, object>() {
-                    { "ERC20", "ERC20" },
-                    { "TRC20", "TRC20" },
-                    { "ARBITRUM", "ARBITRUM" },
-                    { "BEP20", "BSC(BEP20)" },
-                    { "SOL", "SOL" },
-                    { "BTC", "Bitcoin" },
-                    { "ADA", "Cardano" },
-                } },
-                { "networksById", new Dictionary<string, object>() {} },
-                { "fetchMarkets", new Dictionary<string, object>() {
-                    { "types", new List<object>() {"spot", "swap"} },
-                } },
-                { "timeInForce", new Dictionary<string, object>() {
-                    { "GTC", "GTC" },
-                    { "IOC", "IOC" },
-                    { "PO", "PO" },
-                } },
-                { "exchangeType", new Dictionary<string, object>() {
-                    { "spot", "SPOT" },
-                    { "swap", "SWAP" },
-                    { "SPOT", "SPOT" },
-                    { "SWAP", "SWAP" },
-                } },
-                { "accountsByType", new Dictionary<string, object>() {
-                    { "spot", 1 },
-                    { "fund", 2 },
-                    { "rebate", 3 },
-                    { "inverse", 5 },
-                    { "linear", 7 },
-                    { "demo", 10 },
-                } },
-            } },
-            { "commonCurrencies", new Dictionary<string, object>() {} },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "24", typeof(OrderNotFound) },
-                    { "31", typeof(InsufficientFunds) },
-                    { "36", typeof(InsufficientFunds) },
-                    { "44", typeof(BadRequest) },
-                    { "49", typeof(InvalidOrder) },
-                    { "194", typeof(InvalidOrder) },
-                    { "195", typeof(InvalidOrder) },
-                    { "199", typeof(BadRequest) },
-                    { "100010", typeof(InsufficientFunds) },
-                    { "unsupportedAction", typeof(BadRequest) },
-                    { "localIDNotExist", typeof(BadRequest) },
-                } },
-                { "broad", new Dictionary<string, object>() {
-                    { "no available", typeof(NotSupported) },
-                    { "field is required", typeof(ArgumentsRequired) },
-                    { "not in acceptable range", typeof(BadRequest) },
-                    { "subscription cluster does not \"exist\"", typeof(BadRequest) },
-                    { "must be equal or lesser than", typeof(BadRequest) },
-                } },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "deepcoin" }, { "name", "DeepCoin" }, { "countries", new List<object>() { "SG" } }, { "rateLimit", 200 }, { "version", "v1" }, { "certified", false }, { "pro", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", true }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", false }, { "cancelAllOrders", true }, { "cancelAllOrdersAfter", false }, { "cancelOrder", true }, { "cancelOrders", true }, { "cancelWithdraw", false }, { "closePosition", true }, { "createConvertTrade", false }, { "createDepositAddress", false }, { "createLimitBuyOrder", true }, { "createLimitOrder", true }, { "createLimitSellOrder", true }, { "createMarketBuyOrder", true }, { "createMarketBuyOrderWithCost", true }, { "createMarketOrder", true }, { "createMarketOrderWithCost", true }, { "createMarketSellOrder", true }, { "createMarketSellOrderWithCost", true }, { "createOrder", true }, { "createOrders", false }, { "createOrderWithTakeProfitAndStopLoss", true }, { "createPostOnlyOrder", true }, { "createReduceOnlyOrder", true }, { "createStopLossOrder", false }, { "createTakeProfitOrder", false }, { "createTrailingAmountOrder", false }, { "createTrailingPercentOrder", false }, { "createTriggerOrder", true }, { "editOrder", true }, { "fetchAccounts", false }, { "fetchBalance", true }, { "fetchCanceledAndClosedOrders", true }, { "fetchCanceledOrders", true }, { "fetchClosedOrder", true }, { "fetchClosedOrders", true }, { "fetchConvertCurrencies", false }, { "fetchConvertQuote", false }, { "fetchConvertTrade", false }, { "fetchConvertTradeHistory", false }, { "fetchCurrencies", false }, { "fetchDepositAddress", true }, { "fetchDepositAddresses", true }, { "fetchDeposits", true }, { "fetchDepositsWithdrawals", false }, { "fetchDepositWithdrawFees", false }, { "fetchFundingHistory", false }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", true }, { "fetchIndexOHLCV", true }, { "fetchLedger", true }, { "fetchLeverage", false }, { "fetchLeverageTiers", false }, { "fetchMarginAdjustmentHistory", false }, { "fetchMarginMode", false }, { "fetchMarkets", true }, { "fetchMarkOHLCV", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", false }, { "fetchOpenInterestHistory", false }, { "fetchOpenOrder", true }, { "fetchOpenOrders", true }, { "fetchOrder", false }, { "fetchOrderBook", true }, { "fetchOrders", false }, { "fetchOrderTrades", true }, { "fetchPosition", false }, { "fetchPositionHistory", false }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPositionsForSymbol", true }, { "fetchPositionsHistory", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", false }, { "fetchTicker", false }, { "fetchTickers", true }, { "fetchTime", false }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTransactions", false }, { "fetchTransfers", false }, { "fetchWithdrawals", true }, { "reduceMargin", false }, { "sandbox", false }, { "setLeverage", true }, { "setMargin", false }, { "setMarginMode", false }, { "setPositionMode", false }, { "transfer", true }, { "withdraw", false } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1H" }, { "4h", "4H" }, { "12h", "12H" }, { "1d", "1D" }, { "1w", "1W" }, { "1M", "1M" }, { "1y", "1Y" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/ddf3e178-c3b6-409d-8f9f-af8b7cf80454" }, { "api", new Dictionary<string, object>() { { "public", "https://api.deepcoin.com" }, { "private", "https://api.deepcoin.com" } } }, { "www", "https://www.deepcoin.com/" }, { "doc", "https://www.deepcoin.com/docs" }, { "referral", new Dictionary<string, object>() { { "url", "https://s.deepcoin.com/UzkyODgy" }, { "discount", 0.1 } } } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "deepcoin/market/books", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/tickers", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/index-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/mark-price-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/mark-price", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/open-interest-volume", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/long-short-ratio", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/taker-volume", new Dictionary<string, object>() { { "cost", 1 } } }, { "deepcoin/market/step-margin", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/funding-rate", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/fund-rate/current-funding-rate", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/fund-rate/history", new Dictionary<string, object>() { { "cost", 5 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "deepcoin/account/balances", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/account/all-balances", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/account/bills", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/account/positions", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/account/trade-fee", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/account/leverage-info", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/account/positions-history", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/fills", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/orderByID", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/finishOrderByID", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/orders-history", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/v2/orders-pending", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/trigger-orders-pending", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/trigger-orders-history", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/support-contracts", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/leader-position", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/estimate-profit", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/history-profit", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/follower-rank", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/internal-transfer/support", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/internal-transfer/history-order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/rebate/config", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/agents/users", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/agents/users/rebate-list", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/agents/users/rebates", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/asset/deposit-list", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/asset/withdraw-list", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/asset/recharge-chain-list", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/listenkey/acquire", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/listenkey/extend", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/sub-account/sub-account-apikey", new Dictionary<string, object>() { { "cost", 5 } } } } }, { "post", new Dictionary<string, object>() { { "deepcoin/account/set-leverage", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/replace-order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/cancel-order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/batch-cancel-order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/cancel-trigger-order", new Dictionary<string, object>() { { "cost", (1.0 / 6.0) } } }, { "deepcoin/trade/swap/cancel-all", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/trigger-order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/amend-trigger-order", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/batch-close-position", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/replace-order-sltp", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/close-position-by-ids", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/increase-position", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/trade/merge-positions", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/leader-settings", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/copytrading/set-contracts", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/internal-transfer", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/rebate/config", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/asset/transfer", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/sub-account/create-sub-account", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/sub-account/sub-account-apikey", new Dictionary<string, object>() { { "cost", 5 } } }, { "deepcoin/sub-account/delete-sub-account-apikey", new Dictionary<string, object>() { { "cost", 5 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "taker", this.parseNumber("0.0015") }, { "maker", this.parseNumber("0.0010") } } } } }, { "features", new Dictionary<string, object>() { { "spot", new Dictionary<string, object>() { { "sandbox", false }, { "createOrder", new Dictionary<string, object>() { { "marginMode", true }, { "triggerPrice", true }, { "triggerPriceType", new Dictionary<string, object>() { { "last", true }, { "mark", false }, { "index", false } } }, { "triggerDirection", false }, { "stopLossPrice", true }, { "takeProfitPrice", true }, { "attachedStopLossTakeProfit", new Dictionary<string, object>() { { "triggerPriceType", new Dictionary<string, object>() { { "last", false }, { "mark", false }, { "index", false } } }, { "price", true } } }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "hedged", true }, { "trailing", false }, { "marketBuyRequiresPrice", false } } }, { "createOrders", null }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 60 }, { "untilDays", null }, { "symbolRequired", true } } }, { "fetchOrder", null }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOrders", null }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", null }, { "daysBackCanceled", null }, { "untilDays", null }, { "trigger", true }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 300 } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "spot" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "spot" } } } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", true }, { "password", true } } }, { "precisionMode", TICK_SIZE }, { "options", new Dictionary<string, object>() { { "recvWindow", 5000 }, { "defaultNetworks", new Dictionary<string, object>() { { "ETH", "ERC20" }, { "USDT", "TRC20" }, { "USDC", "ERC20" } } }, { "networks", new Dictionary<string, object>() { { "ERC20", "ERC20" }, { "TRC20", "TRC20" }, { "ARBITRUM", "ARBITRUM" }, { "BEP20", "BSC(BEP20)" }, { "SOL", "SOL" }, { "BTC", "Bitcoin" }, { "ADA", "Cardano" } } }, { "networksById", new Dictionary<string, object>() {} }, { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "spot", "swap" } } } }, { "timeInForce", new Dictionary<string, object>() { { "GTC", "GTC" }, { "IOC", "IOC" }, { "PO", "PO" } } }, { "exchangeType", new Dictionary<string, object>() { { "spot", "SPOT" }, { "swap", "SWAP" }, { "SPOT", "SPOT" }, { "SWAP", "SWAP" } } }, { "accountsByType", new Dictionary<string, object>() { { "spot", 1 }, { "fund", 2 }, { "rebate", 3 }, { "inverse", 5 }, { "linear", 7 }, { "demo", 10 } } } } }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "24", typeof(OrderNotFound) }, { "31", typeof(InsufficientFunds) }, { "36", typeof(InsufficientFunds) }, { "44", typeof(BadRequest) }, { "49", typeof(InvalidOrder) }, { "194", typeof(InvalidOrder) }, { "195", typeof(InvalidOrder) }, { "199", typeof(BadRequest) }, { "100010", typeof(InsufficientFunds) }, { "unsupportedAction", typeof(BadRequest) }, { "localIDNotExist", typeof(BadRequest) } } }, { "broad", new Dictionary<string, object>() { { "no available", typeof(NotSupported) }, { "field is required", typeof(ArgumentsRequired) }, { "not in acceptable range", typeof(BadRequest) }, { "subscription cluster does not \"exist\"", typeof(BadRequest) }, { "must be equal or lesser than", typeof(BadRequest) } } } } } });
     }
 
     public override List<object> handleMarketTypeAndParams(string? methodName, IDictionary<string, object> market = null, object parameters = null, string? defaultValue = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? instType = this.safeString(parameters, "instType");
-        object paramsOmitted = this.omit(parameters, "instType");
-        string? type = this.safeString(paramsOmitted, "type");
-        if (((type == null)) && ((instType != null)))
+        string instType = this.safeString(parameters, "instType");
+        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, "instType"));
+        string type = this.safeString(paramsOmitted, "type");
+        if ((((type == null)) && ((instType != null))))
         {
-            return base.handleMarketTypeAndParams(methodName, market, this.extend(paramsOmitted, new Dictionary<string, object>() {
-                { "type", instType },
-            }), defaultValue);
+            return base.handleMarketTypeAndParams(methodName, market, this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", instType } }), defaultValue);
         }
         return base.handleMarketTypeAndParams(methodName, market, paramsOmitted, defaultValue);
     }
 
-    public virtual string? convertToInstrumentType(object type)
+    public virtual string convertToInstrumentType(string type)
     {
-        IDictionary<string, object> exchangeTypes = this.safeDict(this.options, "exchangeType", new Dictionary<string, object>() {});
-        return this.safeString(exchangeTypes, ((string)type), type);
+        IDictionary<string, object> exchangeTypes = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("exchangeType") ? this.options["exchangeType"] : null));
+        return this.safeString(exchangeTypes, (type), type);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchMarkets
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/getBaseInfo
-     * @description retrieves data on all markets for okcoin
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    * @method
+    * @name deepcoin#fetchMarkets
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/getBaseInfo
+    * @description retrieves data on all markets for okcoin
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> types = new List<object>() {"spot", "swap"};
-        IDictionary<string, object> fetchMarketsOption = this.safeDict(this.options, "fetchMarkets");
+        List<object> types = new List<object>() { "spot", "swap" };
+        IDictionary<string, object> fetchMarketsOption = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         if ((fetchMarketsOption != null))
         {
             types = this.safeList(fetchMarketsOption, "types", types);
-        } else
-        {
-            types = this.safeList(this.options, "fetchMarkets", types); // backward-support
         }
-        List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>() {};
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (types?.Count ?? 0); i++)
+        else
+        {
+            types = this.safeList(this.options, "fetchMarkets", types);
+        }
+        List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>();
+        List<object> result = new List<object>();
+        for (int i = 0; i < (types).Count; i++)
         {
             promises.Add(this.FetchMarketsByType(this.safeString(types, i), parameters));
         }
         List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
-        for (int i = 0; i < (responses?.Count ?? 0); i++)
+        for (int i = 0; i < (responses).Count; i++)
         {
             result = this.arrayConcat(result, responses[i]);
         }
         return ccxt.BaseExchange.ToMarketInterfaceList(result);
     }
 
-    public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsByType(object type, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsByType(string type, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", this.convertToInstrumentType(type) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", this.convertToInstrumentType(type) } };
         Dictionary<string, object> response = await this.publicGetDeepcoinMarketInstruments(this.extend(request, parameters));
         //
         // spot
@@ -652,29 +149,30 @@ public partial class deepcoin : Exchange
         //         "maxMktSz": "10000000"
         //     }
         //
-        string? id = this.safeString(market, "instId");
-        string? type = this.safeStringLower(market, "instType");
-        bool spot = (type == "spot");
-        bool swap = (type == "swap");
-        string? baseId = this.safeString(market, "baseCcy");
-        string? quoteId = this.safeString(market, "quoteCcy", "");
-        string? settleId = null;
-        string? settle = null;
-        string? bs = this.safeCurrencyCode(baseId);
-        string? quote = this.safeCurrencyCode(quoteId);
-        if (((bs == null)) || ((quote == null)))
+        string id = this.safeString(market, "instId");
+        string type = this.safeStringLower(market, "instType");
+        bool spot = ((type == "spot"));
+        bool swap = ((type == "swap"));
+        string baseId = this.safeString(market, "baseCcy");
+        string quoteId = this.safeString(market, "quoteCcy", "");
+        string settleId = null;
+        string settle = null;
+        string baseVar = this.safeCurrencyCode(baseId);
+        string quote = this.safeCurrencyCode(quoteId);
+        if ((((baseVar == null)) || ((quote == null))))
         {
             return null;
         }
-        string symbol = ((bs + "/") + quote);
+        string symbol = ((baseVar + "/") + quote);
         bool? isLinear = null;
         if (swap)
         {
-            isLinear = (quoteId != "USD");
+            isLinear = ((quoteId != "USD"));
             if ((isLinear == true))
             {
                 settleId = quoteId;
-            } else
+            }
+            else
             {
                 settleId = baseId;
             }
@@ -683,66 +181,19 @@ public partial class deepcoin : Exchange
             {
                 return null;
             }
-            symbol = ((((bs + "/") + quote) + ":") + settle);
+            symbol = ((((baseVar + "/") + quote) + ":") + settle);
         }
         IDictionary<string, object> fees = this.safeDict2(this.fees, type, "trading", new Dictionary<string, object>() {});
-        string? maxLeverage = this.safeString(market, "lever", "1");
+        string maxLeverage = this.safeString(market, "lever", "1");
         maxLeverage = Precise.stringMax(maxLeverage, "1");
-        string? maxMarketSize = this.safeString(market, "maxMktSz");
-        string? maxLimitSize = this.safeString(market, "maxLmtSz");
+        string maxMarketSize = this.safeString(market, "maxMktSz");
+        string maxLimitSize = this.safeString(market, "maxLmtSz");
         double? maxAmount = this.parseNumber(Precise.stringMax(maxMarketSize, maxLimitSize));
-        string? state = this.safeString(market, "state");
-        bool isMargin = spot && (Precise.stringGt(maxLeverage, "1"));
-        bool? isInverse = swap ? ((isLinear != true)) : null;
-        return this.extend(fees, new Dictionary<string, object>() {
-            { "id", id },
-            { "symbol", symbol },
-            { "base", bs },
-            { "quote", quote },
-            { "settle", settle },
-            { "baseId", baseId },
-            { "quoteId", quoteId },
-            { "settleId", settleId },
-            { "type", type },
-            { "spot", spot },
-            { "margin", isMargin },
-            { "swap", swap },
-            { "future", false },
-            { "option", false },
-            { "active", state == "live" },
-            { "contract", swap },
-            { "linear", isLinear },
-            { "inverse", isInverse },
-            { "contractSize", swap ? this.safeNumber(market, "ctVal") : null },
-            { "expiry", null },
-            { "expiryDatetime", null },
-            { "strike", null },
-            { "optionType", null },
-            { "created", null },
-            { "precision", new Dictionary<string, object>() {
-                { "amount", this.safeNumber(market, "lotSz") },
-                { "price", this.safeNumber(market, "tickSz") },
-            } },
-            { "limits", new Dictionary<string, object>() {
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", this.parseNumber("1") },
-                    { "max", this.parseNumber(maxLeverage) },
-                } },
-                { "amount", new Dictionary<string, object>() {
-                    { "min", this.safeNumber(market, "minSz") },
-                    { "max", maxAmount },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "info", market },
-        });
+        string state = this.safeString(market, "state");
+        bool isMargin = (spot && (Precise.stringGt(maxLeverage, "1")));
+        bool? isInverse = ((swap) ? ((isLinear != true)) : null);
+        double? contractSize = ((swap) ? this.safeNumber(market, "ctVal") : null);
+        return this.extend(fees, new Dictionary<string, object>() { { "id", id }, { "symbol", symbol }, { "base", baseVar }, { "quote", quote }, { "settle", settle }, { "baseId", baseId }, { "quoteId", quoteId }, { "settleId", settleId }, { "type", type }, { "spot", spot }, { "margin", isMargin }, { "swap", swap }, { "future", false }, { "option", false }, { "active", (state == "live") }, { "contract", swap }, { "linear", isLinear }, { "inverse", isInverse }, { "contractSize", contractSize }, { "expiry", null }, { "expiryDatetime", null }, { "strike", null }, { "optionType", null }, { "created", null }, { "precision", new Dictionary<string, object>() { { "amount", this.safeNumber(market, "lotSz") }, { "price", this.safeNumber(market, "tickSz") } } }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", this.parseNumber("1") }, { "max", this.parseNumber(maxLeverage) } } }, { "amount", new Dictionary<string, object>() { { "min", this.safeNumber(market, "minSz") }, { "max", maxAmount } } }, { "price", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "cost", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "info", market } });
     }
 
     public override IDictionary<string, object> setMarkets(IList<object> markets, object currencies = null)
@@ -750,9 +201,9 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> result = base.setMarkets(markets, currencies);
         Dictionary<string, object> resultCopy = this.extend(new Dictionary<string, object>() {}, result);
         List<object> symbols = new List<object>(resultCopy.Keys);
-        for (int i = 0; i < symbols.Count; i++)
+        for (int i = 0; i < (symbols).Count; i++)
         {
-            string? symbol = ((string)symbols[i]);
+            string symbol = ((string)symbols[i]);
             IDictionary<string, object> market = this.safeDict(result, symbol, new Dictionary<string, object>() {});
             bool? isSwap = this.safeBool(market, "swap", false);
             if ((isSwap == true))
@@ -760,7 +211,7 @@ public partial class deepcoin : Exchange
                 string additionalId = (this.safeString(market, "baseId", "") + this.safeString(market, "quoteId", ""));
                 if ((this.markets_by_id != null))
                 {
-                    this.markets_by_id[additionalId] = new List<object>() {market}; // some endpoints return swap market id as base+quote
+                    this.markets_by_id[additionalId] = new List<object>() { market };
                 }
             }
         }
@@ -768,15 +219,15 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOrderBook
-     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/marketBooks
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
+    * @method
+    * @name deepcoin#fetchOrderBook
+    * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/marketBooks
+    * @param {string} symbol unified symbol of the market to fetch the order book for
+    * @param {int} [limit] the maximum amount of order book entries to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+    */
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -785,11 +236,8 @@ public partial class deepcoin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Int64? limitResolved = ((limit == null)) ? 400 : limit;
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "sz", limitResolved },
-        };
+        Int64? limitResolved = ((((limit == null))) ? 400L : limit);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "sz", limitResolved } };
         Dictionary<string, object> response = await this.publicGetDeepcoinMarketBooks(this.extend(request, parameters));
         //
         //     {
@@ -812,56 +260,50 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/getKlineData
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/getIndexKlineData
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarkKlineData
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
-     * @param {string} [params.price] "mark" or "index" for mark price and index price candles
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-     */
+    * @method
+    * @name deepcoin#fetchOHLCV
+    * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/getKlineData
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/getIndexKlineData
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarkKlineData
+    * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] the maximum amount of candles to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+    * @param {string} [params.price] "mark" or "index" for mark price and index price candles
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+    */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1m";
+        timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
-        string? price = this.safeString(paramsPaginate, "price");
-        int maxLimit = 300;
-        if ((this.safeBool(market, "swap", false) == true) && (price == null))
+        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        bool? paginate = _tuple1.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        string price = this.safeString(paramsPaginate, "price");
+        Int64? maxLimit = 300L;
+        if ((((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true) && (price == null)))
         {
-            maxLimit = 1000;
+            maxLimit = 1000L;
         }
         if ((paginate == true))
         {
-            Dictionary<string, object> paramsExtended = this.extend(paramsPaginate, new Dictionary<string, object>() {
-                { "calculateUntil", true },
-            });
-            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsExtended, maxLimit);
+            Dictionary<string, object> paramsExtended = this.extend(paramsPaginate, new Dictionary<string, object>() { { "calculateUntil", true } });
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsExtended, maxLimit);
         }
-        string? bar = this.safeString(this.timeframes, timeframeVar, timeframeVar);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "bar", bar },
-        };
+        string bar = this.safeString(this.timeframes, timeframe, timeframe);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "bar", bar } };
         if ((limit != null))
         {
-            request["limit"] = Math.Min(limit.Value, maxLimit);
+            request["limit"] = Math.Min((limit ?? 0L), (maxLimit ?? 0L));
         }
         Int64? until = this.safeInteger(paramsPaginate, "until");
         if ((until != null))
@@ -869,7 +311,7 @@ public partial class deepcoin : Exchange
             request["after"] = until;
         }
         bool? calculateUntil = this.safeBool(paramsPaginate, "calculateUntil", false);
-        List<object> keysToOmit = new List<object>() {"price", "until"};
+        List<object> keysToOmit = new List<object>() { "price", "until" };
         if ((calculateUntil == true))
         {
             keysToOmit.Add("calculateUntil");
@@ -881,32 +323,34 @@ public partial class deepcoin : Exchange
             {
                 // the exchange do not have a since param for this endpoint
                 // we calculate until (after) for correct pagination
-                int duration = this.parseTimeframe(timeframeVar);
-                Int64? numberOfCandles = ((limit == null)) ? maxLimit : limit;
-                Int64? endTime = this.parseToInt((since + (((duration * numberOfCandles)) * 1000)));
-                if (((until != null)) && ((until < endTime)))
+                Int64 duration = this.parseTimeframe(timeframe);
+                Int64? numberOfCandles = ((((limit == null))) ? maxLimit : limit);
+                Int64? endTime = this.parseToInt(((since ?? 0L) + (((duration * (numberOfCandles ?? 0L))) * 1000L)));
+                if ((((until != null)) && ((until < endTime))))
                 {
                     endTime = until;
                 }
                 Int64 now = this.milliseconds();
-                if (now < endTime)
+                if ((now < endTime))
                 {
                     endTime = now;
                 }
                 request["after"] = endTime;
             }
         }
-        Dictionary<string, object> response = null;
-        if (price == "mark")
+        if ((price == "mark"))
         {
-            response = await this.publicGetDeepcoinMarketMarkPriceCandles(this.extend(request, paramsOmitted));
-        } else if (price == "index")
-        {
-            response = await this.publicGetDeepcoinMarketIndexCandles(this.extend(request, paramsOmitted));
-        } else
-        {
-            response = await this.publicGetDeepcoinMarketCandles(this.extend(request, paramsOmitted));
+            Dictionary<string, object> markResponse = await this.publicGetDeepcoinMarketMarkPriceCandles(this.extend(request, paramsOmitted));
+            List<object> markCandles = this.safeList(markResponse, "data", new List<object>() {});
+            return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(markCandles, market, timeframe, since, limit));
         }
+        else if ((price == "index"))
+        {
+            Dictionary<string, object> indexResponse = await this.publicGetDeepcoinMarketIndexCandles(this.extend(request, paramsOmitted));
+            List<object> indexCandles = this.safeList(indexResponse, "data", new List<object>() {});
+            return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(indexCandles, market, timeframe, since, limit));
+        }
+        Dictionary<string, object> response = await this.publicGetDeepcoinMarketCandles(this.extend(request, paramsOmitted));
         //
         //     {
         //         "code": "0",
@@ -934,18 +378,18 @@ public partial class deepcoin : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(data, market,timeframeVar, since, limit));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(data, market, timeframe, since, limit));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchTickers
-     * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarketTickers
-     * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name deepcoin#fetchTickers
+    * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarketTickers
+    * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -955,12 +399,10 @@ public partial class deepcoin : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
-        IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", this.convertToInstrumentType(marketType) },
-        };
+        IList<object> _tuple2 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
+        string marketType = ((string)_tuple2[0]);
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", this.convertToInstrumentType(marketType) } };
         Dictionary<string, object> response = await this.publicGetDeepcoinMarketTickers(this.extend(request, paramsMarketType));
         List<object> tickers = this.safeList(response, "data", new List<object>() {});
         return ccxt.BaseExchange.ToTickers(this.parseTickers(tickers, symbolsNormalized));
@@ -989,58 +431,35 @@ public partial class deepcoin : Exchange
         //     }
         //
         Int64? timestamp = this.safeIntegerOmitZero(ticker, "ts");
-        string? marketId = this.safeString(ticker, "instId");
+        string marketId = this.safeString(ticker, "instId");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
-        string? symbol = this.safeString(marketResolved, "symbol");
-        string? last = this.safeString(ticker, "last");
-        string? open = this.safeString(ticker, "open24h");
-        string? quoteVolume = this.safeString(ticker, "volCcy24h");
-        string? baseVolume = this.safeString(ticker, "vol24h");
-        if ((this.safeBool(marketResolved, "swap", false) == true) && (this.safeBool(marketResolved, "inverse", false) == true))
+        string symbol = this.safeString(marketResolved, "symbol");
+        string last = this.safeString(ticker, "last");
+        string open = this.safeString(ticker, "open24h");
+        string quoteVolume = this.safeString(ticker, "volCcy24h");
+        string baseVolume = this.safeString(ticker, "vol24h");
+        if (((((marketResolved != null && marketResolved.ContainsKey("swap") ? marketResolved["swap"] : null) is true)) && (((marketResolved != null && marketResolved.ContainsKey("inverse") ? marketResolved["inverse"] : null) is true))))
         {
-            string? temp = baseVolume;
+            string temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
         }
-        string? high = this.safeString(ticker, "high24h");
-        string? low = this.safeString(ticker, "low24h");
-        return this.safeTicker(new Dictionary<string, object>() {
-            { "symbol", symbol },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "high", high },
-            { "low", low },
-            { "bid", this.safeString(ticker, "bidPx") },
-            { "bidVolume", this.safeString(ticker, "bidSz") },
-            { "ask", this.safeString(ticker, "askPx") },
-            { "askVolume", this.safeString(ticker, "askSz") },
-            { "vwap", null },
-            { "open", open },
-            { "close", last },
-            { "last", last },
-            { "previousClose", null },
-            { "change", null },
-            { "percentage", null },
-            { "average", null },
-            { "baseVolume", baseVolume },
-            { "quoteVolume", quoteVolume },
-            { "markPrice", null },
-            { "indexPrice", null },
-            { "info", ticker },
-        }, marketResolved);
+        string high = this.safeString(ticker, "high24h");
+        string low = this.safeString(ticker, "low24h");
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", high }, { "low", low }, { "bid", this.safeString(ticker, "bidPx") }, { "bidVolume", this.safeString(ticker, "bidSz") }, { "ask", this.safeString(ticker, "askPx") }, { "askVolume", this.safeString(ticker, "askSz") }, { "vwap", null }, { "open", open }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", null }, { "baseVolume", baseVolume }, { "quoteVolume", quoteVolume }, { "markPrice", null }, { "indexPrice", null }, { "info", ticker } }, marketResolved);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @see https://www.deepcoin.com/docs/DeepCoinMarket/getTrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch (default 100, max 500)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
+    * @method
+    * @name deepcoin#fetchTrades
+    * @description get the list of most recent trades for a particular symbol
+    * @see https://www.deepcoin.com/docs/DeepCoinMarket/getTrades
+    * @param {string} symbol unified symbol of the market to fetch trades for
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum amount of trades to fetch (default 100, max 500)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+    */
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1049,12 +468,10 @@ public partial class deepcoin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
-            request["limit"] = Math.Min(limit.Value, 500);
+            request["limit"] = Math.Min((limit ?? 0L), 500L);
         }
         string productGroup = this.getProductGroupFromMarket(market);
         request["productGroup"] = productGroup;
@@ -1063,7 +480,7 @@ public partial class deepcoin : Exchange
         return this.parseTrades(data, market, since, limit);
     }
 
-    public virtual string? getProductGroupFromMarket(IDictionary<string, object> market)
+    public virtual string getProductGroupFromMarket(IDictionary<string, object> market)
     {
         string productGroup = "Spot";
         if ((this.safeBool(market, "swap", false) == true))
@@ -1071,7 +488,8 @@ public partial class deepcoin : Exchange
             if ((this.safeBool(market, "linear", false) == true))
             {
                 productGroup = "SwapU";
-            } else
+            }
+            else
             {
                 productGroup = "Swap";
             }
@@ -1112,57 +530,37 @@ public partial class deepcoin : Exchange
         //         "ts": "1760704540000"
         //     }
         //
-        string? marketId = this.safeString(trade, "instId");
+        string marketId = this.safeString(trade, "instId");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(trade, "ts");
-        string? side = this.safeString(trade, "side");
-        string? execType = this.safeString(trade, "execType");
-        Dictionary<string, object> fee = null;
-        string? feeCost = this.safeString(trade, "fee");
+        string side = this.safeString(trade, "side");
+        string execType = this.safeString(trade, "execType");
+        IDictionary<string, object> fee = null;
+        string feeCost = this.safeString(trade, "fee");
         if ((feeCost != null))
         {
-            string? feeCurrencyId = this.safeString(trade, "feeCcy");
-            string? feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
-            fee = new Dictionary<string, object>() {
-                { "cost", feeCost },
-                { "currency", feeCurrencyCode },
-            };
+            string feeCurrencyId = this.safeString(trade, "feeCcy");
+            string feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
+            fee = new Dictionary<string, object>() { { "cost", feeCost }, { "currency", feeCurrencyCode } };
         }
-        return this.safeTrade(new Dictionary<string, object>() {
-            { "info", trade },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "id", this.safeString(trade, "tradeId") },
-            { "order", this.safeString(trade, "ordId") },
-            { "type", null },
-            { "takerOrMaker", this.parseTakerOrMaker(execType) },
-            { "side", side },
-            { "price", this.safeString2(trade, "fillPx", "px") },
-            { "amount", this.safeString2(trade, "fillSz", "sz") },
-            { "cost", null },
-            { "fee", fee },
-        }, marketResolved);
+        return this.safeTrade(new Dictionary<string, object>() { { "info", trade }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "id", this.safeString(trade, "tradeId") }, { "order", this.safeString(trade, "ordId") }, { "type", null }, { "takerOrMaker", this.parseTakerOrMaker(execType) }, { "side", side }, { "price", this.safeString2(trade, "fillPx", "px") }, { "amount", this.safeString2(trade, "fillSz", "sz") }, { "cost", null }, { "fee", fee } }, marketResolved);
     }
 
-    public virtual string? parseTakerOrMaker(string? execType)
+    public virtual string parseTakerOrMaker(string execType)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "T", "taker" },
-            { "M", "maker" },
-        };
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "T", "taker" }, { "M", "maker" } };
         return this.safeString(types, execType, execType);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBalance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.type] "spot" or "swap", the market type for the balance
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
-     */
+    * @method
+    * @name deepcoin#fetchBalance
+    * @description query for balance and get the amount of funds available for trading or funds locked in orders
+    * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBalance
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.type] "spot" or "swap", the market type for the balance
+    * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+    */
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1170,13 +568,11 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        string? marketType = null;
-        IList<object> marketTypeOptionparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchBalance", null, parameters, marketType);
-        string? marketTypeOption = (string)marketTypeOptionparamsMarketTypeVariable[0];
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeOptionparamsMarketTypeVariable[1]);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", this.convertToInstrumentType(marketTypeOption) },
-        };
+        string marketType = null;
+        IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchBalance", null, parameters, marketType);
+        string marketTypeOption = ((string)_tuple3[0]);
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", this.convertToInstrumentType(marketTypeOption) } };
         Dictionary<string, object> response = await this.privateGetDeepcoinAccountBalances(this.extend(request, paramsMarketType));
         return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
     }
@@ -1197,39 +593,35 @@ public partial class deepcoin : Exchange
         //         ]
         //     }
         //
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-            { "timestamp", null },
-            { "datetime", null },
-        };
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response }, { "timestamp", null }, { "datetime", null } };
         List<object> balances = this.safeList(response, "data", new List<object>() {});
-        for (int i = 0; i < balances.Count; i++)
+        for (int i = 0; i < (balances).Count; i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i);
-            string? symbol = this.safeString(balance, "ccy");
-            string? code = this.safeCurrencyCode(symbol);
+            string symbol = this.safeString(balance, "ccy");
+            string code = this.safeCurrencyCode(symbol);
             Dictionary<string, object> account = this.account();
             account["total"] = this.safeString(balance, "bal");
             account["used"] = this.safeString(balance, "frozenBal");
             account["free"] = this.safeString(balance, "availBal");
-            result[(string)code] = account;
+            result[code] = account;
         }
         return this.safeBalance(result);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchDeposits
-     * @description fetch all deposits made to an account
-     * @see https://www.deepcoin.com/docs/assets/deposit
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] the latest time in ms to fetch entries for
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name deepcoin#fetchDeposits
+    * @description fetch all deposits made to an account
+    * @see https://www.deepcoin.com/docs/assets/deposit
+    * @param {string} code unified currency code
+    * @param {int} [since] the earliest time in ms to fetch deposits for
+    * @param {int} [limit] the maximum number of deposits structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] the latest time in ms to fetch entries for
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1237,9 +629,9 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
+        bool? paginate = _tuple4.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, code, since, limit, paramsPaginate, "code", null, 1, 50);
@@ -1249,7 +641,7 @@ public partial class deepcoin : Exchange
         if ((code != null))
         {
             currency = this.currency(code);
-            request["coin"] = (currency.ContainsKey("id") ? currency["id"] : null);
+            request["coin"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
         if ((since != null))
         {
@@ -1268,25 +660,23 @@ public partial class deepcoin : Exchange
         Dictionary<string, object> response = await this.privateGetDeepcoinAssetDepositList(this.extend(request, paramsOmitted));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> items = this.safeList(data, "data", new List<object>() {});
-        Dictionary<string, object> transactionParams = new Dictionary<string, object>() {
-            { "type", "deposit" },
-        };
+        Dictionary<string, object> transactionParams = new Dictionary<string, object>() { { "type", "deposit" } };
         return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(items, currency, since, limit, transactionParams));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchWithdrawals
-     * @description fetch all withdrawals made from an account
-     * @see https://www.deepcoin.com/docs/assets/withdraw
-     * @param {string} code unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for (default 24 hours ago)
-     * @param {int} [limit] the maximum number of transfer structures to retrieve (default 50, max 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] the latest time in ms to fetch transfers for (default time now)
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name deepcoin#fetchWithdrawals
+    * @description fetch all withdrawals made from an account
+    * @see https://www.deepcoin.com/docs/assets/withdraw
+    * @param {string} code unified currency code of the currency transferred
+    * @param {int} [since] the earliest time in ms to fetch transfers for (default 24 hours ago)
+    * @param {int} [limit] the maximum number of transfer structures to retrieve (default 50, max 200)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] the latest time in ms to fetch transfers for (default time now)
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1294,9 +684,9 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
+        bool? paginate = _tuple5.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsPaginate, "code", null, 1, 50);
@@ -1306,7 +696,7 @@ public partial class deepcoin : Exchange
         if ((code != null))
         {
             currency = this.currency(code);
-            request["coin"] = (currency.ContainsKey("id") ? currency["id"] : null);
+            request["coin"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
         if ((since != null))
         {
@@ -1325,9 +715,7 @@ public partial class deepcoin : Exchange
         Dictionary<string, object> response = await this.privateGetDeepcoinAssetWithdrawList(this.extend(request, paramsOmitted));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> items = this.safeList(data, "data", new List<object>() {});
-        Dictionary<string, object> transactionParams = new Dictionary<string, object>() {
-            { "type", "withdrawal" },
-        };
+        Dictionary<string, object> transactionParams = new Dictionary<string, object>() { { "type", "withdrawal" } };
         return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(items, currency, since, limit, transactionParams));
     }
 
@@ -1344,59 +732,32 @@ public partial class deepcoin : Exchange
         //         "status": "succeed"
         //     }
         //
-        string? txid = this.safeString(transaction, "txHash");
-        string? currencyId = this.safeString(transaction, "coin");
-        string? code = this.safeCurrencyCode(currencyId, currency);
+        string txid = this.safeString(transaction, "txHash");
+        string currencyId = this.safeString(transaction, "coin");
+        string code = this.safeCurrencyCode(currencyId, currency);
         double? amount = this.safeNumber(transaction, "amount");
         Int64? timestamp = this.safeTimestamp(transaction, "createTime");
-        string? networkId = this.safeString(transaction, "chainName");
-        string? network = this.networkIdToCode(networkId, code);
-        string? status = this.parseTransactionStatus(this.safeString(transaction, "status"));
-        return new Dictionary<string, object>() {
-            { "info", transaction },
-            { "id", null },
-            { "currency", code },
-            { "amount", amount },
-            { "network", network },
-            { "addressFrom", null },
-            { "addressTo", null },
-            { "address", this.safeString(transaction, "address") },
-            { "tagFrom", null },
-            { "tagTo", null },
-            { "tag", null },
-            { "status", status },
-            { "type", null },
-            { "updated", null },
-            { "txid", txid },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "internal", null },
-            { "comment", null },
-            { "fee", new Dictionary<string, object>() {
-                { "currency", null },
-                { "cost", null },
-            } },
-        };
+        string networkId = this.safeString(transaction, "chainName");
+        string network = this.networkIdToCode(networkId, code);
+        string status = this.parseTransactionStatus(this.safeString(transaction, "status"));
+        return new Dictionary<string, object>() { { "info", transaction }, { "id", null }, { "currency", code }, { "amount", amount }, { "network", network }, { "addressFrom", null }, { "addressTo", null }, { "address", this.safeString(transaction, "address") }, { "tagFrom", null }, { "tagTo", null }, { "tag", null }, { "status", status }, { "type", null }, { "updated", null }, { "txid", txid }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "internal", null }, { "comment", null }, { "fee", new Dictionary<string, object>() { { "currency", null }, { "cost", null } } } };
     }
 
-    public virtual string? parseTransactionStatus(string? status)
+    public virtual string parseTransactionStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "confirming", "pending" },
-            { "succeed", "ok" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "confirming", "pending" }, { "succeed", "ok" } };
         return this.safeString(statuses, status, status);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchDepositAddresses
-     * @description fetch deposit addresses for multiple currencies and chain types
-     * @see https://www.deepcoin.com/docs/assets/chainlist
-     * @param {string[]|undefined} codes list of unified currency codes, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
-     */
+    * @method
+    * @name deepcoin#fetchDepositAddresses
+    * @description fetch deposit addresses for multiple currencies and chain types
+    * @see https://www.deepcoin.com/docs/assets/chainlist
+    * @param {string[]|undefined} codes list of unified currency codes, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
+    */
     public async override Task<List<ccxt.DepositAddress>> FetchDepositAddresses(IList<object> codes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1406,19 +767,16 @@ public partial class deepcoin : Exchange
         }
         if ((codes == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchDepositAddresses requires a list with one currency code")) ;
+            throw new ArgumentsRequired((this.id + " fetchDepositAddresses requires a list with one currency code"));
         }
-        int length = (codes?.Count ?? 0);
-        if ((length != 1))
+        Int64 length = (codes).Count;
+        if ((length != 1L))
         {
-            throw new NotSupported ((this.id + " fetchDepositAddresses requires a list with one currency code")) ;
+            throw new NotSupported((this.id + " fetchDepositAddresses requires a list with one currency code"));
         }
-        string? code = ((string)(codes != null && 0 < codes.Count ? codes[0] : null));
+        string code = ((string)codes[0]);
         Dictionary<string, object> currency = this.currency(code);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "currency_id", (currency.ContainsKey("id") ? currency["id"] : null) },
-            { "lang", "en" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "currency_id", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "lang", "en" } };
         Dictionary<string, object> response = await this.privateGetDeepcoinAssetRechargeChainList(this.extend(request, parameters));
         //
         //     {
@@ -1448,22 +806,20 @@ public partial class deepcoin : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> list = this.safeList(data, "list", new List<object>() {});
-        Dictionary<string, object> additionalParams = new Dictionary<string, object>() {
-            { "currency", code },
-        };
+        Dictionary<string, object> additionalParams = new Dictionary<string, object>() { { "currency", code } };
         return this.parseDepositAddresses(list, codes, false, additionalParams);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchDepositAddress
-     * @description fetch the deposit address for a currency associated with this account
-     * @see https://www.deepcoin.com/docs/assets/chainlist
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.network] unified network code for deposit chain
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
-     */
+    * @method
+    * @name deepcoin#fetchDepositAddress
+    * @description fetch the deposit address for a currency associated with this account
+    * @see https://www.deepcoin.com/docs/assets/chainlist
+    * @param {string} code unified currency code
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.network] unified network code for deposit chain
+    * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
+    */
     public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1471,10 +827,9 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        string? network = this.safeString(parameters, "network");
-        IDictionary<string, object> defaultNetworks = this.safeDict(this.options, "defaultNetworks", new Dictionary<string, object>() {});
-        string? defaultNetwork = this.safeString(defaultNetworks, code);
-        if (((network == null)) || (network == ""))
+        string network = this.safeString(parameters, "network");
+        string defaultNetwork = this.safeString((this.options != null && this.options.ContainsKey("defaultNetworks") ? this.options["defaultNetworks"] : null), code);
+        if ((((network == null)) || ((network == ""))))
         {
             network = defaultNetwork;
         }
@@ -1482,23 +837,23 @@ public partial class deepcoin : Exchange
         {
             network = this.safeString(this.networkAliases, network, network);
         }
-        IDictionary<string, object> paramsOmitted = ((network != null)) ? this.omit(parameters, "network") : parameters;
-        List<ccxt.DepositAddress> addressess = await this.FetchDepositAddresses(new List<object>() {code}, paramsOmitted);
-        int length = (addressess?.Count ?? 0);
-        int index = 0;
-        if (((network != null)) && (length > 1))
+        IDictionary<string, object> paramsOmitted = ((((network != null))) ? this.omit(parameters, "network") : parameters);
+        List<ccxt.DepositAddress> addressess = await this.FetchDepositAddresses(new List<object>() { code }, paramsOmitted);
+        Int64 length = (addressess).Count;
+        Int64? index = 0L;
+        if ((((network != null)) && ((length > 1L))))
         {
             // the last entry on the requested network wins
-            for (int i = 0; i < length; i++)
+            for (int i = 0; i < ((int)length); i++)
             {
-                string? entryNetwork = ((addressess != null && i >= 0 && i < addressess.Count && !string.IsNullOrEmpty(addressess[i].network)) ? addressess[i].network : null);
+                string entryNetwork = (((addressess != null && i >= 0 && i < addressess.Count ? addressess[(int)i] : new ccxt.DepositAddress(new Dictionary<string, object>() {}))).network is { Length: > 0 } _text6 ? _text6 : null);
                 if ((entryNetwork == network))
                 {
                     index = i;
                 }
             }
         }
-        return (addressess != null && index >= 0 && index < addressess.Count) ? addressess[index] : new ccxt.DepositAddress(new Dictionary<string, object>() {});
+        return (addressess != null && (index ?? 0L) >= 0 && (index ?? 0L) < addressess.Count ? addressess[(int)(index ?? 0L)] : new ccxt.DepositAddress(new Dictionary<string, object>() {}));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> response, Dictionary<string, object> currency = null)
@@ -1521,32 +876,26 @@ public partial class deepcoin : Exchange
         //         }
         //     }
         //
-        string? chain = this.safeString(response, "chain");
-        string? address = this.safeString(response, "address");
+        string chain = this.safeString(response, "chain");
+        string address = this.safeString(response, "address");
         this.checkAddress(address);
-        string? code = this.safeString(currency, "code");
-        return new Dictionary<string, object>() {
-            { "info", response },
-            { "currency", null },
-            { "network", this.networkIdToCode(chain, code) },
-            { "address", address },
-            { "tag", this.safeString(response, "memo") },
-        };
+        string code = this.safeString(currency, "code");
+        return new Dictionary<string, object>() { { "info", response }, { "currency", null }, { "network", this.networkIdToCode(chain, code) }, { "address", address }, { "tag", this.safeString(response, "memo") } };
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchLedger
-     * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
-     * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBills
-     * @param {string} [code] unified currency code
-     * @param {int} [since] timestamp in ms of the earliest ledger entry
-     * @param {int} [limit] max number of ledger entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest ledger entry
-     * @param {string} [params.type] 'spot' or 'swap', the market type for the ledger (default 'spot')
-     * @returns {object[]} a list of [ledger structures]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
-     */
+    * @method
+    * @name deepcoin#fetchLedger
+    * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
+    * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBills
+    * @param {string} [code] unified currency code
+    * @param {int} [since] timestamp in ms of the earliest ledger entry
+    * @param {int} [limit] max number of ledger entries to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest ledger entry
+    * @param {string} [params.type] 'spot' or 'swap', the market type for the ledger (default 'spot')
+    * @returns {object[]} a list of [ledger structures]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
+    */
     public async override Task<List<ccxt.LedgerEntry>> FetchLedger(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1554,17 +903,15 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchLedger", null, parameters, "spot");
-        string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", this.convertToInstrumentType(marketType) },
-        };
+        IList<object> _tuple7 = this.handleMarketTypeAndParams("fetchLedger", null, parameters, "spot");
+        string marketType = ((string)_tuple7[0]);
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", this.convertToInstrumentType(marketType) } };
         IDictionary<string, object> currency = null;
         if ((code != null))
         {
             currency = this.currency(code);
-            request["ccy"] = (currency.ContainsKey("id") ? currency["id"] : null);
+            request["ccy"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
         if ((since != null))
         {
@@ -1608,7 +955,7 @@ public partial class deepcoin : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return this.parseLedger(data, currency, since, limit);
+        return this.parseLedger(((IReadOnlyList<object>)data), currency, since, limit);
     }
 
     public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
@@ -1625,93 +972,66 @@ public partial class deepcoin : Exchange
         //     }
         //
         Int64? timestamp = this.safeInteger(item, "ts");
-        string? change = this.safeString(item, "balChg");
-        string? amount = Precise.stringAbs(change);
+        string change = this.safeString(item, "balChg");
+        string amount = Precise.stringAbs(change);
         string direction = "in";
         if (Precise.stringLt(change, "0"))
         {
             direction = "out";
         }
-        string? currencyId = this.safeString(item, "ccy");
+        string currencyId = this.safeString(item, "ccy");
         Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
-        string? type = this.safeString(item, "type");
-        return this.safeLedgerEntry(new Dictionary<string, object>() {
-            { "info", item },
-            { "id", this.safeString(item, "billId") },
-            { "direction", direction },
-            { "account", null },
-            { "referenceAccount", null },
-            { "referenceId", null },
-            { "type", this.parseLedgerEntryType(type) },
-            { "currency", (currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null) },
-            { "amount", amount },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "before", null },
-            { "after", this.safeString(item, "bal") },
-            { "status", null },
-            { "fee", null },
-        }, currencyResolved);
+        string type = this.safeString(item, "type");
+        return this.safeLedgerEntry(new Dictionary<string, object>() { { "info", item }, { "id", this.safeString(item, "billId") }, { "direction", direction }, { "account", null }, { "referenceAccount", null }, { "referenceId", null }, { "type", this.parseLedgerEntryType(type) }, { "currency", (currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null) }, { "amount", amount }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "before", null }, { "after", this.safeString(item, "bal") }, { "status", null }, { "fee", null } }, currencyResolved);
     }
 
-    public virtual string? parseLedgerEntryType(string? type)
+    public virtual string parseLedgerEntryType(string type)
     {
-        Dictionary<string, object> ledgerType = new Dictionary<string, object>() {
-            { "1", "trade" },
-            { "2", "trade" },
-            { "3", "transfer" },
-            { "4", "transfer" },
-            { "5", "fee" },
-        };
-        return this.safeString(ledgerType, type, type);
+        Dictionary<string, object> ledgerType = new Dictionary<string, object>() { { "1", "trade" }, { "2", "trade" }, { "3", "transfer" }, { "4", "transfer" }, { "5", "fee" } };
+        return this.safeString(ledgerType, (type), type);
     }
 
     /**
-     * @method
-     * @name deepcoin#transfer
-     * @description transfer currency internally between wallets on the same account
-     * @see https://www.deepcoin.com/docs/assets/transfer
-     * @param {string} code unified currency code
-     * @param {float} amount amount to transfer
-     * @param {string} fromAccount account to transfer from ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
-     * @param {string} toAccount account to transfer to ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.userId] user id
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-     */
+    * @method
+    * @name deepcoin#transfer
+    * @description transfer currency internally between wallets on the same account
+    * @see https://www.deepcoin.com/docs/assets/transfer
+    * @param {string} code unified currency code
+    * @param {float} amount amount to transfer
+    * @param {string} fromAccount account to transfer from ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
+    * @param {string} toAccount account to transfer to ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.userId] user id
+    * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+    */
     public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) userIdOptionparamsUserIdVariable = this.handleOptionStringAndParams(parameters, "transfer", "userId");
-        string? userIdOption = userIdOptionparamsUserIdVariable.Item1;
-        IDictionary<string, object> paramsUserId = (userIdOptionparamsUserIdVariable.Item2);
-        string? userId = null;
-        if ((userIdOption != null) && !(userIdOption == ""))
+        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "transfer", "userId");
+        string userIdOption = _tuple8.Item1;
+        IDictionary<string, object> paramsUserId = _tuple8.Item2;
+        string userId = null;
+        if (((userIdOption != null) && (userIdOption != "")))
         {
             userId = userIdOption;
-        } else
+        }
+        else
         {
             userId = this.safeString(paramsUserId, "uid");
         }
         if ((userId == null))
         {
-            throw new ArgumentsRequired ((this.id + " transfer() requires a userId parameter")) ;
+            throw new ArgumentsRequired((this.id + " transfer() requires a userId parameter"));
         }
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        IDictionary<string, object> accountsByType = this.safeDict(this.options, "accountsByType", new Dictionary<string, object>() {});
-        string? fromId = this.safeString(accountsByType, fromAccount, fromAccount);
-        string? toId = this.safeString(accountsByType, toAccount, toAccount);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "currency_id", (currency.ContainsKey("id") ? currency["id"] : null) },
-            { "amount", this.currencyToPrecision(code, amount) },
-            { "from_id", fromId },
-            { "to_id", toId },
-            { "uid", userId },
-        };
+        IDictionary<string, object> accountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("accountsByType") ? this.options["accountsByType"] : null));
+        string fromId = this.safeString(accountsByType, fromAccount, fromAccount);
+        string toId = this.safeString(accountsByType, toAccount, toAccount);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "currency_id", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "amount", this.currencyToPrecision(code, amount) }, { "from_id", fromId }, { "to_id", toId }, { "uid", userId } };
         Dictionary<string, object> response = await this.privatePostDeepcoinAssetTransfer(this.extend(request, paramsUserId));
         //
         //     {
@@ -1746,22 +1066,12 @@ public partial class deepcoin : Exchange
         //         "retData": {}
         //     }
         //
-        string? status = this.safeString(transfer, "retCode");
-        string? currencyCode = this.safeCurrencyCode(null, currency);
-        return new Dictionary<string, object>() {
-            { "info", transfer },
-            { "id", null },
-            { "timestamp", null },
-            { "datetime", null },
-            { "currency", currencyCode },
-            { "amount", null },
-            { "fromAccount", null },
-            { "toAccount", null },
-            { "status", this.parseTransferStatus(status) },
-        };
+        string status = this.safeString(transfer, "retCode");
+        string currencyCode = this.safeCurrencyCode(null, currency);
+        return new Dictionary<string, object>() { { "info", transfer }, { "id", null }, { "timestamp", null }, { "datetime", null }, { "currency", currencyCode }, { "amount", null }, { "fromAccount", null }, { "toAccount", null }, { "status", this.parseTransferStatus(status) } };
     }
 
-    public virtual string? parseTransferStatus(string? status)
+    public virtual string parseTransferStatus(string status)
     {
         if ((status == "0"))
         {
@@ -1771,29 +1081,29 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#createOrder
-     * @description create a trade order
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/order
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrder
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.clientOrderId] a unique id for the order
-     * @param {string} [params.timeInForce] *non trigger orders only* 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
-     * @param {bool} [params.postOnly] *non trigger orders only* true to place a post only order
-     * @param {bool} [params.reduceOnly] *non trigger orders only* a mark to reduce the position size for margin, swap and future orders
-     * @param {float} [params.triggerPrice] the price a trigger order is triggered at
-     * @param {float} [params.stopLoss.triggerPrice] the price that a stop loss order is triggered at
-     * @param {float} [params.takeProfit.triggerPrice] the price that a take profit order is triggered at
-     * @param {string} [params.positionSide] if position mode is one-way: set to 'net', if position mode is hedge-mode: set to 'long' or 'short'
-     * @param {bool} [params.hedged] *swap only* true for hedged mode, false for one way mode
-     * @param {string} [params.marginMode] *swap only*'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#createOrder
+    * @description create a trade order
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/order
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrder
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.clientOrderId] a unique id for the order
+    * @param {string} [params.timeInForce] *non trigger orders only* 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
+    * @param {bool} [params.postOnly] *non trigger orders only* true to place a post only order
+    * @param {bool} [params.reduceOnly] *non trigger orders only* a mark to reduce the position size for margin, swap and future orders
+    * @param {float} [params.triggerPrice] the price a trigger order is triggered at
+    * @param {float} [params.stopLoss.triggerPrice] the price that a stop loss order is triggered at
+    * @param {float} [params.takeProfit.triggerPrice] the price that a take profit order is triggered at
+    * @param {string} [params.positionSide] if position mode is one-way: set to 'net', if position mode is hedge-mode: set to 'long' or 'short'
+    * @param {bool} [params.hedged] *swap only* true for hedged mode, false for one way mode
+    * @param {string} [params.marginMode] *swap only*'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1802,14 +1112,16 @@ public partial class deepcoin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? triggerPrice = this.safeString(parameters, "triggerPrice");
+        string triggerPrice = this.safeString(parameters, "triggerPrice");
         Dictionary<string, object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-        Dictionary<string, object> response = null;
         if ((triggerPrice != null))
         {
             // trigger orders
-            response = await this.privatePostDeepcoinTradeTriggerOrder(request);
-        } else
+            Dictionary<string, object> triggerResponse = await this.privatePostDeepcoinTradeTriggerOrder(request);
+            IDictionary<string, object> triggerData = this.safeDict(triggerResponse, "data", new Dictionary<string, object>() {});
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, triggerData), market);
+        }
+        else
         {
             // regular orders
             //
@@ -1825,52 +1137,54 @@ public partial class deepcoin : Exchange
             //         }
             //     }
             //
-            response = await this.privatePostDeepcoinTradeOrder(request);
+            Dictionary<string, object> response = await this.privatePostDeepcoinTradeOrder(request);
+            IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
         }
-        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
     }
 
-    public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object>? parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         /**
         * @method
         * @ignore
         * @name deepcoin#createOrderRequest
         * @description helper function to build request
         */
-        parameters ??= new Dictionary<string, object>();
         if ((type == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a type argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
         if ((side == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a side argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? triggerPrice = this.safeString(parameters, "triggerPrice");
+        string triggerPrice = this.safeString(parameters, "triggerPrice");
         // const isTriggerOrder = (triggerPrice !== undefined) || this.safeString2 (params, 'stopLossPrice', 'takeProfitPrice') !== undefined;
         bool isTriggerOrder = ((triggerPrice != null));
-        string? cost = this.safeString(parameters, "cost");
+        string cost = this.safeString(parameters, "cost");
         if ((cost != null))
         {
-            if ((!(this.safeBool(market, "spot", false) == true)) || ((triggerPrice != null)))
+            if (((!(((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))) || ((triggerPrice != null))))
             {
-                throw new BadRequest ((this.id + " createOrder() accepts a cost parameter for spot non-trigger market orders only")) ;
+                throw new BadRequest((this.id + " createOrder() accepts a cost parameter for spot non-trigger market orders only"));
             }
         }
         if (isTriggerOrder)
         {
             return this.createTriggerOrderRequest(symbol, type, side, amount, price, parameters);
-        } else
+        }
+        else
         {
             return this.createRegularOrderRequest(symbol, type, side, amount, price, parameters);
         }
     }
 
-    public virtual Dictionary<string, object> createRegularOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, IDictionary<string, object>? parameters = null)
+    public virtual Dictionary<string, object> createRegularOrderRequest(string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         /**
         * @method
         * @ignore
@@ -1892,40 +1206,35 @@ public partial class deepcoin : Exchange
         * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
         * @param {string} [params.mrgPosition] *swap only* 'merge' or 'split', the default is 'merge'
         */
-        parameters ??= new Dictionary<string, object>();
         if ((type == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a type argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
         if ((side == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a side argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> orderTypeparamsOrderTypeVariable = (IList<object>)this.handleTypePostOnlyAndTimeInForce(type, parameters);
-        var orderType = orderTypeparamsOrderTypeVariable[0];
-        IDictionary<string, object> paramsOrderType = ((IDictionary<string, object>)orderTypeparamsOrderTypeVariable[1]);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "side", side },
-            { "ordType", orderType },
-        };
-        List<object> keysToOmit = new List<object>() {};
-        string? clientOrderId = this.safeString(paramsOrderType, "clientOrderId");
+        (string?, IDictionary<string, object>) _tuple9 = this.handleTypePostOnlyAndTimeInForce(type, parameters);
+        string orderType = _tuple9.Item1;
+        IDictionary<string, object> paramsOrderType = _tuple9.Item2;
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", side }, { "ordType", orderType } };
+        List<object> keysToOmit = new List<object>();
+        string clientOrderId = this.safeString(paramsOrderType, "clientOrderId");
         if ((clientOrderId != null))
         {
             request["clOrdId"] = clientOrderId;
             keysToOmit.Add("clientOrderId");
         }
         IDictionary<string, object> stopLoss = this.safeDict(paramsOrderType, "stopLoss", new Dictionary<string, object>() {});
-        string? stopLossPrice = this.safeString(stopLoss, "triggerPrice");
+        string stopLossPrice = this.safeString(stopLoss, "triggerPrice");
         if ((stopLossPrice != null))
         {
             keysToOmit.Add("stopLoss");
             request["slTriggerPx"] = this.priceToPrecision(symbol, stopLossPrice);
         }
         IDictionary<string, object> takeProfit = this.safeDict(paramsOrderType, "takeProfit", new Dictionary<string, object>() {});
-        string? takeProfitPrice = this.safeString(takeProfit, "triggerPrice");
+        string takeProfitPrice = this.safeString(takeProfit, "triggerPrice");
         if ((takeProfitPrice != null))
         {
             keysToOmit.Add("takeProfit");
@@ -1936,27 +1245,29 @@ public partial class deepcoin : Exchange
         {
             if (isMarketOrder)
             {
-                throw new BadRequest ((this.id + " createOrder() does not require a price argument for market orders")) ;
+                throw new BadRequest((this.id + " createOrder() does not require a price argument for market orders"));
             }
             request["px"] = this.priceToPrecision(symbol, price);
-        } else if (!isMarketOrder)
+        }
+        else if (!(isMarketOrder))
         {
-            throw new BadRequest ((this.id + " createOrder() requires a price argument for limit orders")) ;
+            throw new BadRequest((this.id + " createOrder() requires a price argument for limit orders"));
         }
         IDictionary<string, object> paramsRequest = null;
-        if ((this.safeBool(market, "spot", false) == true))
+        if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            string? cost = this.safeString(paramsOrderType, "cost");
+            string cost = this.safeString(paramsOrderType, "cost");
             if ((cost != null))
             {
-                if (!isMarketOrder)
+                if (!(isMarketOrder))
                 {
-                    throw new BadRequest ((this.id + " createOrder() accepts a cost parameter for spot market orders only")) ;
+                    throw new BadRequest((this.id + " createOrder() accepts a cost parameter for spot market orders only"));
                 }
                 keysToOmit.Add("cost");
                 request["sz"] = this.costToPrecision(symbol, cost);
                 request["tgtCcy"] = "quote_ccy";
-            } else
+            }
+            else
             {
                 request["sz"] = this.amountToPrecision(symbol, amount);
                 request["tgtCcy"] = "base_ccy";
@@ -1964,47 +1275,49 @@ public partial class deepcoin : Exchange
             request["side"] = side;
             request["tdMode"] = "cash";
             paramsRequest = this.omit(paramsOrderType, keysToOmit);
-        } else
+        }
+        else
         {
             request["sz"] = this.amountToPrecision(symbol, amount);
             Dictionary<string, object> paramsOmitted = this.omit(paramsOrderType, keysToOmit);
-            (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("createOrder", paramsOmitted, "cross");
-            string? marginMode = marginModeparamsMarginModeVariable.Item1;
-            IDictionary<string, object> paramsMarginMode = (marginModeparamsMarginModeVariable.Item2);
+            (string?, IDictionary<string, object>) _tuple10 = this.handleMarginModeAndParams("createOrder", paramsOmitted, "cross");
+            string marginMode = _tuple10.Item1;
+            IDictionary<string, object> paramsMarginMode = _tuple10.Item2;
             request["tdMode"] = marginMode;
-            (string?, IDictionary<string, object>) mrgPositionparamsMrgPositionVariable = this.handleOptionStringAndParams(paramsMarginMode, "createOrder", "mrgPosition", "merge");
-            string? mrgPosition = mrgPositionparamsMrgPositionVariable.Item1;
-            IDictionary<string, object> paramsMrgPosition = (mrgPositionparamsMrgPositionVariable.Item2);
+            (string?, IDictionary<string, object>) _tuple11 = this.handleOptionStringAndParams(paramsMarginMode, "createOrder", "mrgPosition", "merge");
+            string mrgPosition = _tuple11.Item1;
+            IDictionary<string, object> paramsMrgPosition = _tuple11.Item2;
             paramsRequest = paramsMrgPosition;
             request["mrgPosition"] = mrgPosition;
-            string? posSide = null;
+            string posSide = null;
             bool? reduceOnly = this.safeBool(paramsMrgPosition, "reduceOnly", false);
             if ((reduceOnly == true))
             {
                 if ((side == "buy"))
                 {
                     posSide = "short";
-                } else if ((side == "sell"))
+                }
+                else if ((side == "sell"))
                 {
                     posSide = "long";
                 }
-            } else
+            }
+            else if ((side == "buy"))
             {
-                if ((side == "buy"))
-                {
-                    posSide = "long";
-                } else if ((side == "sell"))
-                {
-                    posSide = "short";
-                }
+                posSide = "long";
+            }
+            else if ((side == "sell"))
+            {
+                posSide = "short";
             }
             request["posSide"] = posSide;
         }
         return this.extend(request, paramsRequest);
     }
 
-    public virtual Dictionary<string, object> createTriggerOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, IDictionary<string, object>? parameters = null)
+    public virtual Dictionary<string, object> createTriggerOrderRequest(string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         /**
         * @method
         * @ignore
@@ -2019,24 +1332,17 @@ public partial class deepcoin : Exchange
         * @param {bool} [params.reduceOnly] a mark to reduce the position size for margin orders
         * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
         */
-        parameters ??= new Dictionary<string, object>();
         if ((type == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a type argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
         if ((side == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a side argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "productGroup", this.capitalize((market.ContainsKey("type") ? market["type"] : null)) },
-            { "sz", this.amountToPrecision(symbol, amount) },
-            { "side", side },
-            { "orderType", type },
-        };
-        string? triggerPrice = this.safeString(parameters, "triggerPrice");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "productGroup", this.capitalize((market != null && market.ContainsKey("type") ? market["type"] : null)) }, { "sz", this.amountToPrecision(symbol, amount) }, { "side", side }, { "orderType", type } };
+        string triggerPrice = this.safeString(parameters, "triggerPrice");
         // const takeProfitPrice = this.safeString (params, 'takeProfitPrice');
         // const stopLossPrice = this.safeString (params, 'stopLossPrice');
         // const isTpOrSlOrder = (takeProfitPrice !== undefined) || (stopLossPrice !== undefined);
@@ -2052,137 +1358,132 @@ public partial class deepcoin : Exchange
         if ((price != null))
         {
             request["price"] = this.priceToPrecision(symbol, price);
-        } else if ((type == "limit"))
+        }
+        else if ((type == "limit"))
         {
-            throw new ArgumentsRequired ((this.id + " createOrder() requires a price argument for limit trigger orders")) ;
+            throw new ArgumentsRequired((this.id + " createOrder() requires a price argument for limit trigger orders"));
         }
         string marginMode = "cross";
-        (string?, IDictionary<string, object>) marginModeOptionparamsMarginModeVariable = this.handleMarginModeAndParams("createOrder", parameters, marginMode);
-        string? marginModeOption = marginModeOptionparamsMarginModeVariable.Item1;
-        IDictionary<string, object> paramsMarginMode = (marginModeOptionparamsMarginModeVariable.Item2);
-        int isCrossMargin = 1;
+        (string?, IDictionary<string, object>) _tuple12 = this.handleMarginModeAndParams("createOrder", parameters, marginMode);
+        string marginModeOption = _tuple12.Item1;
+        IDictionary<string, object> paramsMarginMode = _tuple12.Item2;
+        Int64? isCrossMargin = 1L;
         if ((marginModeOption == "isolated"))
         {
-            isCrossMargin = 0;
+            isCrossMargin = 0L;
         }
         bool? reduceOnly = this.safeBool(paramsMarginMode, "reduceOnly", false);
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarginMode, "reduceOnly");
         request["isCrossMargin"] = isCrossMargin;
         request["tdMode"] = marginModeOption;
-        if ((this.safeBool(market, "swap", false) == true))
+        if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
             if ((reduceOnly == true))
             {
                 if ((side == "buy"))
                 {
                     request["posSide"] = "short";
-                } else if ((side == "sell"))
+                }
+                else if ((side == "sell"))
                 {
                     request["posSide"] = "long";
                 }
-            } else
+            }
+            else if ((side == "buy"))
             {
-                if ((side == "buy"))
-                {
-                    request["posSide"] = "long";
-                } else if ((side == "sell"))
-                {
-                    request["posSide"] = "short";
-                }
+                request["posSide"] = "long";
+            }
+            else if ((side == "sell"))
+            {
+                request["posSide"] = "short";
             }
         }
         string mrgPosition = "merge";
-        (string?, IDictionary<string, object>) mrgPositionOptionparamsMrgPositionVariable = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "mrgPosition", mrgPosition);
-        string? mrgPositionOption = mrgPositionOptionparamsMrgPositionVariable.Item1;
-        IDictionary<string, object> paramsMrgPosition = (mrgPositionOptionparamsMrgPositionVariable.Item2);
+        (string?, IDictionary<string, object>) _tuple13 = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "mrgPosition", mrgPosition);
+        string mrgPositionOption = _tuple13.Item1;
+        IDictionary<string, object> paramsMrgPosition = _tuple13.Item2;
         request["mrgPosition"] = mrgPositionOption;
         return this.extend(request, paramsMrgPosition);
     }
 
-    public virtual List<object> handleTypePostOnlyAndTimeInForce(string? type, IDictionary<string, object> parameters)
+    public virtual (string?, IDictionary<string, object>) handleTypePostOnlyAndTimeInForce(string type, IDictionary<string, object> parameters)
     {
-        IList<object> postOnlyparamsPostOnlyVariable = (IList<object>)this.handlePostOnly((type == "market"), (type == "post_only"), parameters);
-        bool postOnly = (bool)postOnlyparamsPostOnlyVariable[0];
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)postOnlyparamsPostOnlyVariable[1]);
-        string? timeInForce = this.handleTimeInForce(paramsPostOnly);
+        IList<object> _tuple14 = this.handlePostOnly((type == "market"), (type == "post_only"), parameters);
+        bool? postOnly = ((bool?)_tuple14[0]);
+        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple14[1]);
+        string timeInForce = this.handleTimeInForce(paramsPostOnly);
         Dictionary<string, object> paramsOmitted = this.omit(paramsPostOnly, "timeInForce");
-        if (timeInForce == "IOC")
+        if ((timeInForce == "IOC"))
         {
-            return new List<object>() {"ioc", paramsOmitted};
+            return ("ioc", paramsOmitted);
         }
-        if (postOnly)
+        if ((postOnly == true))
         {
-            return new List<object>() {"post_only", paramsOmitted};
+            return ("post_only", paramsOmitted);
         }
-        return new List<object>() {type, paramsOmitted};
+        return (type, paramsOmitted);
     }
 
     /**
-     * @method
-     * @name deepcoin#createMarketOrderWithCost
-     * @description create a market order by providing the symbol, side and cost
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#createMarketOrderWithCost
+    * @description create a market order by providing the symbol, side and cost
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} cost how much you want to trade in units of the quote currency
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateMarketOrderWithCost(string symbol, string side, double cost, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "cost", cost },
-        });
-        return await this.CreateOrder(symbol, "market",side, 0d, null, paramsExtended);
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "cost", cost } });
+        return await this.CreateOrder(symbol, "market", side, 0.0, null, paramsExtended);
     }
 
     /**
-     * @method
-     * @name deepcoin#createMarketBuyOrderWithCost
-     * @description create a market buy order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#createMarketBuyOrderWithCost
+    * @description create a market buy order by providing the symbol and cost
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {float} cost how much you want to trade in units of the quote currency
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateMarketBuyOrderWithCost(string symbol, double cost, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "cost", cost },
-        });
-        return await this.CreateOrder(symbol, "market", "buy", 0d, null, paramsExtended);
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "cost", cost } });
+        return await this.CreateOrder(symbol, "market", "buy", 0.0, null, paramsExtended);
     }
 
     /**
-     * @method
-     * @name deepcoin#createMarketSellOrderWithCost
-     * @description create a market sell order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#createMarketSellOrderWithCost
+    * @description create a market sell order by providing the symbol and cost
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {float} cost how much you want to trade in units of the quote currency
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateMarketSellOrderWithCost(string symbol, double cost, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "cost", cost },
-        });
-        return await this.CreateOrder(symbol, "market", "sell", 0d, null, paramsExtended);
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "cost", cost } });
+        return await this.CreateOrder(symbol, "market", "sell", 0.0, null, paramsExtended);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchClosedOrder
-     * @description fetches information on a closed order made by the user
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/finishOrderByID
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public async virtual Task<ccxt.Order> FetchClosedOrder(string id, string symbol = null, IDictionary<string, object>? parameters = null)
+    * @method
+    * @name deepcoin#fetchClosedOrder
+    * @description fetches information on a closed order made by the user
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/finishOrderByID
+    * @param {string} id order id
+    * @param {string} symbol unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
+    public async virtual Task<ccxt.Order> FetchClosedOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2191,13 +1492,10 @@ public partial class deepcoin : Exchange
         }
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchClosedOrder() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchClosedOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "ordId", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "ordId", id } };
         Dictionary<string, object> response = await this.privateGetDeepcoinTradeFinishOrderByID(this.extend(request, parameters));
         //
         //     {
@@ -2251,16 +1549,16 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOpenOrder
-     * @description fetch an open order by it's id
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/orderByID
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public async virtual Task<ccxt.Order> FetchOpenOrder(string id, string symbol = null, IDictionary<string, object>? parameters = null)
+    * @method
+    * @name deepcoin#fetchOpenOrder
+    * @description fetch an open order by it's id
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/orderByID
+    * @param {string} id order id
+    * @param {string} symbol unified market symbol, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
+    public async virtual Task<ccxt.Order> FetchOpenOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2269,41 +1567,38 @@ public partial class deepcoin : Exchange
         }
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchClosedOrder() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchClosedOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "ordId", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "ordId", id } };
         Dictionary<string, object> response = await this.privateGetDeepcoinTradeOrderByID(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        int length = (data?.Count ?? 0);
-        if ((length == 0))
+        Int64 length = (data).Count;
+        if ((length == 0L))
         {
-            throw new OrderNotFound (((this.id + " fetchOpenOrder() could not find order id ") + id)) ;
+            throw new OrderNotFound(((this.id + " fetchOpenOrder() could not find order id ") + id));
         }
         IDictionary<string, object> entry = this.safeDict(data, 0, new Dictionary<string, object>() {});
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, entry), market);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchCanceledAndClosedOrders
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersHistory
-     * @description fetches information on multiple canceled and closed orders made by the user
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {bool} [params.trigger] whether to fetch trigger/algo orders (default false)
-     * @param {string} [params.type] *non trigger orders only* 'spot' or 'swap', the market type for the orders
-     * @param {string} [params.state] *non trigger orders only* 'canceled' or 'filled', the order state to filter by
-     * @param {string} [params.OrderType] *trigger orders only* 'limit' or 'market'
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#fetchCanceledAndClosedOrders
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersHistory
+    * @description fetches information on multiple canceled and closed orders made by the user
+    * @param {string} [symbol] unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {bool} [params.trigger] whether to fetch trigger/algo orders (default false)
+    * @param {string} [params.type] *non trigger orders only* 'spot' or 'swap', the market type for the orders
+    * @param {string} [params.state] *non trigger orders only* 'canceled' or 'filled', the order state to filter by
+    * @param {string} [params.OrderType] *trigger orders only* 'limit' or 'market'
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchCanceledAndClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2311,41 +1606,41 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchCanceledAndClosedOrders", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchCanceledAndClosedOrders", "paginate", false);
+        bool? paginate = _tuple15.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple15.Item2;
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate);
         }
         bool? trigger = this.safeBool(paramsPaginate, "trigger", false);
-        string? methodName = this.safeString(paramsPaginate, "methodName", "fetchCanceledAndClosedOrders");
+        string methodName = this.safeString(paramsPaginate, "methodName", "fetchCanceledAndClosedOrders");
         Dictionary<string, object> paramsMethodName = this.omit(paramsPaginate, "methodName");
         IDictionary<string, object> market = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["instId"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["instId"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams(methodName, market, paramsMethodName, "spot");
-        string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
+        IList<object> _tuple16 = this.handleMarketTypeAndParams(methodName, market, paramsMethodName, "spot");
+        string marketType = ((string)_tuple16[0]);
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple16[1]);
         request["instType"] = this.convertToInstrumentType(marketType);
         if ((limit != null))
         {
-            request["limit"] = limit; // default 100
+            request["limit"] = limit;
         }
-        Dictionary<string, object> response = null;
+        // todo handle with since, until and pagination
         if ((trigger == true))
         {
-            if (methodName != "fetchCanceledAndClosedOrders")
+            if ((methodName != "fetchCanceledAndClosedOrders"))
             {
-                throw new BadRequest ((((this.id + " ") + methodName) + "() does not support trigger orders")) ;
+                throw new BadRequest((((this.id + " ") + methodName) + "() does not support trigger orders"));
             }
             if ((market == null))
             {
-                throw new ArgumentsRequired ((this.id + " fetchCanceledAndClosedOrders() requires a symbol argument for trigger orders")) ;
+                throw new ArgumentsRequired((this.id + " fetchCanceledAndClosedOrders() requires a symbol argument for trigger orders"));
             }
             Dictionary<string, object> paramsOmitted = this.omit(paramsMarketType, "trigger");
             //
@@ -2375,8 +1670,10 @@ public partial class deepcoin : Exchange
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeTriggerOrdersHistory(this.extend(request, paramsOmitted));
-        } else
+            Dictionary<string, object> triggerResponse = await this.privateGetDeepcoinTradeTriggerOrdersHistory(this.extend(request, paramsOmitted));
+            return this.parseOrders(this.safeList(triggerResponse, "data", new List<object>() {}), market, since, limit);
+        }
+        else
         {
             //
             //     {
@@ -2424,78 +1721,68 @@ public partial class deepcoin : Exchange
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeOrdersHistory(this.extend(request, paramsMarketType));
+            Dictionary<string, object> response = await this.privateGetDeepcoinTradeOrdersHistory(this.extend(request, paramsMarketType));
+            return this.parseOrders(this.safeList(response, "data", new List<object>() {}), market, since, limit);
         }
-        // todo handle with since, until and pagination
-        List<object> data = this.safeList(response, "data", new List<object>() {});
-        return this.parseOrders(data, market, since, limit);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchCanceledOrders
-     * @description fetches information on multiple canceled orders made by the user
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
-     * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.type] 'spot' or 'swap', the market type for the orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#fetchCanceledOrders
+    * @description fetches information on multiple canceled orders made by the user
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
+    * @param {string} symbol unified market symbol of the market the orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.type] 'spot' or 'swap', the market type for the orders
+    * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchCanceledOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string methodName = "fetchCanceledOrders";
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "methodName", methodName },
-        });
-        Dictionary<string, object> paramsExtended2 = this.extend(paramsExtended, new Dictionary<string, object>() {
-            { "state", "canceled" },
-        });
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "methodName", methodName } });
+        Dictionary<string, object> paramsExtended2 = this.extend(paramsExtended, new Dictionary<string, object>() { { "state", "canceled" } });
         return await this.FetchCanceledAndClosedOrders(symbol, since, limit, paramsExtended2);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchClosedOrders
-     * @description fetches information on multiple closed orders made by the user
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
-     * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.type] 'spot' or 'swap', the market type for the orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#fetchClosedOrders
+    * @description fetches information on multiple closed orders made by the user
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
+    * @param {string} symbol unified market symbol of the market the orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.type] 'spot' or 'swap', the market type for the orders
+    * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string methodName = "fetchClosedOrders";
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "methodName", methodName },
-        });
-        Dictionary<string, object> paramsExtended2 = this.extend(paramsExtended, new Dictionary<string, object>() {
-            { "state", "filled" },
-        });
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "methodName", methodName } });
+        Dictionary<string, object> paramsExtended2 = this.extend(paramsExtended, new Dictionary<string, object>() { { "state", "filled" } });
         return await this.FetchCanceledAndClosedOrders(symbol, since, limit, paramsExtended2);
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOpenOrders
-     * @description fetch all unfilled currently open orders
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersPendingV2
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersPending
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {bool} [params.trigger] whether to fetch trigger/algo orders (default false)
-     * @param {int} [params.index] *non trigger orders only* pagination index, default is 1
-     * @param {string} [params.orderType] *trigger orders only* 'limit' or 'market'
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#fetchOpenOrders
+    * @description fetch all unfilled currently open orders
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersPendingV2
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersPending
+    * @param {string} symbol unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {bool} [params.trigger] whether to fetch trigger/algo orders (default false)
+    * @param {int} [params.index] *non trigger orders only* pagination index, default is 1
+    * @param {string} [params.orderType] *trigger orders only* 'limit' or 'market'
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2505,23 +1792,20 @@ public partial class deepcoin : Exchange
         }
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchOpenOrders() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Int64? index = this.safeInteger(parameters, "index", 1); // todo add pagination handling
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Int64? index = this.safeInteger(parameters, "index", 1);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
             request["limit"] = limit;
         }
         bool? trigger = this.safeBool(parameters, "trigger", false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "trigger");
-        Dictionary<string, object> response = null;
         if ((trigger == true))
         {
-            request["instType"] = this.convertToInstrumentType(this.safeString(market, "type"));
+            request["instType"] = this.convertToInstrumentType(((string)(market != null && market.ContainsKey("type") ? market["type"] : null)));
             //
             //     {
             //         "code": "0",
@@ -2553,8 +1837,10 @@ public partial class deepcoin : Exchange
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeTriggerOrdersPending(this.extend(request, paramsOmitted));
-        } else
+            Dictionary<string, object> triggerResponse = await this.privateGetDeepcoinTradeTriggerOrdersPending(this.extend(request, paramsOmitted));
+            return this.parseOrders(this.safeList(triggerResponse, "data", new List<object>() {}), market, since, limit, new Dictionary<string, object>() { { "status", "open" } });
+        }
+        else
         {
             request["index"] = index;
             //
@@ -2603,23 +1889,22 @@ public partial class deepcoin : Exchange
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeV2OrdersPending(this.extend(request, parameters));
+            Dictionary<string, object> response = await this.privateGetDeepcoinTradeV2OrdersPending(this.extend(request, parameters));
+            return this.parseOrders(this.safeList(response, "data", new List<object>() {}), market, since, limit, new Dictionary<string, object>() { { "status", "open" } });
         }
-        List<object> data = this.safeList(response, "data", new List<object>() {});
-        return this.parseOrders(data, market, since, limit, new Dictionary<string, object>() {             { "status", "open" },         });
     }
 
     /**
-     * @method
-     * @name deepcoin#cancelOrder
-     * @description cancels an open order
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelOrder
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {bool} [params.trigger] whether the order is a trigger/algo order (default false)
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#cancelOrder
+    * @description cancels an open order
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelOrder
+    * @param {string} id order id
+    * @param {string} symbol unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {bool} [params.trigger] whether the order is a trigger/algo order (default false)
+    * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2629,38 +1914,34 @@ public partial class deepcoin : Exchange
         }
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " cancelOrder() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "ordId", id },
-        };
-        Dictionary<string, object> response = null;
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "ordId", id } };
         bool? trigger = this.safeBool(parameters, "trigger", false);
         if ((trigger == true))
         {
             Dictionary<string, object> paramsOmitted = this.omit(parameters, "trigger");
-            response = await this.privatePostDeepcoinTradeCancelTriggerOrder(this.extend(request, paramsOmitted));
-        } else
-        {
-            response = await this.privatePostDeepcoinTradeCancelOrder(this.extend(request, parameters));
+            Dictionary<string, object> triggerResponse = await this.privatePostDeepcoinTradeCancelTriggerOrder(this.extend(request, paramsOmitted));
+            IDictionary<string, object> triggerData = this.safeDict(triggerResponse, "data", new Dictionary<string, object>() {});
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, triggerData), market);
         }
+        Dictionary<string, object> response = await this.privatePostDeepcoinTradeCancelOrder(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
     }
 
     /**
-     * @method
-     * @name deepcoin#cancelAllOrders
-     * @description cancel all open orders in a market
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelAllOrder
-     * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-     * @param {bool} [params.merged] *swap only* true for merged positions, false for split positions (default true)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#cancelAllOrders
+    * @description cancel all open orders in a market
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelAllOrder
+    * @param {string} symbol unified market symbol of the market to cancel orders in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+    * @param {bool} [params.merged] *swap only* true for merged positions, false for split positions (default true)
+    * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2670,49 +1951,44 @@ public partial class deepcoin : Exchange
         }
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " cancelAllOrders() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        if ((this.safeBool(market, "spot", false) == true))
+        if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            throw new NotSupported ((this.id + " cancelAllOrders() is not supported for spot markets")) ;
+            throw new NotSupported((this.id + " cancelAllOrders() is not supported for spot markets"));
         }
         string productGroup = this.getProductGroupFromMarket(market);
-        string? marginMode = this.safeString(parameters, "marginMode");
-        int encodedMarginMode = (marginMode == "isolated") ? 0 : 1;
-        IDictionary<string, object> paramsOmitted = ((marginMode != null)) ? this.omit(parameters, "marginMode") : parameters;
-        (bool?, IDictionary<string, object>) mergedparamsMergedVariable = this.handleOptionBoolAndParams(paramsOmitted, "cancelAllOrders", "merged", true);
-        bool? merged = mergedparamsMergedVariable.Item1;
-        IDictionary<string, object> paramsMerged = (mergedparamsMergedVariable.Item2);
-        int isMergedMode = (merged == true) ? 1 : 0;
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "InstrumentID", (market.ContainsKey("id") ? market["id"] : null) },
-            { "ProductGroup", productGroup },
-            { "IsCrossMargin", encodedMarginMode },
-            { "IsMergeMode", isMergedMode },
-        };
+        string marginMode = this.safeString(parameters, "marginMode");
+        Int64 encodedMarginMode = ((((marginMode == "isolated"))) ? 0L : 1L);
+        IDictionary<string, object> paramsOmitted = ((((marginMode != null))) ? this.omit(parameters, "marginMode") : parameters);
+        (bool?, IDictionary<string, object>) _tuple17 = this.handleOptionBoolAndParams(paramsOmitted, "cancelAllOrders", "merged", true);
+        bool? merged = _tuple17.Item1;
+        IDictionary<string, object> paramsMerged = _tuple17.Item2;
+        Int64 isMergedMode = (((merged == true)) ? 1L : 0L);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "InstrumentID", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "ProductGroup", productGroup }, { "IsCrossMargin", encodedMarginMode }, { "IsMergeMode", isMergedMode } };
         Dictionary<string, object> response = await this.privatePostDeepcoinTradeSwapCancelAll(this.extend(request, paramsMerged));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseOrders(data, market);
     }
 
     /**
-     * @method
-     * @name deepcoin#editOrder
-     * @description edit a trade order
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceOrder
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceTPSL
-     * @param {string} id cancel order id
-     * @param {string} [symbol] unified symbol of the market to create an order in (not used in deepcoin editOrder)
-     * @param {string} [type] 'market' or 'limit' (not used in deepcoin editOrder)
-     * @param {string} [side] 'buy' or 'sell' (not used in deepcoin editOrder)
-     * @param {float} [amount] how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
-     * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#editOrder
+    * @description edit a trade order
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceOrder
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceTPSL
+    * @param {string} id cancel order id
+    * @param {string} [symbol] unified symbol of the market to create an order in (not used in deepcoin editOrder)
+    * @param {string} [type] 'market' or 'limit' (not used in deepcoin editOrder)
+    * @param {string} [side] 'buy' or 'sell' (not used in deepcoin editOrder)
+    * @param {float} [amount] how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
+    * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2720,43 +1996,44 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "OrderSysID", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "OrderSysID", id } };
         Dictionary<string, object> market = this.market(symbol);
-        if ((this.safeBool(market, "spot", false) == true))
+        if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            throw new NotSupported ((this.id + " editOrder() is not supported for spot markets")) ;
+            throw new NotSupported((this.id + " editOrder() is not supported for spot markets"));
         }
-        string? symbolResolved = this.safeString(market, "symbol");
+        string symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         double? stopLossPrice = this.safeNumber(parameters, "stopLossPrice");
         double? takeProfitPrice = this.safeNumber(parameters, "takeProfitPrice");
-        bool isTPSL = ((stopLossPrice != null)) || ((takeProfitPrice != null));
-        Dictionary<string, object> response = null;
+        bool isTPSL = (((stopLossPrice != null)) || ((takeProfitPrice != null)));
         if (isTPSL)
         {
-            if (((price != null)) || ((amount != null)))
+            if ((((price != null)) || ((amount != null))))
             {
-                throw new BadRequest ((this.id + " editOrder() with stopLossPrice or takeProfitPrice cannot have price or amount. Either use stopLossPrice/takeProfitPrice or price/amount to edit order.")) ;
+                throw new BadRequest((this.id + " editOrder() with stopLossPrice or takeProfitPrice cannot have price or amount. Either use stopLossPrice/takeProfitPrice or price/amount to edit order."));
             }
             if ((stopLossPrice != null))
             {
-                request["slTriggerPx"] = ((symbolResolved != null)) ? this.priceToPrecision(symbolResolved, stopLossPrice) : this.numberToString(stopLossPrice);
+                request["slTriggerPx"] = ((((symbolResolved != null))) ? this.priceToPrecision(symbolResolved, stopLossPrice) : this.numberToString(stopLossPrice));
             }
             if ((takeProfitPrice != null))
             {
-                request["tpTriggerPx"] = ((symbolResolved != null)) ? this.priceToPrecision(symbolResolved, takeProfitPrice) : this.numberToString(takeProfitPrice);
+                request["tpTriggerPx"] = ((((symbolResolved != null))) ? this.priceToPrecision(symbolResolved, takeProfitPrice) : this.numberToString(takeProfitPrice));
             }
-            Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stopLossPrice", "takeProfitPrice"});
-            response = await this.privatePostDeepcoinTradeReplaceOrderSltp(this.extend(request, paramsOmitted));
-        } else
+            Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "stopLossPrice", "takeProfitPrice" });
+            Dictionary<string, object> tpslResponse = await this.privatePostDeepcoinTradeReplaceOrderSltp(this.extend(request, paramsOmitted));
+            IDictionary<string, object> tpslData = this.safeDict(tpslResponse, "data", new Dictionary<string, object>() {});
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, tpslData));
+        }
+        else
         {
             if ((price != null))
             {
                 if ((symbolResolved != null))
                 {
                     request["price"] = this.priceToPrecision(symbolResolved, price);
-                } else
+                }
+                else
                 {
                     request["price"] = this.numberToString(price);
                 }
@@ -2766,26 +2043,27 @@ public partial class deepcoin : Exchange
                 if ((symbolResolved != null))
                 {
                     request["volume"] = this.amountToPrecision(symbolResolved, amount);
-                } else
+                }
+                else
                 {
                     request["volume"] = this.numberToString(amount);
                 }
             }
-            response = await this.privatePostDeepcoinTradeReplaceOrder(this.extend(request, parameters));
+            Dictionary<string, object> response = await this.privatePostDeepcoinTradeReplaceOrder(this.extend(request, parameters));
+            IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data));
         }
-        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data));
     }
 
     /**
-     * @method
-     * @name deepcoin#cancelOrders
-     * @description cancel multiple orders
-     * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#cancelOrders
+    * @description cancel multiple orders
+    * @param {string[]} ids order ids
+    * @param {string} [symbol] unified market symbol, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> CancelOrders(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2797,14 +2075,12 @@ public partial class deepcoin : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
-            if ((this.safeBool(market, "spot", false) == true))
+            if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
             {
-                throw new NotSupported ((this.id + " cancelOrders() is not supported for spot markets")) ;
+                throw new NotSupported((this.id + " cancelOrders() is not supported for spot markets"));
             }
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "OrderSysIDs", ids },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "OrderSysIDs", ids } };
         Dictionary<string, object> response = await this.privatePostDeepcoinTradeBatchCancelOrder(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseOrders(data, market);
@@ -2878,104 +2154,59 @@ public partial class deepcoin : Exchange
         //         "uTime": "1761814167000"
         //     }
         //
-        string? marketId = this.safeString(order, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(this.safeString(order, "instId"), market);
         Int64? timestamp = this.safeInteger(order, "cTime");
         string timestampString = this.safeString(order, "cTime", "");
-        if (timestampString.Length < 13)
+        if (((timestampString).Length < 13L))
         {
             timestamp = this.safeTimestamp(order, "cTime");
         }
-        string? state = this.safeString(order, "state");
-        string? orderType = this.safeString(order, "ordType");
-        string? average = this.safeString(order, "avgPx");
-        if (average == "")
+        string state = this.safeString(order, "state");
+        string orderType = this.safeString(order, "ordType");
+        string average = this.safeString(order, "avgPx");
+        if ((average == ""))
         {
             average = null;
         }
-        string? feeCurrencyId = this.safeString(order, "feeCcy");
-        Dictionary<string, object> fee = null;
+        string feeCurrencyId = this.safeString(order, "feeCcy");
+        IDictionary<string, object> fee = null;
         if ((feeCurrencyId != null))
         {
-            string? feeCost = this.safeString(order, "fee");
-            fee = new Dictionary<string, object>() {
-                { "cost", this.parseNumber(feeCost) },
-                { "currency", this.safeCurrencyCode(feeCurrencyId) },
-            };
+            string feeCost = this.safeString(order, "fee");
+            fee = new Dictionary<string, object>() { { "cost", this.parseNumber(feeCost) }, { "currency", this.safeCurrencyCode(feeCurrencyId) } };
         }
-        return this.safeOrder(new Dictionary<string, object>() {
-            { "id", this.safeString(order, "ordId") },
-            { "clientOrderId", this.safeString(order, "clOrdId") },
-            { "datetime", this.iso8601(timestamp) },
-            { "timestamp", timestamp },
-            { "lastTradeTimestamp", null },
-            { "lastUpdateTimestamp", this.safeInteger(order, "uTime") },
-            { "status", this.parseOrderStatus(state) },
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "type", this.parseOrderType(orderType) },
-            { "timeInForce", this.parseOrderTimeInForce(orderType) },
-            { "side", this.safeString(order, "side") },
-            { "price", this.safeString2(order, "px", "ordPx") },
-            { "average", average },
-            { "amount", this.safeString(order, "sz") },
-            { "filled", this.safeString(order, "accFillSz") },
-            { "remaining", null },
-            { "triggerPrice", this.omitZero(this.safeString(order, "triggerPx")) },
-            { "takeProfitPrice", this.safeString2(order, "tpTriggerPx", "tpTriggerPrice") },
-            { "stopLossPrice", this.safeString2(order, "slTriggerPx", "slTriggerPrice") },
-            { "cost", null },
-            { "trades", null },
-            { "fee", fee },
-            { "reduceOnly", null },
-            { "postOnly", ((orderType != null) && orderType != "") ? (orderType == "post_only") : null },
-            { "info", order },
-        }, marketResolved);
+        bool? postOnly = (((((orderType != null) && (orderType != "")))) ? ((orderType == "post_only")) : null);
+        return this.safeOrder(new Dictionary<string, object>() { { "id", this.safeString(order, "ordId") }, { "clientOrderId", this.safeString(order, "clOrdId") }, { "datetime", this.iso8601(timestamp) }, { "timestamp", timestamp }, { "lastTradeTimestamp", null }, { "lastUpdateTimestamp", this.safeInteger(order, "uTime") }, { "status", this.parseOrderStatus(state) }, { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "type", this.parseOrderType(orderType) }, { "timeInForce", this.parseOrderTimeInForce(orderType) }, { "side", this.safeString(order, "side") }, { "price", this.safeString2(order, "px", "ordPx") }, { "average", average }, { "amount", this.safeString(order, "sz") }, { "filled", this.safeString(order, "accFillSz") }, { "remaining", null }, { "triggerPrice", this.omitZero(this.safeString(order, "triggerPx")) }, { "takeProfitPrice", this.safeString2(order, "tpTriggerPx", "tpTriggerPrice") }, { "stopLossPrice", this.safeString2(order, "slTriggerPx", "slTriggerPrice") }, { "cost", null }, { "trades", null }, { "fee", fee }, { "reduceOnly", null }, { "postOnly", postOnly }, { "info", order } }, marketResolved);
     }
 
-    public virtual string? parseOrderStatus(string? status)
+    public virtual string parseOrderStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "live", "open" },
-            { "filled", "closed" },
-            { "canceled", "canceled" },
-            { "partially_filled", "open" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "live", "open" }, { "filled", "closed" }, { "canceled", "canceled" }, { "partially_filled", "open" } };
         return this.safeString(statuses, status, status);
     }
 
-    public virtual string? parseOrderType(string? type)
+    public virtual string parseOrderType(string type)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "limit", "limit" },
-            { "market", "market" },
-            { "post_only", "limit" },
-            { "ioc", "market" },
-            { "TPSL", "market" },
-        };
-        return this.safeString(types, type, type);
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "limit", "limit" }, { "market", "market" }, { "post_only", "limit" }, { "ioc", "market" }, { "TPSL", "market" } };
+        return this.safeString(types, (type), type);
     }
 
-    public virtual string? parseOrderTimeInForce(string? type)
+    public virtual string parseOrderTimeInForce(string type)
     {
-        Dictionary<string, object> timeInForces = new Dictionary<string, object>() {
-            { "post_only", "PO" },
-            { "ioc", "IOC" },
-            { "limit", "GTC" },
-            { "market", "GTC" },
-        };
-        return this.safeString(timeInForces, type, type);
+        Dictionary<string, object> timeInForces = new Dictionary<string, object>() { { "post_only", "PO" }, { "ioc", "IOC" }, { "limit", "GTC" }, { "market", "GTC" } };
+        return this.safeString(timeInForces, (type), type);
     }
 
     /**
-     * @method
-     * @description fetch open positions for a single market
-     * @name deepcoin#fetchPositionsForSymbol
-     * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
-     * @description fetch all open positions for specific symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @description fetch open positions for a single market
+    * @name deepcoin#fetchPositionsForSymbol
+    * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
+    * @description fetch all open positions for specific symbol
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<List<ccxt.Position>> FetchPositionsForSymbol(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2984,26 +2215,23 @@ public partial class deepcoin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? marketSymbol = this.safeString(market, "symbol", "");
-        string? instrumentType = this.convertToInstrumentType(this.safeString(market, "type"));
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", instrumentType },
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        string instrumentType = this.convertToInstrumentType(((string)(market != null && market.ContainsKey("type") ? market["type"] : null)));
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", instrumentType }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.privateGetDeepcoinAccountPositions(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToPositionList(this.parsePositions(data, new List<object>() {marketSymbol}));
+        return ccxt.BaseExchange.ToPositionList(this.parsePositions(data, new List<object>() { marketSymbol }));
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchPositions
-     * @description fetch all open positions
-     * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @name deepcoin#fetchPositions
+    * @description fetch all open positions
+    * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
+    * @param {string[]} [symbols] list of unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3016,16 +2244,14 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            string? firstSymbol = this.safeString(symbolsNormalized, 0);
+            string firstSymbol = this.safeString(symbolsNormalized, 0);
             market = this.market(firstSymbol);
         }
-        IList<object> marketTypeOptionparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchPositions", market, parameters, marketType);
-        string? marketTypeOption = (string)marketTypeOptionparamsMarketTypeVariable[0];
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeOptionparamsMarketTypeVariable[1]);
-        string? instrumentType = this.convertToInstrumentType(marketTypeOption);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", instrumentType },
-        };
+        IList<object> _tuple18 = this.handleMarketTypeAndParams("fetchPositions", market, parameters, marketType);
+        string marketTypeOption = ((string)_tuple18[0]);
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple18[1]);
+        string instrumentType = this.convertToInstrumentType(marketTypeOption);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", instrumentType } };
         Dictionary<string, object> response = await this.privateGetDeepcoinAccountPositions(this.extend(request, paramsMarketType));
         //
         //     {
@@ -3075,74 +2301,44 @@ public partial class deepcoin : Exchange
         //         "cTime": "1760709419000"
         //     }
         //
-        string? marketId = this.safeString(position, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
+        string marketId = this.safeString(position, "instId");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(position, "cTime");
-        string? marginMode = this.safeString(position, "mgnMode");
+        string marginMode = this.safeString(position, "mgnMode");
         double? useMargin = this.safeNumber(position, "useMargin");
         // useMargin is the margin held in the position (excludes unrealized pnl)
         double? positionMargin = null;
-        if (marginMode == "isolated")
+        if ((marginMode == "isolated"))
         {
             positionMargin = useMargin;
         }
-        return this.safePosition(new Dictionary<string, object>() {
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "id", this.safeString(position, "posId") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "contracts", this.safeNumber(position, "pos") },
-            { "contractSize", null },
-            { "side", this.safeString(position, "posSide") },
-            { "notional", null },
-            { "leverage", this.parseNumber(this.omitZero(this.safeString(position, "lever"))) },
-            { "unrealizedPnl", this.safeNumber(position, "unrealizedProfit") },
-            { "realizedPnl", null },
-            { "positionMargin", positionMargin },
-            { "collateral", null },
-            { "entryPrice", this.safeNumber(position, "avgPx") },
-            { "markPrice", null },
-            { "liquidationPrice", this.safeNumber(position, "liqPx") },
-            { "marginMode", marginMode },
-            { "hedged", true },
-            { "maintenanceMargin", null },
-            { "maintenanceMarginPercentage", null },
-            { "initialMargin", useMargin },
-            { "initialMarginPercentage", null },
-            { "marginRatio", null },
-            { "lastUpdateTimestamp", this.safeInteger(position, "uTime") },
-            { "lastPrice", null },
-            { "stopLossPrice", null },
-            { "takeProfitPrice", null },
-            { "percentage", null },
-            { "info", position },
-        });
+        return this.safePosition(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "id", this.safeString(position, "posId") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "contracts", this.safeNumber(position, "pos") }, { "contractSize", null }, { "side", this.safeString(position, "posSide") }, { "notional", null }, { "leverage", this.parseNumber(this.omitZero(this.safeString(position, "lever"))) }, { "unrealizedPnl", this.safeNumber(position, "unrealizedProfit") }, { "realizedPnl", null }, { "positionMargin", positionMargin }, { "collateral", null }, { "entryPrice", this.safeNumber(position, "avgPx") }, { "markPrice", null }, { "liquidationPrice", this.safeNumber(position, "liqPx") }, { "marginMode", marginMode }, { "hedged", true }, { "maintenanceMargin", null }, { "maintenanceMarginPercentage", null }, { "initialMargin", useMargin }, { "initialMarginPercentage", null }, { "marginRatio", null }, { "lastUpdateTimestamp", this.safeInteger(position, "uTime") }, { "lastPrice", null }, { "stopLossPrice", null }, { "takeProfitPrice", null }, { "percentage", null }, { "info", position } });
     }
 
     /**
-     * @method
-     * @name deepcoin#setLeverage
-     * @description set the level of leverage for a market
-     * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountSetLeverage
-     * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.marginMode] 'cross' or 'isolated' (default is cross)
-     * @param {string} [params.mrgPosition] 'merge' or 'split', default is merge
-     * @returns {object} response from the exchange
-     */
+    * @method
+    * @name deepcoin#setLeverage
+    * @description set the level of leverage for a market
+    * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountSetLeverage
+    * @param {float} leverage the rate of leverage
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.marginMode] 'cross' or 'isolated' (default is cross)
+    * @param {string} [params.mrgPosition] 'merge' or 'split', default is merge
+    * @returns {object} response from the exchange
+    */
     public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " setLeverage() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
         // WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
         // AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
-        if ((leverage < 1))
+        if ((leverage < 1L))
         {
-            throw new BadRequest ((this.id + " setLeverage() leverage should be minimum 1")) ;
+            throw new BadRequest((this.id + " setLeverage() leverage should be minimum 1"));
         }
         if ((this.markets == null))
         {
@@ -3150,27 +2346,22 @@ public partial class deepcoin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string marginMode = "cross";
-        (string?, IDictionary<string, object>) marginModeOptionparamsMarginModeVariable = this.handleMarginModeAndParams("setLeverage", parameters, marginMode);
-        string? marginModeOption = marginModeOptionparamsMarginModeVariable.Item1;
-        IDictionary<string, object> paramsMarginMode = (marginModeOptionparamsMarginModeVariable.Item2);
-        if ((!(marginModeOption == "cross")) && (!(marginModeOption == "isolated")))
+        (string?, IDictionary<string, object>) _tuple19 = this.handleMarginModeAndParams("setLeverage", parameters, marginMode);
+        string marginModeOption = _tuple19.Item1;
+        IDictionary<string, object> paramsMarginMode = _tuple19.Item2;
+        if ((((marginModeOption != "cross")) && ((marginModeOption != "isolated"))))
         {
-            throw new BadRequest ((this.id + " setLeverage() requires a marginMode parameter that must be either cross or isolated")) ;
+            throw new BadRequest((this.id + " setLeverage() requires a marginMode parameter that must be either cross or isolated"));
         }
         string mrgPosition = "merge";
-        (string?, IDictionary<string, object>) mrgPositionOptionparamsMrgPositionVariable = this.handleOptionStringAndParams(paramsMarginMode, "setLeverage", "mrgPosition", mrgPosition);
-        string? mrgPositionOption = mrgPositionOptionparamsMrgPositionVariable.Item1;
-        IDictionary<string, object> paramsMrgPosition = (mrgPositionOptionparamsMrgPositionVariable.Item2);
-        if (!(mrgPositionOption == "merge") && !(mrgPositionOption == "split"))
+        (string?, IDictionary<string, object>) _tuple20 = this.handleOptionStringAndParams(paramsMarginMode, "setLeverage", "mrgPosition", mrgPosition);
+        string mrgPositionOption = _tuple20.Item1;
+        IDictionary<string, object> paramsMrgPosition = _tuple20.Item2;
+        if (((mrgPositionOption != "merge") && (mrgPositionOption != "split")))
         {
-            throw new BadRequest ((this.id + " setLeverage() mrgPosition parameter must be either merge or split")) ;
+            throw new BadRequest((this.id + " setLeverage() mrgPosition parameter must be either merge or split"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "lever", leverage },
-            { "mgnMode", marginModeOption },
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "mrgPosition", mrgPositionOption },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "lever", leverage }, { "mgnMode", marginModeOption }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "mrgPosition", mrgPositionOption } };
         Dictionary<string, object> response = await this.privatePostDeepcoinAccountSetLeverage(this.extend(request, paramsMrgPosition));
         //
         //     {
@@ -3190,15 +2381,15 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchFundingRates
-     * @description fetch the funding rate for multiple markets
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.subType] "linear" or "inverse"
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
-     */
+    * @method
+    * @name deepcoin#fetchFundingRates
+    * @description fetch the funding rate for multiple markets
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
+    * @param {string[]|undefined} symbols list of unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.subType] "linear" or "inverse"
+    * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+    */
     public async override Task<ccxt.FundingRates> FetchFundingRates(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3211,23 +2402,22 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> firstMarket = null;
         if ((symbolsNormalized != null))
         {
-            string? firstSymbol = this.safeString(symbolsNormalized, 0);
+            string firstSymbol = this.safeString(symbolsNormalized, 0);
             firstMarket = this.market(firstSymbol);
         }
-        IList<object> subTypeOptionparamsSubTypeVariable = (IList<object>)this.handleSubTypeAndParams("fetchFundingRates", firstMarket, parameters, subType);
-        string? subTypeOption = (string)subTypeOptionparamsSubTypeVariable[0];
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)subTypeOptionparamsSubTypeVariable[1]);
+        IList<object> _tuple21 = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, parameters, subType);
+        string subTypeOption = ((string)_tuple21[0]);
+        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple21[1]);
         string instType = "SwapU";
         if ((subTypeOption == "inverse"))
         {
             instType = "Swap";
-        } else if (!(subTypeOption == "linear"))
-        {
-            throw new BadRequest ((this.id + " fetchFundingRates() subType parameter must be either linear or inverse")) ;
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", instType },
-        };
+        else if ((subTypeOption != "linear"))
+        {
+            throw new BadRequest((this.id + " fetchFundingRates() subType parameter must be either linear or inverse"));
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", instType } };
         Dictionary<string, object> response = await this.publicGetDeepcoinTradeFundRateCurrentFundingRate(this.extend(request, paramsSubType));
         //
         //     {
@@ -3253,14 +2443,14 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchFundingRate
-     * @description fetch the current funding rate
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
-     */
+    * @method
+    * @name deepcoin#fetchFundingRate
+    * @description fetch the current funding rate
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+    */
     public async override Task<ccxt.FundingRate> FetchFundingRate(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3269,14 +2459,11 @@ public partial class deepcoin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        if (!(this.safeBool(market, "swap", false) == true))
+        if (!(((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)))
         {
-            throw new ExchangeError ((this.id + " fetchFundingRate() is only valid for swap markets")) ;
+            throw new ExchangeError((this.id + " fetchFundingRate() is only valid for swap markets"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "instType", this.getProductGroupFromMarket(market) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "instType", this.getProductGroupFromMarket(market) } };
         Dictionary<string, object> response = await this.publicGetDeepcoinTradeFundRateCurrentFundingRate(this.extend(request, parameters));
         //
         //     {
@@ -3306,60 +2493,39 @@ public partial class deepcoin : Exchange
         //         "fundingRate": 0.0000402356250176
         //     }
         //
-        string? marketId = this.safeString2(contract, "instrumentId", "instrumentID");
-        string? symbol = this.safeSymbol(marketId, market);
-        return new Dictionary<string, object>() {
-            { "info", contract },
-            { "symbol", symbol },
-            { "markPrice", null },
-            { "indexPrice", null },
-            { "interestRate", null },
-            { "estimatedSettlePrice", null },
-            { "timestamp", null },
-            { "datetime", null },
-            { "fundingRate", this.safeNumber(contract, "fundingRate") },
-            { "fundingTimestamp", null },
-            { "fundingDatetime", null },
-            { "nextFundingRate", null },
-            { "nextFundingTimestamp", null },
-            { "nextFundingDatetime", null },
-            { "previousFundingRate", null },
-            { "previousFundingTimestamp", null },
-            { "previousFundingDatetime", null },
-            { "interval", null },
-        };
+        string marketId = this.safeString2(contract, "instrumentId", "instrumentID");
+        string symbol = this.safeSymbol(marketId, market);
+        return new Dictionary<string, object>() { { "info", contract }, { "symbol", symbol }, { "markPrice", null }, { "indexPrice", null }, { "interestRate", null }, { "estimatedSettlePrice", null }, { "timestamp", null }, { "datetime", null }, { "fundingRate", this.safeNumber(contract, "fundingRate") }, { "fundingTimestamp", null }, { "fundingDatetime", null }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", null } };
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchFundingRateHistory
-     * @description fetches historical funding rate prices
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/fundingRateHistory
-     * @param {string} symbol unified symbol of the market to fetch the funding rate history for
-     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
-     * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.page] pagination page number
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
-     */
+    * @method
+    * @name deepcoin#fetchFundingRateHistory
+    * @description fetches historical funding rate prices
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/fundingRateHistory
+    * @param {string} symbol unified symbol of the market to fetch the funding rate history for
+    * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+    * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.page] pagination page number
+    * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+    */
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
-            request["size"] = limit; // default 20, max 100
+            request["size"] = limit;
         }
         Dictionary<string, object> response = await this.publicGetDeepcoinTradeFundRateHistory(this.extend(request, parameters));
         //
@@ -3400,31 +2566,25 @@ public partial class deepcoin : Exchange
         //     }
         //
         Int64? timestamp = this.safeTimestamp(info, "CreateTime");
-        string? instrumentID = this.safeString2(info, "instrumentID", "instrumentId");
-        Dictionary<string, object> marketResolved = this.safeMarket(instrumentID,((IDictionary<string, object>)market), null, "swap");
-        return new Dictionary<string, object>() {
-            { "info", info },
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "fundingRate", this.safeNumber(info, "rate") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-        };
+        string instrumentID = this.safeString2(info, "instrumentID", "instrumentId");
+        Dictionary<string, object> marketResolved = this.safeMarket(instrumentID, market, null, "swap");
+        return new Dictionary<string, object>() { { "info", info }, { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "fundingRate", this.safeNumber(info, "rate") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) } };
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchMyTrades
-     * @description fetch all trades made by the user
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
-     * @param {string} [params.type] 'spot' or 'swap', the market type for the trades (default is 'spot')
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name deepcoin#fetchMyTrades
+    * @description fetch all trades made by the user
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
+    * @param {string} symbol unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+    * @param {string} [params.type] 'spot' or 'swap', the market type for the trades (default is 'spot')
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3432,9 +2592,9 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple22 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        bool? paginate = _tuple22.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple22.Item2;
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
@@ -3444,15 +2604,13 @@ public partial class deepcoin : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchMyTrades", market, paramsPaginate, "spot");
-        string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instType", this.convertToInstrumentType(marketType) },
-        };
+        IList<object> _tuple23 = this.handleMarketTypeAndParams("fetchMyTrades", market, paramsPaginate, "spot");
+        string marketType = ((string)_tuple23[0]);
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple23[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", this.convertToInstrumentType(marketType) } };
         if ((market != null))
         {
-            request["instId"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["instId"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
         if ((since != null))
         {
@@ -3460,14 +2618,14 @@ public partial class deepcoin : Exchange
         }
         if ((limit != null))
         {
-            request["limit"] = limit; // default 100, max 100
+            request["limit"] = limit;
         }
         Int64? until = this.safeInteger(paramsMarketType, "until");
         if ((until != null))
         {
             request["end"] = until;
         }
-        IDictionary<string, object> paramsOmitted = ((until != null)) ? this.omit(paramsMarketType, "until") : paramsMarketType;
+        IDictionary<string, object> paramsOmitted = ((((until != null))) ? this.omit(paramsMarketType, "until") : paramsMarketType);
         Dictionary<string, object> response = await this.privateGetDeepcoinTradeFills(this.extend(request, paramsOmitted));
         //
         //     {
@@ -3499,18 +2657,18 @@ public partial class deepcoin : Exchange
     }
 
     /**
-     * @method
-     * @name deepcoin#fetchOrderTrades
-     * @description fetch all the trades made from a single order
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.type] 'spot' or 'swap', the market type for the trades
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name deepcoin#fetchOrderTrades
+    * @description fetch all the trades made from a single order
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
+    * @param {string} id order id
+    * @param {string} symbol unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.type] 'spot' or 'swap', the market type for the trades
+    * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchOrderTrades(string id, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3518,30 +2676,28 @@ public partial class deepcoin : Exchange
         {
             await this.loadMarkets();
         }
-        string? marketType = this.safeString(parameters, "type");
-        if ((symbol == null) && (marketType == null))
+        string marketType = this.safeString(parameters, "type");
+        if (((symbol == null) && (marketType == null)))
         {
-            throw new ArgumentsRequired ((this.id + " fetchOrderTrades requires a symbol argument or a market type in the params")) ;
+            throw new ArgumentsRequired((this.id + " fetchOrderTrades requires a symbol argument or a market type in the params"));
         }
-        Dictionary<string, object> paramsExtended = this.extend(new Dictionary<string, object>() {
-            { "ordId", id },
-        }, parameters);
+        Dictionary<string, object> paramsExtended = this.extend(new Dictionary<string, object>() { { "ordId", id } }, parameters);
         return await this.FetchMyTrades(symbol, since, limit, paramsExtended);
     }
 
     /**
-     * @method
-     * @name deepcoin#closePosition
-     * @description closes open positions for a market
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/batchClosePosition
-     * @see https://www.deepcoin.com/docs/DeepCoinTrade/closePositionByIds
-     * @param {string} symbol Unified CCXT market symbol
-     * @param {string} [side] not used by deepcoin
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string|undefined} [params.positionId] the id of the position you would like to close
-     * @param {string[]|undefined} [params.positionIds] list of position ids to close (for batch closing)
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name deepcoin#closePosition
+    * @description closes open positions for a market
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/batchClosePosition
+    * @see https://www.deepcoin.com/docs/DeepCoinTrade/closePositionByIds
+    * @param {string} symbol Unified CCXT market symbol
+    * @param {string} [side] not used by deepcoin
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string|undefined} [params.positionId] the id of the position you would like to close
+    * @param {string[]|undefined} [params.positionIds] list of position ids to close (for batch closing)
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> ClosePosition(string symbol, string side = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3551,130 +2707,116 @@ public partial class deepcoin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string productGroup = this.getProductGroupFromMarket(market);
-        string? positionId = this.safeString(parameters, "positionId");
+        string positionId = this.safeString(parameters, "positionId");
         List<object> positionIds = this.safeList(parameters, "positionIds");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "instId", (market.ContainsKey("id") ? market["id"] : null) },
-            { "productGroup", productGroup },
-        };
-        Dictionary<string, object> response = null;
-        if ((positionId == null) && (positionIds == null))
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "productGroup", productGroup } };
+        if (((positionId == null) && (positionIds == null)))
         {
-            response = await this.privatePostDeepcoinTradeBatchClosePosition(this.extend(request, parameters));
-        } else
-        {
-            if ((positionId != null))
-            {
-                request["positionIds"] = new List<object>() {positionId};
-            }
-            IDictionary<string, object> paramsOmitted = ((positionId != null)) ? this.omit(parameters, "positionId") : parameters;
-            response = await this.privatePostDeepcoinTradeClosePositionByIds(this.extend(request, paramsOmitted));
+            Dictionary<string, object> batchResponse = await this.privatePostDeepcoinTradeBatchClosePosition(this.extend(request, parameters));
+            List<object> batchData = this.safeList(batchResponse, "data", new List<object>() {});
+            return this.parseOrder(this.safeDict(batchData, 0, new Dictionary<string, object>() {}), market);
         }
+        if ((positionId != null))
+        {
+            request["positionIds"] = new List<object>() { positionId };
+        }
+        IDictionary<string, object> paramsOmitted = ((((positionId != null))) ? this.omit(parameters, "positionId") : parameters);
+        Dictionary<string, object> response = await this.privatePostDeepcoinTradeClosePositionByIds(this.extend(request, paramsOmitted));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseOrder(this.safeDict(data, 0, new Dictionary<string, object>() {}), market);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "public" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
+        string apiName = ((string)api[0]);
         string requestPath = path;
         if ((method == "GET"))
         {
             string query = this.urlencode(parameters);
-            if (query.Length > 0)
+            if (((query).Length > 0L))
             {
                 requestPath = ((path + "?") + query);
             }
         }
-        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
+        string apiUrl = this.safeString(this.urlsApi, apiName);
         if ((apiUrl == null))
         {
-            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         string url = ((apiUrl + "/") + requestPath);
-        if (apiName == "private")
+        if ((apiName == "private"))
         {
             this.checkRequiredCredentials();
             Int64 timestamp = this.milliseconds();
             string dateTime = this.iso8601(timestamp);
+            if ((dateTime == null))
+            {
+                throw new ExchangeError((this.id + " sign() requires a valid timestamp"));
+            }
             string payload = (((dateTime + method) + "/") + requestPath);
-            Dictionary<string, object> privateHeaders = new Dictionary<string, object>() {
-                { "DC-ACCESS-KEY", this.apiKey },
-                { "DC-ACCESS-TIMESTAMP", dateTime },
-                { "DC-ACCESS-PASSPHRASE", this.password },
-                { "appid", "200103" },
-            };
-            string? requestBody = null;
+            Dictionary<string, object> privateHeaders = new Dictionary<string, object>() { { "DC-ACCESS-KEY", this.apiKey }, { "DC-ACCESS-TIMESTAMP", dateTime }, { "DC-ACCESS-PASSPHRASE", this.password }, { "appid", "200103" } };
+            string requestBody = null;
             if ((method != "GET"))
             {
                 string body = this.json(parameters);
                 privateHeaders["Content-Type"] = "application/json";
-                payload = payload + body;
+                payload += body;
                 requestBody = body;
             }
-            string signature = this.hmac(payload, this.secret, sha256, "base64");
+            string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256, "base64");
             privateHeaders["DC-ACCESS-SIGN"] = signature;
-            return new Dictionary<string, object>() {
-                { "url", url },
-                { "method", method },
-                { "body", requestBody },
-                { "headers", privateHeaders },
-            };
+            return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", requestBody }, { "headers", privateHeaders } };
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", null },
-            { "headers", null },
-        };
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", null }, { "headers", null } };
     }
 
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        string? msg = this.safeString(response, "msg");
-        string? messageCode = this.safeString(response, "code");
-        string? sCode = this.safeString(data, "sCode");
-        string? sMsg = this.safeString(data, "sMsg");
-        string? errorCode = this.safeString(data, "errorCode");
-        if (((msg != null)) && (msg == "") && ((sMsg != null)))
+        string msg = this.safeString(response, "msg");
+        string messageCode = this.safeString(response, "code");
+        string sCode = this.safeString(data, "sCode");
+        string sMsg = this.safeString(data, "sMsg");
+        string errorCode = this.safeString(data, "errorCode");
+        if (((((msg != null)) && ((msg == ""))) && ((sMsg != null))))
         {
             msg = sMsg;
         }
         List<object> errorList = this.safeList(data, "errorList", new List<object>() {});
-        for (int i = 0; i < errorList.Count; i++)
+        for (int i = 0; i < (errorList).Count; i++)
         {
             IDictionary<string, object> entry = this.safeDict(errorList, i, new Dictionary<string, object>() {});
             errorCode = this.safeString(entry, "errorCode");
         }
         string feedback = ((this.id + " ") + body);
-        if (((sCode == null)) && ((errorCode != null)))
+        if ((((sCode == null)) && ((errorCode != null))))
         {
             sCode = errorCode;
         }
-        string? retCode = this.safeString(data, "retCode");
-        if (((sCode == null)) && ((retCode != null)))
+        string retCode = this.safeString(data, "retCode");
+        if ((((sCode == null)) && ((retCode != null))))
         {
             sCode = retCode;
         }
-        if (((code != 200)) || (messageCode != "0") || ((sCode != null) && sCode != "0"))
+        if (((((code != 200L)) || ((messageCode != "0"))) || (((sCode != null) && (sCode != "0")))))
         {
-            this.throwExactlyMatchedException(this.exceptionsExact, messageCode, feedback);
-            this.throwExactlyMatchedException(this.exceptionsExact, sCode, feedback);
-            this.throwExactlyMatchedException(this.exceptionsExact, msg, feedback);
-            this.throwBroadlyMatchedException(this.exceptionsBroad, msg, feedback);
-            throw new ExchangeError (feedback) ;
-        } else
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), messageCode, feedback);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), sCode, feedback);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), msg, feedback);
+            this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), msg, feedback);
+            throw new ExchangeError(feedback);
+        }
+        else
         {
             List<object> list = this.safeList(data, "list", new List<object>() {});
-            if ((data.ContainsKey("list")) && ((list == null)))
+            if ((((data != null && data.ContainsKey("list"))) && ((list == null))))
             {
-                throw new NullResponse (feedback) ;
+                throw new NullResponse(feedback);
             }
         }
-        return ((bool?)((object)(null)));
+        return null;
     }
 }

@@ -20,7 +20,7 @@ class gateeu extends \ccxt\pro\gate {
         return $this->deep_extend($extended, array(
             'id' => 'gateeu',
             'name' => 'Gate EU',
-            'countries' => array( 'EU' ),
+            'countries' => array('EU'),
             'certified' => false,
             'urls' => array(
                 'api' => array(

@@ -1,5 +1,5 @@
 import Exchange from './abstract/woofipro.js';
-import type { Balances, Currency, CurrencyInterface, FundingRateHistory, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Leverage, Currencies, TradingFees, OrderRequest, Dict, int, LedgerEntry, FundingRate, FundingRates, FundingHistory, MarginMode, MarginModes, MarginModification, OpenInterest, OpenInterests, Position, NullableDict, FeeString, Status, Bool } from './base/types.js';
+import type { Balances, Currency, CurrencyInterface, FundingRateHistory, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Leverage, Currencies, TradingFees, OrderRequest, Dict, int, LedgerEntry, FundingRate, FundingRates, FundingHistory, MarginMode, MarginModes, MarginModification, OpenInterest, OpenInterests, Position, NullableDict, FeeString, Status, List, Bool } from './base/types.js';
 /**
  * @class woofipro
  * @augments Exchange
@@ -182,7 +182,7 @@ export default class woofipro extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name woofipro#fetchOHLCV
@@ -224,6 +224,7 @@ export default class woofipro extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    parseOrderResponse(response: Dict, market: Market): Order;
     /**
      * @method
      * @name woofipro#createOrders
@@ -310,6 +311,7 @@ export default class woofipro extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    fetchOrderById(trigger: boolean, isByClientOrder: boolean, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name woofipro#fetchOrders
@@ -455,9 +457,9 @@ export default class woofipro extends Exchange {
      */
     fetchDepositsWithdrawals(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
     getWithdrawNonce(params?: Dict): Promise<Num>;
-    hashMessage(message: any): string;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): string;
-    signMessage(message: any, privateKey: string): string;
+    signMessage(message: string | Uint8Array, privateKey: string): string;
     /**
      * @method
      * @name woofipro#withdraw
@@ -584,5 +586,5 @@ export default class woofipro extends Exchange {
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
     nonce(): int;
     sign(path: string, section?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

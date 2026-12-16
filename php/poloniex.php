@@ -13,7 +13,7 @@ class poloniex extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'poloniex',
             'name' => 'Poloniex',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             // 200 requests per second for some unauthenticated market endpoints => 1000ms / 200 = 5ms between requests
             'rateLimit' => 5,
             'certified' => false,
@@ -21,7 +21,7 @@ class poloniex extends Exchange {
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
-                'margin' => null, // has but not fully implemented
+                'margin' => null,
                 'swap' => true,
                 'future' => false,
                 'option' => false,
@@ -55,11 +55,11 @@ class poloniex extends Exchange {
                 'fetchFundingIntervals' => false,
                 'fetchFundingRate' => true,
                 'fetchFundingRateHistory' => false,
-                'fetchFundingRates' => null, // has but not implemented
+                'fetchFundingRates' => null,
                 'fetchGreeks' => false,
-                'fetchLedger' => null, // has but not implemented
+                'fetchLedger' => null,
                 'fetchLeverage' => true,
-                'fetchLiquidations' => null, // has but not implemented
+                'fetchLiquidations' => null,
                 'fetchMarginMode' => false,
                 'fetchMarkets' => true,
                 'fetchMyTrades' => true,
@@ -128,134 +128,344 @@ class poloniex extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'markets' => array( 'cost' => 20 ),
-                        'markets/{symbol}' => array( 'cost' => 1 ),
-                        'currencies' => array( 'cost' => 20 ),
-                        'currencies/{currency}' => array( 'cost' => 20 ),
-                        'v2/currencies' => array( 'cost' => 20 ),
-                        'v2/currencies/{currency}' => array( 'cost' => 20 ),
-                        'timestamp' => array( 'cost' => 1 ),
-                        'markets/price' => array( 'cost' => 1 ),
-                        'markets/{symbol}/price' => array( 'cost' => 1 ),
-                        'markets/markPrice' => array( 'cost' => 1 ),
-                        'markets/{symbol}/markPrice' => array( 'cost' => 1 ),
-                        'markets/{symbol}/markPriceComponents' => array( 'cost' => 1 ),
-                        'markets/{symbol}/orderBook' => array( 'cost' => 1 ),
-                        'markets/{symbol}/candles' => array( 'cost' => 1 ),
-                        'markets/{symbol}/trades' => array( 'cost' => 20 ),
-                        'markets/ticker24h' => array( 'cost' => 20 ),
-                        'markets/{symbol}/ticker24h' => array( 'cost' => 20 ),
-                        'markets/collateralInfo' => array( 'cost' => 1 ),
-                        'markets/{currency}/collateralInfo' => array( 'cost' => 1 ),
-                        'markets/borrowRatesInfo' => array( 'cost' => 1 ),
+                        'markets' => array(
+                            'cost' => 20,
+                        ),
+                        'markets/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'currencies' => array(
+                            'cost' => 20,
+                        ),
+                        'currencies/{currency}' => array(
+                            'cost' => 20,
+                        ),
+                        'v2/currencies' => array(
+                            'cost' => 20,
+                        ),
+                        'v2/currencies/{currency}' => array(
+                            'cost' => 20,
+                        ),
+                        'timestamp' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/price' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{symbol}/price' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/markPrice' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{symbol}/markPrice' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{symbol}/markPriceComponents' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{symbol}/orderBook' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{symbol}/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{symbol}/trades' => array(
+                            'cost' => 20,
+                        ),
+                        'markets/ticker24h' => array(
+                            'cost' => 20,
+                        ),
+                        'markets/{symbol}/ticker24h' => array(
+                            'cost' => 20,
+                        ),
+                        'markets/collateralInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{currency}/collateralInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/borrowRatesInfo' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'accounts' => array( 'cost' => 4 ),
-                        'accounts/balances' => array( 'cost' => 4 ),
-                        'accounts/{id}/balances' => array( 'cost' => 4 ),
-                        'accounts/activity' => array( 'cost' => 20 ),
-                        'accounts/transfer' => array( 'cost' => 20 ),
-                        'accounts/transfer/{id}' => array( 'cost' => 4 ),
-                        'feeinfo' => array( 'cost' => 20 ),
-                        'accounts/interest/history' => array( 'cost' => 1 ),
-                        'subaccounts' => array( 'cost' => 4 ),
-                        'subaccounts/balances' => array( 'cost' => 20 ),
-                        'subaccounts/{id}/balances' => array( 'cost' => 4 ),
-                        'subaccounts/transfer' => array( 'cost' => 20 ),
-                        'subaccounts/transfer/{id}' => array( 'cost' => 4 ),
-                        'wallets/addresses' => array( 'cost' => 20 ),
-                        'wallets/addresses/{currency}' => array( 'cost' => 20 ),
-                        'wallets/activity' => array( 'cost' => 20 ),
-                        'margin/accountMargin' => array( 'cost' => 4 ),
-                        'margin/borrowStatus' => array( 'cost' => 4 ),
-                        'margin/maxSize' => array( 'cost' => 4 ),
-                        'orders' => array( 'cost' => 20 ),
-                        'orders/{id}' => array( 'cost' => 4 ),
-                        'orders/killSwitchStatus' => array( 'cost' => 4 ),
-                        'smartorders' => array( 'cost' => 20 ),
-                        'smartorders/{id}' => array( 'cost' => 4 ),
-                        'orders/history' => array( 'cost' => 20 ),
-                        'smartorders/history' => array( 'cost' => 20 ),
-                        'trades' => array( 'cost' => 20 ),
-                        'orders/{id}/trades' => array( 'cost' => 4 ),
+                        'accounts' => array(
+                            'cost' => 4,
+                        ),
+                        'accounts/balances' => array(
+                            'cost' => 4,
+                        ),
+                        'accounts/{id}/balances' => array(
+                            'cost' => 4,
+                        ),
+                        'accounts/activity' => array(
+                            'cost' => 20,
+                        ),
+                        'accounts/transfer' => array(
+                            'cost' => 20,
+                        ),
+                        'accounts/transfer/{id}' => array(
+                            'cost' => 4,
+                        ),
+                        'feeinfo' => array(
+                            'cost' => 20,
+                        ),
+                        'accounts/interest/history' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccounts' => array(
+                            'cost' => 4,
+                        ),
+                        'subaccounts/balances' => array(
+                            'cost' => 20,
+                        ),
+                        'subaccounts/{id}/balances' => array(
+                            'cost' => 4,
+                        ),
+                        'subaccounts/transfer' => array(
+                            'cost' => 20,
+                        ),
+                        'subaccounts/transfer/{id}' => array(
+                            'cost' => 4,
+                        ),
+                        'wallets/addresses' => array(
+                            'cost' => 20,
+                        ),
+                        'wallets/addresses/{currency}' => array(
+                            'cost' => 20,
+                        ),
+                        'wallets/activity' => array(
+                            'cost' => 20,
+                        ),
+                        'margin/accountMargin' => array(
+                            'cost' => 4,
+                        ),
+                        'margin/borrowStatus' => array(
+                            'cost' => 4,
+                        ),
+                        'margin/maxSize' => array(
+                            'cost' => 4,
+                        ),
+                        'orders' => array(
+                            'cost' => 20,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 4,
+                        ),
+                        'orders/killSwitchStatus' => array(
+                            'cost' => 4,
+                        ),
+                        'smartorders' => array(
+                            'cost' => 20,
+                        ),
+                        'smartorders/{id}' => array(
+                            'cost' => 4,
+                        ),
+                        'orders/history' => array(
+                            'cost' => 20,
+                        ),
+                        'smartorders/history' => array(
+                            'cost' => 20,
+                        ),
+                        'trades' => array(
+                            'cost' => 20,
+                        ),
+                        'orders/{id}/trades' => array(
+                            'cost' => 4,
+                        ),
                     ),
                     'post' => array(
-                        'accounts/transfer' => array( 'cost' => 4 ),
-                        'subaccounts/transfer' => array( 'cost' => 20 ),
-                        'wallets/address' => array( 'cost' => 20 ),
-                        'wallets/withdraw' => array( 'cost' => 20 ),
-                        'v2/wallets/withdraw' => array( 'cost' => 20 ),
-                        'orders' => array( 'cost' => 4 ),
-                        'orders/batch' => array( 'cost' => 20 ),
-                        'orders/killSwitch' => array( 'cost' => 4 ),
-                        'smartorders' => array( 'cost' => 4 ),
+                        'accounts/transfer' => array(
+                            'cost' => 4,
+                        ),
+                        'subaccounts/transfer' => array(
+                            'cost' => 20,
+                        ),
+                        'wallets/address' => array(
+                            'cost' => 20,
+                        ),
+                        'wallets/withdraw' => array(
+                            'cost' => 20,
+                        ),
+                        'v2/wallets/withdraw' => array(
+                            'cost' => 20,
+                        ),
+                        'orders' => array(
+                            'cost' => 4,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 20,
+                        ),
+                        'orders/killSwitch' => array(
+                            'cost' => 4,
+                        ),
+                        'smartorders' => array(
+                            'cost' => 4,
+                        ),
                     ),
                     'delete' => array(
-                        'orders/{id}' => array( 'cost' => 4 ),
-                        'orders/cancelByIds' => array( 'cost' => 20 ),
-                        'orders' => array( 'cost' => 20 ),
-                        'smartorders/{id}' => array( 'cost' => 4 ),
-                        'smartorders/cancelByIds' => array( 'cost' => 20 ),
-                        'smartorders' => array( 'cost' => 20 ),
+                        'orders/{id}' => array(
+                            'cost' => 4,
+                        ),
+                        'orders/cancelByIds' => array(
+                            'cost' => 20,
+                        ),
+                        'orders' => array(
+                            'cost' => 20,
+                        ),
+                        'smartorders/{id}' => array(
+                            'cost' => 4,
+                        ),
+                        'smartorders/cancelByIds' => array(
+                            'cost' => 20,
+                        ),
+                        'smartorders' => array(
+                            'cost' => 20,
+                        ),
                     ),
                     'put' => array(
-                        'orders/{id}' => array( 'cost' => 20 ),
-                        'smartorders/{id}' => array( 'cost' => 20 ),
+                        'orders/{id}' => array(
+                            'cost' => 20,
+                        ),
+                        'smartorders/{id}' => array(
+                            'cost' => 20,
+                        ),
                     ),
                 ),
                 'swapPublic' => array(
                     'get' => array(
                         // 300 calls / second
-                        'v3/market/allInstruments' => array( 'cost' => 2 / 3 ),
-                        'v3/market/instruments' => array( 'cost' => 2 / 3 ),
-                        'v3/market/orderBook' => array( 'cost' => 2 / 3 ),
-                        'v3/market/candles' => array( 'cost' => 10 ), // candles have different RL
-                        'v3/market/indexPriceCandlesticks' => array( 'cost' => 10 ),
-                        'v3/market/premiumIndexCandlesticks' => array( 'cost' => 10 ),
-                        'v3/market/markPriceCandlesticks' => array( 'cost' => 10 ),
-                        'v3/market/trades' => array( 'cost' => 2 / 3 ),
-                        'v3/market/liquidationOrder' => array( 'cost' => 2 / 3 ),
-                        'v3/market/tickers' => array( 'cost' => 2 / 3 ),
-                        'v3/market/markPrice' => array( 'cost' => 2 / 3 ),
-                        'v3/market/indexPrice' => array( 'cost' => 2 / 3 ),
-                        'v3/market/indexPriceComponents' => array( 'cost' => 2 / 3 ),
-                        'v3/market/fundingRate' => array( 'cost' => 2 / 3 ),
-                        'v3/market/fundingRate/history' => array( 'cost' => 2 / 3 ),
-                        'v3/market/openInterest' => array( 'cost' => 2 / 3 ),
-                        'v3/market/insurance' => array( 'cost' => 2 / 3 ),
-                        'v3/market/riskLimit' => array( 'cost' => 2 / 3 ),
-                        'v3/market/limitPrice' => array( 'cost' => 2 / 3 ),
+                        'v3/market/allInstruments' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/instruments' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/orderBook' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/candles' => array(
+                            'cost' => 10,
+                        ),
+                        'v3/market/indexPriceCandlesticks' => array(
+                            'cost' => 10,
+                        ),
+                        'v3/market/premiumIndexCandlesticks' => array(
+                            'cost' => 10,
+                        ),
+                        'v3/market/markPriceCandlesticks' => array(
+                            'cost' => 10,
+                        ),
+                        'v3/market/trades' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/liquidationOrder' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/tickers' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/markPrice' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/indexPrice' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/indexPriceComponents' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/fundingRate' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/fundingRate/history' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/openInterest' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/insurance' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/riskLimit' => array(
+                            'cost' => 2 / 3,
+                        ),
+                        'v3/market/limitPrice' => array(
+                            'cost' => 2 / 3,
+                        ),
                     ),
                 ),
                 'swapPrivate' => array(
                     'get' => array(
-                        'v3/account/balance' => array( 'cost' => 4 ),
-                        'v3/account/bills' => array( 'cost' => 20 ),
-                        'v3/trade/order/opens' => array( 'cost' => 20 ),
-                        'v3/trade/order/trades' => array( 'cost' => 20 ),
-                        'v3/trade/order/history' => array( 'cost' => 20 ),
-                        'v3/trade/order/details' => array( 'cost' => 20 ),
-                        'v3/trade/position/opens' => array( 'cost' => 20 ),
-                        'v3/trade/position/history' => array( 'cost' => 20 ), // todo: method for this
-                        'v3/position/leverages' => array( 'cost' => 20 ),
-                        'v3/position/mode' => array( 'cost' => 20 ),
-                        'v3/position/riskLimit' => array( 'cost' => 20 ),
+                        'v3/account/balance' => array(
+                            'cost' => 4,
+                        ),
+                        'v3/account/bills' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/order/opens' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/order/trades' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/order/history' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/order/details' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/position/opens' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/position/history' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/position/leverages' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/position/mode' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/position/riskLimit' => array(
+                            'cost' => 20,
+                        ),
                     ),
                     'post' => array(
-                        'v3/trade/order' => array( 'cost' => 4 ),
-                        'v3/trade/orders' => array( 'cost' => 40 ),
-                        'v3/trade/position' => array( 'cost' => 20 ),
-                        'v3/trade/positionAll' => array( 'cost' => 100 ),
-                        'v3/position/leverage' => array( 'cost' => 20 ),
-                        'v3/position/mode' => array( 'cost' => 20 ),
-                        'v3/trade/position/margin' => array( 'cost' => 20 ),
+                        'v3/trade/order' => array(
+                            'cost' => 4,
+                        ),
+                        'v3/trade/orders' => array(
+                            'cost' => 40,
+                        ),
+                        'v3/trade/position' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/positionAll' => array(
+                            'cost' => 100,
+                        ),
+                        'v3/position/leverage' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/position/mode' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/position/margin' => array(
+                            'cost' => 20,
+                        ),
                     ),
                     'delete' => array(
-                        'v3/trade/order' => array( 'cost' => 2 ),
-                        'v3/trade/batchOrders' => array( 'cost' => 20 ),
-                        'v3/trade/allOrders' => array( 'cost' => 20 ),
+                        'v3/trade/order' => array(
+                            'cost' => 2,
+                        ),
+                        'v3/trade/batchOrders' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/trade/allOrders' => array(
+                            'cost' => 20,
+                        ),
                     ),
                 ),
             ),
@@ -282,8 +492,8 @@ class poloniex extends Exchange {
                 'HOT' => 'Hotcoin',
                 'ITC' => 'Information Coin',
                 'KEY' => 'KEYCoin',
-                'MASK' => 'NFTX Hashmasks Index', // conflict with Mask Network
-                'MEME' => 'Degenerator Meme', // Degenerator Meme migrated to Meme Inu, this exchange still has the old price
+                'MASK' => 'NFTX Hashmasks Index',
+                'MEME' => 'Degenerator Meme',
                 'PLX' => 'ParallaxCoin',
                 'REPV2' => 'REP',
                 'STR' => 'XLM',
@@ -323,15 +533,15 @@ class poloniex extends Exchange {
                         'min' => array(
                             'BTC' => 0.0001,
                             'ETH' => 0.0001,
-                            'USDT' => 1.0,
+                            'USDT' => 1,
                             'TRX' => 100,
                             'BNB' => 0.06,
-                            'USDC' => 1.0,
-                            'USDJ' => 1.0,
+                            'USDC' => 1,
+                            'USDJ' => 1,
                             'TUSD' => 0.0001,
-                            'DAI' => 1.0,
-                            'PAX' => 1.0,
-                            'BUSD' => 1.0,
+                            'DAI' => 1,
+                            'PAX' => 1,
+                            'BUSD' => 1,
                         ),
                     ),
                 ),
@@ -350,12 +560,12 @@ class poloniex extends Exchange {
                 'default' => array(
                     'sandbox' => true,
                     'createOrder' => array(
-                        'marginMode' => true, // todo
+                        'marginMode' => true,
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -367,7 +577,7 @@ class poloniex extends Exchange {
                         'leverage' => false,
                         'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => false,
-                        'selfTradePrevention' => true, // todo, only for non-trigger orders
+                        'selfTradePrevention' => true,
                         'trailing' => false,
                         'iceberg' => false,
                     ),
@@ -395,7 +605,7 @@ class poloniex extends Exchange {
                         'symbolRequired' => false,
                     ),
                     'fetchOrders' => null,
-                    'fetchClosedOrders' => null, // todo implement
+                    'fetchClosedOrders' => null,
                     'fetchOHLCV' => array(
                         'limit' => 500,
                     ),
@@ -409,7 +619,7 @@ class poloniex extends Exchange {
                         'marginMode' => true,
                         'triggerPrice' => false,
                         'hedged' => true,
-                        'stpMode' => true, // todo
+                        'stpMode' => true,
                         'marketBuyByCost' => false,
                     ),
                     'createOrders' => array(
@@ -454,153 +664,153 @@ class poloniex extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     // General
-                    '401' => '\\ccxt\\PermissionDenied', // {"code":401,"message":"Illegal of ip"}
-                    '500' => '\\ccxt\\ExchangeNotAvailable', // Internal System Error
-                    '603' => '\\ccxt\\RequestTimeout', // Internal Request Timeout
-                    '601' => '\\ccxt\\BadRequest', // Invalid Parameter
-                    '415' => '\\ccxt\\ExchangeError', // System Error
-                    '602' => '\\ccxt\\ArgumentsRequired', // Missing Required Parameters
+                    '401' => '\\ccxt\\PermissionDenied',
+                    '500' => '\\ccxt\\ExchangeNotAvailable',
+                    '603' => '\\ccxt\\RequestTimeout',
+                    '601' => '\\ccxt\\BadRequest',
+                    '415' => '\\ccxt\\ExchangeError',
+                    '602' => '\\ccxt\\ArgumentsRequired',
                     // Accounts
-                    '21604' => '\\ccxt\\BadRequest', // Invalid UserId
-                    '21600' => '\\ccxt\\AuthenticationError', // Account Not Found
-                    '21605' => '\\ccxt\\AuthenticationError', // Invalid Account Type
-                    '21102' => '\\ccxt\\ExchangeError', // Invalid Currency
-                    '21100' => '\\ccxt\\AuthenticationError', // Invalid account
-                    '21704' => '\\ccxt\\AuthenticationError', // Missing UserId and/or AccountId
-                    '21700' => '\\ccxt\\BadRequest', // Error updating accounts
-                    '21705' => '\\ccxt\\BadRequest', // Invalid currency type
-                    '21707' => '\\ccxt\\ExchangeError', // Internal accounts Error
-                    '21708' => '\\ccxt\\BadRequest', // Currency not available to User
-                    '21601' => '\\ccxt\\AccountSuspended', // Account locked. Contact support
-                    '21711' => '\\ccxt\\ExchangeError', // Currency locked. Contact support
-                    '21709' => '\\ccxt\\InsufficientFunds', // Insufficient balance
-                    '250000' => '\\ccxt\\ExchangeError', // Transfer error. Try again later
-                    '250001' => '\\ccxt\\BadRequest', // Invalid toAccount for transfer
-                    '250002' => '\\ccxt\\BadRequest', // Invalid fromAccount for transfer
-                    '250003' => '\\ccxt\\BadRequest', // Invalid transfer amount
-                    '250004' => '\\ccxt\\BadRequest', // Transfer is not supported
-                    '250005' => '\\ccxt\\InsufficientFunds', // Insufficient transfer balance
-                    '250008' => '\\ccxt\\BadRequest', // Invalid transfer currency
-                    '250012' => '\\ccxt\\ExchangeError', // Futures account is not valid
+                    '21604' => '\\ccxt\\BadRequest',
+                    '21600' => '\\ccxt\\AuthenticationError',
+                    '21605' => '\\ccxt\\AuthenticationError',
+                    '21102' => '\\ccxt\\ExchangeError',
+                    '21100' => '\\ccxt\\AuthenticationError',
+                    '21704' => '\\ccxt\\AuthenticationError',
+                    '21700' => '\\ccxt\\BadRequest',
+                    '21705' => '\\ccxt\\BadRequest',
+                    '21707' => '\\ccxt\\ExchangeError',
+                    '21708' => '\\ccxt\\BadRequest',
+                    '21601' => '\\ccxt\\AccountSuspended',
+                    '21711' => '\\ccxt\\ExchangeError',
+                    '21709' => '\\ccxt\\InsufficientFunds',
+                    '250000' => '\\ccxt\\ExchangeError',
+                    '250001' => '\\ccxt\\BadRequest',
+                    '250002' => '\\ccxt\\BadRequest',
+                    '250003' => '\\ccxt\\BadRequest',
+                    '250004' => '\\ccxt\\BadRequest',
+                    '250005' => '\\ccxt\\InsufficientFunds',
+                    '250008' => '\\ccxt\\BadRequest',
+                    '250012' => '\\ccxt\\ExchangeError',
                     // Trading
-                    '21110' => '\\ccxt\\BadRequest', // Invalid quote currency
-                    '10040' => '\\ccxt\\BadSymbol', // Invalid symbol
-                    '10060' => '\\ccxt\\ExchangeError', // Symbol setup error
-                    '10020' => '\\ccxt\\BadSymbol', // Invalid currency
-                    '10041' => '\\ccxt\\BadSymbol', // Symbol frozen for trading
-                    '21340' => '\\ccxt\\OnMaintenance', // No order creation/cancelation is allowed as Poloniex is in Maintenane Mode
-                    '21341' => '\\ccxt\\InvalidOrder', // Post-only orders (type as LIMIT_MAKER) allowed as Poloniex is in Post Only Mode
-                    '21342' => '\\ccxt\\InvalidOrder', // Price is higher than highest bid as Poloniex is in Maintenance Mode
-                    '21343' => '\\ccxt\\InvalidOrder', // Price is lower than lowest bid as Poloniex is in Maintenance Mode
-                    '21351' => '\\ccxt\\AccountSuspended', // Trading for this account is frozen. Contact support
-                    '21352' => '\\ccxt\\BadSymbol', // Trading for this currency is frozen
-                    '21353' => '\\ccxt\\PermissionDenied', // Trading for US customers is not supported
-                    '21354' => '\\ccxt\\PermissionDenied', // Account needs to be verified via email before trading is enabled. Contact support
-                    '21359' => '\\ccxt\\OrderNotFound', // { "code" : 21359, "message" : "Order was already canceled or filled." }
-                    '21360' => '\\ccxt\\InvalidOrder', // { "code" : 21360, "message" : "Order size exceeds the limit.Please enter a smaller amount and try again." }
-                    '24106' => '\\ccxt\\BadRequest', // Invalid market depth
-                    '24201' => '\\ccxt\\ExchangeNotAvailable', // Service busy. Try again later
+                    '21110' => '\\ccxt\\BadRequest',
+                    '10040' => '\\ccxt\\BadSymbol',
+                    '10060' => '\\ccxt\\ExchangeError',
+                    '10020' => '\\ccxt\\BadSymbol',
+                    '10041' => '\\ccxt\\BadSymbol',
+                    '21340' => '\\ccxt\\OnMaintenance',
+                    '21341' => '\\ccxt\\InvalidOrder',
+                    '21342' => '\\ccxt\\InvalidOrder',
+                    '21343' => '\\ccxt\\InvalidOrder',
+                    '21351' => '\\ccxt\\AccountSuspended',
+                    '21352' => '\\ccxt\\BadSymbol',
+                    '21353' => '\\ccxt\\PermissionDenied',
+                    '21354' => '\\ccxt\\PermissionDenied',
+                    '21359' => '\\ccxt\\OrderNotFound',
+                    '21360' => '\\ccxt\\InvalidOrder',
+                    '24106' => '\\ccxt\\BadRequest',
+                    '24201' => '\\ccxt\\ExchangeNotAvailable',
                     // Orders
-                    '21301' => '\\ccxt\\OrderNotFound', // Order not found
-                    '21302' => '\\ccxt\\ExchangeError', // Batch cancel order error
-                    '21304' => '\\ccxt\\ExchangeError', // Order is filled
-                    '21305' => '\\ccxt\\OrderNotFound', // Order is canceled
-                    '21307' => '\\ccxt\\ExchangeError', // Error during Order Cancelation
-                    '21309' => '\\ccxt\\InvalidOrder', // Order price must be greater than 0
-                    '21310' => '\\ccxt\\InvalidOrder', // Order price must be less than max price
-                    '21311' => '\\ccxt\\InvalidOrder', // Order price must be greater than min price
-                    '21312' => '\\ccxt\\InvalidOrder', // Client orderId already exists
-                    '21314' => '\\ccxt\\InvalidOrder', // Max limit of open orders (2000) exceeded
-                    '21315' => '\\ccxt\\InvalidOrder', // Client orderId exceeded max length of 17 digits
-                    '21317' => '\\ccxt\\InvalidOrder', // Amount must be greater than 0
-                    '21319' => '\\ccxt\\InvalidOrder', // Invalid order side
-                    '21320' => '\\ccxt\\InvalidOrder', // Invalid order type
-                    '21321' => '\\ccxt\\InvalidOrder', // Invalid timeInForce value
-                    '21322' => '\\ccxt\\InvalidOrder', // Amount is less than minAmount trade limit
-                    '21324' => '\\ccxt\\BadRequest', // Invalid account type
-                    '21327' => '\\ccxt\\InvalidOrder', // Order pice must be greater than 0
-                    '21328' => '\\ccxt\\InvalidOrder', // Order quantity must be greater than 0
-                    '21330' => '\\ccxt\\InvalidOrder', // Quantity is less than minQuantity trade limit
-                    '21335' => '\\ccxt\\InvalidOrder', // Invalid priceScale for this symbol
-                    '21336' => '\\ccxt\\InvalidOrder', // Invalid quantityScale for this symbol
-                    '21337' => '\\ccxt\\InvalidOrder', // Invalid amountScale for this symbol
-                    '21344' => '\\ccxt\\InvalidOrder', // Value of limit param is greater than max value of 100
-                    '21345' => '\\ccxt\\InvalidOrder', // Value of limit param value must be greater than 0
-                    '21346' => '\\ccxt\\InvalidOrder', // Order Id must be of type Long
-                    '21348' => '\\ccxt\\InvalidOrder', // Order type must be LIMIT_MAKER
-                    '21347' => '\\ccxt\\InvalidOrder', // Stop price must be greater than 0
-                    '21349' => '\\ccxt\\InvalidOrder', // Order value is too large
-                    '21350' => '\\ccxt\\InvalidOrder', // Amount must be greater than 1 USDT
-                    '21355' => '\\ccxt\\ExchangeError', // Interval between startTime and endTime in trade/order history has exceeded 7 day limit
-                    '21356' => '\\ccxt\\BadRequest', // Order size would cause too much price movement. Reduce order size.
+                    '21301' => '\\ccxt\\OrderNotFound',
+                    '21302' => '\\ccxt\\ExchangeError',
+                    '21304' => '\\ccxt\\ExchangeError',
+                    '21305' => '\\ccxt\\OrderNotFound',
+                    '21307' => '\\ccxt\\ExchangeError',
+                    '21309' => '\\ccxt\\InvalidOrder',
+                    '21310' => '\\ccxt\\InvalidOrder',
+                    '21311' => '\\ccxt\\InvalidOrder',
+                    '21312' => '\\ccxt\\InvalidOrder',
+                    '21314' => '\\ccxt\\InvalidOrder',
+                    '21315' => '\\ccxt\\InvalidOrder',
+                    '21317' => '\\ccxt\\InvalidOrder',
+                    '21319' => '\\ccxt\\InvalidOrder',
+                    '21320' => '\\ccxt\\InvalidOrder',
+                    '21321' => '\\ccxt\\InvalidOrder',
+                    '21322' => '\\ccxt\\InvalidOrder',
+                    '21324' => '\\ccxt\\BadRequest',
+                    '21327' => '\\ccxt\\InvalidOrder',
+                    '21328' => '\\ccxt\\InvalidOrder',
+                    '21330' => '\\ccxt\\InvalidOrder',
+                    '21335' => '\\ccxt\\InvalidOrder',
+                    '21336' => '\\ccxt\\InvalidOrder',
+                    '21337' => '\\ccxt\\InvalidOrder',
+                    '21344' => '\\ccxt\\InvalidOrder',
+                    '21345' => '\\ccxt\\InvalidOrder',
+                    '21346' => '\\ccxt\\InvalidOrder',
+                    '21348' => '\\ccxt\\InvalidOrder',
+                    '21347' => '\\ccxt\\InvalidOrder',
+                    '21349' => '\\ccxt\\InvalidOrder',
+                    '21350' => '\\ccxt\\InvalidOrder',
+                    '21355' => '\\ccxt\\ExchangeError',
+                    '21356' => '\\ccxt\\BadRequest',
                     '21721' => '\\ccxt\\InsufficientFunds',
-                    '24101' => '\\ccxt\\BadSymbol', // Invalid symbol
-                    '24102' => '\\ccxt\\BadRequest', // Invalid K-line type
-                    '24103' => '\\ccxt\\BadRequest', // Invalid endTime
-                    '24104' => '\\ccxt\\BadRequest', // Invalid limit
-                    '24105' => '\\ccxt\\BadRequest', // Invalid startTime
-                    '25020' => '\\ccxt\\InvalidOrder', // No active kill switch
+                    '24101' => '\\ccxt\\BadSymbol',
+                    '24102' => '\\ccxt\\BadRequest',
+                    '24103' => '\\ccxt\\BadRequest',
+                    '24104' => '\\ccxt\\BadRequest',
+                    '24105' => '\\ccxt\\BadRequest',
+                    '25020' => '\\ccxt\\InvalidOrder',
                     // Smartorders
-                    '25000' => '\\ccxt\\InvalidOrder', // Invalid userId
-                    '25001' => '\\ccxt\\InvalidOrder', // Invalid parameter
-                    '25002' => '\\ccxt\\InvalidOrder', // Invalid userId.
-                    '25003' => '\\ccxt\\ExchangeError', // Unable to place order
-                    '25004' => '\\ccxt\\InvalidOrder', // Client orderId already exists
-                    '25005' => '\\ccxt\\ExchangeError', // Unable to place smart order
-                    '25006' => '\\ccxt\\InvalidOrder', // OrderId and clientOrderId already exists
-                    '25007' => '\\ccxt\\InvalidOrder', // Invalid orderid
-                    '25008' => '\\ccxt\\InvalidOrder', // Both orderId and clientOrderId are required
-                    '25009' => '\\ccxt\\ExchangeError', // Failed to cancel order
-                    '25010' => '\\ccxt\\PermissionDenied', // Unauthorized to cancel order
-                    '25011' => '\\ccxt\\InvalidOrder', // Failed to cancel due to invalid paramters
-                    '25012' => '\\ccxt\\ExchangeError', // Failed to cancel
-                    '25013' => '\\ccxt\\OrderNotFound', // Failed to cancel as orders were not found
-                    '25014' => '\\ccxt\\OrderNotFound', // Failed to cancel as smartorders were not found
-                    '25015' => '\\ccxt\\OrderNotFound', // Failed to cancel as no orders exist
-                    '25016' => '\\ccxt\\ExchangeError', // Failed to cancel as unable to release funds
-                    '25017' => '\\ccxt\\ExchangeError', // No orders were canceled
-                    '25018' => '\\ccxt\\BadRequest', // Invalid accountType
-                    '25019' => '\\ccxt\\BadSymbol', // Invalid symbol
+                    '25000' => '\\ccxt\\InvalidOrder',
+                    '25001' => '\\ccxt\\InvalidOrder',
+                    '25002' => '\\ccxt\\InvalidOrder',
+                    '25003' => '\\ccxt\\ExchangeError',
+                    '25004' => '\\ccxt\\InvalidOrder',
+                    '25005' => '\\ccxt\\ExchangeError',
+                    '25006' => '\\ccxt\\InvalidOrder',
+                    '25007' => '\\ccxt\\InvalidOrder',
+                    '25008' => '\\ccxt\\InvalidOrder',
+                    '25009' => '\\ccxt\\ExchangeError',
+                    '25010' => '\\ccxt\\PermissionDenied',
+                    '25011' => '\\ccxt\\InvalidOrder',
+                    '25012' => '\\ccxt\\ExchangeError',
+                    '25013' => '\\ccxt\\OrderNotFound',
+                    '25014' => '\\ccxt\\OrderNotFound',
+                    '25015' => '\\ccxt\\OrderNotFound',
+                    '25016' => '\\ccxt\\ExchangeError',
+                    '25017' => '\\ccxt\\ExchangeError',
+                    '25018' => '\\ccxt\\BadRequest',
+                    '25019' => '\\ccxt\\BadSymbol',
                     // Wallets v2 (undocumented codes, live-verified via validation probes)
-                    '820181' => '\\ccxt\\BadRequest', // {"code":820181,"message":"amount must be greater than the transaction fee."}
-                    '820201' => '\\ccxt\\BadRequest', // {"code":820201,"message":"blockchain param check error"} — network param missing
-                    '830111' => '\\ccxt\\BadRequest', // {"code":830111,"message":"Currency or Network does not exist"}
+                    '820181' => '\\ccxt\\BadRequest',
+                    '820201' => '\\ccxt\\BadRequest',
+                    '830111' => '\\ccxt\\BadRequest',
                     // Futures v3 (https://api-docs.poloniex.com/v3/futures/error)
-                    '250' => '\\ccxt\\DuplicateOrderId', // {"code":250,"msg":"Client order id already exists"} — live-verified on v3/trade/order
-                    '400' => '\\ccxt\\BadRequest', // ILLEGAL_PARAM
-                    '403' => '\\ccxt\\PermissionDenied', // ACCESS_DENY
-                    '404' => '\\ccxt\\BadRequest', // NOT_FOUND
-                    '429' => '\\ccxt\\RateLimitExceeded', // TOO_MANY_REQUEST
-                    '503' => '\\ccxt\\ExchangeNotAvailable', // DEGRADE_ERROR
-                    '1000' => '\\ccxt\\AuthenticationError', // USER_NOT_EXITS
-                    '1001' => '\\ccxt\\ExchangeError', // SYSTEM_CONFIG_ERROR
-                    '1002' => '\\ccxt\\OnMaintenance', // SYSTEM_MAINTENANCE
-                    '1003' => '\\ccxt\\AccountSuspended', // USER_IS_FROZEN
-                    '10000' => '\\ccxt\\MarketClosed', // SYMBOL_NOT_IN_TRADING_STATUS
-                    '10001' => '\\ccxt\\BadSymbol', // SYMBOL_NOT_EXISTS
-                    '10002' => '\\ccxt\\InvalidOrder', // PRICE_LIMIT
-                    '10003' => '\\ccxt\\InvalidOrder', // NO_BID
-                    '10004' => '\\ccxt\\InvalidOrder', // NO_ASK
-                    '10005' => '\\ccxt\\MarketClosed', // SYMBOL_STATUS_PAUSED
-                    '10006' => '\\ccxt\\OperationRejected', // SYMBOL_STATUS_CANCEL_ONLY
-                    '10007' => '\\ccxt\\OperationRejected', // SYMBOL_STATUS_NOT_ALLOWED
-                    '10008' => '\\ccxt\\AccountSuspended', // USER_STATUS_ABNORMAL
-                    '10009' => '\\ccxt\\OperationRejected', // ALREADY_EXISTS_GRID_STRATEGY
-                    '10010' => '\\ccxt\\InvalidOrder', // PRICE_HIGHER_THAN_BANKRUPT_PRICE
-                    '10011' => '\\ccxt\\InvalidOrder', // PRICE_LOWER_THAN_BANKRUPT_PRICE
-                    '10012' => '\\ccxt\\InvalidOrder', // PRICE_HIGHER_THAN_LIQUIDATION_PRICE
-                    '10013' => '\\ccxt\\InvalidOrder', // PRICE_LOWER_THAN_LIQUIDATION_PRICE
-                    '10014' => '\\ccxt\\BadRequest', // PRICE_LIMIT_PARAM
-                    '10015' => '\\ccxt\\OperationRejected', // SYMBOL_STATUS_CLOSE_POSITION_ONLY
-                    '10016' => '\\ccxt\\BadRequest', // BATCH_PLACE_ORDER_SIZE_OVER_LIMIT
-                    '10017' => '\\ccxt\\BadRequest', // BATCH_CANCEL_ORDER_SIZE_OVER_LIMIT
-                    '10018' => '\\ccxt\\OperationRejected', // NO_POSITION_TO_CLOSE_ORDER
-                    '10019' => '\\ccxt\\OperationRejected', // ACCOUNT_STATE_OPEN_LIMIT
-                    '11003' => '\\ccxt\\BadRequest', // UNKNOWN_SOURCE
-                    '11004' => '\\ccxt\\OperationRejected', // ORDER_NOT_CANCELABLE
-                    '11008' => '\\ccxt\\OrderNotFound', // ORDER_NOT_EXISTS
-                    '12004' => '\\ccxt\\PermissionDenied', // NOT_KYC_VERIFIED
-                    '21001' => '\\ccxt\\OperationRejected', // POSITION_NOT_EXIST
+                    '250' => '\\ccxt\\DuplicateOrderId',
+                    '400' => '\\ccxt\\BadRequest',
+                    '403' => '\\ccxt\\PermissionDenied',
+                    '404' => '\\ccxt\\BadRequest',
+                    '429' => '\\ccxt\\RateLimitExceeded',
+                    '503' => '\\ccxt\\ExchangeNotAvailable',
+                    '1000' => '\\ccxt\\AuthenticationError',
+                    '1001' => '\\ccxt\\ExchangeError',
+                    '1002' => '\\ccxt\\OnMaintenance',
+                    '1003' => '\\ccxt\\AccountSuspended',
+                    '10000' => '\\ccxt\\MarketClosed',
+                    '10001' => '\\ccxt\\BadSymbol',
+                    '10002' => '\\ccxt\\InvalidOrder',
+                    '10003' => '\\ccxt\\InvalidOrder',
+                    '10004' => '\\ccxt\\InvalidOrder',
+                    '10005' => '\\ccxt\\MarketClosed',
+                    '10006' => '\\ccxt\\OperationRejected',
+                    '10007' => '\\ccxt\\OperationRejected',
+                    '10008' => '\\ccxt\\AccountSuspended',
+                    '10009' => '\\ccxt\\OperationRejected',
+                    '10010' => '\\ccxt\\InvalidOrder',
+                    '10011' => '\\ccxt\\InvalidOrder',
+                    '10012' => '\\ccxt\\InvalidOrder',
+                    '10013' => '\\ccxt\\InvalidOrder',
+                    '10014' => '\\ccxt\\BadRequest',
+                    '10015' => '\\ccxt\\OperationRejected',
+                    '10016' => '\\ccxt\\BadRequest',
+                    '10017' => '\\ccxt\\BadRequest',
+                    '10018' => '\\ccxt\\OperationRejected',
+                    '10019' => '\\ccxt\\OperationRejected',
+                    '11003' => '\\ccxt\\BadRequest',
+                    '11004' => '\\ccxt\\OperationRejected',
+                    '11008' => '\\ccxt\\OrderNotFound',
+                    '12004' => '\\ccxt\\PermissionDenied',
+                    '21001' => '\\ccxt\\OperationRejected',
                 ),
                 'broad' => array(
                     // the spot auth failure answers with code 400, which collides with the futures ILLEGAL_PARAM, so the auth families are matched by message
@@ -672,18 +882,18 @@ class poloniex extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://api-docs.poloniex.com/spot/api/public/market-$data#candles
-         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-kline-$data
+         * @see https://api-docs.poloniex.com/spot/api/public/market-data#candles
+         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-kline-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $this->load_markets();
@@ -697,11 +907,11 @@ class poloniex extends Exchange {
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
         $keyStart = 'sTime';
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $keyStart = 'startTime';
         }
         $keyEnd = 'eTime';
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $keyEnd = 'endTime';
         }
         if ($since !== null) {
@@ -716,11 +926,11 @@ class poloniex extends Exchange {
             // without an end time the exchange returns the latest candles, not the ones starting at since,
             // so end the window at the start of the limit-th candle from the first one at or after since
             $duration = $this->parse_timeframe($timeframe) * 1000;
-            $firstCandle = $this->parse_to_int((int) ceil($since / $duration)) * $duration;
-            $endTimeByLimit = $this->sum($firstCandle, $duration * ($limit - 1));
+            $firstCandle = $this->parse_to_int(((int) ceil($since / $duration))) * $duration;
+            $endTimeByLimit = ($firstCandle + ($duration * ($limit - 1)));
             $requestUntil[$keyEnd] = min($endTimeByLimit, $this->milliseconds());
         }
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $responseRaw = $this->swapPublicGetV3MarketCandles($this->extend($requestUntil, $paramsUntil));
             //
             //     {
@@ -766,7 +976,8 @@ class poloniex extends Exchange {
         return $this->parse_ohlcvs($response, $market, $timeframe, $since, $limit);
     }
 
-    public function load_markets($reload = false, $params = array()) {
+    // Keep the flag boolean in TypeScript without narrowing the untyped PHP parent parameter.
+    public function load_markets(mixed $reload = false, $params = array()): array {
         $markets = parent::load_markets($reload, $params);
         $currenciesByNumericId = $this->safe_dict($this->options, 'currenciesByNumericId');
         if (($currenciesByNumericId === null) || $reload) {
@@ -785,9 +996,9 @@ class poloniex extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $promises = array( $this->fetch_spot_markets($params), $this->fetch_swap_markets($params) );
+        $promises = array($this->fetch_spot_markets($params), $this->fetch_swap_markets($params));
         $results = $promises;
-        return $this->array_concat($results[0], $results[1]);
+        return array_merge($results[0], $results[1]);
     }
 
     public function fetch_spot_markets($params = array()): array {
@@ -981,7 +1192,9 @@ class poloniex extends Exchange {
         $linear = $this->safe_string($market, 'ctType') === 'LINEAR';
         $symbol = $base . '/' . $quote;
         if ($linear) {
-            $symbol = $base . '/' . $quote . ':' . $settle;
+            if ($settle !== null) {
+                $symbol = $base . '/' . $quote . ':' . $settle;
+            }
         } else {
             // actually, exchange does not have any inverse future now
             $symbol = $base . '/' . $quote . ':' . $base;
@@ -1114,7 +1327,7 @@ class poloniex extends Exchange {
         $marketResolved = $this->safe_market($marketId);
         $baseVolume = $this->safe_string_2($ticker, 'quantity', 'qty');
         $contractSize = $this->safe_number($marketResolved, 'contractSize');
-        if (($this->safe_bool($marketResolved, 'contract', false)) && ($contractSize !== null)) {
+        if (($marketResolved['contract']) && ($contractSize !== null)) {
             // 'quantity' counts contracts, and a ticker reports base volume
             $baseVolume = Precise::string_mul($baseVolume, $this->number_to_string($contractSize));
         }
@@ -1147,14 +1360,14 @@ class poloniex extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://api-docs.poloniex.com/spot/api/public/market-$data#ticker
-         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-$market-info
+         * @see https://api-docs.poloniex.com/spot/api/public/market-data#ticker
+         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-market-info
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         $this->load_markets();
         $market = null;
@@ -1324,23 +1537,23 @@ class poloniex extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://api-docs.poloniex.com/spot/api/public/market-data#ticker
-         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-$market-info
+         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-market-info
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $marketSymbol = $market['symbol'];
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'contract', false)) {
-            $tickers = $this->fetch_tickers(array( $marketSymbol ), $params);
+        if ($market['contract']) {
+            $tickers = $this->fetch_tickers(array($marketSymbol), $params);
             $contractTicker = $this->safe_dict($tickers, $symbol);
             return $contractTicker;
         }
@@ -1467,9 +1680,9 @@ class poloniex extends Exchange {
         //         "clientOrderId": ""
         //     }
         //
-        $id = $this->safe_string_n($trade, array( 'id', 'tradeID', 'trdId' ));
+        $id = $this->safe_string_n($trade, array('id', 'tradeID', 'trdId'));
         $orderId = $this->safe_string_2($trade, 'orderId', 'ordId');
-        $timestamp = $this->safe_integer_n($trade, array( 'ts', 'createTime', 'cT', 'cTime' ));
+        $timestamp = $this->safe_integer_n($trade, array('ts', 'createTime', 'cT', 'cTime'));
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, '_');
         $symbol = $this->safe_string($marketResolved, 'symbol');
@@ -1494,7 +1707,7 @@ class poloniex extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $symbol,
             'order' => $orderId,
-            'type' => $this->safe_string_lower_2($trade, 'ordType', 'type'), // ordType should take precedence
+            'type' => $this->safe_string_lower_2($trade, 'ordType', 'type'),
             'side' => $side,
             'takerOrMaker' => $this->safe_string_lower_2($trade, 'matchRole', 'role'),
             'price' => $priceString,
@@ -1506,16 +1719,16 @@ class poloniex extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://api-docs.poloniex.com/spot/api/public/market-data#$trades
+         * @see https://api-docs.poloniex.com/spot/api/public/market-data#trades
          * @see https://api-docs.poloniex.com/v3/futures/api/market/get-execution-info
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -1525,7 +1738,7 @@ class poloniex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // max 1000, for spot & swap
         }
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $response = $this->swapPublicGetV3MarketTrades($this->extend($request, $params));
             //
             //     {
@@ -1568,13 +1781,13 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/spot/api/private/trade#trade-history
          * @see https://api-docs.poloniex.com/v3/futures/api/trade/get-execution-details
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $this->load_markets();
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
@@ -1586,11 +1799,8 @@ class poloniex extends Exchange {
             $market = $this->market($symbol);
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $paramsPaginate);
-        $isContract = $this->in_array($marketType, array( 'swap', 'future' ));
-        $request = array(
-            // 'from': 12345678, // A 'trade Id'. The query begins at ‘from'.
-            // 'direction': 'PRE', // PRE, NEXT The direction before or after ‘from'.
-        );
+        $isContract = in_array($marketType, array('swap', 'future'), true);
+        $request = array();
         $startKey = 'startTime';
         if ($isContract) {
             $startKey = 'sTime';
@@ -1782,20 +1992,21 @@ class poloniex extends Exchange {
         //        "clOrdId":"polo418876147745775616"
         //    }
         //
-        $timestamp = $this->safe_integer_n($order, array( 'timestamp', 'createTime', 'cTime' ));
+        $timestamp = $this->safe_integer_n($order, array('timestamp', 'createTime', 'cTime'));
         if ($timestamp === null) {
             $timestamp = $this->parse8601($this->safe_string($order, 'date'));
         }
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, '_');
         $symbol = $this->safe_string($marketResolved, 'symbol');
-        $resultingTrades = $this->safe_value($order, 'resultingTrades');
-        if ($resultingTrades !== null) {
-            if ((gettype($resultingTrades) !== 'array' || array_keys($resultingTrades) !== array_keys(array_keys($resultingTrades)))) {
-                $resultingTrades = $this->safe_value($resultingTrades, $this->safe_string($marketResolved, 'id', $marketId));
+        $resultingTrades = $this->safe_list($order, 'resultingTrades');
+        if ($resultingTrades === null) {
+            $tradesByMarket = $this->safe_dict($order, 'resultingTrades');
+            if ($tradesByMarket !== null) {
+                $resultingTrades = $this->safe_list($tradesByMarket, $this->safe_string($marketResolved, 'id', $marketId));
             }
         }
-        $price = $this->safe_string_n($order, array( 'price', 'rate', 'px' ));
+        $price = $this->safe_string_n($order, array('price', 'rate', 'px'));
         $amount = $this->safe_string_2($order, 'quantity', 'sz');
         $filled = $this->safe_string_2($order, 'filledQuantity', 'execQty');
         $status = $this->parse_order_status($this->safe_string($order, 'state'));
@@ -1807,7 +2018,7 @@ class poloniex extends Exchange {
         $side = $this->safe_string_lower($order, 'side');
         $rawType = $this->safe_string($order, 'type');
         $type = $this->parse_order_type($rawType);
-        $id = $this->safe_string_n($order, array( 'orderNumber', 'id', 'orderId', 'ordId' ));
+        $id = $this->safe_string_n($order, array('orderNumber', 'id', 'orderId', 'ordId'));
         $fee = null;
         $feeCurrency = $this->safe_string_2($order, 'tokenFeeCurrency', 'feeCcy');
         $feeCost = null;
@@ -1872,7 +2083,7 @@ class poloniex extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_open_orders(array $orders, array $market, array $result): array {
+    public function parse_open_orders(array $orders, ?array $market, array $result): array {
         for ($i = 0; $i < count($orders); $i++) {
             $order = $this->safe_dict($orders, $i, array());
             $extended = $this->extend($order, array(
@@ -1894,12 +2105,12 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/spot/api/private/smart-order#open-orders  // trigger orders
          * @see https://api-docs.poloniex.com/v3/futures/api/trade/get-current-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set true to fetch trigger orders instead of regular orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] set true to fetch trigger orders instead of regular orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $market = null;
@@ -1917,8 +2128,10 @@ class poloniex extends Exchange {
             }
         }
         $isTrigger = $this->safe_bool_2($paramsMarketType, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($paramsMarketType, array( 'trigger', 'stop' ));
-        $response = array();
+        $paramsOmitted = $this->omit($paramsMarketType, array('trigger', 'stop'));
+        $extension = array(
+            'status' => 'open',
+        );
         if ($marketType !== 'spot') {
             $raw = $this->swapPrivateGetV3TradeOrderOpens($this->extend($request, $paramsOmitted));
             //
@@ -1960,12 +2173,11 @@ class poloniex extends Exchange {
             //                "qCcy": "USDT"
             //            },
             //
-            $response = $this->safe_list($raw, 'data', array());
-        } elseif ($isTrigger === true) {
-            $response = $this->privateGetSmartorders($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privateGetOrders($this->extend($request, $paramsOmitted));
+            $orders = $this->safe_list($raw, 'data', array());
+            return $this->parse_orders($orders, $market, $since, $limit, $extension);
         }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? $this->privateGetSmartorders($query) : $this->privateGetOrders($query);
         //
         //     [
         //         {
@@ -1989,22 +2201,20 @@ class poloniex extends Exchange {
         //         }
         //     ]
         //
-        $extension = array( 'status' => 'open' );
         return $this->parse_orders($response, $market, $since, $limit, $extension);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://api-docs.poloniex.com/v3/futures/api/trade/get-order-history
          *
          * fetches information on multiple closed orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $market = null;
@@ -2076,40 +2286,35 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/spot/api/private/order#create-order
          * @see https://api-docs.poloniex.com/spot/api/private/smart-order#create-order  // trigger orders
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order is triggered at
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {string} [$params->clientOrderId] a unique identifier for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            'side' => strtoupper($side), // uppercase, both for spot & swap
-            // 'timeInForce': timeInForce, // matches unified values
-            // 'accountType': 'SPOT',
-            // 'amount': amount,
+            'side' => strtoupper(($side)),
         );
         $triggerPrice = $this->safe_number_2($params, 'stopPrice', 'triggerPrice');
         list($requestValue, $paramsValue) = $this->order_request($symbol, $type, $side, $amount, $request, $price, $params);
-        $response = array();
-        if (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
+        if (($market['swap']) || ($market['future'])) {
             $responseInitial = $this->swapPrivatePostV3TradeOrder($this->extend($requestValue, $paramsValue));
             //
             // {"code":200,"msg":"Success","data":{"ordId":"418876147745775616","clOrdId":"polo418876147745775616"}}
             //
-            $response = $this->safe_dict($responseInitial, 'data', array());
-        } elseif ($triggerPrice !== null) {
-            $response = $this->privatePostSmartorders($this->extend($requestValue, $paramsValue));
-        } else {
-            $response = $this->privatePostOrders($this->extend($requestValue, $paramsValue));
+            $order = $this->safe_dict($responseInitial, 'data', array());
+            return $this->parse_order($this->extend(array(), $order), $market);
         }
+        $query = $this->extend($requestValue, $paramsValue);
+        $response = ($triggerPrice !== null) ? $this->privatePostSmartorders($query) : $this->privatePostOrders($query);
         //
         //     {
         //         "id" : "78923648051920896",
@@ -2119,18 +2324,18 @@ class poloniex extends Exchange {
         return $this->parse_order($this->extend(array(), $response), $market);
     }
 
-    public function create_orders(array $orders, $params = array()) {
+    public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders, all $orders must be of the same $market $type, either spot or swap
+         * create a list of trade orders, all orders must be of the same market type, either spot or swap
          *
-         * @see https://api-docs.poloniex.com/spot/api/private/order#create-multiple-$orders
-         * @see https://api-docs.poloniex.com/v3/futures/api/trade/place-multiple-$orders
+         * @see https://api-docs.poloniex.com/spot/api/private/order#create-multiple-orders
+         * @see https://api-docs.poloniex.com/v3/futures/api/trade/place-multiple-orders
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint, applied to every order
-         * @param {string} [$params->marginMode] *swap only* 'cross' or 'isolated', defaults to 'cross'
-         * @param {string} [$params->posSide] *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.marginMode] *swap only* 'cross' or 'isolated', defaults to 'cross'
+         * @param {string} [$params.posSide] *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $ordersRequests = array();
@@ -2141,7 +2346,7 @@ class poloniex extends Exchange {
             $rawOrder = $orders[$i];
             $symbol = $this->safe_string($rawOrder, 'symbol', '');
             $marketInner = $this->market($symbol);
-            $marketInnerType = $this->safe_string($marketInner, 'type');
+            $marketInnerType = $marketInner['type'];
             $marketType = $this->safe_string($market, 'type');
             if ($market === null) {
                 $market = $marketInner;
@@ -2164,7 +2369,7 @@ class poloniex extends Exchange {
             $merged = $this->extend($request, $extendedParams);
             if ($isContract) {
                 // unlike the single-order endpoint, the batch endpoint refuses to apply server-side defaults: "Param error mgnMode and posSide must be present and not empty"
-                if (!(is_array($merged) && array_key_exists('mgnMode' ?? '', $merged))) {
+                if (!(is_array($merged) && array_key_exists('mgnMode', $merged))) {
                     $merged['mgnMode'] = 'CROSS';
                 }
                 if ($this->safe_string($merged, 'posSide') === null) {
@@ -2174,7 +2379,19 @@ class poloniex extends Exchange {
             $ordersRequests[] = $merged;
             $ordersMarkets[] = $marketInner;
         }
-        $data = array();
+        $data = $this->submit_batch_orders($ordersRequests, $isContract);
+        // the responses are positional, aligned with the submitted orders
+        $results = array();
+        $dataLength = count($data);
+        for ($i = 0; $i < $dataLength; $i++) {
+            $entry = $this->safe_dict($data, $i, array());
+            $entryMarket = $this->safe_dict($ordersMarkets, $i);
+            $results[] = $this->parse_order($entry, $entryMarket);
+        }
+        return $results;
+    }
+
+    public function submit_batch_orders(array $ordersRequests, bool $isContract): array {
         if ($isContract) {
             $response = $this->swapPrivatePostV3TradeOrders($ordersRequests);
             //
@@ -2187,7 +2404,7 @@ class poloniex extends Exchange {
             //         ]
             //     }
             //
-            $data = $this->safe_list($response, 'data', array());
+            return $this->safe_list($response, 'data', array());
         } else {
             //
             //     [
@@ -2195,17 +2412,8 @@ class poloniex extends Exchange {
             //         { "code": 21709, "message": "Low available balance", "clientOrderId": "" }
             //     ]
             //
-            $data = $this->privatePostOrdersBatch($ordersRequests);
+            return $this->privatePostOrdersBatch($ordersRequests);
         }
-        // the responses are positional, aligned with the submitted orders
-        $results = array();
-        $dataLength = count($data);
-        for ($i = 0; $i < $dataLength; $i++) {
-            $entry = $this->safe_dict($data, $i, array());
-            $entryMarket = $ordersMarkets[$i];
-            $results[] = $this->parse_order($entry, $entryMarket);
-        }
-        return $results;
     }
 
     public function order_request(string $symbol, string $type, string $side, ?float $amount, array $request, ?float $price = null, $params = array()): array {
@@ -2223,7 +2431,7 @@ class poloniex extends Exchange {
         }
         if ($isContract) {
             if ($marginMode !== null) {
-                $this->check_required_argument('createOrder', $marginMode, 'marginMode', array( 'cross', 'isolated' ));
+                $this->check_required_argument('createOrder', $marginMode, 'marginMode', array('cross', 'isolated'));
                 // the argument check above leaves only 'cross' or 'isolated'
                 $result['mgnMode'] = ($marginMode === 'isolated') ? 'ISOLATED' : 'CROSS';
             }
@@ -2239,10 +2447,10 @@ class poloniex extends Exchange {
         $upperCaseType = strtoupper($type);
         $isMarket = $upperCaseType === 'MARKET';
         $isPostOnly = $this->is_post_only($isMarket, $upperCaseType === 'LIMIT_MAKER', $query);
-        $queryOmitted = $this->omit($query, array( 'postOnly', 'triggerPrice', 'stopPrice' ));
+        $queryOmitted = $this->omit($query, array('postOnly', 'triggerPrice', 'stopPrice'));
         if ($triggerPrice !== null) {
-            if (!$this->safe_bool($market, 'spot', false)) {
-                throw new InvalidOrder($this->id . ' createOrder() does not support trigger orders for ' . $this->safe_string($market, 'type', '') . ' markets');
+            if (!$market['spot']) {
+                throw new InvalidOrder($this->id . ' createOrder() does not support trigger orders for ' . $market['type'] . ' markets');
             }
             $upperCaseType = ($price === null) ? 'STOP' : 'STOP_LIMIT';
             $result['stopPrice'] = $triggerPrice;
@@ -2259,7 +2467,7 @@ class poloniex extends Exchange {
                 $queryOmitted = $this->omit($queryOmitted, 'cost');
                 if ($cost !== null) {
                     $quoteAmount = $this->cost_to_precision($symbol, $cost);
-                } elseif ($createMarketBuyOrderRequiresPrice && ($this->safe_bool($market, 'spot', false))) {
+                } elseif ($createMarketBuyOrderRequiresPrice && ($market['spot'])) {
                     if ($price === null) {
                         throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                     } else {
@@ -2272,25 +2480,25 @@ class poloniex extends Exchange {
                     $quoteAmount = $this->cost_to_precision($symbol, $amount);
                 }
                 $amountKey = 'sz';
-                if ($this->safe_bool($market, 'spot', false)) {
+                if ($market['spot']) {
                     $amountKey = 'amount';
                 }
                 $result[$amountKey] = $quoteAmount;
             } else {
                 $amountKey = 'sz';
-                if ($this->safe_bool($market, 'spot', false)) {
+                if ($market['spot']) {
                     $amountKey = 'quantity';
                 }
                 $result[$amountKey] = $this->amount_to_precision($symbol, $amount);
             }
         } else {
             $amountKey = 'sz';
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 $amountKey = 'quantity';
             }
             $result[$amountKey] = $this->amount_to_precision($symbol, $amount);
             $priceKey = 'px';
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 $priceKey = 'price';
             }
             $result[$priceKey] = $this->price_to_precision($symbol, $price);
@@ -2299,14 +2507,14 @@ class poloniex extends Exchange {
         if ($clientOrderId !== null) {
             // the futures v3 api silently ignores the spot key and generates its own id
             $clientOrderIdKey = 'clOrdId';
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 $clientOrderIdKey = 'clientOrderId';
             }
             $result[$clientOrderIdKey] = $clientOrderId;
-            $queryOmitted = $this->omit($queryOmitted, array( 'clientOrderId', 'clOrdId' ));
+            $queryOmitted = $this->omit($queryOmitted, array('clientOrderId', 'clOrdId'));
         }
         // remember the timestamp before issuing the request
-        return array( $result, $queryOmitted );
+        return array($result, $queryOmitted);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -2316,45 +2524,40 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-replace-order
          * @see https://api-docs.poloniex.com/spot/api/private/smart-order#cancel-replace-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {string} [$params->clientOrderId] a unique identifier for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
-            throw new NotSupported($this->id . ' editOrder() does not support ' . $this->safe_string($market, 'type', '') . ' orders, only spot orders are accepted');
+        if (!$market['spot']) {
+            throw new NotSupported($this->id . ' editOrder() does not support ' . $market['type'] . ' orders, only spot orders are accepted');
         }
         $request = array(
             'id' => $id,
-            // 'timeInForce': timeInForce,
         );
         $triggerPrice = $this->safe_number_2($params, 'stopPrice', 'triggerPrice');
         list($requestValue, $paramsValue) = $this->order_request($symbol, $type, $side, $amount, $request, $price, $params);
-        $response = array();
-        if ($triggerPrice !== null) {
-            $response = $this->privatePutSmartordersId($this->extend($requestValue, $paramsValue));
-        } else {
-            $response = $this->privatePutOrdersId($this->extend($requestValue, $paramsValue));
-        }
+        $query = $this->extend($requestValue, $paramsValue);
+        $response = ($triggerPrice !== null) ? $this->privatePutSmartordersId($query) : $this->privatePutOrdersId($query);
         //
         //     {
         //         "id" : "78923648051920896",
         //         "clientOrderId" : ""
         //     }
         //
-        $response = $this->extend($response, array(
+        $order = $this->extend($response, array(
             'side' => $side,
             'type' => $type,
         ));
-        return $this->parse_order($this->extend(array(), $response), $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2376,7 +2579,7 @@ class poloniex extends Exchange {
         }
         $market = $this->market($symbol);
         $request = array();
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             $request['symbol'] = $market['id'];
             $request['ordId'] = $id;
             $raw = $this->swapPrivateDeleteV3TradeOrder($this->extend($request, $params));
@@ -2396,13 +2599,9 @@ class poloniex extends Exchange {
         $idValue = ($clientOrderId !== null) ? $clientOrderId : $id;
         $request['id'] = $idValue;
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'trigger', 'stop' ));
-        $response = array();
-        if ($isTrigger === true) {
-            $response = $this->privateDeleteSmartordersId($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privateDeleteOrdersId($this->extend($request, $paramsOmitted));
-        }
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'trigger', 'stop'));
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? $this->privateDeleteSmartordersId($query) : $this->privateDeleteOrdersId($query);
         //
         //   {
         //       "orderId":"210832697138888704",
@@ -2415,18 +2614,18 @@ class poloniex extends Exchange {
         return $this->parse_order($this->extend(array(), $response));
     }
 
-    public function cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
+    public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
          * cancel multiple orders
          *
-         * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-multiple-orders-by-$ids
+         * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-multiple-orders-by-ids
          * @see https://api-docs.poloniex.com/v3/futures/api/trade/cancel-multiple-orders
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol, required for swap markets
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol, required for swap markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] alternative to $ids, cancel by client order $ids
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.clientOrderIds] alternative to ids, cancel by client order ids
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $market = null;
@@ -2435,7 +2634,7 @@ class poloniex extends Exchange {
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrders', $market, $params);
         $clientOrderIds = $this->safe_list_2($paramsMarketType, 'clientOrderIds', 'clOrdIds');
-        $query = $this->omit($paramsMarketType, array( 'clientOrderIds', 'clOrdIds' ));
+        $query = $this->omit($paramsMarketType, array('clientOrderIds', 'clOrdIds'));
         $request = array();
         $idsLength = count($ids);
         if ($marketType !== 'spot') {
@@ -2486,10 +2685,10 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/spot/api/private/smart-order#cancel-all-orders  // trigger orders
          * @see https://api-docs.poloniex.com/v3/futures/api/trade/cancel-all-orders - contract markets
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if canceling trigger orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if canceling trigger orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $request = array(
@@ -2499,11 +2698,8 @@ class poloniex extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['symbols'] = array(
-                $market['id'],
-            );
+            $request['symbols'] = array($market['id']);
         }
-        $response = array();
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params);
         if ($marketType === 'swap' || $marketType === 'future') {
             $raw = $this->swapPrivateDeleteV3TradeAllOrders($this->extend($request, $paramsMarketType));
@@ -2521,16 +2717,13 @@ class poloniex extends Exchange {
             //        ]
             //    }
             //
-            $response = $this->safe_list($raw, 'data', array());
-            return $this->parse_orders($response, $market);
+            $orders = $this->safe_list($raw, 'data', array());
+            return $this->parse_orders($orders, $market);
         }
         $isTrigger = $this->safe_bool_2($paramsMarketType, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($paramsMarketType, array( 'trigger', 'stop' ));
-        if ($isTrigger === true) {
-            $response = $this->privateDeleteSmartorders($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privateDeleteOrders($this->extend($request, $paramsOmitted));
-        }
+        $paramsOmitted = $this->omit($paramsMarketType, array('trigger', 'stop'));
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? $this->privateDeleteSmartorders($query) : $this->privateDeleteOrders($query);
         //
         //     [
         //         {
@@ -2553,16 +2746,16 @@ class poloniex extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetch an $order by it's $id
+         * fetch an order by it's id
          *
-         * @see https://api-docs.poloniex.com/spot/api/private/order#$order-details
-         * @see https://api-docs.poloniex.com/spot/api/private/smart-$order#open-orders  // trigger orders
+         * @see https://api-docs.poloniex.com/spot/api/private/order#order-details
+         * @see https://api-docs.poloniex.com/spot/api/private/smart-order#open-orders  // trigger orders
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $market $symbol, default is null
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if fetching a trigger $order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {boolean} [$params.trigger] true if fetching a trigger order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $idValue = $this->number_to_string($id);
@@ -2579,14 +2772,9 @@ class poloniex extends Exchange {
             throw new NotSupported($this->id . ' fetchOrder() is not supported for ' . $marketType . ' markets yet');
         }
         $isTrigger = $this->safe_bool_2($paramsMarketType, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($paramsMarketType, array( 'trigger', 'stop' ));
-        $response = array();
-        if ($isTrigger === true) {
-            $response = $this->privateGetSmartordersId($this->extend($request, $paramsOmitted));
-            $response = $this->safe_value($response, 0);
-        } else {
-            $response = $this->privateGetOrdersId($this->extend($request, $paramsOmitted));
-        }
+        $paramsOmitted = $this->omit($paramsMarketType, array('trigger', 'stop'));
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? $this->safe_dict($this->privateGetSmartordersId($query), 0, array()) : $this->extend(array(), $this->privateGetOrdersId($query));
         //
         //     {
         //         "id": "21934611974062080",
@@ -2608,32 +2796,35 @@ class poloniex extends Exchange {
         //         "updateTime": 1646196019020
         //     }
         //
-        $order = $this->parse_order($this->extend(array(), $response));
+        $order = $this->parse_order($response);
         $order['id'] = $idValue;
         return $order;
     }
 
-    public function fetch_order_status(string $id, ?string $symbol = null, $params = array()) {
+    public function fetch_order_status(string $id, ?string $symbol = null, $params = array()): ?string {
         $this->load_markets();
         $orders = $this->fetch_open_orders($symbol, null, null, $params);
         $indexed = $this->index_by($orders, 'id');
-        $statuses = array( 'true' => 'open', 'false' => 'closed' );
+        $statuses = array(
+            'true' => 'open',
+            'false' => 'closed',
+        );
         $found = (is_array($indexed) && array_key_exists($id ?? '', $indexed)) ? 'true' : 'false';
         return $this->safe_string($statuses, $found);
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all the $trades made from a single order
+         * fetch all the trades made from a single order
          *
-         * @see https://api-docs.poloniex.com/spot/api/private/trade#$trades-by-order-$id
+         * @see https://api-docs.poloniex.com/spot/api/private/trade#trades-by-order-id
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades to retrieve
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $this->load_markets();
         $request = array(
@@ -2671,7 +2862,7 @@ class poloniex extends Exchange {
             'datetime' => null,
         );
         // for spot
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             for ($i = 0; $i < count($response); $i++) {
                 $account = $this->safe_dict($response, $i, array());
                 $balances = $this->safe_list($account, 'balances', array());
@@ -2716,7 +2907,7 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/v3/futures/api/account/balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $this->load_markets();
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
@@ -2792,7 +2983,7 @@ class poloniex extends Exchange {
          * @see https://api-docs.poloniex.com/spot/api/private/account#fee-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         $this->load_markets();
         $response = $this->privateGetFeeinfo($params);
@@ -2822,15 +3013,15 @@ class poloniex extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://api-docs.poloniex.com/spot/api/public/market-$data#order-book
+         * @see https://api-docs.poloniex.com/spot/api/public/market-data#order-book
          * @see https://api-docs.poloniex.com/v3/futures/api/market/get-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-         * @param {int} [$limit] the maximum $amount of order book entries to return, rounded up to one of 5, 10, 20, 50, 100, 150
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return, rounded up to one of 5, 10, 20, 50, 100, 150
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -2839,9 +3030,9 @@ class poloniex extends Exchange {
         );
         if ($limit !== null) {
             // both hosts accept only these depths, anything else is rejected with 24104
-            $request['limit'] = $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100, 150 ), $limit);
+            $request['limit'] = $this->find_nearest_ceiling(array(5, 10, 20, 50, 100, 150), $limit);
         }
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $responseRaw = $this->swapPublicGetV3MarketOrderBook($this->extend($request, $params));
             //
             //    {
@@ -2877,15 +3068,15 @@ class poloniex extends Exchange {
         for ($i = 0; $i < count($asks); $i++) {
             if ((fmod($i, 2)) === 0) {
                 $price = $this->safe_number($asks, $i);
-                $amount = $this->safe_number($asks, $this->sum($i, 1));
-                $asksResult[] = array( $price, $amount );
+                $amount = $this->safe_number($asks, ($i + 1));
+                $asksResult[] = array($price, $amount);
             }
         }
         for ($i = 0; $i < count($bids); $i++) {
             if ((fmod($i, 2)) === 0) {
                 $price = $this->safe_number($bids, $i);
-                $amount = $this->safe_number($bids, $this->sum($i, 1));
-                $bidsResult[] = array( $price, $amount );
+                $amount = $this->safe_number($bids, ($i + 1));
+                $bidsResult[] = array($price, $amount);
             }
         }
         return array(
@@ -2904,13 +3095,13 @@ class poloniex extends Exchange {
          *
          * @see https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -2989,13 +3180,13 @@ class poloniex extends Exchange {
          *
          * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=open-interest-structure open interest structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchOpenInterest() supports swap contracts only');
         }
         $request = array(
@@ -3040,13 +3231,13 @@ class poloniex extends Exchange {
 
     public function create_deposit_address(string $code, $params = array()): array {
         /**
-         * create a $currency deposit address
+         * create a currency deposit address
          *
          * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $this->load_markets();
         $prepared = $this->prepare_request_for_deposit_address($code, $params);
@@ -3065,13 +3256,13 @@ class poloniex extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $this->load_markets();
         $prepared = $this->prepare_request_for_deposit_address($code, $params);
@@ -3085,7 +3276,7 @@ class poloniex extends Exchange {
         //         "USDTTRON" : "Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp"
         //     }
         //
-        $keys = is_array($response) ? array_keys($response) : array();
+        $keys = (is_array($response) ? array_keys($response) : array());
         $length = count($keys);
         if ($length < 1) {
             throw new ExchangeError($this->id . ' fetchDepositAddress() returned an empty response, you might need to try "createDepositAddress" at first and then use "fetchDepositAddress"');
@@ -3095,7 +3286,7 @@ class poloniex extends Exchange {
 
     public function prepare_request_for_deposit_address(string $code, $params = array()): array {
         if (!(is_array($this->currencies) && array_key_exists($code ?? '', $this->currencies))) {
-            throw new BadSymbol($this->id . ' fetchDepositAddress() => can not recognize ' . $code . ' currency, you might try using unified currency-code and add provide specific "network" parameter, like => fetchDepositAddress("USDT", array( "network" => "TRC20" ))');
+            throw new BadSymbol($this->id . ' fetchDepositAddress(): can not recognize ' . $code . ' currency, you might try using unified currency-code and add provide specific "network" parameter, like: fetchDepositAddress("USDT", { "network": "TRC20" })');
         }
         $currency = $this->currency($code);
         list($networkCodeRaw, $query) = $this->handle_network_code_and_params($params);
@@ -3122,7 +3313,7 @@ class poloniex extends Exchange {
         );
     }
 
-    public function parse_deposit_address_special(array $response, array $currency, ?array $networkEntry): array {
+    public function parse_deposit_address_special(array $response, ?array $currency, ?array $networkEntry): array {
         $address = $this->safe_string($response, 'address');
         if ($address === null) {
             $address = $this->safe_string($response, $this->safe_string($networkEntry, 'id'));
@@ -3147,20 +3338,20 @@ class poloniex extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         $this->load_markets();
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $amountToPrecision = $this->currency_to_precision($code, $amount);
@@ -3189,10 +3380,10 @@ class poloniex extends Exchange {
          *
          * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-record
          *
-         * @param {string} $id transfer $id
+         * @param {string} $id transfer id
          * @param {string} [$code] not used by poloniex fetchTransfer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         $this->load_markets();
         $request = array(
@@ -3219,12 +3410,12 @@ class poloniex extends Exchange {
          *
          * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-records
          *
-         * @param {string} [$code] unified $currency $code of the $currency transferred
+         * @param {string} [$code] unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfer structures to retrieve, default 100, max 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         $this->load_markets();
         $currency = null;
@@ -3290,7 +3481,7 @@ class poloniex extends Exchange {
         $timestamp = $this->safe_integer($transfer, 'createTime');
         $fromAccountId = $this->safe_string($transfer, 'fromAccount');
         $toAccountId = $this->safe_string($transfer, 'toAccount');
-        $accountIds = $this->safe_dict($this->options, 'accountsById', array());
+        $accountIds = $this->options['accountsById'];
         return array(
             'info' => $transfer,
             'id' => $this->safe_string_2($transfer, 'id', 'transferId'),
@@ -3308,14 +3499,14 @@ class poloniex extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://api-docs.poloniex.com/spot/api/private/wallet#withdraw-$currency
+         * @see https://api-docs.poloniex.com/spot/api/private/wallet#withdraw-currency
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -3351,12 +3542,14 @@ class poloniex extends Exchange {
         $now = $this->seconds();
         $start = $now - 10 * $year;
         if ($since !== null) {
-            $sinceMs = $this->safe_integer(array( 'since' => $since ), 'since', 0);
+            $sinceMs = $this->safe_integer(array(
+                'since' => $since,
+            ), 'since', 0);
             $start = $this->parse_to_int($sinceMs / 1000);
         }
         $request = array(
-            'start' => $start, // UNIX timestamp, required
-            'end' => $now, // UNIX timestamp, required
+            'start' => $start,
+            'end' => $now,
         );
         $response = $this->privateGetWalletsActivity($this->extend($request, $params));
         //
@@ -3435,15 +3628,15 @@ class poloniex extends Exchange {
 
     public function fetch_deposits_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch history of $deposits and $withdrawals
+         * fetch history of deposits and withdrawals
          *
          * @see https://api-docs.poloniex.com/spot/api/private/wallet#wallets-activity-records
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $this->load_markets();
         $response = $this->fetch_transactions_helper($code, $since, $limit, $params);
@@ -3455,21 +3648,21 @@ class poloniex extends Exchange {
         $deposits = $this->safe_list($response, 'deposits', array());
         $withdrawalTransactions = $this->parse_transactions($withdrawals, $currency, $since, $limit);
         $depositTransactions = $this->parse_transactions($deposits, $currency, $since, $limit);
-        $transactions = $this->array_concat($depositTransactions, $withdrawalTransactions);
+        $transactions = array_merge($depositTransactions, $withdrawalTransactions);
         return $this->filter_by_currency_since_limit($this->sort_by($transactions, 'timestamp'), $code, $since, $limit);
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $withdrawals made from an account
+         * fetch all withdrawals made from an account
          *
          * @see https://api-docs.poloniex.com/spot/api/private/wallet#wallets-activity-records
          *
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $withdrawals for
-         * @param {int} [$limit] the maximum number of $withdrawals structures to retrieve
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch withdrawals for
+         * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $response = $this->fetch_transactions_helper($code, $since, $limit, $params);
         $currency = null;
@@ -3485,14 +3678,20 @@ class poloniex extends Exchange {
         /**
          * fetch deposit and withdraw fees
          *
-         * @see https://api-docs.poloniex.com/spot/api/public/reference-$data#currency-information
+         * @see https://api-docs.poloniex.com/spot/api/public/reference-data#currency-information
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fees structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=fee-structure fees structures}
          */
         $this->load_markets();
-        $response = $this->publicGetCurrencies($this->extend($params, array( 'includeMultiChainCurrencies' => true )));
+        $response = $this->publicGetCurrencies($this->extend($params, array(
+            'includeMultiChainCurrencies' => true,
+        )));
+        return $this->parse_currency_fee_entries($response, $codes);
+    }
+
+    public function parse_currency_fee_entries(mixed $response, ?array $codes): array {
         //
         //     [
         //         {
@@ -3517,20 +3716,19 @@ class poloniex extends Exchange {
         //     ]
         //
         $data = array();
-        $entries = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $entries = $response;
+        if (!(gettype($response) === 'array' && array_is_list($response))) {
+            return $this->parse_deposit_withdraw_fees($data, $codes);
         }
-        for ($i = 0; $i < count($entries); $i++) {
-            $entry = $this->safe_dict($entries, $i, array());
-            $currencies = is_array($entry) ? array_keys($entry) : array();
+        for ($i = 0; $i < count($response); $i++) {
+            $entry = $this->safe_dict($response, $i, array());
+            $currencies = (is_array($entry) ? array_keys($entry) : array());
             $currencyId = $this->safe_string($currencies, 0);
-            $data[$currencyId] = $this->safe_value($entry, $currencyId);
+            $data[$currencyId] = $this->safe_dict($entry, $currencyId);
         }
         return $this->parse_deposit_withdraw_fees($data, $codes);
     }
 
-    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): mixed {
+    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): array {
         //
         //         {
         //             "1CR": {
@@ -3555,12 +3753,12 @@ class poloniex extends Exchange {
         $depositWithdrawFees = array();
         $codesValue = $this->market_codes($codes);
         $feesById = $this->extend(array(), $response);
-        $responseKeys = is_array($feesById) ? array_keys($feesById) : array();
+        $responseKeys = (is_array($feesById) ? array_keys($feesById) : array());
         for ($i = 0; $i < count($responseKeys); $i++) {
             $currencyId = $responseKeys[$i];
             $code = $this->safe_currency_code($currencyId);
             $feeInfo = $this->safe_dict($feesById, $currencyId);
-            if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
+            if (($code !== null) && (($codesValue === null) || (in_array($code, $codesValue, true)))) {
                 $currency = $this->currency($code);
                 $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($feeInfo, $currency);
                 $parsedFee = $this->safe_dict($depositWithdrawFees, $code, array());
@@ -3570,11 +3768,14 @@ class poloniex extends Exchange {
                     for ($j = 0; $j < count($childChains); $j++) {
                         $rawNetworkId = $this->safe_string($childChains, $j, '');
                         $networkId = str_replace($code, '', $rawNetworkId);
-                        $networkCode = $this->network_id_to_code($networkId, $this->safe_string($currency, 'code'));
+                        $networkCode = $this->network_id_to_code($networkId, $currency['code']);
                         $networkInfo = $this->safe_dict($feesById, $networkId);
                         $networkObject = array();
                         $withdrawFee = $this->safe_number($networkInfo, 'withdrawalFee');
-                        $withdrawObject = array( 'fee' => $withdrawFee, 'percentage' => null );
+                        $withdrawObject = array(
+                            'fee' => $withdrawFee,
+                            'percentage' => null,
+                        );
                         if ($withdrawFee !== null) {
                             $withdrawObject['percentage'] = false;
                         }
@@ -3596,16 +3797,17 @@ class poloniex extends Exchange {
         return $depositWithdrawFees;
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         $currencyCode = $this->safe_string($currency, 'code');
         $info = array();
         $info[$currencyCode] = $fee;
         $depositWithdrawFee = $this->deposit_withdraw_fee($info);
         $networkId = $this->safe_string($fee, 'blockchain');
         $withdrawFee = $this->safe_number($fee, 'withdrawalFee');
+        $withdrawPercentage = ($withdrawFee !== null) ? false : null;
         $withdrawResult = array(
             'fee' => $withdrawFee,
-            'percentage' => ($withdrawFee !== null) ? false : null,
+            'percentage' => $withdrawPercentage,
         );
         $depositResult = array(
             'fee' => null,
@@ -3627,15 +3829,15 @@ class poloniex extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $deposits made to an account
+         * fetch all deposits made to an account
          *
          * @see https://api-docs.poloniex.com/spot/api/private/wallet#wallets-activity-records
          *
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $response = $this->fetch_transactions_helper($code, $since, $limit, $params);
         $currency = null;
@@ -3699,7 +3901,7 @@ class poloniex extends Exchange {
         //
         // if it's being parsed from "withdraw()" method, get the original response
         $transactionValue = $transaction;
-        if (is_array($transaction) && array_key_exists('withdrawNetworkEntry' ?? '', $transaction)) {
+        if (is_array($transaction) && array_key_exists('withdrawNetworkEntry', $transaction)) {
             $transactionValue = $this->safe_dict($transaction, 'response', array());
         }
         $timestamp = $this->safe_timestamp($transactionValue, 'timestamp');
@@ -3748,17 +3950,17 @@ class poloniex extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://api-docs.poloniex.com/v3/futures/api/positions/set-$leverage
+         * @see https://api-docs.poloniex.com/v3/futures/api/positions/set-leverage
          *
-         * @param {int} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {int} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated'
-         * @return {array} $response from the exchange
+         * @param {string} [$params.marginMode] 'cross' or 'isolated'
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -3772,7 +3974,7 @@ class poloniex extends Exchange {
         list($hedged, $paramsHedged) = $this->handle_param_bool($paramsMarginMode, 'hedged', false);
         if ($hedged === true) {
             if ($this->safe_string($paramsHedged, 'posSide') === null) {
-                throw new ArgumentsRequired($this->id . ' setLeverage() requires a posSide parameter for hedged mode => "LONG" or "SHORT"');
+                throw new ArgumentsRequired($this->id . ' setLeverage() requires a posSide parameter for hedged mode: "LONG" or "SHORT"');
             }
         }
         $request = array(
@@ -3786,13 +3988,13 @@ class poloniex extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://api-docs.poloniex.com/v3/futures/api/positions/get-leverages
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -3879,13 +4081,13 @@ class poloniex extends Exchange {
 
     public function fetch_position_mode(?string $symbol = null, $params = array()): array {
         /**
-         * fetches the position mode, $hedged or one way, $hedged is set identically for all linear markets or all inverse markets
+         * fetches the position mode, hedged or one way, hedged is set identically for all linear markets or all inverse markets
          *
          * @see https://api-docs.poloniex.com/v3/futures/api/positions/position-mode-switch
          *
-         * @param {string} [$symbol] unified $symbol of the market to fetch the position mode for (not used by fetchPositionMode)
+         * @param {string} [$symbol] unified symbol of the market to fetch the position mode for (not used by fetchPositionMode)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an object detailing whether the market is in $hedged or one-way mode
+         * @return {array} an object detailing whether the market is in hedged or one-way mode
          */
         $response = $this->swapPrivateGetV3PositionMode($params);
         //
@@ -3908,14 +4110,14 @@ class poloniex extends Exchange {
 
     public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set $hedged to true or false for a market
+         * set hedged to true or false for a market
          *
-         * @see https://api-docs.poloniex.com/v3/futures/api/positions/position-$mode-switch
+         * @see https://api-docs.poloniex.com/v3/futures/api/positions/position-mode-switch
          *
-         * @param {bool} $hedged set to true to use the $hedged position $mode
+         * @param {bool} $hedged set to true to use the hedged position mode
          * @param {string} $symbol not used by setPositionMode ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         $mode = 'ONE_WAY';
         if ($hedged) {
@@ -3937,14 +4139,14 @@ class poloniex extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://api-docs.poloniex.com/v3/futures/api/positions/get-current-position
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->standard] whether to fetch standard contract $positions
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {boolean} [$params.standard] whether to fetch standard contract positions
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -4072,10 +4274,10 @@ class poloniex extends Exchange {
         $request = array(
             'symbol' => $market['id'],
             'amt' => Precise::string_abs($amountResolved),
-            'type' => strtoupper($type), // 'ADD' or 'REDUCE'
+            'type' => strtoupper($type),
         );
         // todo: hedged handling, tricky
-        if (!(is_array($params) && array_key_exists('posMode' ?? '', $params))) {
+        if (!(is_array($params) && array_key_exists('posMode', $params))) {
             $request['posMode'] = 'BOTH';
         }
         $response = $this->swapPrivatePostV3TradePositionMargin($this->extend($request, $params));
@@ -4121,10 +4323,10 @@ class poloniex extends Exchange {
     public function reduce_margin(string $symbol, float $amount, $params = array()): array {
         /**
          * remove margin from a position
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         // modifyMarginHelper sends Precise.stringAbs (amountToPrecision (amount)), so the sign is irrelevant
         return $this->modify_margin_helper($symbol, $amount, 'reduce', $params);
@@ -4133,10 +4335,10 @@ class poloniex extends Exchange {
     public function add_margin(string $symbol, float $amount, $params = array()): array {
         /**
          * add margin
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 'add', $params);
     }
@@ -4147,14 +4349,14 @@ class poloniex extends Exchange {
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
-        $isArray = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params)));
-        if ($method === 'GET' && (is_array($params) && array_key_exists('symbol' ?? '', $params))) {
+        $isArray = (gettype($params) === 'array' && array_is_list($params));
+        if ($method === 'GET' && (is_array($params) && array_key_exists('symbol', $params))) {
             $params['symbol'] = $this->encode_uri_component($this->safe_string($params, 'symbol')); // handle symbols like 索拉拉/USDT'
         }
         $query = $this->omit($params, $this->extract_params($path));
         $implodedPath = $this->implode_params($path, $params);
-        $url = $this->safe_string($this->urls['api'], 'spot', '') . '/' . $implodedPath;
-        if ($this->in_array($apiName, array( 'swapPublic', 'swapPrivate' ))) {
+        $url = ($this->urls['api']['spot']) . '/' . $implodedPath;
+        if (in_array($apiName, array('swapPublic', 'swapPrivate'), true)) {
             $url = $this->safe_string($this->urls['api'], 'swap', '') . '/' . $implodedPath;
         }
         // keep `Object.keys (query).length` inline and evaluated lazily: PHP only rewrites that exact
@@ -4179,7 +4381,9 @@ class poloniex extends Exchange {
                 }
                 $auth .= 'signTimestamp=' . $timestamp;
             } else {
-                $sortedQuery = $this->extend(array( 'signTimestamp' => $timestamp ), $query);
+                $sortedQuery = $this->extend(array(
+                    'signTimestamp' => $timestamp,
+                ), $query);
                 $sortedQuery = $this->keysort($sortedQuery);
                 $auth .= "\n" . $this->urlencode($sortedQuery); // eslint-disable-line quotes
                 if (count($query) > 0) {
@@ -4195,7 +4399,12 @@ class poloniex extends Exchange {
         }
         $bodyResolved = $bodyJson;
         $headersResolved = $signedHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

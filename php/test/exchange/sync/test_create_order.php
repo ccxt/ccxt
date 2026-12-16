@@ -22,10 +22,9 @@ function tco_debug($exchange, $symbol, $message) {
     return true;
 }
 
-
 // ----------------------------------------------------------------------------
 function test_create_order($exchange, $skipped_properties, $symbol) {
-    $log_prefix = log_template($exchange, 'createOrder', [$symbol]);
+    $log_prefix = log_template($exchange, 'createOrder', array($symbol));
     $has_cancel_order = ($exchange->has['cancelOrder'] !== null) && ($exchange->has['cancelOrder'] !== false);
     $has_cancel_orders = ($exchange->has['cancelOrders'] !== null) && ($exchange->has['cancelOrders'] !== false);
     $has_cancel_all_orders = ($exchange->has['cancelAllOrders'] !== null) && ($exchange->has['cancelAllOrders'] !== false);
@@ -68,7 +67,6 @@ function test_create_order($exchange, $skipped_properties, $symbol) {
     return true;
 }
 
-
 // ----------------------------------------------------------------------------
 function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, $buy_or_sell, $predefined_amount = null) {
     try {
@@ -103,15 +101,14 @@ function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_p
         assert_order_state($exchange, $skipped_properties, 'createdOrder', $created_order, 'open', false);
         assert_order_state($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'open', true);
         // ensure that order side matches
-        assert_in_array($exchange, $skipped_properties, 'createdOrder', $created_order, 'side', [null, $buy_or_sell]);
-        assert_in_array($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'side', [null, $buy_or_sell]);
+        assert_in_array($exchange, $skipped_properties, 'createdOrder', $created_order, 'side', array(null, $buy_or_sell));
+        assert_in_array($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'side', array(null, $buy_or_sell));
         tco_cancel_order($exchange, $symbol, $created_order['id']);
-    } catch(\Throwable $e) {
-        throw new Exception($log_prefix . ' failed for Scenario 1: ' . ((string) $e));
+    } catch (\Throwable $e) {
+        throw new \Exception($log_prefix . ' failed for Scenario 1: ' . ((string) ($e)));
     }
     return true;
 }
-
 
 function tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, $buy_or_sell_string, $predefined_amount = null) {
     try {
@@ -146,12 +143,11 @@ function tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_pro
         $exitorder_id = $exchange->safe_string($exitorder_filled, 'id');
         $exitorder_fetched = fetch_order($exchange, $symbol, $exitorder_id, $skipped_properties);
         tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_properties, $exitorder_filled, $exitorder_fetched, $exit_side, $amount_to_close);
-    } catch(\Throwable $e) {
-        throw new Exception('failed for Scenario 2: ' . ((string) $e));
+    } catch (\Throwable $e) {
+        throw new \Exception('failed for Scenario 2: ' . ((string) ($e)));
     }
     return true;
 }
-
 
 function tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_properties, $created_order, $fetched_order, $requested_side, $requested_amount) {
     // test filled amount
@@ -169,15 +165,14 @@ function tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_prope
     assert_order_state($exchange, $skipped_properties, 'createdOrder', $created_order, 'closed', false);
     assert_order_state($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'closed', true);
     // ensure that order side matches
-    assert_in_array($exchange, $skipped_properties, 'createdOrder', $created_order, 'side', [null, $requested_side]);
-    assert_in_array($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'side', [null, $requested_side]);
+    assert_in_array($exchange, $skipped_properties, 'createdOrder', $created_order, 'side', array(null, $requested_side));
+    assert_in_array($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'side', array(null, $requested_side));
     return true;
 }
 
-
 // ----------------------------------------------------------------------------
 function tco_cancel_order($exchange, $symbol, $order_id = null) {
-    $log_prefix = log_template($exchange, 'createOrder', [$symbol]);
+    $log_prefix = log_template($exchange, 'createOrder', array($symbol));
     $used_method = '';
     $cancel_result = null;
     if (($exchange->has['cancelOrder'] !== null) && ($exchange->has['cancelOrder'] !== false) && ($order_id !== null)) {
@@ -187,15 +182,21 @@ function tco_cancel_order($exchange, $symbol, $order_id = null) {
         $used_method = 'cancelAllOrders';
         $cancel_result = $exchange->cancel_all_orders($symbol);
     } elseif (($exchange->has['cancelOrders'] !== null) && ($exchange->has['cancelOrders'] !== false)) {
-        throw new Exception($log_prefix . ' cancelOrders method is not unified yet, coming soon...');
+        // todo: uncomment after cancelOrders unification: https://github.com/ccxt/ccxt/pull/22199
+        // usedMethod = 'cancelOrders';
+        // if (orderId === undefined) {
+        //     cancelResult = await exchange.cancelOrders ([], symbol);
+        // } else {
+        //     cancelResult = await exchange.cancelOrders ([ orderId ], symbol);
+        // }
+        throw new \Exception($log_prefix . ' cancelOrders method is not unified yet, coming soon...');
     }
-    tco_debug($exchange, $symbol, 'canceled order using ' . $used_method . ':' . $cancel_result['id']);
+    tco_debug($exchange, $symbol, 'canceled order using ' . $used_method . ':' . ($cancel_result)['id']);
     // todo:
     // testSharedMethods.assertOrderState (exchange, skippedProperties, 'cancelOrder', cancelResult, 'canceled', false);
     // testSharedMethods.assertOrderState (exchange, skippedProperties, 'cancelOrder', cancelResult, 'closed', true);
     return true;
 }
-
 
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
@@ -204,7 +205,7 @@ function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, 
     $order = $exchange->create_order($symbol, $order_type, $side, $amount, $price, $params);
     try {
         test_order($exchange, $skipped_properties, 'createOrder', $order, $symbol, round(microtime(true) * 1000));
-    } catch(\Throwable $e) {
+    } catch (\Throwable $e) {
         if ($order_type !== 'market') {
             // if it was limit order, try to cancel it before exiting the script
             tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties);
@@ -214,7 +215,6 @@ function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, 
     return $order;
 }
 
-
 function tco_mininum_amount($exchange, $market) {
     $amount_values = $exchange->safe_dict($market['limits'], 'amount', array());
     $amount_min = $exchange->safe_number($amount_values, 'min');
@@ -222,14 +222,12 @@ function tco_mininum_amount($exchange, $market) {
     return $amount_min;
 }
 
-
 function tco_mininum_cost($exchange, $market) {
     $cost_values = $exchange->safe_dict($market['limits'], 'cost', array());
     $cost_min = $exchange->safe_number($cost_values, 'min');
     assert($cost_min !== null, $exchange->id . ' ' . $market['symbol'] . ' can not determine minimum cost for order');
     return $cost_min;
 }
-
 
 function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $predefined_amount = null) {
     // this method calculates the minimum realistic order amount:
@@ -253,9 +251,9 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     if ($amount_precision === null) {
         $amount_precision = 1e-15; // todo: revise this for better way in future
     } else {
-        // todo: remove after \ccxt\TICK_SIZE unification
+        // todo: remove after TICK_SIZE unification
         if (!$is_tick_size_precision) {
-            $amount_precision = 1 / pow(10, $amount_precision); // this converts DECIMAL_PRECISION into \ccxt\TICK_SIZE
+            $amount_precision = 1 / pow(10, $amount_precision); // this converts DECIMAL_PRECISION into TICK_SIZE
         }
     }
     $final_amount = $final_amount + $amount_precision;
@@ -264,22 +262,21 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     return $final_amount;
 }
 
-
 function tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties) {
     $order_id = $exchange->safe_string($order, 'id');
     $order_fetched = fetch_order($exchange, $symbol, $order_id, $skipped_properties);
     if ($order_fetched === null) {
         return true;
     }
-    $needs_cancel = $exchange->in_array($order_fetched['status'], ['open', 'pending', null]);
+    $needs_cancel = $exchange->in_array($order_fetched['status'], array('open', 'pending', null));
     // if it was not reported as closed/filled, then try to cancel it
     if ($needs_cancel === true) {
         tco_debug($exchange, $symbol, 'trying to cancel the remaining amount of partially filled order...');
         try {
             tco_cancel_order($exchange, $symbol, $order_id);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw exception
-            tco_debug($exchange, $symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' . ((string) $e));
+            tco_debug($exchange, $symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' . ((string) ($e)));
         }
     } else {
         tco_debug($exchange, $symbol, 'order is already closed/filled, no need to cancel it');

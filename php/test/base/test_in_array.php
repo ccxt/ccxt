@@ -13,7 +13,7 @@ function test_in_array() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'regirock',
     ));
-    $array = [1, 2, 3];
+    $array = array(1, 2, 3);
     assert($exchange->in_array(1, $array));
     assert($exchange->in_array(2, $array));
     assert($exchange->in_array(3, $array));

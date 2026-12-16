@@ -8,10 +8,8 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestRoundTimeframe() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var testDate *int64 = exchange.Parse8601("2019-08-12 13:22:08")
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	testDate := exchange.Parse8601("2019-08-12 13:22:08")
 	if testDate == nil {
 		return
 	}
@@ -24,7 +22,7 @@ func TestRoundTimeframe() {
 	Assert(IsEqual(exchange.RoundTimeframe("30m", testDate, ccxt.ROUND_UP), exchange.Parse8601("2019-08-12 13:30:00")))
 	Assert(IsEqual(exchange.RoundTimeframe("1h", testDate, ccxt.ROUND_UP), exchange.Parse8601("2019-08-12 14:00:00")))
 	Assert(IsEqual(exchange.RoundTimeframe("1d", testDate, ccxt.ROUND_UP), exchange.Parse8601("2019-08-13 00:00:00")))
-	var calendarDate *int64 = exchange.Parse8601("2026-09-02T00:00:00Z")
+	calendarDate := exchange.Parse8601("2026-09-02T00:00:00Z")
 	if calendarDate == nil {
 		return
 	}
@@ -38,27 +36,27 @@ func TestRoundTimeframe() {
 	Assert(IsEqual(exchange.RoundTimeframe("3M", calendarDate, ccxt.ROUND_DOWN), exchange.Parse8601("2026-07-01T00:00:00Z")))
 	Assert(IsEqual(exchange.RoundTimeframe("2w", calendarDate, ccxt.ROUND_UP), exchange.Parse8601("2026-09-14T00:00:00Z")))
 	Assert(IsEqual(exchange.RoundTimeframe("3M", calendarDate, ccxt.ROUND_UP), exchange.Parse8601("2026-10-01T00:00:00Z")))
-	var preEpochDate *int64 = exchange.Parse8601("1960-06-15T00:00:00Z")
+	preEpochDate := exchange.Parse8601("1960-06-15T00:00:00Z")
 	if preEpochDate == nil {
 		return
 	}
 	Assert(IsEqual(exchange.RoundTimeframe("2w", preEpochDate, ccxt.ROUND_DOWN), exchange.Parse8601("1960-06-06T00:00:00Z")))
 	Assert(IsEqual(exchange.RoundTimeframe("2w", preEpochDate, ccxt.ROUND_UP), exchange.Parse8601("1960-06-20T00:00:00Z")))
 }
+
 func TestParseTimeframe() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	Assert((IsEqual(exchange.ParseTimeframe("1m"), 60)))
-	Assert((IsEqual(exchange.ParseTimeframe("5m"), 300)))
-	Assert((IsEqual(exchange.ParseTimeframe("1h"), 3600)))
-	Assert((IsEqual(exchange.ParseTimeframe("1d"), 86400)))
-	Assert((IsEqual(exchange.ParseTimeframe("1w"), 604800)))
-	Assert((IsEqual(exchange.ParseTimeframe("1M"), 2592000)))  // todo: just approx
-	Assert((IsEqual(exchange.ParseTimeframe("1y"), 31536000))) // todo: just approx
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.ParseTimeframe("1m") == int64(60))
+	Assert(exchange.ParseTimeframe("5m") == int64(300))
+	Assert(exchange.ParseTimeframe("1h") == int64(3600))
+	Assert(exchange.ParseTimeframe("1d") == int64(86400))
+	Assert(exchange.ParseTimeframe("1w") == int64(604800))
+	Assert(exchange.ParseTimeframe("1M") == int64(2592000))
+	Assert(exchange.ParseTimeframe("1y") == int64(31536000))
 }
+
 func TestTimeframes() {
 	TestRoundTimeframe()
 	TestParseTimeframe()

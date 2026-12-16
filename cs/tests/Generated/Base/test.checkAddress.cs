@@ -7,44 +7,47 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testCheckAddress()
+    public void testCheckAddress()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        string address = "rDsbeomae4FXwgQTJp9Rs64Qg9vDiTCdBv";
+        // currencies without a tag requirement pass with or without a tag
+        Assert((exchange.checkAddress(address) == address));
+        Assert((exchange.checkAddress(address, "BTC") == address));
+        // tag-required currencies need a tag
+        Assert((exchange.checkAddress(address, "XRP", "123456") == address));
+        Assert((exchange.checkAddress(address, "ATOM", "123456") == address));
+        bool caught = false;
+        try
         {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            string address = "rDsbeomae4FXwgQTJp9Rs64Qg9vDiTCdBv";
-            // currencies without a tag requirement pass with or without a tag
-            Assert((exchange.checkAddress(address) == address));
-            Assert((exchange.checkAddress(address, "BTC") == address));
-            // tag-required currencies need a tag
-            Assert((exchange.checkAddress(address, "XRP", "123456") == address));
-            Assert((exchange.checkAddress(address, "ATOM", "123456") == address));
-            bool caught = false;
-            try
-            {
-                exchange.checkAddress(address, "XRP");
-            } catch(Exception error)
-            {
-                caught = true;
-            }
-            Assert(caught, "XRP without a tag should have thrown");
-            caught = false;
-            try
-            {
-                exchange.checkAddress(address, "XLM", null);
-            } catch(Exception error)
-            {
-                caught = true;
-            }
-            Assert(caught, "XLM without a tag should have thrown");
-            caught = false;
-            try
-            {
-                exchange.checkAddress(null, "BTC");
-            } catch(Exception error)
-            {
-                caught = true;
-            }
-            Assert(caught, "an undefined address should have thrown");
+            exchange.checkAddress(address, "XRP");
         }
+        catch (Exception error)
+        {
+            caught = true;
+        }
+        Assert(caught, "XRP without a tag should have thrown");
+        caught = false;
+        try
+        {
+            exchange.checkAddress(address, "XLM", null);
+        }
+        catch (Exception error)
+        {
+            caught = true;
+        }
+        Assert(caught, "XLM without a tag should have thrown");
+        caught = false;
+        try
+        {
+            exchange.checkAddress(null, "BTC");
+        }
+        catch (Exception error)
+        {
+            caught = true;
+        }
+        Assert(caught, "an undefined address should have thrown");
+    }
 }

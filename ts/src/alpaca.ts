@@ -4,7 +4,7 @@ import Exchange from './abstract/alpaca.js';
 import { Precise } from './base/Precise.js';
 import { ExchangeError, BadRequest, PermissionDenied, BadSymbol, NotSupported, InsufficientFunds, InvalidOrder, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Dict, Fee, Int, List, Market, NullableDict, NullableList, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Trade, int, Strings, Ticker, Tickers, Currency, DepositAddress, Transaction, Balances, Bool, Endpoint } from './base/types.js';
+import type{ Dict, Fee, Int, List, Market, NullableDict, NullableList, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Trade, int, Strings, Ticker, Tickers, Currency, DepositAddress, Transaction, BalanceAccount, Balances, Bool, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 /**
@@ -643,7 +643,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketId = this.safeString (market, 'id');
+        const marketId = market['id'];
         const loc = this.safeString (params, 'loc', 'us');
         const method = this.safeString (params, 'method', 'marketPublicGetV1beta3CryptoLocTrades');
         const request: Dict = {
@@ -722,7 +722,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const id = this.safeString (market, 'id');
+        const id = market['id'];
         const loc = this.safeString (params, 'loc', 'us');
         const request: Dict = {
             'symbols': id,
@@ -795,19 +795,16 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market: Market = this.market (symbol);
-        const marketId: Str = this.safeString (market, 'id');
+        const marketId: Str = market['id'];
         const loc: Str = this.safeString (params, 'loc', 'us');
         const method: Str = this.safeString (params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
-        let paginate = false;
-        let query = undefined;
-        [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
-        const [ paginationCalls, queryPagination ] = this.handleOptionIntegerAndParams (query, 'fetchOHLCV', 'paginationCalls', 10);
-        query = queryPagination;
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const [ paginationCalls, queryPagination ] = this.handleOptionIntegerAndParams (paramsPaginate, 'fetchOHLCV', 'paginationCalls', 10);
         const request: Dict = {
             'symbols': marketId,
             'loc': loc,
         };
-        query = this.omit (query, [ 'loc', 'method' ]);
+        let query: Dict = this.omit (queryPagination, [ 'loc', 'method' ]);
         let ohlcvs: NullableList = undefined;
         if (method === 'marketPublicGetV1beta3CryptoLocBars') {
             if (limit !== undefined) {
@@ -901,7 +898,7 @@ export default class alpaca extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //        "c":22895,
@@ -1155,7 +1152,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const market: Market = this.market (symbol);
-        const id: Str = this.safeString (market, 'id');
+        const id: Str = market['id'];
         const request: Dict = {
             'symbol': id,
             'side': side,
@@ -1806,12 +1803,12 @@ export default class alpaca extends Exchange {
         return this.parseTransaction (response, currency);
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
     }
 
-    async fetchTransactionsHelper (type: string, code: Str, since: Int, limit: Int, params: any): Promise<Transaction[]> {
+    async fetchTransactionsHelper (type: string, code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1839,24 +1836,7 @@ export default class alpaca extends Exchange {
             //         }
             //     ]
             //
-            const filtered: Dict[] = [];
-            let ledger: Dict[] = [];
-            if (Array.isArray (activities)) {
-                ledger = activities;
-            }
-            for (let i = 0; i < ledger.length; i++) {
-                const entry = ledger[i];
-                const activityType = this.safeString (entry, 'activity_type');
-                const amount = this.safeString (entry, 'net_amount');
-                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt (amount, '0'));
-                let entryDirection: Str = 'OUTGOING';
-                if (isIncoming) {
-                    entryDirection = 'INCOMING';
-                }
-                if ((type === 'BOTH') || (entryDirection === type)) {
-                    filtered.push (entry);
-                }
-            }
+            const filtered = this.filterTransferEntries (activities, type, true);
             return this.parseTransactions (filtered, currency, since, limit, params);
         }
         const response = await this.traderPrivateGetV2WalletsTransfers (params);
@@ -1877,21 +1857,29 @@ export default class alpaca extends Exchange {
         //         "fees": "0.1"
         //     }
         //
-        const results: Dict[] = [];
-        let transfers: Dict[] = [];
-        if (Array.isArray (response)) {
-            transfers = response;
+        const results = this.filterTransferEntries (response, type, false);
+        return this.parseTransactions (results, currency, since, limit, params);
+    }
+
+    filterTransferEntries (response: Dict | List, type: string, fromLedger: boolean): Dict[] {
+        const filtered: Dict[] = [];
+        if (!Array.isArray (response)) {
+            return filtered;
         }
-        for (let i = 0; i < transfers.length; i++) {
-            const entry = transfers[i];
-            const direction = this.safeString (entry, 'direction');
-            if (direction === type) {
-                results.push (entry);
-            } else if (type === 'BOTH') {
-                results.push (entry);
+        for (let i = 0; i < response.length; i++) {
+            const entry = this.safeDict (response, i, {});
+            let direction = this.safeString (entry, 'direction');
+            if (fromLedger) {
+                const activityType = this.safeString (entry, 'activity_type');
+                const amount = this.safeString (entry, 'net_amount');
+                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt (amount, '0'));
+                direction = isIncoming ? 'INCOMING' : 'OUTGOING';
+            }
+            if ((type === 'BOTH') || (direction === type)) {
+                filtered.push (entry);
             }
         }
-        return this.parseTransactions (results, currency, since, limit, params);
+        return filtered;
     }
 
     /**
@@ -2179,7 +2167,7 @@ export default class alpaca extends Exchange {
         const currencyId = this.safeString (account, 'currency');
         const code = this.safeCurrencyCode (currencyId);
         if (code !== undefined) {
-            const cashAccount = this.account ();
+            const cashAccount: BalanceAccount = this.account ();
             cashAccount['free'] = this.safeString (account, 'cash'); // cash already excludes the amounts held for open orders, verified live 2026-09-16
             const equity = this.safeString (account, 'equity');
             const positionsValue = this.safeString (account, 'position_market_value');
@@ -2208,7 +2196,7 @@ export default class alpaca extends Exchange {
             }
             const positionCode = this.safeCurrencyCode (baseId);
             if ((positionCode !== undefined) && !(positionCode in result)) {
-                const positionAccount = this.account ();
+                const positionAccount: BalanceAccount = this.account ();
                 positionAccount['free'] = this.safeString (position, 'qty_available');
                 positionAccount['total'] = this.safeString (position, 'qty');
                 result[positionCode] = positionAccount;
@@ -2244,7 +2232,7 @@ export default class alpaca extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // default error handler
         }

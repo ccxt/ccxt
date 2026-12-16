@@ -6,7 +6,7 @@ import { ExchangeError, ArgumentsRequired, InvalidOrder, OrderNotFound, BadReque
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { eddsa } from './base/functions/crypto.js';
-import type { Market, TransferEntry, Balances, Int, OrderBook, OHLCV, Str, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, Num, Bool, int, Transaction, Currency, TradingFeeInterface, TradingFees, LedgerEntry, FundingRates, FundingRate, OpenInterests, Leverage, MarginMode, Tickers, Ticker, FundingHistory, Endpoint, List, OpenInterest } from './base/types.js';
+import type { Market, TransferEntry, BalanceAccount, Balances, Int, OrderBook, OHLCV, Str, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, Num, Bool, int, Transaction, Currency, TradingFeeInterface, TradingFees, LedgerEntry, FundingRates, FundingRate, OpenInterests, Leverage, MarginMode, Tickers, Ticker, FundingHistory, Endpoint, List, OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -855,7 +855,7 @@ export default class pacifica extends Exchange {
         const result: Dict = {
             'info': data,
         };
-        const usdcAccount = this.account ();
+        const usdcAccount: BalanceAccount = this.account ();
         usdcAccount['total'] = this.safeString (data, 'balance');
         usdcAccount['used'] = this.safeString (data, 'total_margin_used');
         result['USDC'] = usdcAccount;
@@ -864,7 +864,7 @@ export default class pacifica extends Exchange {
             const balance = this.safeDict (spotBalances, i);
             const currencyId = this.safeString (balance, 'symbol');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'amount');
             account['free'] = this.safeString (balance, 'available_to_withdraw');
             // skip a spot USDC entry so it can't clobber the perp-collateral account above
@@ -895,15 +895,8 @@ export default class pacifica extends Exchange {
         }
         const market = this.market (symbol);
         const [ userAccount, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('fetchLeverage', params);
-        let settings: NullableDict = undefined;
-        if (userAccount === this.walletAddress) {
-            settings = this.handleOption ('fetchLeverage', 'settings');
-        } else {
-            const request: Dict = {
-                'account': userAccount,
-            };
-            settings = await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
-        }
+        const request: Dict = { 'account': userAccount };
+        const settings: NullableDict = (userAccount === this.walletAddress) ? this.handleOption ('fetchLeverage', 'settings') : await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
         const setting = this.safeDict (settings, symbol);
         if (setting === undefined) {
             // NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
@@ -984,7 +977,7 @@ export default class pacifica extends Exchange {
         return this.parseAccountSettings (settings);
     }
 
-    async loadAccountSettings (refresh: boolean = false, params: Dict = {}) {
+    async loadAccountSettings (refresh: boolean = false, params: Dict = {}): Promise<void> {
         let settings = this.handleOption ('loadAccountSettings', 'settings');
         if ((settings === undefined) || (refresh)) {
             this.options['settings'] = this.createSafeDictionary ();
@@ -1022,15 +1015,8 @@ export default class pacifica extends Exchange {
     override async fetchMarginMode (symbol: string, params: Dict = {}): Promise<MarginMode> {
         await this.loadAccountSettings ();
         const [ userAccount, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('fetchMarginMode', params);
-        let settings: NullableDict = undefined;
-        if (userAccount === this.walletAddress) {
-            settings = this.handleOption ('fetchMarginMode', 'settings');
-        } else {
-            const request: Dict = {
-                'account': userAccount,
-            };
-            settings = await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
-        }
+        const request: Dict = { 'account': userAccount };
+        const settings: NullableDict = (userAccount === this.walletAddress) ? this.handleOption ('fetchMarginMode', 'settings') : await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
         // {
         //   "WLFI/USDC:USDC": {
         //       "symbol": "WLFI",
@@ -1297,7 +1283,7 @@ export default class pacifica extends Exchange {
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //       "t": 1748954160000,
@@ -1547,16 +1533,7 @@ export default class pacifica extends Exchange {
             'stopLossPrice', 'stopLossLimitPrice', 'takeProfitCloid', 'takeProfitPrice', 'takeProfitLimitPrice', 'expiryWindow',
             'slippage', 'slippage_percent',
         ]);
-        let response: NullableDict = undefined;
-        if (operationType === 'create_market_order') {
-            response = await this.privatePostOrdersCreateMarket (this.extend (request, paramsOmitted));
-        } else if (operationType === 'create_stop_order') {
-            response = await this.privatePostOrdersStopCreate (this.extend (request, paramsOmitted));
-        } else if (operationType === 'set_position_tpsl') {
-            response = await this.privatePostPositionsTpsl (this.extend (request, paramsOmitted));
-        } else { // create_order
-            response = await this.privatePostOrdersCreate (this.extend (request, paramsOmitted));
-        }
+        const response: Dict = await this.submitOrder (operationType, this.extend (request, paramsOmitted));
         //
         // {
         //   'success': true,
@@ -1575,6 +1552,18 @@ export default class pacifica extends Exchange {
         const order = this.safeDict (response, 'data', {});
         const orderId = this.safeString (order, 'order_id');
         return this.safeOrder ({ 'id': orderId, 'status': status, 'info': response, 'symbol': symbol });
+    }
+
+    async submitOrder (operationType: string, request: Dict): Promise<Dict> {
+        if (operationType === 'create_market_order') {
+            return await this.privatePostOrdersCreateMarket (request);
+        } else if (operationType === 'create_stop_order') {
+            return await this.privatePostOrdersStopCreate (request);
+        } else if (operationType === 'set_position_tpsl') {
+            return await this.privatePostPositionsTpsl (request);
+        } else { // create_order
+            return await this.privatePostOrdersCreate (request);
+        }
     }
 
     createOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): [Dict, string] {
@@ -1687,7 +1676,7 @@ export default class pacifica extends Exchange {
         return [ request, operationType ];
     }
 
-    batchOrdersRequest (actions: any[]): Dict {
+    batchOrdersRequest (actions: Dict[]): Dict {
         //
         // [
         //     {
@@ -1751,7 +1740,7 @@ export default class pacifica extends Exchange {
             if (type !== 'limit') {
                 throw new NotSupported (this.id + ' createOrders() supports only type = "limit"! Your value type=' + type);
             }
-            const requestList = this.createOrderRequest (symbol, type, side, amountNumber, priceNumber, orderParams);
+            const requestList: [Dict, string] = this.createOrderRequest (symbol, type, side, amountNumber, priceNumber, orderParams);
             const action: Dict = {
                 'type': 'Create',
                 'data': requestList[0],
@@ -1979,12 +1968,8 @@ export default class pacifica extends Exchange {
         const request = this.cancelOrderRequest (id, symbol, params);
         const isStopOrder = this.safeBool2 (params, 'trigger', 'stop', false);
         const paramsOmitted: Dict = this.omit (params, [ 'expiryWindow', 'trigger', 'stop', 'clientOrderId' ]);
-        let response: NullableDict = undefined;
-        if (isStopOrder) {
-            response = await this.privatePostOrdersStopCancel (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostOrdersCancel (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = isStopOrder ? await this.privatePostOrdersStopCancel (query) : await this.privatePostOrdersCancel (query);
         //
         // response:
         // {
@@ -2000,7 +1985,7 @@ export default class pacifica extends Exchange {
         return this.safeOrder ({ 'id': id, 'status': status, 'info': response, 'symbol': symbol });
     }
 
-    cancelOrderRequest (id: any, symbol: Str = undefined, params: Dict = {}): Dict {
+    cancelOrderRequest (id: Str, symbol: Str = undefined, params: Dict = {}): Dict {
         const market = this.market (symbol);
         const isStopOrder = this.safeBool2 (params, 'trigger', 'stop', false);
         let operationType = 'cancel_order';
@@ -2139,7 +2124,7 @@ export default class pacifica extends Exchange {
         //   "has_more": true
         // }
         //
-        const data = this.addPaginationCursorToResult (response);
+        const data: Dict[] = this.addPaginationCursorToResult (response);
         const result: FundingRateHistory[] = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -2197,7 +2182,7 @@ export default class pacifica extends Exchange {
         for (let i = 0; i < data.length; i++) {
             const info = data[i];
             const ticker = this.parseTicker (info);
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -2822,7 +2807,7 @@ export default class pacifica extends Exchange {
      * @param {int} [params.expiryWindow] time to live in milliseconds
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         const operationType = 'update_margin_mode';
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
@@ -2855,7 +2840,7 @@ export default class pacifica extends Exchange {
      * @param {int} [params.expiryWindow] time to live in milliseconds
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         const operationType = 'update_leverage';
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
@@ -3473,7 +3458,7 @@ export default class pacifica extends Exchange {
      * @param {string} [params.subAccountPrivateKey] - The private key of the sub-account to use for creation
      * @returns {object} a response object
      */
-    override async createSubAccount (name: string, params: Dict = {}) {
+    override async createSubAccount (name: string, params: Dict = {}): Promise<Dict> {
         const finalHeaders: Dict = { };
         const [ agentAddress, paramsAgentAddress ] = this.handleOptionStringAndParams (params, 'createSubAccount', 'agentAddress');
         const [ originAddress, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('createSubAccount', paramsAgentAddress);
@@ -3659,7 +3644,7 @@ export default class pacifica extends Exchange {
         throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires address either as "exchange.walletAddress = ..." or as parameter or "address" in params');
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3728,7 +3713,7 @@ export default class pacifica extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': headersValue };
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): number {
         const cost = this.safeString (config, 'cost', '1');
         const costNumber = this.parseNumber (cost);
         // 1 is normal POST/GET, 0.5 is cancels, 3-12 is heavy GET
@@ -3745,7 +3730,7 @@ export default class pacifica extends Exchange {
         return costNumber;
     }
 
-    sortJsonKeys (value: any): any {
+    sortJsonKeys (value: unknown): unknown {
         if (this.isDictionary (value)) {
             const result: Dict = {};
             const valueCopy: Dict = this.extend ({}, value);
@@ -3757,9 +3742,10 @@ export default class pacifica extends Exchange {
             }
             return result;
         } else if (Array.isArray (value)) {
-            const sortedList: Dict[] = [];
-            for (let i = 0; i < value.length; i++) {
-                sortedList.push (this.sortJsonKeys (value[i]));
+            const items: List = value;
+            const sortedList: List = [];
+            for (let i = 0; i < items.length; i++) {
+                sortedList.push (this.sortJsonKeys (items[i]));
             }
             return sortedList;
         } else {

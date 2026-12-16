@@ -891,16 +891,8 @@ class pacifica extends pacifica$1["default"] {
         }
         const market = this.market(symbol);
         const [userAccount, paramsOriginAndSingleAddress] = this.handleOriginAndSingleAddress('fetchLeverage', params);
-        let settings = undefined;
-        if (userAccount === this.walletAddress) {
-            settings = this.handleOption('fetchLeverage', 'settings');
-        }
-        else {
-            const request = {
-                'account': userAccount,
-            };
-            settings = await this.fetchAccountSettings(this.extend(request, paramsOriginAndSingleAddress));
-        }
+        const request = { 'account': userAccount };
+        const settings = (userAccount === this.walletAddress) ? this.handleOption('fetchLeverage', 'settings') : await this.fetchAccountSettings(this.extend(request, paramsOriginAndSingleAddress));
         const setting = this.safeDict(settings, symbol);
         if (setting === undefined) {
             // NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
@@ -1014,16 +1006,8 @@ class pacifica extends pacifica$1["default"] {
     async fetchMarginMode(symbol, params = {}) {
         await this.loadAccountSettings();
         const [userAccount, paramsOriginAndSingleAddress] = this.handleOriginAndSingleAddress('fetchMarginMode', params);
-        let settings = undefined;
-        if (userAccount === this.walletAddress) {
-            settings = this.handleOption('fetchMarginMode', 'settings');
-        }
-        else {
-            const request = {
-                'account': userAccount,
-            };
-            settings = await this.fetchAccountSettings(this.extend(request, paramsOriginAndSingleAddress));
-        }
+        const request = { 'account': userAccount };
+        const settings = (userAccount === this.walletAddress) ? this.handleOption('fetchMarginMode', 'settings') : await this.fetchAccountSettings(this.extend(request, paramsOriginAndSingleAddress));
         // {
         //   "WLFI/USDC:USDC": {
         //       "symbol": "WLFI",
@@ -1534,19 +1518,7 @@ class pacifica extends pacifica$1["default"] {
             'stopLossPrice', 'stopLossLimitPrice', 'takeProfitCloid', 'takeProfitPrice', 'takeProfitLimitPrice', 'expiryWindow',
             'slippage', 'slippage_percent',
         ]);
-        let response = undefined;
-        if (operationType === 'create_market_order') {
-            response = await this.privatePostOrdersCreateMarket(this.extend(request, paramsOmitted));
-        }
-        else if (operationType === 'create_stop_order') {
-            response = await this.privatePostOrdersStopCreate(this.extend(request, paramsOmitted));
-        }
-        else if (operationType === 'set_position_tpsl') {
-            response = await this.privatePostPositionsTpsl(this.extend(request, paramsOmitted));
-        }
-        else { // create_order
-            response = await this.privatePostOrdersCreate(this.extend(request, paramsOmitted));
-        }
+        const response = await this.submitOrder(operationType, this.extend(request, paramsOmitted));
         //
         // {
         //   'success': true,
@@ -1566,6 +1538,20 @@ class pacifica extends pacifica$1["default"] {
         const order = this.safeDict(response, 'data', {});
         const orderId = this.safeString(order, 'order_id');
         return this.safeOrder({ 'id': orderId, 'status': status, 'info': response, 'symbol': symbol });
+    }
+    async submitOrder(operationType, request) {
+        if (operationType === 'create_market_order') {
+            return await this.privatePostOrdersCreateMarket(request);
+        }
+        else if (operationType === 'create_stop_order') {
+            return await this.privatePostOrdersStopCreate(request);
+        }
+        else if (operationType === 'set_position_tpsl') {
+            return await this.privatePostPositionsTpsl(request);
+        }
+        else { // create_order
+            return await this.privatePostOrdersCreate(request);
+        }
     }
     createOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
         if (type === undefined) {
@@ -1967,13 +1953,8 @@ class pacifica extends pacifica$1["default"] {
         const request = this.cancelOrderRequest(id, symbol, params);
         const isStopOrder = this.safeBool2(params, 'trigger', 'stop', false);
         const paramsOmitted = this.omit(params, ['expiryWindow', 'trigger', 'stop', 'clientOrderId']);
-        let response = undefined;
-        if (isStopOrder) {
-            response = await this.privatePostOrdersStopCancel(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostOrdersCancel(this.extend(request, paramsOmitted));
-        }
+        const query = this.extend(request, paramsOmitted);
+        const response = isStopOrder ? await this.privatePostOrdersStopCancel(query) : await this.privatePostOrdersCancel(query);
         //
         // response:
         // {
@@ -2183,7 +2164,7 @@ class pacifica extends pacifica$1["default"] {
         for (let i = 0; i < data.length; i++) {
             const info = data[i];
             const ticker = this.parseTicker(info);
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -3694,9 +3675,10 @@ class pacifica extends pacifica$1["default"] {
             return result;
         }
         else if (Array.isArray(value)) {
+            const items = value;
             const sortedList = [];
-            for (let i = 0; i < value.length; i++) {
-                sortedList.push(this.sortJsonKeys(value[i]));
+            for (let i = 0; i < items.length; i++) {
+                sortedList.push(this.sortJsonKeys(items[i]));
             }
             return sortedList;
         }

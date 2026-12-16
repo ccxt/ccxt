@@ -694,9 +694,10 @@ class foxbit extends foxbit$1["default"] {
         }
         const market = this.market(symbol);
         const defaultLimit = 20;
+        const depth = (limit === undefined) ? defaultLimit : limit;
         const request = {
             'market': market['id'],
-            'depth': (limit === undefined) ? defaultLimit : limit,
+            'depth': depth,
         };
         const response = await this.v3PublicGetMarketsMarketOrderbook(this.extend(request, params));
         //  {
@@ -1042,7 +1043,7 @@ class foxbit extends foxbit$1["default"] {
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
             const type = this.safeStringUpper(order, 'type', '');
-            const orderParams = this.safeDict(order, 'params', {});
+            let orderParams = this.safeDict(order, 'params', {});
             if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'STOP_LIMIT' && type !== 'INSTANT') {
                 throw new errors.InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
             }
@@ -1066,15 +1067,15 @@ class foxbit extends foxbit$1["default"] {
                 else {
                     request['time_in_force'] = timeInForce;
                 }
-                delete orderParams['timeInForce'];
+                orderParams = this.omit(orderParams, 'timeInForce');
             }
             if (postOnly) {
                 request['post_only'] = true;
-                delete orderParams['postOnly'];
+                orderParams = this.omit(orderParams, 'postOnly');
             }
             if (triggerPrice !== undefined) {
                 request['stop_price'] = this.priceToPrecision(symbol, triggerPrice);
-                delete orderParams['triggerPrice'];
+                orderParams = this.omit(orderParams, 'triggerPrice');
             }
             if (type === 'INSTANT') {
                 request['amount'] = this.priceToPrecision(symbol, this.safeString(order, 'amount'));

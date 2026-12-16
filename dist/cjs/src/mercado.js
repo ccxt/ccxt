@@ -309,7 +309,7 @@ class mercado extends mercado$1["default"] {
         //     ]
         //
         const result = [];
-        const amountLimits = this.safeDict(this.options, 'limits', {});
+        const amountLimits = this.options['limits'];
         const coins = this.toArray(response);
         for (let i = 0; i < coins.length; i++) {
             const coin = this.safeString(coins, i, '');
@@ -528,17 +528,18 @@ class mercado extends mercado$1["default"] {
             request['from'] = this.parseToInt(since / 1000);
         }
         const to = this.safeInteger(params, 'to');
-        let response = undefined;
         if ((since !== undefined) && (to !== undefined)) {
-            response = await this.publicGetCoinTradesFromTo(this.extend(request, params));
+            const response = await this.publicGetCoinTradesFromTo(this.extend(request, params));
+            return this.parseTrades(response, market, since, limit);
         }
         else if (since !== undefined) {
-            response = await this.publicGetCoinTradesFrom(this.extend(request, params));
+            const response = await this.publicGetCoinTradesFrom(this.extend(request, params));
+            return this.parseTrades(response, market, since, limit);
         }
         else {
-            response = await this.publicGetCoinTrades(this.extend(request, params));
+            const response = await this.publicGetCoinTrades(this.extend(request, params));
+            return this.parseTrades(response, market, since, limit);
         }
-        return this.parseTrades(response, market, since, limit);
     }
     parseBalance(response) {
         const data = this.safeDict(response, 'response_data', {});
@@ -591,19 +592,26 @@ class mercado extends mercado$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const precisionSymbol = this.safeString(market, 'symbol', '');
+        const precisionSymbol = market['symbol'];
         const request = {
             'coin_pair': market['id'],
         };
-        let response = undefined;
+        const response = await this.submitOrder(request, precisionSymbol, type, side, amount, price, params);
+        // TODO: replace this with a call to parseOrder for unification
+        return this.safeOrder({
+            'info': response,
+            'id': this.safeString(this.safeDict(this.safeDict(response, 'response_data'), 'order'), 'order_id'),
+        }, market);
+    }
+    async submitOrder(request, precisionSymbol, type, side, amount, price, params = {}) {
         if (type === 'limit') {
             request['limit_price'] = this.priceToPrecision(precisionSymbol, price);
             request['quantity'] = this.amountToPrecision(precisionSymbol, amount);
             if (side === 'buy') {
-                response = await this.privatePostPlaceBuyOrder(this.extend(request, params));
+                return await this.privatePostPlaceBuyOrder(this.extend(request, params));
             }
             else {
-                response = await this.privatePostPlaceSellOrder(this.extend(request, params));
+                return await this.privatePostPlaceSellOrder(this.extend(request, params));
             }
         }
         else {
@@ -614,18 +622,13 @@ class mercado extends mercado$1["default"] {
                 const amountString = this.numberToString(amount);
                 const priceString = this.numberToString(price);
                 request['cost'] = this.priceToPrecision(precisionSymbol, this.parseToNumeric(Precise["default"].stringMul(amountString, priceString)));
-                response = await this.privatePostPlaceMarketBuyOrder(this.extend(request, params));
+                return await this.privatePostPlaceMarketBuyOrder(this.extend(request, params));
             }
             else {
                 request['quantity'] = this.amountToPrecision(precisionSymbol, amount);
-                response = await this.privatePostPlaceMarketSellOrder(this.extend(request, params));
+                return await this.privatePostPlaceMarketSellOrder(this.extend(request, params));
             }
         }
-        // TODO: replace this with a call to parseOrder for unification
-        return this.safeOrder({
-            'info': response,
-            'id': this.safeString(this.safeDict(this.safeDict(response, 'response_data'), 'order'), 'order_id'),
-        }, market);
     }
     /**
      * @method
@@ -927,7 +930,7 @@ class mercado extends mercado$1["default"] {
         const market = this.market(symbol);
         const request = {
             'resolution': this.safeString(this.timeframes, timeframe, timeframe),
-            'symbol': this.safeString(market, 'base', '') + '-' + this.safeString(market, 'quote', ''), // exceptional endpoint, that needs custom symbol syntax
+            'symbol': market['base'] + '-' + market['quote'], // exceptional endpoint, that needs custom symbol syntax
         };
         // set some default limit, as it's required if user doesn't provide it
         const limitResolved = (limit === undefined) ? 100 : limit;
@@ -1025,7 +1028,7 @@ class mercado extends mercado$1["default"] {
         const ordersRaw = this.safeList(responseData, 'orders', []);
         const orders = this.parseOrders(ordersRaw, market, since, limit);
         const trades = this.ordersToTrades(orders);
-        return this.filterBySymbolSinceLimit(trades, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(trades, market['symbol'], since, limit);
     }
     ordersToTrades(orders) {
         const result = [];

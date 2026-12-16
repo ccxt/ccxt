@@ -615,7 +615,7 @@ fn cased_or_default(found: Option<String>, upper: bool, optional_args: &[Value])
     match found {
         Some(s) => Some(if upper { s.to_uppercase() } else { s.to_lowercase() }),
         None => match arg_default(optional_args) {
-            Value::Str(d) => Some(d.to_string()),
+            Value::Str(d) => Some(d.into_owned()),
             _ => None,
         },
     }
@@ -817,7 +817,7 @@ impl Exchange {
     #[inline]
     pub fn safe_string_k_opt(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
         match self.safe_value_k(obj, key, &[]) {
-            Value::Str(s) => Some(s.to_string()),
+            Value::Str(s) => Some(s.into_owned()),
             Value::Int(n) => Some(n.to_string()),
             Value::Float(f) => Some(f.to_string()),
             _ => lent_str_default(optional_args),
@@ -828,7 +828,7 @@ impl Exchange {
     #[inline]
     pub fn safe_string_opt(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
         match self.safe_value(obj, scalar_key(&key), &[]) {
-            Value::Str(s) => Some(s.to_string()),
+            Value::Str(s) => Some(s.into_owned()),
             Value::Int(n) => Some(n.to_string()),
             Value::Float(f) => Some(f.to_string()),
             _ => lent_str_default(optional_args),
@@ -931,7 +931,7 @@ impl Exchange {
             }
         }
         match arg_default(optional_args) {
-            Value::Str(d) => Some(d.to_string()),
+            Value::Str(d) => Some(d.into_owned()),
             _ => None,
         }
     }
@@ -1003,7 +1003,11 @@ impl Exchange {
         // "missing" — same as null/undefined. Without this, exchanges
         // that signal end-of-pagination with `cursor: ""` loop forever
         // because an empty string never compares equal to `Value::Null`.
-        let v = obj.read(&Value::Str(key_str(&scalar_key(&key)).into()));
+        // A string key is already its own text: read it without formatting it again.
+        let v = match key.scalar() {
+            ScalarRef::Str(s) => obj.read(&Value::Str(s.to_owned().into())),
+            _ => obj.read(&Value::Str(key_str(&scalar_key(&key)).into())),
+        };
         let missing = matches!(&v, Value::Null) || matches!(&v, Value::Str(s) if s.is_empty());
         if missing {
             arg_default(optional_args)
@@ -3096,53 +3100,28 @@ impl Exchange {
             std::env::temp_dir().to_string_lossy().trim_end_matches('/')
         ).into())
     }
-    pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => String::new().into(),
-        };
-        let n = match ts {
+    fn format_utc_millis(ts: Value, format: &str) -> Value {
+        let millis = match ts {
             Value::Int(n) => n,
-            _ => 0,
+            Value::Float(f) if f.is_finite() => f as i64,
+            _ => return Value::Null,
         };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%y{i}%m{i}%d", i = infix)).to_string().into()),
-            None => Value::Null,
-        }
+        chrono::DateTime::<Utc>::from_timestamp_millis(millis)
+            .map(|t| Value::Str(t.format(format).to_string().into()))
+            .unwrap_or(Value::Null)
+    }
+    pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or("");
+        Self::format_utc_millis(ts, &format!("%y{infix}%m{infix}%d"))
     }
     pub fn yyyymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
-        // TS default infix for yyyymmdd is '-'.
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => "-".to_string().into(),
-        };
-        let n = match ts {
-            Value::Int(n) => n,
-            _ => 0,
-        };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%Y{i}%m{i}%d", i = infix)).to_string().into()),
-            None => Value::Null,
-        }
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or("-");
+        Self::format_utc_millis(ts, &format!("%Y{infix}%m{infix}%d"))
     }
     /// `ymdhms(timestamp, infix=' ')` — UTC `YYYY-MM-DD<infix>HH:MM:SS`.
     pub fn ymdhms(&self, ts: Value, optional_args: &[Value]) -> Value {
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => " ".to_string().into(),
-        };
-        let n = match ts {
-            Value::Int(n) => n,
-            Value::Float(f) => f as i64,
-            _ => 0,
-        };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%Y-%m-%d{infix}%H:%M:%S")).to_string().into()),
-            None => Value::Null,
-        }
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or(" ");
+        Self::format_utc_millis(ts, &format!("%Y-%m-%d{infix}%H:%M:%S"))
     }
 
     /// `rawencode(params, [doSeq])` — URL-encode without sorting.
@@ -3827,6 +3806,28 @@ mod cased_reader_opt_twin_tests {
 
     fn long(v: Value) -> Option<String> {
         v.as_str().map(str::to_owned)
+    }
+
+    #[test]
+    fn string_readers_reuse_the_owned_lookup_buffer() {
+        #[derive(Clone)]
+        struct Reader<'a>(&'a std::cell::Cell<usize>);
+        impl crate::value::KeyRead for Reader<'_> {
+            fn key_read(&self, _: &str) -> Value {
+                let text = String::from("BTC/USDT");
+                self.0.set(text.as_ptr() as usize);
+                Value::from(text)
+            }
+
+            fn read(&self, _: &Value) -> Value { self.key_read("symbol") }
+        }
+
+        let ex = Exchange::default();
+        let buffer = std::cell::Cell::new(0);
+        let literal = ex.safe_string_k_opt(Reader(&buffer), "symbol", &[]).unwrap();
+        assert_eq!(literal.as_ptr() as usize, buffer.get());
+        let dynamic = ex.safe_string_opt(Reader(&buffer), key("symbol"), &[]).unwrap();
+        assert_eq!(dynamic.as_ptr() as usize, buffer.get());
     }
 
     #[test]

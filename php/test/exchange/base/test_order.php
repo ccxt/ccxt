@@ -37,16 +37,35 @@ function test_order($exchange, $skipped_properties, $method, $entry, $symbol, $n
         'remaining' => $exchange->parse_number('0.123'),
         'status' => 'ok',
         'fee' => array(),
-        'trades' => [],
+        'trades' => array(),
     );
-    $empty_allowed_for = ['clientOrderId', 'stopPrice', 'trades', 'timestamp', 'datetime', 'lastTradeTimestamp', 'average', 'type', 'timeInForce', 'postOnly', 'side', 'price', 'amount', 'cost', 'filled', 'remaining', 'status', 'fee']; // there are exchanges that return only order id, so we don't need to strictly requite all props to be set.
+    $empty_allowed_for = array(
+        'clientOrderId',
+        'stopPrice',
+        'trades',
+        'timestamp',
+        'datetime',
+        'lastTradeTimestamp',
+        'average',
+        'type',
+        'timeInForce',
+        'postOnly',
+        'side',
+        'price',
+        'amount',
+        'cost',
+        'filled',
+        'remaining',
+        'status',
+        'fee',
+    ); // there are exchanges that return only order id, so we don't need to strictly requite all props to be set.
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now);
     //
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'timeInForce', ['GTC', 'GTK', 'IOC', 'FOK', 'PO']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', ['open', 'closed', 'canceled']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'side', ['buy', 'sell']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'postOnly', [true, false]);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'timeInForce', array('GTC', 'GTK', 'IOC', 'FOK', 'PO'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'status', array('open', 'closed', 'canceled'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'side', array('buy', 'sell'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'postOnly', array(true, false));
     assert_symbol($exchange, $skipped_properties, $method, $entry, 'symbol', $symbol);
     assert_greater($exchange, $skipped_properties, $method, $entry, 'price', '0');
     assert_greater($exchange, $skipped_properties, $method, $entry, 'stopPrice', '0');

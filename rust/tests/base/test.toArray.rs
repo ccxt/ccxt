@@ -8,32 +8,13 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testToArray() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::Int(3));
-            m.insert("c".to_string(), Value::Int(2));
-        m
-    });
-    let obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Str("x".into()));
-            m.insert("b".to_string(), Value::Int(2));
-        m
-    });
-    let result1: Value = exchange.to_array(obj1);
-    let result2: Value = exchange.to_array(obj2);
-    // we can't guarantee order of values in GO lang
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj1), [ 1, 3, 2 ]);
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj2), [ 'x', 2 ]);
-    //
-    assert!((Value::Int(result1.len() as i64).as_f64() == Some(3.0)));
-    assert!((Value::Int(result2.len() as i64).as_f64() == Some(2.0)));
-    assert!(exchange.in_array(Value::Int(1), result1.clone()) && exchange.in_array(Value::Int(3), result1.clone()) && exchange.in_array(Value::Int(2), result1.clone()));
-    assert!(exchange.in_array(Value::Str("x".into()), result2.clone()) && exchange.in_array(Value::Int(2), result2.clone()));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut obj1 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(3i64)), ("c".to_string(), Value::Int(2i64))]));
+    let mut obj2 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Str("x".into())), ("b".to_string(), Value::Int(2i64))]));
+    let mut result1 = exchange.to_array(obj1.clone());
+    let mut result2 = exchange.to_array(obj2.clone());
+    assert!((Value::Int((result1.len() as i64)) == Value::Int(3i64)));
+    assert!((Value::Int((result2.len() as i64)) == Value::Int(2i64)));
+    assert!(((exchange.in_array(Value::Int(1i64), result1.clone()) && exchange.in_array(Value::Int(3i64), result1.clone())) && exchange.in_array(Value::Int(2i64), result1.clone())));
+    assert!((exchange.in_array(Value::Str("x".into()), result2.clone()) && exchange.in_array(Value::Int(2i64), result2.clone())));
 }

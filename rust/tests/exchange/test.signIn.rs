@@ -9,11 +9,9 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testSignIn(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("signIn".into());
-    if (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) != Value::Null) && (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() != Some(false)) {
+    let mut method = Value::Str("signIn".into());
+    if ((exchange.has().read(&method) != Value::Null) && (exchange.has().read(&method) != Value::Bool(false))) {
         crate::live_dispatch::dispatch(&mut exchange, "sign_in", vec![]).await;
     }
     return Value::Bool(true);
-
-    Value::Null
 }

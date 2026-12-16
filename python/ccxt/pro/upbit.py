@@ -37,7 +37,7 @@ class upbit(ccxt.async_support.upbit):
             },
         })
 
-    async def watch_public_multiple(self, symbols: Strings, channel: Str, params: dict = {}):
+    async def watch_public_multiple(self, symbols: Strings, channel: str, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.symbols
@@ -45,7 +45,7 @@ class upbit(ccxt.async_support.upbit):
         if requestedSymbols is not None:
             symbolsNormalized = requestedSymbols
         marketIds = self.market_ids(symbolsNormalized)
-        url = self.implode_params(self.safe_string(self.urls['api'], 'ws'), {
+        url = self.implode_params(self.urls['api']['ws'], {
             'hostname': self.hostname,
         })
         client = self.client(url)
@@ -76,7 +76,7 @@ class upbit(ccxt.async_support.upbit):
             finalMessage.append(subscriptions[key])
         return await self.watch_multiple(url, messageHashes, finalMessage, messageHashes)
 
-    def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
+    async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
@@ -86,7 +86,7 @@ class upbit(ccxt.async_support.upbit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.watch_public_multiple([symbol], 'ticker')
+        return await self.watch_public_multiple([symbol], 'ticker')
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -144,7 +144,7 @@ class upbit(ccxt.async_support.upbit):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://global-docs.upbit.com/reference/websocket-orderbook
 
@@ -213,7 +213,7 @@ class upbit(ccxt.async_support.upbit):
         #   "acc_trade_volume_24h": 118.38798416,
         #   "stream_type": "SNAPSHOT" }
         ticker = self.parse_ticker(message)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         if symbol is not None:
             self.tickers[symbol] = ticker
             messageHash = 'ticker:' + symbol
@@ -241,12 +241,8 @@ class upbit(ccxt.async_support.upbit):
         #   "stream_type": "SNAPSHOT" }
         marketId = self.safe_string(message, 'code')
         symbol = self.safe_symbol(marketId, None, '-')
-        type = self.safe_string(message, 'stream_type')
         options = self.safe_dict(self.options, 'watchOrderBook', {})
         limit = self.safe_integer(options, 'limit', 15)
-        if (type == 'SNAPSHOT') and not (symbol in self.orderbooks):
-            self.orderbooks[symbol] = self.order_book({}, limit)
-        orderbook = self.orderbooks[symbol]
         # upbit always returns a snapshot of 15 topmost entries
         # the "REALTIME" deltas are not incremental
         # therefore we reset the orderbook on each update
@@ -265,8 +261,12 @@ class upbit(ccxt.async_support.upbit):
                 bidsSnapshot.append([bidPrice, bidSize])
             if (askPrice is not None) and (askSize is not None):
                 asksSnapshot.append([askPrice, askSize])
-        snapshot = self.parse_order_book({'bids': bidsSnapshot, 'asks': asksSnapshot}, symbol, timestamp)
-        orderbook.reset(snapshot)
+        snapshot = self.parse_order_book({
+            'bids': bidsSnapshot,
+            'asks': asksSnapshot,
+        }, symbol, timestamp)
+        orderbook = self.order_book(snapshot, limit)
+        self.orderbooks[symbol] = orderbook
         messageHash = 'orderbook:' + symbol
         client.resolve(orderbook, messageHash)
 
@@ -286,14 +286,13 @@ class upbit(ccxt.async_support.upbit):
         #   "sequential_id": 1584508285000002,
         #   "stream_type": "REALTIME" }
         trade = self.parse_trade(message)
-        symbol = self.safe_string(trade, 'symbol')
+        symbol = trade['symbol']
         if symbol is None:
             return
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         stored.append(trade)
         messageHash = 'trade:' + symbol
         client.resolve(stored, messageHash)
@@ -337,7 +336,7 @@ class upbit(ccxt.async_support.upbit):
             }
             self.options['ws'] = wsOptions
 
-    async def watch_private(self, symbol: Str, channel: str, messageHash: str, params: dict = {}):
+    async def watch_private(self, symbol: Str, channel: str, messageHash: str, params: dict = {}) -> object:
         self.authenticate()
         request = {
             'type': channel,
@@ -347,11 +346,11 @@ class upbit(ccxt.async_support.upbit):
         if symbol is not None:
             await self.load_markets()
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
             request['codes'] = self.market_ids([symbolResolved])
             messageHashResolved = messageHash + ':' + symbolResolved
             channelKey = channel + ':' + symbolResolved
-        url = self.implode_params(self.safe_string(self.urls['api'], 'ws'), {
+        url = self.implode_params(self.urls['api']['ws'], {
             'hostname': self.hostname,
         }) + '/private'
         client = self.client(url)
@@ -426,7 +425,7 @@ class upbit(ccxt.async_support.upbit):
             'wait': 'open',
             'done': 'closed',
             'cancel': 'canceled',
-            'watch': 'open',  # not sure what this status means
+            'watch': 'open',
             'trade': 'open',
         }
         if status is None:
@@ -580,8 +579,8 @@ class upbit(ccxt.async_support.upbit):
 
     def handle_order(self, client: Client, message: dict):
         parsed = self.parse_ws_order(message)
-        symbol = self.safe_string(parsed, 'symbol')
-        orderId = self.safe_string(parsed, 'id')
+        symbol = parsed['symbol']
+        orderId = parsed['id']
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
@@ -592,13 +591,13 @@ class upbit(ccxt.async_support.upbit):
             # paid_fee is cumulative, so the cached fee is only a fallback
             parsedFee = self.safe_dict(parsed, 'fee')
             if parsedFee is None:
-                fee = self.safe_value(order, 'fee')
+                fee = self.safe_dict(order, 'fee')
                 if fee is not None:
                     parsed['fee'] = fee
                 fees = self.safe_list(order, 'fees')
                 if fees is not None:
                     parsed['fees'] = fees
-            parsed['trades'] = self.safe_value(order, 'trades')
+            parsed['trades'] = self.safe_list(order, 'trades')
             lastTradeTimestamp = self.safe_integer(parsed, 'lastTradeTimestamp')
             if lastTradeTimestamp is None:
                 parsed['lastTradeTimestamp'] = self.safe_integer(order, 'lastTradeTimestamp')
@@ -622,7 +621,6 @@ class upbit(ccxt.async_support.upbit):
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://global-docs.upbit.com/reference/websocket-myasset
 
         query for balance and get the amount of funds available for trading or funds locked in orders
@@ -681,6 +679,6 @@ class upbit(ccxt.async_support.upbit):
             'candle.1s': self.handle_ohlcv,
         }
         methodName = self.safe_string(message, 'type')
-        method = self.safe_value(methods, methodName)
-        if method is not None:
+        if (methodName is not None) and (methodName in methods):
+            method = methods[methodName]
             method(client, message)

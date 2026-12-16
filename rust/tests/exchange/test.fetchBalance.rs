@@ -9,10 +9,8 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchBalance(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchBalance".into());
-    let response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_balance", vec![]).await;
-    testBalance(exchange.clone(), skippedProperties, method, response);
+    let mut method = Value::Str("fetchBalance".into());
+    let mut response = crate::live_dispatch::dispatch(&mut exchange, "fetch_balance", vec![]).await;
+    testBalance(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone());
     return Value::Bool(true);
-
-    Value::Null
 }
