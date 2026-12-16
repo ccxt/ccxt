@@ -5063,6 +5063,28 @@
                     "data": []
                 },
                 "parsedResponse": []
+            },
+            {
+                "description": "fetchCreatorFees with a synthetic non-empty data array",
+                "method": "fetchCreatorFees",
+                "input": [
+                    "9W9mRpvdMCuZ1FTpKVsGAEjMdvqn5N6NDEaYJ1pz2fs5"
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "data": [
+                        {
+                            "poolId": "test-pool",
+                            "amount": "123"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "poolId": "test-pool",
+                        "amount": "123"
+                    }
+                ]
             }
         ],
         "fetchRecentMints": [
