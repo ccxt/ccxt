@@ -559,8 +559,11 @@ export default class deribit extends Exchange {
         const optionPartsLength = optionParts.length;
         const lastOptionPart = this.safeString (optionParts, optionPartsLength - 1, '');
         let period: Str = undefined;
-        const strikeIndex = 2;
-        if (hasSlash && this.inArray (lastOptionPart, [ 'D', 'W', 'M' ])) {
+        let strikeIndex = 2;
+        if (hasSlash && this.inArray (this.safeString (optionParts, 2, ''), [ 'D', 'W', 'M' ])) {
+            period = this.safeString (optionParts, 2);
+            strikeIndex = 3;
+        } else if (hasSlash && this.inArray (lastOptionPart, [ 'D', 'W', 'M' ])) {
             period = lastOptionPart;
         }
         const strike = this.safeString (optionParts, strikeIndex, '');
@@ -571,10 +574,10 @@ export default class deribit extends Exchange {
             throw new ExchangeError (this.id + ' createExpiredOptionMarket() could not convert the expiry');
         }
         let unifiedSymbol = splitBase + '/' + quote + ':' + settle + '-' + expiry;
-        unifiedSymbol = unifiedSymbol + '-' + strike + '-' + optionType;
         if (period !== undefined) {
             unifiedSymbol = unifiedSymbol + '-' + period;
         }
+        unifiedSymbol = unifiedSymbol + '-' + strike + '-' + optionType;
         const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
@@ -1025,7 +1028,7 @@ export default class deribit extends Exchange {
                         } else if (settlementPeriod === 'day') {
                             period = 'D';
                         }
-                        if ((period !== undefined) && !option) {
+                        if (period !== undefined) {
                             symbolSuffix = symbolSuffix + '-' + period;
                         }
                         if (option) {
@@ -1035,9 +1038,6 @@ export default class deribit extends Exchange {
                             const strikeString = this.numberToString (strike);
                             if (strikeString !== undefined) {
                                 symbolSuffix = symbolSuffix + '-' + strikeString + '-' + letter;
-                            }
-                            if (period !== undefined) {
-                                symbolSuffix = symbolSuffix + '-' + period;
                             }
                         }
                     }

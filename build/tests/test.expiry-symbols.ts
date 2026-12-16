@@ -85,8 +85,8 @@ const instrument = { 'kind': 'option', 'base_currency': 'BTC', 'counter_currency
 ] });
 const deribitMarkets = await deribit.fetchMarkets ();
 assert.deepEqual (deribitMarkets.map ((market) => market.symbol), [
-    'BTC/USD:BTC-250328-39000-C-M', 'BTC/USD:BTC-250328-39000-C-W',
-    'BTC/USD:BTC-250328-39000-C-D', 'BTC/USD:BTC-250328-W', 'ETH/USD:ETH-250328',
+    'BTC/USD:BTC-250328-M-39000-C', 'BTC/USD:BTC-250328-W-39000-C',
+    'BTC/USD:BTC-250328-D-39000-C', 'BTC/USD:BTC-250328-W', 'ETH/USD:ETH-250328',
 ]);
 deribit.setMarkets (deribitMarkets);
 assert.throws (() => deribit.market ('BTC/USD:BTC-250328-39000-C'), /ambiguous/);
@@ -95,8 +95,10 @@ deribit.setMarkets ([ deribitMarkets[0] ]);
 assert.equal (deribit.market ('BTC/USD:BTC-250328-39000-C').symbol, deribitMarkets[0].symbol);
 deribit.setMarkets ([ deribitMarkets[1] ]);
 assert.equal (deribit.market ('BTC/USD:BTC-250328-39000-C-M').symbol, deribitMarkets[1].symbol);
+assert.equal (deribit.market ('BTC/USD:BTC-250328-M-39000-C').symbol, deribitMarkets[1].symbol);
 assert.equal (deribit.market ('BTC/USD:BTC-240126-39000-C-M').id, 'BTC-26JAN24-39000-C');
 assert.equal (deribit.market ('BTC/USD:BTC-240126-39000-C').id, 'BTC-26JAN24-39000-C');
+assert.equal (deribit.market ('BTC/USD:BTC-240126-M-39000-C').symbol, 'BTC/USD:BTC-240126-M-39000-C');
 
 const coinbase = new CoinbaseInternational ();
 const coinbaseInstrument = { 'instrument_name': 'BTC-28MAR25-39000-C', 'kind': 'option', 'base_currency': 'BTC', 'counter_currency': 'USD', 'settlement_currency': 'BTC', 'expiration_timestamp': expiry, 'strike': 39000, 'option_type': 'call' };
@@ -106,7 +108,7 @@ const coinbaseFuture = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrumen
 const coinbaseDaily = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrument_name': 'BTC-DAILY', 'kind': 'future', 'settlement_period': 'day' });
 const coinbaseUnknown = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrument_name': 'BTC-UNKNOWN', 'kind': 'future', 'settlement_period': 'other' });
 const coinbaseCombo = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrument_name': 'BTC-COMBO', 'kind': 'option_combo', 'settlement_period': 'month' });
-assert.equal (coinbaseOption.symbol, 'BTC/USD:BTC-250328-39000-C-M');
+assert.equal (coinbaseOption.symbol, 'BTC/USD:BTC-250328-M-39000-C');
 assert.equal (coinbaseOption.period, 'M');
 assert.equal (coinbaseFuture.symbol, 'BTC/USD:BTC-250328-W');
 assert.equal (coinbaseDaily.symbol, 'BTC/USD:BTC-250328-D');
@@ -146,20 +148,22 @@ const gateOption = new Gate ();
     { 'name': 'BTC_USDT-20250328-39000-C-MONTH', 'expiration_time': expiry / 1000, 'strike_price': '39000', 'is_call': true, 'tag': 'month' },
 ];
 const gateOptionMarkets = await gateOption.fetchOptionMarkets ();
-assert.equal (gateOptionMarkets[0].symbol, 'BTC/USDT:USDT-250328-39000-C-W');
+assert.equal (gateOptionMarkets[0].symbol, 'BTC/USDT:USDT-250328-W-39000-C');
 assert.equal (gateOptionMarkets[0].period, 'W');
 assert.equal (gateOptionMarkets[1].symbol, 'BTC/USDT:USDT-250328-40000-C');
-assert.equal (gateOptionMarkets[2].symbol, 'BTC/USDT:USDT-250328-41000-C-D');
-assert.equal (gateOptionMarkets[3].symbol, 'BTC/USDT:USDT-250328-39000-C-M');
+assert.equal (gateOptionMarkets[2].symbol, 'BTC/USDT:USDT-250328-D-41000-C');
+assert.equal (gateOptionMarkets[3].symbol, 'BTC/USDT:USDT-250328-M-39000-C');
 gateOption.setMarkets ([ gateOptionMarkets[0] ]);
 assert.equal (gateOption.market ('BTC/USDT:USDT-250328-39000-C').symbol, gateOptionMarkets[0].symbol);
 gateOption.setMarkets ([ gateOptionMarkets[0], gateOptionMarkets[3] ]);
 assert.throws (() => gateOption.market ('BTC/USDT:USDT-250328-39000-C'), /ambiguous/);
-const gateExpiredOption = gateOption.createExpiredOptionMarket ('BTC/USDT:USDT-250328-39000-C-W');
+const gateExpiredOption = gateOption.createExpiredOptionMarket ('BTC/USDT:USDT-250328-W-39000-C');
 assert.equal (gateExpiredOption.id, 'BTC_USDT-20250328-39000-C');
-assert.equal (gateExpiredOption.symbol, 'BTC/USDT:USDT-250328-39000-C-W');
+assert.equal (gateExpiredOption.symbol, 'BTC/USDT:USDT-250328-W-39000-C');
 assert.equal (gateExpiredOption.period, 'W');
 assert.equal (gateExpiredOption.strike, 39000);
+const gateExpiredOptionLegacy = gateOption.createExpiredOptionMarket ('BTC/USDT:USDT-250328-39000-C-W');
+assert.equal (gateExpiredOptionLegacy.symbol, gateExpiredOption.symbol);
 const gateExpiredOptionById = gateOption.createExpiredOptionMarket ('BTC_USDT-20250328-39000-C');
 assert.equal (gateExpiredOptionById.symbol, 'BTC/USDT:USDT-250328-39000-C');
 assert.equal (gateExpiredOptionById.strike, 39000);

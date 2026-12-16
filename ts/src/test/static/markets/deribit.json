@@ -168,9 +168,9 @@
         "tierBased": null,
         "percentage": null
     },
-    "BTC/USD:BTC-240126-39000-C-M": {
+    "BTC/USD:BTC-240126-M-39000-C": {
         "id": "BTC-26JAN24-39000-C",
-        "symbol": "BTC/USD:BTC-240126-39000-C-M",
+        "symbol": "BTC/USD:BTC-240126-M-39000-C",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",

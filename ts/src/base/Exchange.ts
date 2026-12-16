@@ -7929,17 +7929,22 @@ export class BaseExchange {
                 const periods = [ 'D', 'W', 'BW', 'M', 'Q', 'BQ', 'S', 'Y' ];
                 const periodAfterDate = this.safeString (contractParts, 2, '');
                 const contractLastPart = this.safeString (contractParts, contractPartsLength - 1, '');
-                const optionType = this.safeString (contractParts, contractPartsLength - 2, '');
+                const optionTypeBeforeLast = this.safeString (contractParts, contractPartsLength - 2, '');
                 let stalePeriod: string = '';
+                let stalePeriodIndex = -1;
                 if ((contractPartsLength === 3) && this.inArray (periodAfterDate, periods)) {
                     stalePeriod = periodAfterDate;
-                } else if ((contractPartsLength > 4) && this.inArray (contractLastPart, periods) && this.inArray (optionType, [ 'C', 'P' ])) {
+                    stalePeriodIndex = 2;
+                } else if ((contractPartsLength > 4) && this.inArray (periodAfterDate, periods) && this.inArray (contractLastPart, [ 'C', 'P' ])) {
+                    stalePeriod = periodAfterDate;
+                    stalePeriodIndex = 2;
+                } else if ((contractPartsLength > 4) && this.inArray (contractLastPart, periods) && this.inArray (optionTypeBeforeLast, [ 'C', 'P' ])) {
                     stalePeriod = contractLastPart;
+                    stalePeriodIndex = contractPartsLength - 1;
                 }
-                const lastContractIndex = contractPartsLength - 1;
                 let suffix: string = '';
                 for (let i = 2; i < contractPartsLength; i++) {
-                    if ((stalePeriod === '') || (i < lastContractIndex)) {
+                    if ((stalePeriodIndex === -1) || (i !== stalePeriodIndex)) {
                         const suffixPart = this.safeString (contractParts, i, '');
                         suffix = suffix + '-' + suffixPart;
                     }

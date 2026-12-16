@@ -1307,20 +1307,23 @@ export default class gate extends Exchange {
         const optionPartsLength = optionParts.length;
         const lastOptionPart = this.safeString (optionParts, optionPartsLength - 1, '');
         let period: Str = undefined;
-        let periodSuffix: string = '';
-        const strikeIndex = 2;
-        if ((symbol.indexOf ('/') !== -1) && this.inArray (lastOptionPart, [ 'D', 'W', 'M' ])) {
+        let strikeIndex = 2;
+        let optionTypeIndex = 3;
+        if ((symbol.indexOf ('/') !== -1) && this.inArray (this.safeString (optionParts, 2, ''), [ 'D', 'W', 'M' ])) {
+            period = this.safeString (optionParts, 2);
+            strikeIndex = 3;
+            optionTypeIndex = 4;
+        } else if ((symbol.indexOf ('/') !== -1) && this.inArray (lastOptionPart, [ 'D', 'W', 'M' ])) {
             period = lastOptionPart;
-            periodSuffix = '-' + lastOptionPart;
         }
         const strike = this.safeString (optionParts, strikeIndex, '');
-        const optionType = this.safeString (optionParts, strikeIndex + 1, '');
+        const optionType = this.safeString (optionParts, optionTypeIndex, '');
         const datetime = this.convertExpireDate (expiry);
         const timestamp = this.parse8601 (datetime);
         const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '_' + quote + '-' + '20' + expiry + '-' + strike + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType + periodSuffix,
+            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + ((period === undefined) ? '' : '-' + period) + '-' + strike + '-' + optionType,
             'base': base,
             'quote': quote,
             'settle': settle,
@@ -1890,7 +1893,7 @@ export default class gate extends Exchange {
                     period = periodCode;
                     periodSuffix = '-' + periodCode;
                 }
-                const symbol = base + '/' + quote + ':' + quote + '-' + this.yymmdd (expiry) + '-' + strike + '-' + optionLetter + periodSuffix;
+                const symbol = base + '/' + quote + ':' + quote + '-' + this.yymmdd (expiry) + periodSuffix + '-' + strike + '-' + optionLetter;
                 const priceDeviate = this.safeString (market, 'order_price_deviate');
                 const markPrice = this.safeString (market, 'mark_price');
                 const minMultiplier = Precise.stringSub ('1', priceDeviate);

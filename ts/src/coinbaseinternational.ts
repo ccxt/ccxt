@@ -632,7 +632,7 @@ export default class coinbaseinternational extends Exchange {
             } else if (settlementPeriod === 'month') {
                 period = 'M';
             }
-            if ((period !== undefined) && !isOption) {
+            if (period !== undefined) {
                 symbol = symbol + '-' + period;
             }
         }
@@ -643,9 +643,6 @@ export default class coinbaseinternational extends Exchange {
             }
             const strikeString: string = this.safeString (market, 'strike', '');
             symbol = symbol + '-' + strikeString + '-' + optionTypeLetter;
-            if (period !== undefined) {
-                symbol = symbol + '-' + period;
-            }
         }
         const taker = this.safeNumber (market, 'taker_commission');
         const maker = this.safeNumber (market, 'maker_commission');

@@ -247,7 +247,7 @@
                     {
                         "id": "BTC-25JUN27-30000-C",
                         "lowercaseId": "btc-25jun27-30000-c",
-                        "symbol": "BTC/USD:BTC-270625-30000-C-M",
+                        "symbol": "BTC/USD:BTC-270625-M-30000-C",
                         "base": "BTC",
                         "quote": "USD",
                         "settle": "BTC",
@@ -1294,7 +1294,7 @@
                         "best_ask_amount": 27,
                         "best_bid_amount": 1.3
                     },
-                    "symbol": "BTC/USD:BTC-270625-30000-C-M",
+                    "symbol": "BTC/USD:BTC-270625-M-30000-C",
                     "timestamp": 1788868140738,
                     "datetime": "2026-09-08T11:49:00.738Z",
                     "bid": 0.6345,
