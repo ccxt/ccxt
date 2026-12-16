@@ -170,9 +170,34 @@ type wsInboundFrame struct {
 func (this *WSClient) dispatchInboundFrame(frame wsInboundFrame) {
 	switch frame.messageType {
 	case websocket.TextMessage:
-		this.OnMessage(string(frame.data))
+		this.onMessageBytes(frame.data, false, true)
 	case websocket.BinaryMessage:
-		this.OnMessage(frame.data)
+		this.onMessageBytes(frame.data, true, true)
+	}
+}
+
+func (this *WSClient) dispatchInboundBatch(frame wsInboundFrame, inbound <-chan wsInboundFrame) {
+	if !this.beginDispatchBatch() {
+		this.dispatchInboundBatchFrames(frame, inbound)
+		return
+	}
+	defer this.finishDispatchBatch()
+	this.dispatchInboundBatchFrames(frame, inbound)
+}
+
+func (this *WSClient) dispatchInboundBatchFrames(frame wsInboundFrame, inbound <-chan wsInboundFrame) {
+	this.dispatchInboundFrame(frame)
+	// Drain ready frames without blocking, capped so continuous traffic cannot starve waiters.
+	for drained := 1; drained < wsMaxDrainBatch; drained++ {
+		select {
+		case queued, ok := <-inbound:
+			if !ok {
+				return
+			}
+			this.dispatchInboundFrame(queued)
+		default:
+			return
+		}
 	}
 }
 
@@ -205,21 +230,7 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	}()
 
 	for frame := range inbound {
-		this.DispatchBatch(func() {
-			this.dispatchInboundFrame(frame)
-			// Drain ready frames without blocking, capped so continuous traffic cannot starve waiters.
-			for drained := 1; drained < wsMaxDrainBatch; drained++ {
-				select {
-				case queued, ok := <-inbound:
-					if !ok {
-						return
-					}
-					this.dispatchInboundFrame(queued)
-				default:
-					return
-				}
-			}
-		})
+		this.dispatchInboundBatch(frame, inbound)
 	}
 	if err, ok := <-errCh; ok && err != nil {
 		this.OnError(NetworkError(err))
