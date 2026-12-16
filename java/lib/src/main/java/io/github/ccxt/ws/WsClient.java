@@ -19,11 +19,13 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.Inflater;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 
 import io.github.ccxt.Exchange;
 import io.github.ccxt.base.JsonHelper;
 import io.github.ccxt.errors.NetworkError;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
@@ -70,6 +72,9 @@ import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
 public class WsClient {
 
     private static final ObjectMapper JSON_MAPPER = JsonHelper.mapper();
+    private static final ObjectReader JSON_OBJECT_READER = JSON_MAPPER.readerFor(Object.class);
+    private static final DateTimeFormatter LOG_DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     // Shared event loop group across all WsClient instances (one per JVM)
     private static final EventLoopGroup SHARED_EVENT_LOOP = new NioEventLoopGroup(
@@ -147,10 +152,22 @@ public class WsClient {
             Thread.ofVirtual().name("ws-msg-", 0).factory());
     private static final int MAX_DRAIN_BATCH = 1024;
     private static final Object NULL_MESSAGE = new Object();
-    private record RawTextFrame(String text) {}
+    private record RawTextFrame(byte[] utf8) {}
     private record RawBinaryFrame(byte[] data) {}
+    private sealed interface InboundTerminal permits InboundClose, InboundError {
+        void deliver(WsClient client);
+    }
+    private record InboundClose(Object reason) implements InboundTerminal {
+        @Override public void deliver(WsClient client) { client.onClose(reason); }
+    }
+    private record InboundError(Throwable cause) implements InboundTerminal {
+        @Override public void deliver(WsClient client) { client.onError(cause); }
+    }
     private final Object inboundLock = new Object();
     private final java.util.ArrayDeque<Object> inboundQueue = new java.util.ArrayDeque<>();
+    private final Runnable drainInboundTask = this::drainInboundQueue;
+    // Reused exclusively on the single-threaded messageExecutor inside drainInboundQueue().
+    private Object[] drainScratch;
     private boolean drainScheduled = false;
 
     /** Grace period before a discarded client's messageExecutor shuts down; overridable in tests. */
@@ -180,10 +197,7 @@ public class WsClient {
 
 
     private static String getFormattedDate() {
-        DateTimeFormatter formatter =
-                DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
-
-        return "[" + LocalDateTime.now().format(formatter) + "] ";
+        return "[" + LocalDateTime.now().format(LOG_DATE_FORMATTER) + "] ";
     }
 
     // ─── Future management (matches C# Client.cs lines 77-130) ───
@@ -197,8 +211,17 @@ public class WsClient {
         Future f;
         Object rejection = null;
         synchronized (futuresSync) {
-            f = futuresMap().computeIfAbsent(messageHash, k -> new Future());
-            rejection = rejectionsMap().remove(messageHash);
+            var map = futuresMap();
+            f = map.get(messageHash);
+            if (f == null) {
+                Future created = new Future();
+                Future prev = map.putIfAbsent(messageHash, created);
+                f = (prev != null) ? prev : created;
+            }
+            var rej = rejectionsMap();
+            if (!rej.isEmpty()) {
+                rejection = rej.remove(messageHash);
+            }
         }
         if (rejection != null) {
             f.reject(rejection);
@@ -209,16 +232,102 @@ public class WsClient {
     // settles made while this thread runs a frame handler wait until the handler returns
     // (js resolves on a microtask): a waiter woken by the first of several hashes must not
     // re-watch and pick up a sibling future the same frame is about to settle
+    private static final class DeferredSettlement {
+        final Future future;
+        final java.util.List<Future> futures;
+        final boolean isReject;
+        final DeferredSettlement nextSameHash;
+        Object payload;
+
+        DeferredSettlement(Future future, Object payload, boolean isReject, DeferredSettlement nextSameHash) {
+            this.future = future;
+            this.futures = null;
+            this.payload = payload;
+            this.isReject = isReject;
+            this.nextSameHash = nextSameHash;
+        }
+
+        DeferredSettlement(java.util.List<Future> futures, Object error) {
+            this.future = null;
+            this.futures = futures;
+            this.payload = error;
+            this.isReject = true;
+            this.nextSameHash = null;
+        }
+
+        void run() {
+            if (isReject) {
+                if (future != null) {
+                    future.reject(payload);
+                } else {
+                    rejectEach(futures, payload);
+                }
+            } else {
+                future.resolve(payload);
+            }
+        }
+    }
+
     private final Object frameLock = new Object();
-    private final java.util.ArrayDeque<Runnable> deferredSettles = new java.util.ArrayDeque<>();
+    private java.util.ArrayList<DeferredSettlement> deferredSettles = new java.util.ArrayList<>();
+    private java.util.ArrayList<DeferredSettlement> drainSettlesBuf = new java.util.ArrayList<>();
+    private final java.util.HashMap<String, DeferredSettlement> deferredResolvesByHash = new java.util.HashMap<>();
+    private String singleDeferredHash;
+    private DeferredSettlement singleDeferredResolve;
     private boolean draining;
 
-    private void settle(Runnable r) {
-        if (Thread.holdsLock(frameLock)) {
-            deferredSettles.addLast(r);
-        } else {
-            r.run();
+    private DeferredSettlement getDeferredResolveLocked(String hash) {
+        if (singleDeferredHash != null) {
+            return hash.equals(singleDeferredHash) ? singleDeferredResolve : null;
         }
+        return deferredResolvesByHash.isEmpty() ? null : deferredResolvesByHash.get(hash);
+    }
+
+    private void putDeferredResolveLocked(String hash, DeferredSettlement entry) {
+        if (deferredResolvesByHash.isEmpty()) {
+            if (singleDeferredHash == null || hash.equals(singleDeferredHash)) {
+                singleDeferredHash = hash;
+                singleDeferredResolve = entry;
+                return;
+            }
+            deferredResolvesByHash.put(singleDeferredHash, singleDeferredResolve);
+            singleDeferredHash = null;
+            singleDeferredResolve = null;
+        }
+        deferredResolvesByHash.put(hash, entry);
+    }
+
+    private void removeDeferredResolveLocked(String hash) {
+        if (singleDeferredHash != null) {
+            if (hash.equals(singleDeferredHash)) {
+                singleDeferredHash = null;
+                singleDeferredResolve = null;
+            }
+            return;
+        }
+        if (!deferredResolvesByHash.isEmpty()) {
+            deferredResolvesByHash.remove(hash);
+        }
+    }
+
+    private void clearDeferredResolvesLocked() {
+        singleDeferredHash = null;
+        singleDeferredResolve = null;
+        if (!deferredResolvesByHash.isEmpty()) {
+            deferredResolvesByHash.clear();
+        }
+    }
+
+    private java.util.ArrayList<DeferredSettlement> finishFrameLocked() {
+        clearDeferredResolvesLocked();
+        if (!draining && !deferredSettles.isEmpty()) {
+            draining = true;
+            java.util.ArrayList<DeferredSettlement> toDrain = deferredSettles;
+            deferredSettles = drainSettlesBuf;
+            drainSettlesBuf = null;
+            return toDrain;
+        }
+        return null;
     }
 
     public void dispatchMessage(Object message) {
@@ -232,39 +341,43 @@ public class WsClient {
             action.run();
             return;
         }
-        boolean drain = false;
+        java.util.ArrayList<DeferredSettlement> toDrain = null;
         try {
             synchronized (frameLock) {
                 try {
                     action.run();
                 } finally {
-                    if (!draining && !deferredSettles.isEmpty()) {
-                        draining = true;
-                        drain = true;
-                    }
+                    toDrain = finishFrameLocked();
                 }
             }
         } finally {
-            if (drain) drainSettlements();
+            if (toDrain != null) drainSettlements(toDrain);
         }
     }
 
-    private void drainSettlements() {
+    private void drainSettlements(java.util.ArrayList<DeferredSettlement> local) {
         Throwable failure = null;
         while (true) {
-            Runnable next;
+            for (int i = 0, n = local.size(); i < n; i++) {
+                DeferredSettlement next = local.get(i);
+                local.set(i, null);
+                try {
+                    next.run();
+                } catch (RuntimeException | Error e) {
+                    // A custom Future must not strand the other hashes on this client.
+                    if (failure == null) failure = e;
+                }
+            }
             synchronized (frameLock) {
-                next = deferredSettles.pollFirst();
-                if (next == null) {
+                local.clear();
+                if (deferredSettles.isEmpty()) {
+                    drainSettlesBuf = local;
                     draining = false;
                     break;
                 }
-            }
-            try {
-                next.run();
-            } catch (RuntimeException | Error e) {
-                // A custom Future must not strand the other hashes on this client.
-                if (failure == null) failure = e;
+                java.util.ArrayList<DeferredSettlement> nextBatch = deferredSettles;
+                deferredSettles = local;
+                local = nextBatch;
             }
         }
         if (failure instanceof RuntimeException e) throw e;
@@ -278,6 +391,8 @@ public class WsClient {
     /**
      * Resolve a specific future by messageHash.
      * Removes it from the map so the next watch() call creates a fresh one.
+     * Within a runFrame batch, a subsequent resolve for the same hash overwrites
+     * the pending deferred payload before settlement runs (latest-wins).
      * With no consumer future the value is dropped.
      */
     public void resolve(Object content, Object messageHash2) {
@@ -287,17 +402,39 @@ public class WsClient {
             }
             return;
         }
-        String messageHash = messageHash2.toString();
+        String messageHash = (messageHash2 instanceof String s) ? s : messageHash2.toString();
         Future f;
         synchronized (futuresSync) {
-            f = futuresMap().remove(messageHash);
-            rejectionsMap().remove(messageHash); // clear any stale rejection for this hash
+            var map = futuresMap();
+            f = map.isEmpty() ? null : map.remove(messageHash);
+            var rej = rejectionsMap();
+            if (!rej.isEmpty()) {
+                rej.remove(messageHash); // clear any stale rejection for this hash
+            }
+        }
+        if (Thread.holdsLock(frameLock)) {
+            DeferredSettlement existing = getDeferredResolveLocked(messageHash);
+            if (f != null) {
+                // Held books stay live. Readers take snapshots between frame commits.
+                if (content instanceof WsOrderBook book) book.bindFrameLock(frameLock);
+                for (DeferredSettlement e = existing; e != null; e = e.nextSameHash) {
+                    e.payload = content;
+                }
+                DeferredSettlement entry = new DeferredSettlement(f, content, false, existing);
+                deferredSettles.add(entry);
+                putDeferredResolveLocked(messageHash, entry);
+            } else if (existing != null) {
+                if (content instanceof WsOrderBook book) book.bindFrameLock(frameLock);
+                for (DeferredSettlement e = existing; e != null; e = e.nextSameHash) {
+                    e.payload = content;
+                }
+            }
+            return;
         }
         if (f != null) {
-            final Future done = f;
             // Held books stay live. Readers take snapshots between frame commits.
             if (content instanceof WsOrderBook book) book.bindFrameLock(frameLock);
-            settle(() -> done.resolve(content));
+            f.resolve(content);
         }
     }
 
@@ -306,37 +443,61 @@ public class WsClient {
      */
     public void reject(Object error, Object messageHash2) {
         if (messageHash2 != null) {
-            String messageHash = messageHash2.toString();
+            String messageHash = (messageHash2 instanceof String s) ? s : messageHash2.toString();
             Future f;
             synchronized (futuresSync) {
-                f = futuresMap().remove(messageHash);
+                var map = futuresMap();
+                f = map.isEmpty() ? null : map.remove(messageHash);
                 if (f == null) {
                     rejectionsMap().put(messageHash, error);
                 }
             }
-            if (f != null) {
-                final Future done = f;
-                settle(() -> done.reject(error));
+            if (Thread.holdsLock(frameLock)) {
+                // Freeze any prior deferred resolve for this hash without clobbering it.
+                removeDeferredResolveLocked(messageHash);
+                if (f != null) {
+                    deferredSettles.add(new DeferredSettlement(f, error, true, null));
+                }
+            } else if (f != null) {
+                f.reject(error);
             }
         } else {
             // Drain under the monitor; settle outside so continuations cannot re-enter.
-            var settled = new java.util.ArrayList<Future>();
+            java.util.ArrayList<Future> settled = null;
             synchronized (futuresSync) {
-                for (String key : new java.util.ArrayList<>(futuresMap().keySet())) {
-                    Future f = futuresMap().remove(key);
-                    if (f != null) {
-                        settled.add(f);
+                var map = futuresMap();
+                if (!map.isEmpty()) {
+                    settled = new java.util.ArrayList<>(map.size());
+                    for (String key : map.keySet()) {
+                        Future f = map.remove(key);
+                        if (f != null) {
+                            settled.add(f);
+                        }
                     }
                 }
             }
-            settle(() -> rejectEach(settled, error));
+            if (Thread.holdsLock(frameLock)) {
+                clearDeferredResolvesLocked();
+                if (settled != null && !settled.isEmpty()) {
+                    deferredSettles.add(new DeferredSettlement(settled, error));
+                }
+            } else if (settled != null && !settled.isEmpty()) {
+                rejectEach(settled, error);
+            }
         }
     }
 
     private static void rejectEach(java.util.List<Future> settled, Object error) {
-        for (Future f : settled) {
-            f.reject(error);
+        Throwable failure = null;
+        for (int i = 0, n = settled.size(); i < n; i++) {
+            try {
+                settled.get(i).reject(error);
+            } catch (RuntimeException | Error e) {
+                if (failure == null) failure = e;
+            }
         }
+        if (failure instanceof RuntimeException e) throw e;
+        if (failure instanceof Error e) throw e;
     }
 
     public void reject(Object error) {
@@ -531,15 +692,88 @@ public class WsClient {
         if (shouldSchedule) scheduleInboundDrain();
     }
 
+    void enqueueInboundClose(Object reason) {
+        enqueueInboundTerminal(new InboundClose(reason));
+    }
+
+    void enqueueInboundError(Throwable cause) {
+        enqueueInboundTerminal(new InboundError(cause));
+    }
+
+    private void enqueueInboundTerminal(InboundTerminal terminal) {
+        boolean shouldSchedule = false;
+        boolean deliverNow = false;
+        synchronized (inboundLock) {
+            if (messageExecutor.isShutdown()) {
+                deliverNow = true;
+            } else {
+                inboundQueue.addLast(terminal);
+                if (!drainScheduled) {
+                    drainScheduled = true;
+                    shouldSchedule = true;
+                }
+            }
+        }
+        if (deliverNow) {
+            terminal.deliver(this);
+        } else if (shouldSchedule) {
+            scheduleInboundDrain();
+        }
+    }
+
     private void scheduleInboundDrain() {
         try {
-            messageExecutor.execute(this::drainInboundQueue);
+            messageExecutor.execute(drainInboundTask);
         } catch (java.util.concurrent.RejectedExecutionException e) {
+            java.util.List<InboundTerminal> pendingTerminals = null;
+            boolean droppedData = false;
             synchronized (inboundLock) {
-                inboundQueue.clear();
+                Object item;
+                while ((item = inboundQueue.pollFirst()) != null) {
+                    if (item instanceof InboundTerminal terminal) {
+                        if (pendingTerminals == null) {
+                            pendingTerminals = new java.util.ArrayList<>(2);
+                        }
+                        pendingTerminals.add(terminal);
+                    } else {
+                        droppedData = true;
+                    }
+                }
                 drainScheduled = false;
             }
-            logDroppedFrame();
+            if (droppedData) {
+                logDroppedFrame();
+            }
+            if (pendingTerminals != null) {
+                deliverTerminals(pendingTerminals);
+            }
+        }
+    }
+
+    private void deliverTerminals(java.util.List<InboundTerminal> terminals) {
+        Throwable failure = null;
+        for (int i = 0, n = terminals.size(); i < n; i++) {
+            try {
+                terminals.get(i).deliver(this);
+            } catch (RuntimeException | Error e) {
+                if (failure == null) failure = e;
+            }
+        }
+        if (failure instanceof RuntimeException e) throw e;
+        if (failure instanceof Error e) throw e;
+    }
+
+    private void rescheduleDrainAfterFailure() {
+        boolean shouldSchedule = false;
+        synchronized (inboundLock) {
+            if (inboundQueue.isEmpty()) {
+                drainScheduled = false;
+            } else {
+                shouldSchedule = true;
+            }
+        }
+        if (shouldSchedule) {
+            scheduleInboundDrain();
         }
     }
 
@@ -549,48 +783,100 @@ public class WsClient {
         }
     }
 
-    private Object[] takeInboundBatchLocked(int max) {
-        Object[] batch = new Object[Math.min(inboundQueue.size(), max)];
-        for (int i = 0; i < batch.length; i++) {
-            batch[i] = inboundQueue.removeFirst();
+    private int takeDataChunkLocked(Object[] dest, int max) {
+        int n = 0;
+        while (n < max) {
+            Object next = inboundQueue.peekFirst();
+            if (next == null || next instanceof InboundTerminal) {
+                break;
+            }
+            dest[n++] = inboundQueue.removeFirst();
         }
-        return batch;
+        return n;
+    }
+
+    private void drainBatchLocked(Object[] scratch, int firstCount) {
+        int drained = 0;
+        int count = firstCount;
+        while (true) {
+            int i = 0;
+            try {
+                for (; i < count; i++) {
+                    Object message = scratch[i];
+                    scratch[i] = null;
+                    processQueuedMessage(message == NULL_MESSAGE ? null : message);
+                }
+            } finally {
+                for (int j = i; j < count; j++) {
+                    scratch[j] = null;
+                }
+            }
+            drained += count;
+            if (drained >= MAX_DRAIN_BATCH) {
+                return;
+            }
+            synchronized (inboundLock) {
+                count = takeDataChunkLocked(scratch, MAX_DRAIN_BATCH - drained);
+                if (count == 0) {
+                    return;
+                }
+            }
+        }
+    }
+
+    private void deliverTerminalInDrain(InboundTerminal terminal) {
+        try {
+            terminal.deliver(this);
+        } catch (RuntimeException | Error e) {
+            rescheduleDrainAfterFailure();
+            throw e;
+        }
     }
 
     private void drainInboundQueue() {
+        Object[] scratch = this.drainScratch;
+        if (scratch == null) {
+            scratch = new Object[MAX_DRAIN_BATCH];
+            this.drainScratch = scratch;
+        }
         while (true) {
-            Object[] firstChunk;
+            InboundTerminal terminal = null;
+            int firstCount = 0;
             synchronized (inboundLock) {
-                if (inboundQueue.isEmpty()) {
+                Object head = inboundQueue.peekFirst();
+                if (head == null) {
                     drainScheduled = false;
                     return;
                 }
-                firstChunk = takeInboundBatchLocked(MAX_DRAIN_BATCH);
+                if (head instanceof InboundTerminal t) {
+                    inboundQueue.removeFirst();
+                    terminal = t;
+                } else {
+                    firstCount = takeDataChunkLocked(scratch, MAX_DRAIN_BATCH);
+                }
             }
-            // Drain frames arriving during decode/dispatch up to MAX_DRAIN_BATCH before settling.
+            if (terminal != null) {
+                deliverTerminalInDrain(terminal);
+                continue;
+            }
+            // Drain frames arriving during decode/dispatch up to MAX_DRAIN_BATCH before settling,
+            // stopping before any queued terminal sentinel so pre-close data settles first.
             try {
-                runFrame(() -> {
-                    int drained = 0;
-                    Object[] chunk = firstChunk;
-                    while (true) {
-                        for (Object message : chunk) {
-                            processQueuedMessage(message == NULL_MESSAGE ? null : message);
-                        }
-                        drained += chunk.length;
-                        if (drained >= MAX_DRAIN_BATCH) {
-                            return;
-                        }
-                        synchronized (inboundLock) {
-                            if (inboundQueue.isEmpty()) {
-                                return;
-                            }
-                            chunk = takeInboundBatchLocked(MAX_DRAIN_BATCH - drained);
+                java.util.ArrayList<DeferredSettlement> toDrain = null;
+                try {
+                    synchronized (frameLock) {
+                        try {
+                            drainBatchLocked(scratch, firstCount);
+                        } finally {
+                            toDrain = finishFrameLocked();
                         }
                     }
-                });
+                } finally {
+                    if (toDrain != null) drainSettlements(toDrain);
+                }
             } catch (RuntimeException | Error e) {
-                // A throwing settlement must not strand later batches.
-                scheduleInboundDrain();
+                // A throwing settlement must not strand later batches or queued terminals.
+                rescheduleDrainAfterFailure();
                 if (e instanceof Error error) throw error;
                 this.reject(e);
                 return;
@@ -819,17 +1105,26 @@ public class WsClient {
         Throwable rejectionReason = (this.closeReason != null)
                 ? this.closeReason
                 : new io.github.ccxt.errors.ExchangeClosedByUser("Connection closed by the user");
-        var settled = new java.util.ArrayList<Future>();
+        java.util.ArrayList<Future> settled = null;
         synchronized (futuresSync) {
-            for (String key : new java.util.ArrayList<>(futuresMap().keySet())) {
-                Future f = futuresMap().remove(key);
-                if (f != null && !f.isDone()) {
-                    settled.add(f);
+            var map = futuresMap();
+            if (!map.isEmpty()) {
+                settled = new java.util.ArrayList<>(map.size());
+                for (String key : map.keySet()) {
+                    Future f = map.remove(key);
+                    if (f != null && !f.isDone()) {
+                        settled.add(f);
+                    }
                 }
             }
         }
-        for (Future f : settled) {
-            settle(() -> f.reject(rejectionReason));
+        if (Thread.holdsLock(frameLock)) {
+            clearDeferredResolvesLocked();
+            if (settled != null && !settled.isEmpty()) {
+                deferredSettles.add(new DeferredSettlement(settled, rejectionReason));
+            }
+        } else if (settled != null && !settled.isEmpty()) {
+            rejectEach(settled, rejectionReason);
         }
 
         messageExecutor.shutdown();
@@ -849,41 +1144,57 @@ public class WsClient {
         }
     }
 
+    private static Object parseJsonOrText(byte[] utf8) {
+        if (looksLikeJson(utf8)) {
+            try {
+                return JSON_OBJECT_READER.readValue(utf8);
+            } catch (Exception ignored) {
+            }
+        }
+        return new String(utf8, StandardCharsets.UTF_8);
+    }
+
+    private static boolean looksLikeJson(byte[] utf8) {
+        int i = 0;
+        int len = utf8.length;
+        if (len >= 3 && (utf8[0] & 0xFF) == 0xEF && (utf8[1] & 0xFF) == 0xBB && (utf8[2] & 0xFF) == 0xBF) {
+            i = 3;
+        }
+        while (i < len) {
+            byte b = utf8[i];
+            if (b == ' ' || b == '\t' || b == '\r' || b == '\n') {
+                i++;
+                continue;
+            }
+            return b == '{' || b == '[' || b == '"' || b == '-'
+                    || (b >= '0' && b <= '9')
+                    || b == 't' || b == 'f' || b == 'n';
+        }
+        return false;
+    }
+
     private Object decodeInboundMessage(Object message) {
         if (message instanceof RawTextFrame raw) {
-            String text = raw.text();
-            try {
-                return JsonHelper.deserialize(text);
-            } catch (Exception e) {
-                return text;
-            }
+            return parseJsonOrText(raw.utf8());
         }
         if (message instanceof RawBinaryFrame raw) {
             byte[] data = raw.data();
             if (!this.decompressBinary) {
                 return data;
             }
-            String text;
+            byte[] payload = data;
             if (looksLikeGzip(data)) {
                 try {
-                    text = decompressGzip(data);
-                } catch (Exception e) {
-                    text = new String(data, StandardCharsets.UTF_8);
+                    payload = decompressGzipBytes(data);
+                } catch (Exception ignored) {
                 }
             } else if (looksLikeRawDeflate(data)) {
                 try {
-                    text = decompressDeflate(data);
-                } catch (Exception e) {
-                    text = new String(data, StandardCharsets.UTF_8);
+                    payload = decompressDeflateBytes(data);
+                } catch (Exception ignored) {
                 }
-            } else {
-                text = new String(data, StandardCharsets.UTF_8);
             }
-            try {
-                return JsonHelper.deserialize(text);
-            } catch (Exception e) {
-                return text;
-            }
+            return parseJsonOrText(payload);
         }
         return message;
     }
@@ -894,7 +1205,10 @@ public class WsClient {
             if (this.verbose) {
                 System.out.println(getFormattedDate() + "OnMessage:" + decoded);
             }
-            this.handleMessageCallback.accept(this, decoded);
+            BiConsumer<WsClient, Object> cb = this.handleMessageCallback;
+            if (cb != null) {
+                cb.accept(this, decoded);
+            }
         } catch (Exception e) {
             if (this.verbose) {
                 System.err.println("handleMessage error: " + e.getMessage());
@@ -931,16 +1245,16 @@ public class WsClient {
     // Note: Netty handles WebSocket frame aggregation before our handler sees frames,
     // so multi-frame deflate messages are already reassembled at this point.
 
-    private static String decompressGzip(byte[] data) {
+    private static byte[] decompressGzipBytes(byte[] data) {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(data);
              GZIPInputStream gis = new GZIPInputStream(bais)) {
-            return new String(gis.readAllBytes(), StandardCharsets.UTF_8);
+            return gis.readAllBytes();
         } catch (Exception e) {
             throw new RuntimeException("GZIP decompression failed", e);
         }
     }
 
-    private static String decompressDeflate(byte[] data) {
+    private static byte[] decompressDeflateBytes(byte[] data) {
         Inflater inflater = new Inflater(true); // raw deflate (no header)
         try {
             inflater.setInput(data);
@@ -951,7 +1265,7 @@ public class WsClient {
                 if (count == 0 && inflater.needsInput()) break;
                 out.write(buf, 0, count);
             }
-            return out.toString(StandardCharsets.UTF_8);
+            return out.toByteArray();
         } catch (Exception e) {
             throw new RuntimeException("Deflate decompression failed", e);
         } finally {
@@ -978,7 +1292,6 @@ public class WsClient {
         private final WebSocketClientHandshaker handshaker;
         private final WsClient wsClient;
         private ChannelPromise handshakePromise;
-        private final StringBuilder textBuffer = new StringBuilder();
 
         WsClientHandler(WebSocketClientHandshaker handshaker, WsClient wsClient) {
             this.handshaker = handshaker;
@@ -1008,7 +1321,12 @@ public class WsClient {
             // here would let it propagate through cleanupWsClient unwrapped and
             // surface as a plain RuntimeException, defeating the test harness's
             // OperationFailed-based retry path.
-            wsClient.onClose(new NetworkError("connection closed by remote server"));
+            NetworkError reason = new NetworkError("connection closed by remote server");
+            if (handshaker.isHandshakeComplete()) {
+                wsClient.enqueueInboundClose(reason);
+            } else {
+                wsClient.onClose(reason);
+            }
         }
 
         @Override
@@ -1035,12 +1353,16 @@ public class WsClient {
             WebSocketFrame frame = (WebSocketFrame) msg;
 
             if (frame instanceof TextWebSocketFrame textFrame) {
-                // Defer JSON decoding to the drain loop so Netty reads bursts into the queue.
-                wsClient.onMessage(new RawTextFrame(textFrame.text()));
+                // Defer UTF-8 + JSON decoding to the drain loop so Netty reads bursts into the queue.
+                ByteBuf content = textFrame.content();
+                byte[] data = new byte[content.readableBytes()];
+                content.getBytes(content.readerIndex(), data);
+                wsClient.onMessage(new RawTextFrame(data));
 
             } else if (frame instanceof BinaryWebSocketFrame binaryFrame) {
-                byte[] data = new byte[binaryFrame.content().readableBytes()];
-                binaryFrame.content().readBytes(data);
+                ByteBuf content = binaryFrame.content();
+                byte[] data = new byte[content.readableBytes()];
+                content.getBytes(content.readerIndex(), data);
                 wsClient.onMessage(new RawBinaryFrame(data));
 
             } else if (frame instanceof PingWebSocketFrame pingFrame) {
@@ -1056,7 +1378,7 @@ public class WsClient {
                 wsClient.onPong();
 
             } else if (frame instanceof CloseWebSocketFrame closeFrame) {
-                wsClient.onClose(new NetworkError(
+                wsClient.enqueueInboundClose(new NetworkError(
                     "connection closed by remote server, closing code " + closeFrame.statusCode()
                     + " " + closeFrame.reasonText()));
             }
@@ -1064,10 +1386,15 @@ public class WsClient {
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            if (!handshakePromise.isDone()) {
+            boolean postHandshake = handshaker.isHandshakeComplete();
+            if (handshakePromise != null && !handshakePromise.isDone()) {
                 handshakePromise.setFailure(cause);
             }
-            wsClient.onError(cause);
+            if (postHandshake) {
+                wsClient.enqueueInboundError(cause);
+            } else {
+                wsClient.onError(cause);
+            }
             ctx.close();
         }
     }
