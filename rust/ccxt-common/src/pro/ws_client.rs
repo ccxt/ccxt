@@ -23,7 +23,7 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, RwLock, Weak};
 
 use futures::{SinkExt, StreamExt};
@@ -83,14 +83,21 @@ impl RawInboundFrame {
 /// Per-connection client state shared behind `Arc<ClientState>`.
 pub struct ClientState {
     pub url: String,
+    url_arc: Arc<str>,
     /// Per-client mutable state. NEVER held across `.await`.
     core: Mutex<ClientCore>,
     /// Direct unbounded channel of raw inbound frames from the socket reader.
     inbound_rx: tokio::sync::Mutex<mpsc::UnboundedReceiver<RawInboundFrame>>,
+    /// Count of raw frames currently buffered in `inbound_rx` (lock-free empty check).
+    inbound_queued: AtomicUsize,
     /// Bumped on observable waiter state changes (mock frames, flights, dial).
     gen_rx: watch::Receiver<u64>,
     /// Wakes the socket reader task when `drop_client` closes the slot locally.
     close_notify: Notify,
+    /// Monotonic generation bumped under `core` whenever `subscriptions` or `futures` changes.
+    snapshots_gen: AtomicU64,
+    /// True while any resolved/rejection store is non-empty (lock-free `take_settled_as` fast path).
+    has_settled: AtomicBool,
     connected: AtomicBool,
     closed: AtomicBool,
     mock: AtomicBool,
@@ -113,6 +120,10 @@ struct ClientCore {
     connecting: bool,
     /// Preloaded/injected mock inbound messages (`mock == true` only).
     mock_incoming: VecDeque<Value>,
+    /// Single-entry hot slot for `resolved` (avoids HashMap hashing on single-hash streams).
+    /// Always disjoint from `resolved`: populated only while `resolved` is empty.
+    hot_resolved_key: String,
+    hot_resolved_val: Option<Value>,
     /// messageHash → resolved value (set by `handle_message` via `resolve`).
     resolved: HashMap<String, Value>,
     /// messageHash → typed OHLCV value (set via `resolve_ohlcv`).
@@ -133,6 +144,12 @@ struct ClientCore {
     futures: HashSet<String>,
     /// Cached live `futures` map snapshot (invalidated on mutation).
     futures_cache: Option<Value>,
+    /// Cached live `client_value` map snapshot (invalidated with subscriptions/futures).
+    client_value_cache: Option<Value>,
+    /// Monotonic generation mirrored into `ClientState.snapshots_gen`.
+    snapshots_gen: u64,
+    /// Single-hash fast path for `prepare_watch_and_handle` (cleared on future/subscription removal).
+    last_watched_hash: Option<String>,
     /// In-flight single-flight slots keyed by messageHash — the registry behind
     /// TS's `client.future ()` / `client.reusableFuture ()` leader election
     /// (binance/bybit/kucoin/... `authenticate`). Separate from `resolved`
@@ -158,22 +175,72 @@ struct ClientCore {
 
 /// A watch result type: picks which resolved store a drive loop reads.
 pub trait Settled: Default + Send + 'static {
-    fn take_from(values: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Self>;
+    fn take_from(
+        hot_key: &str,
+        hot_val: &mut Option<Value>,
+        values: &mut HashMap<String, Value>,
+        ohlcv: &mut HashMap<String, OhlcvTick>,
+        lists: &mut HashMap<String, List>,
+        dicts: &mut HashMap<String, Dict>,
+        hash: &str,
+    ) -> Option<Self>;
 }
 impl Settled for Value {
-    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Value> {
+    #[inline]
+    fn take_from(
+        hot_key: &str,
+        hot_val: &mut Option<Value>,
+        values: &mut HashMap<String, Value>,
+        _: &mut HashMap<String, OhlcvTick>,
+        _: &mut HashMap<String, List>,
+        dicts: &mut HashMap<String, Dict>,
+        hash: &str,
+    ) -> Option<Value> {
+        if hot_val.is_some() && hot_key == hash {
+            return hot_val.take();
+        }
         values.remove(hash).or_else(|| dicts.remove(hash).map(Value::Dict))
     }
 }
 impl Settled for OhlcvTick {
-    fn take_from(_: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, _: &mut HashMap<String, Dict>, hash: &str) -> Option<OhlcvTick> { ohlcv.remove(hash) }
+    #[inline]
+    fn take_from(
+        _: &str,
+        _: &mut Option<Value>,
+        _: &mut HashMap<String, Value>,
+        ohlcv: &mut HashMap<String, OhlcvTick>,
+        _: &mut HashMap<String, List>,
+        _: &mut HashMap<String, Dict>,
+        hash: &str,
+    ) -> Option<OhlcvTick> { ohlcv.remove(hash) }
 }
 impl Settled for List {
-    fn take_from(_: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, _: &mut HashMap<String, Dict>, hash: &str) -> Option<List> { lists.remove(hash) }
+    #[inline]
+    fn take_from(
+        _: &str,
+        _: &mut Option<Value>,
+        _: &mut HashMap<String, Value>,
+        _: &mut HashMap<String, OhlcvTick>,
+        lists: &mut HashMap<String, List>,
+        _: &mut HashMap<String, Dict>,
+        hash: &str,
+    ) -> Option<List> { lists.remove(hash) }
 }
 impl Settled for Dict {
-    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Dict> {
+    #[inline]
+    fn take_from(
+        hot_key: &str,
+        hot_val: &mut Option<Value>,
+        values: &mut HashMap<String, Value>,
+        _: &mut HashMap<String, OhlcvTick>,
+        _: &mut HashMap<String, List>,
+        dicts: &mut HashMap<String, Dict>,
+        hash: &str,
+    ) -> Option<Dict> {
         if let Some(d) = dicts.remove(hash) { return Some(d); }
+        if hot_val.is_some() && hot_key == hash {
+            return hot_val.take().map(|v| if let Value::Dict(d) = v { d } else { Dict::default() });
+        }
         values.remove(hash).map(|v| if let Value::Dict(d) = v { d } else { Dict::default() })
     }
 }
@@ -194,18 +261,49 @@ struct FlightSlot {
 static WS_CLIENTS: LazyLock<RwLock<HashMap<String, Arc<ClientState>>>> =
     LazyLock::new(|| RwLock::new(HashMap::new()));
 
-// Single-entry thread-local weak cache so per-frame `ClientHandle::from_value`
-// lookups on the active drive loop skip the global `RwLock` completely.
+// Single-entry thread-local cache holding the weak client ref and its last
+// observed snapshot generation + Arc snapshots so per-frame `ClientHandle::from_value`
+// skips BOTH the global `RwLock` and the per-client `Mutex` when unchanged.
 // Sound because `closed` flips monotonically `false -> true` before removal
-// or replacement in `WS_CLIENTS`.
+// or replacement in `WS_CLIENTS`, and `snapshots_gen` is bumped under `core`.
+struct ThreadCachedClient {
+    client: Weak<ClientState>,
+    snap_gen: u64,
+    subscriptions: Dict,
+    futures: Value,
+}
+
 thread_local! {
-    static LAST_CLIENT: RefCell<Option<Weak<ClientState>>> = const { RefCell::new(None) };
+    static LAST_CLIENT: RefCell<Option<ThreadCachedClient>> = const { RefCell::new(None) };
 }
 
 #[inline]
 fn cache_last_client(client: &Arc<ClientState>) {
     LAST_CLIENT.with(|cell| {
-        *cell.borrow_mut() = Some(Arc::downgrade(client));
+        let mut slot = cell.borrow_mut();
+        if let Some(entry) = slot.as_ref() {
+            if entry.client.upgrade().is_some_and(|c| Arc::ptr_eq(&c, client)) {
+                return;
+            }
+        }
+        *slot = Some(ThreadCachedClient {
+            client: Arc::downgrade(client),
+            snap_gen: 0,
+            subscriptions: Dict::default(),
+            futures: Value::Null,
+        });
+    });
+}
+
+#[inline]
+fn cache_last_client_snapshots(client: &Arc<ClientState>, snap_gen: u64, subscriptions: &Dict, futures: &Value) {
+    LAST_CLIENT.with(|cell| {
+        *cell.borrow_mut() = Some(ThreadCachedClient {
+            client: Arc::downgrade(client),
+            snap_gen,
+            subscriptions: Arc::clone(subscriptions),
+            futures: futures.clone(),
+        });
     });
 }
 
@@ -226,19 +324,17 @@ fn bump(c: &mut ClientCore) {
 }
 
 /// Settle an open single-flight and clear its `futures` entry, so the next
-/// cycle elects a fresh leader. False when `hash` names no open flight.
-fn core_flight_settle(c: &mut ClientCore, hash: &str, res: Result<Value, Value>) -> bool {
+/// cycle elects a fresh leader. Returns `(settled, futures_changed)`.
+fn core_flight_settle(c: &mut ClientCore, hash: &str, res: Result<Value, Value>) -> (bool, bool) {
     match c.flights.get_mut(hash) {
         Some(slot) if slot.open => {
             slot.open = false;
             slot.settled = Some(res);
         }
-        _ => return false,
+        _ => return (false, false),
     }
-    if c.futures.remove(hash) {
-        c.futures_cache = None;
-    }
-    true
+    let futures_changed = c.futures.remove(hash);
+    (true, futures_changed)
 }
 
 /// Build (or return cached) live `subscriptions` snapshot dict for `url`.
@@ -291,6 +387,24 @@ fn cached_futures_value(url: &str, c: &mut ClientCore) -> Value {
     val
 }
 
+/// Build (or return cached) `(subscriptions, futures, client_value)` tuple.
+fn cached_client_parts(url: &str, c: &mut ClientCore) -> (Dict, Value, Value) {
+    let subs = cached_subscriptions_dict(url, c);
+    let futs = cached_futures_value(url, c);
+    let val = if let Some(ref cached) = c.client_value_cache {
+        cached.clone()
+    } else {
+        let mut m = indexmap::IndexMap::with_capacity(3);
+        m.insert("url".to_string(), Value::Str(url.to_owned().into()));
+        m.insert("subscriptions".to_string(), Value::Dict(Arc::clone(&subs)));
+        m.insert("futures".to_string(), futs.clone());
+        let v = Value::Map(m);
+        c.client_value_cache = Some(v.clone());
+        v
+    };
+    (subs, futs, val)
+}
+
 /// Monotonic-ish wall clock in ms. `SystemTime` is fine here (keep-alive only).
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -299,10 +413,84 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// Lean JSON-to-Value visitor for small single-object WebSocket frames:
+/// skips `json_decoder`'s multi-row layout/array deduplication caches and
+/// pre-sizes containers to avoid repeated IndexMap/Vec reallocations.
+struct WsFastJson;
+
+impl<'de> serde::de::DeserializeSeed<'de> for WsFastJson {
+    type Value = Value;
+    #[inline]
+    fn deserialize<D: serde::de::Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for WsFastJson {
+    type Value = Value;
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("JSON value")
+    }
+    #[inline]
+    fn visit_unit<E>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+    #[inline]
+    fn visit_bool<E>(self, v: bool) -> Result<Value, E> {
+        Ok(Value::Bool(v))
+    }
+    #[inline]
+    fn visit_i64<E>(self, v: i64) -> Result<Value, E> {
+        Ok(Value::Int(v))
+    }
+    #[inline]
+    fn visit_u64<E>(self, v: u64) -> Result<Value, E> {
+        Ok(i64::try_from(v)
+            .map(Value::Int)
+            .unwrap_or_else(|_| Value::from(v.to_string())))
+    }
+    #[inline]
+    fn visit_f64<E>(self, v: f64) -> Result<Value, E> {
+        Ok(Value::Float(v))
+    }
+    #[inline]
+    fn visit_str<E>(self, v: &str) -> Result<Value, E> {
+        Ok(Value::from(v.to_owned()))
+    }
+    #[inline]
+    fn visit_string<E>(self, v: String) -> Result<Value, E> {
+        Ok(Value::from(v))
+    }
+    #[inline]
+    fn visit_seq<S: serde::de::SeqAccess<'de>>(self, mut seq: S) -> Result<Value, S::Error> {
+        let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(4));
+        while let Some(item) = seq.next_element_seed(WsFastJson)? {
+            out.push(item);
+        }
+        Ok(Value::Array(out))
+    }
+    #[inline]
+    fn visit_map<M: serde::de::MapAccess<'de>>(self, mut map: M) -> Result<Value, M::Error> {
+        let mut out = indexmap::IndexMap::with_capacity(map.size_hint().unwrap_or(8));
+        while let Some(key) = map.next_key::<String>()? {
+            let val = map.next_value_seed(WsFastJson)?;
+            out.insert(key, val);
+        }
+        Ok(Value::Map(out))
+    }
+}
+
 /// Decode a text frame into a `Value` — JSON when it parses, else a raw string
 /// (some venues send bare `"pong"` etc. that `handle_message` matches on).
 fn parse_text(t: &str) -> Value {
-    crate::json_decoder::decode(t).unwrap_or_else(|_| Value::from(t.to_owned()))
+    let parsed = if t.len() < 512 && t.as_bytes().first() == Some(&b'{') {
+        let mut parser = serde_json::Deserializer::from_str(t);
+        serde::de::DeserializeSeed::deserialize(WsFastJson, &mut parser)
+            .and_then(|v| parser.end().map(|()| v))
+    } else {
+        crate::json_decoder::decode(t)
+    };
+    parsed.unwrap_or_else(|_| Value::from(t.to_owned()))
 }
 
 /// Decode a binary frame: try gzip then raw-inflate (the two schemes venues
@@ -363,6 +551,50 @@ impl ClientState {
         r
     }
 
+    #[inline]
+    pub(crate) fn url_arc(&self) -> Arc<str> {
+        Arc::clone(&self.url_arc)
+    }
+
+    #[inline]
+    fn mark_subs_dirty(&self, c: &mut ClientCore) {
+        c.subscriptions_cache = None;
+        c.client_value_cache = None;
+        c.last_watched_hash = None;
+        c.snapshots_gen += 1;
+        self.snapshots_gen.store(c.snapshots_gen, Ordering::Release);
+    }
+
+    #[inline]
+    fn mark_futures_dirty(&self, c: &mut ClientCore) {
+        c.futures_cache = None;
+        c.client_value_cache = None;
+        c.last_watched_hash = None;
+        c.snapshots_gen += 1;
+        self.snapshots_gen.store(c.snapshots_gen, Ordering::Release);
+    }
+
+    #[inline]
+    fn mark_both_dirty(&self, c: &mut ClientCore) {
+        c.subscriptions_cache = None;
+        c.futures_cache = None;
+        c.client_value_cache = None;
+        c.last_watched_hash = None;
+        c.snapshots_gen += 1;
+        self.snapshots_gen.store(c.snapshots_gen, Ordering::Release);
+    }
+
+    #[inline]
+    fn refresh_has_settled(&self, c: &ClientCore) {
+        let any = c.hot_resolved_val.is_some()
+            || !c.rejections.is_empty()
+            || !c.resolved.is_empty()
+            || !c.resolved_ohlcv.is_empty()
+            || !c.resolved_list.is_empty()
+            || !c.resolved_dict.is_empty();
+        self.has_settled.store(any, Ordering::Release);
+    }
+
     /// A receiver armed at the current generation: await `changed ()` on it and
     /// no change published after this call can be missed.
     fn waiter(&self) -> watch::Receiver<u64> {
@@ -378,7 +610,10 @@ impl ClientState {
                 c.mock_incoming.push_back(v);
                 bump(c);
             } else if let Some(tx) = &c.pending_in_tx {
-                let _ = tx.send(RawInboundFrame::Value(v));
+                self.inbound_queued.fetch_add(1, Ordering::Release);
+                if tx.send(RawInboundFrame::Value(v)).is_err() {
+                    self.inbound_queued.fetch_sub(1, Ordering::Relaxed);
+                }
             }
         });
     }
@@ -387,16 +622,43 @@ impl ClientState {
     /// Returns `None` in mock mode or when the channel is currently empty/disconnected.
     #[inline]
     pub(crate) fn try_recv_raw(&self) -> Option<RawInboundFrame> {
-        if self.mock.load(Ordering::Relaxed) {
+        if self.mock.load(Ordering::Relaxed) || self.inbound_queued.load(Ordering::Acquire) == 0 {
             return None;
         }
         let mut rx = self.inbound_rx.try_lock().ok()?;
-        rx.try_recv().ok()
+        let raw = rx.try_recv().ok()?;
+        self.inbound_queued.fetch_sub(1, Ordering::AcqRel);
+        Some(raw)
+    }
+
+    /// Non-blockingly drain up to `max` raw inbound frames into `out` under one
+    /// `inbound_rx` lock (lock-free fast return when empty or in mock mode).
+    #[inline]
+    pub(crate) fn drain_raw_into(&self, out: &mut Vec<RawInboundFrame>, max: usize) {
+        if max == 0 || self.mock.load(Ordering::Relaxed) || self.inbound_queued.load(Ordering::Acquire) == 0 {
+            return;
+        }
+        let Ok(mut rx) = self.inbound_rx.try_lock() else {
+            return;
+        };
+        let mut popped = 0usize;
+        while popped < max {
+            match rx.try_recv() {
+                Ok(raw) => {
+                    out.push(raw);
+                    popped += 1;
+                }
+                Err(_) => break,
+            }
+        }
+        if popped > 0 {
+            self.inbound_queued.fetch_sub(popped, Ordering::AcqRel);
+        }
     }
 
     /// Take a FIFO snapshot, leaving preloaded mock frames for individual watches.
     pub fn drain_incoming_batch(&self, max: usize) -> Vec<Value> {
-        if self.mock.load(Ordering::Acquire) || max == 0 {
+        if self.mock.load(Ordering::Acquire) || max == 0 || self.inbound_queued.load(Ordering::Acquire) == 0 {
             return Vec::new();
         }
         let decompress = self.decompress_binary.load(Ordering::Relaxed);
@@ -409,6 +671,9 @@ impl ClientState {
                 Ok(raw) => out.push(raw.decode(decompress)),
                 Err(_) => break,
             }
+        }
+        if !out.is_empty() {
+            self.inbound_queued.fetch_sub(out.len(), Ordering::AcqRel);
         }
         out
     }
@@ -439,6 +704,9 @@ impl ClientState {
             let mut rx = self.inbound_rx.lock().await;
             rx.recv().await
         };
+        if raw.is_some() {
+            self.inbound_queued.fetch_sub(1, Ordering::AcqRel);
+        }
         raw.map(|frame| frame.decode(self.decompress_binary.load(Ordering::Relaxed)))
     }
 
@@ -451,15 +719,35 @@ impl ClientState {
     pub fn resolve(&self, hash: &str, value: Value) {
         self.with(|c| {
             if !c.flights.is_empty() && c.flights.get(hash).is_some_and(|s| s.open) {
-                if core_flight_settle(c, hash, Ok(value.clone())) {
+                let (settled, fut_changed) = core_flight_settle(c, hash, Ok(value.clone()));
+                if fut_changed {
+                    self.mark_futures_dirty(c);
+                }
+                if settled {
                     bump(c);
                 }
             }
-            if let Some(slot) = c.resolved.get_mut(hash) {
+            if c.resolved.is_empty() {
+                if c.hot_resolved_val.is_none() {
+                    if c.hot_resolved_key != hash {
+                        c.hot_resolved_key.clear();
+                        c.hot_resolved_key.push_str(hash);
+                    }
+                    c.hot_resolved_val = Some(value);
+                } else if c.hot_resolved_key == hash {
+                    c.hot_resolved_val = Some(value);
+                } else {
+                    let prev_val = c.hot_resolved_val.take().unwrap();
+                    let prev_key = std::mem::take(&mut c.hot_resolved_key);
+                    c.resolved.insert(prev_key, prev_val);
+                    c.resolved.insert(hash.to_owned(), value);
+                }
+            } else if let Some(slot) = c.resolved.get_mut(hash) {
                 *slot = value;
             } else {
                 c.resolved.insert(hash.to_owned(), value);
             }
+            self.has_settled.store(true, Ordering::Release);
         });
     }
 
@@ -468,7 +756,11 @@ impl ClientState {
     pub fn reject(&self, hash: &str, err: Value) {
         self.with(|c| {
             if !c.flights.is_empty() && c.flights.get(hash).is_some_and(|s| s.open) {
-                if core_flight_settle(c, hash, Err(err.clone())) {
+                let (settled, fut_changed) = core_flight_settle(c, hash, Err(err.clone()));
+                if fut_changed {
+                    self.mark_futures_dirty(c);
+                }
+                if settled {
                     bump(c);
                 }
             }
@@ -477,6 +769,7 @@ impl ClientState {
             } else {
                 c.rejections.insert(hash.to_owned(), err);
             }
+            self.has_settled.store(true, Ordering::Release);
         });
     }
 
@@ -488,6 +781,7 @@ impl ClientState {
             } else {
                 c.resolved_ohlcv.insert(hash.to_owned(), tick);
             }
+            self.has_settled.store(true, Ordering::Release);
         });
     }
 
@@ -499,6 +793,7 @@ impl ClientState {
             } else {
                 c.resolved_list.insert(hash.to_owned(), list);
             }
+            self.has_settled.store(true, Ordering::Release);
         });
     }
 
@@ -510,6 +805,7 @@ impl ClientState {
             } else {
                 c.resolved_dict.insert(hash.to_owned(), dict);
             }
+            self.has_settled.store(true, Ordering::Release);
         });
     }
 
@@ -521,22 +817,43 @@ impl ClientState {
 
     /// `take_settled` reading the store of result type `T` (rejections are shared by both).
     pub fn take_settled_as<T: Settled>(&self, hashes: &[String]) -> Option<Result<T, Value>> {
+        if !self.has_settled.load(Ordering::Acquire) {
+            return None;
+        }
         self.with(|c| {
             if !c.rejections.is_empty() {
                 for h in hashes {
                     if let Some(e) = c.rejections.remove(h.as_str()) {
+                        self.refresh_has_settled(c);
                         return Some(Err(e));
                     }
                 }
             }
             for h in hashes {
-                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, h.as_str()) {
+                if let Some(v) = T::take_from(
+                    &c.hot_resolved_key,
+                    &mut c.hot_resolved_val,
+                    &mut c.resolved,
+                    &mut c.resolved_ohlcv,
+                    &mut c.resolved_list,
+                    &mut c.resolved_dict,
+                    h.as_str(),
+                ) {
                     if hashes.len() > 1 {
                         // the other hashes of this watch settled too (TS race): drop them
                         for other in hashes {
-                            let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, other.as_str());
+                            let _ = T::take_from(
+                                &c.hot_resolved_key,
+                                &mut c.hot_resolved_val,
+                                &mut c.resolved,
+                                &mut c.resolved_ohlcv,
+                                &mut c.resolved_list,
+                                &mut c.resolved_dict,
+                                other.as_str(),
+                            );
                         }
                     }
+                    self.refresh_has_settled(c);
                     return Some(Ok(v));
                 }
             }
@@ -547,40 +864,80 @@ impl ClientState {
     /// Register interest in `hashes` (TS `client.future`).
     pub fn note_futures(&self, hashes: &[String]) {
         self.with(|c| {
+            let mut changed = false;
             for h in hashes {
                 if !c.futures.contains(h.as_str()) {
                     c.futures.insert(h.clone());
-                    c.futures_cache = None;
+                    changed = true;
                 }
+            }
+            if changed {
+                self.mark_futures_dirty(c);
             }
         });
     }
 
-    /// Combined `note_futures` + `subscribe_once` in a single per-client lock.
-    /// Returns true if the subscribe frame needs sending.
-    pub(crate) fn prepare_watch(&self, hashes: &[String], subscribe_hashes: &[String], subscription: Value) -> bool {
-        self.with(|c| {
-            for h in hashes {
-                if !c.futures.contains(h.as_str()) {
-                    c.futures.insert(h.clone());
-                    c.futures_cache = None;
+    /// Combined `note_futures` + `subscribe_once` + cached `ClientHandle` lookup
+    /// in a single per-client lock. Returns `(send_subscribe, client_handle)`.
+    pub(crate) fn prepare_watch_and_handle(
+        self: &Arc<Self>,
+        hashes: &[String],
+        subscribe_hashes: &[String],
+        subscription: Value,
+    ) -> (bool, ClientHandle) {
+        let (send_subscribe, snap_gen, subscriptions, futures, value) = self.with(|c| {
+            let single_same = hashes.len() == 1
+                && subscribe_hashes.len() == 1
+                && hashes[0] == subscribe_hashes[0];
+            let send_subscribe = if single_same && c.last_watched_hash.as_deref() == Some(hashes[0].as_str()) {
+                false
+            } else {
+                let mut futs_dirty = false;
+                for h in hashes {
+                    if !c.futures.contains(h.as_str()) {
+                        c.futures.insert(h.clone());
+                        futs_dirty = true;
+                    }
                 }
-            }
-            let mut send_subscribe = subscribe_hashes.is_empty();
-            for sh in subscribe_hashes {
-                if !c.subscriptions.contains_key(sh.as_str()) {
-                    let stored = if matches!(subscription, Value::Null) {
-                        Value::Bool(true)
-                    } else {
-                        subscription.clone()
-                    };
-                    c.subscriptions.insert(sh.clone(), stored);
-                    c.subscriptions_cache = None;
-                    send_subscribe = true;
+                let mut subs_dirty = false;
+                let mut send_sub = subscribe_hashes.is_empty();
+                for sh in subscribe_hashes {
+                    if !c.subscriptions.contains_key(sh.as_str()) {
+                        let stored = if matches!(subscription, Value::Null) {
+                            Value::Bool(true)
+                        } else {
+                            subscription.clone()
+                        };
+                        c.subscriptions.insert(sh.clone(), stored);
+                        subs_dirty = true;
+                        send_sub = true;
+                    }
                 }
-            }
-            send_subscribe
-        })
+                if subs_dirty && futs_dirty {
+                    self.mark_both_dirty(c);
+                } else if subs_dirty {
+                    self.mark_subs_dirty(c);
+                } else if futs_dirty {
+                    self.mark_futures_dirty(c);
+                }
+                if single_same {
+                    c.last_watched_hash = Some(hashes[0].clone());
+                }
+                send_sub
+            };
+            let (subs, futs, val) = cached_client_parts(&self.url, c);
+            (send_subscribe, c.snapshots_gen, subs, futs, val)
+        });
+        cache_last_client_snapshots(self, snap_gen, &subscriptions, &futures);
+        let handle = ClientHandle {
+            url: Value::Str(self.url.clone().into()),
+            subscriptions,
+            futures,
+            rejections: Value::Null,
+            value,
+            client: Some(Arc::clone(self)),
+        };
+        (send_subscribe, handle)
     }
 
     /// Open a single-flight for `hash`, or join one already in progress. `true`
@@ -601,7 +958,7 @@ impl ClientState {
                 slot.open = true;
                 if !c.futures.contains(hash) {
                     c.futures.insert(hash.to_owned());
-                    c.futures_cache = None;
+                    self.mark_futures_dirty(c);
                 }
                 true
             }
@@ -609,7 +966,7 @@ impl ClientState {
                 c.flights.insert(hash.to_owned(), FlightSlot { open: true, settled: None });
                 if !c.futures.contains(hash) {
                     c.futures.insert(hash.to_owned());
-                    c.futures_cache = None;
+                    self.mark_futures_dirty(c);
                 }
                 true
             }
@@ -641,7 +998,7 @@ impl ClientState {
                 subscription
             };
             c.subscriptions.insert(subscribe_hash.to_owned(), stored);
-            c.subscriptions_cache = None;
+            self.mark_subs_dirty(c);
             true
         })
     }
@@ -651,7 +1008,7 @@ impl ClientState {
     fn set_subscription(&self, subscribe_hash: &str, subscription: Value) {
         self.with(|c| {
             c.subscriptions.insert(subscribe_hash.to_owned(), subscription);
-            c.subscriptions_cache = None;
+            self.mark_subs_dirty(c);
         });
     }
 
@@ -693,7 +1050,7 @@ impl ClientState {
         if self.mock.load(Ordering::Acquire) {
             self.with(|c| !c.mock_incoming.is_empty())
         } else {
-            self.inbound_rx.try_lock().map(|rx| !rx.is_empty()).unwrap_or(false)
+            self.inbound_queued.load(Ordering::Acquire) > 0
         }
     }
     #[cfg(test)]
@@ -716,9 +1073,17 @@ impl ClientState {
     pub fn reject_pending_futures(&self, err: Value) {
         self.with_mut(|c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
+            let mut futs_dirty = false;
             for h in hashes {
-                core_flight_settle(c, &h, Err(err.clone()));
+                let (_, fc) = core_flight_settle(c, &h, Err(err.clone()));
+                futs_dirty |= fc;
                 c.rejections.insert(h, err.clone());
+            }
+            if futs_dirty {
+                self.mark_futures_dirty(c);
+            }
+            if !c.rejections.is_empty() {
+                self.has_settled.store(true, Ordering::Release);
             }
         });
     }
@@ -760,16 +1125,17 @@ impl ClientState {
     /// `reset_with_error` below, which delivers the error first.
     pub fn reset(&self) {
         self.with_mut(|c| {
+            c.hot_resolved_val = None;
             c.resolved.clear();
             c.resolved_ohlcv.clear();
             c.resolved_list.clear();
             c.resolved_dict.clear();
             c.rejections.clear();
             c.subscriptions.clear();
-            c.subscriptions_cache = None;
             c.futures.clear();
-            c.futures_cache = None;
             c.flights.clear();
+            self.has_settled.store(false, Ordering::Release);
+            self.mark_both_dirty(c);
         });
     }
 
@@ -785,33 +1151,37 @@ impl ClientState {
         self.with_mut(|c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
             for h in &hashes {
-                if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) || c.resolved_list.contains_key(h) || c.resolved_dict.contains_key(h) {
+                if (c.hot_resolved_val.is_some() && c.hot_resolved_key == *h)
+                    || c.resolved.contains_key(h)
+                    || c.resolved_ohlcv.contains_key(h)
+                    || c.resolved_list.contains_key(h)
+                    || c.resolved_dict.contains_key(h)
+                {
                     continue;
                 }
                 core_flight_settle(c, h, Err(error.clone()));
                 c.rejections.insert(h.clone(), error.clone());
             }
+            if !c.rejections.is_empty() {
+                self.has_settled.store(true, Ordering::Release);
+            }
             c.futures.clear();
-            c.futures_cache = None;
+            self.mark_futures_dirty(c);
         });
     }
 
-    /// Cached live `(subscriptions, futures)` snapshots in a single per-client lock.
-    fn live_snapshots(&self) -> (Dict, Value) {
+    /// Cached live `(snap_gen, subscriptions, futures)` snapshots in a single per-client lock.
+    fn live_snapshots_with_gen(&self) -> (u64, Dict, Value) {
         self.with(|c| (
+            c.snapshots_gen,
             cached_subscriptions_dict(&self.url, c),
             cached_futures_value(&self.url, c),
         ))
     }
 
-    /// Build the client-handle `Value` for this live client.
+    /// Build the cached client-handle `Value` for this live client.
     pub fn client_value(&self) -> Value {
-        let (subs, futs) = self.live_snapshots();
-        let mut m = indexmap::IndexMap::with_capacity(3);
-        m.insert("url".to_string(), Value::Str(self.url.clone().into()));
-        m.insert("subscriptions".to_string(), Value::Dict(subs));
-        m.insert("futures".to_string(), futs);
-        Value::Map(m)
+        self.with(|c| cached_client_parts(&self.url, c).2)
     }
 
     /// Snapshot of `subscriptions` as a `Value::Map { hash: subscription }` —
@@ -836,7 +1206,7 @@ impl ClientState {
                 inner.insert(key.to_owned(), val);
                 c.subscriptions.insert(hash.to_owned(), Value::Dict(Arc::new(inner)));
             }
-            c.subscriptions_cache = None;
+            self.mark_subs_dirty(c);
         });
     }
 
@@ -856,8 +1226,8 @@ pub fn get_client(url: &str) -> Option<Arc<ClientState>> {
     // Fast path: thread-local weak cache avoids the global RwLock on hot frames.
     if let Some(cached) = LAST_CLIENT.with(|cell| {
         let mut slot = cell.borrow_mut();
-        if let Some(weak) = slot.as_ref() {
-            if let Some(c) = weak.upgrade() {
+        if let Some(entry) = slot.as_ref() {
+            if let Some(c) = entry.client.upgrade() {
                 if !c.is_closed() && c.url == url {
                     return Some(c);
                 }
@@ -879,6 +1249,52 @@ pub fn get_client(url: &str) -> Option<Arc<ClientState>> {
     found
 }
 
+/// Fast path for `ws_run`: return an already-connected live client without
+/// reading proxy/header/SSL options or entering `ensure_client_with_options`.
+#[inline]
+pub(crate) fn get_connected_client(url: &str) -> Option<Arc<ClientState>> {
+    get_client(url).filter(|c| c.connected.load(Ordering::Acquire))
+}
+
+/// Resolve live client + up-to-date `(subscriptions, futures)` snapshots using
+/// the thread-local cache — zero global RwLock and zero per-client Mutex lock
+/// when `snapshots_gen` has not changed since the last frame.
+#[inline]
+fn get_client_with_snapshots(url: &str) -> Option<(Arc<ClientState>, Dict, Value)> {
+    let tls_hit = LAST_CLIENT.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(entry) = slot.as_ref() {
+            if let Some(c) = entry.client.upgrade() {
+                if !c.is_closed() && c.url == url {
+                    let cur_gen = c.snapshots_gen.load(Ordering::Acquire);
+                    if entry.snap_gen == cur_gen {
+                        return Some(Ok((
+                            c,
+                            Arc::clone(&entry.subscriptions),
+                            entry.futures.clone(),
+                        )));
+                    }
+                    return Some(Err(c));
+                }
+            } else {
+                *slot = None;
+            }
+        }
+        None
+    });
+    let client = match tls_hit {
+        Some(Ok(hit)) => return Some(hit),
+        Some(Err(c)) => c,
+        None => {
+            let guard = WS_CLIENTS.read().unwrap_or_else(|e| e.into_inner());
+            guard.get(url).filter(|c| !c.is_closed()).cloned()?
+        }
+    };
+    let (snap_gen, subs, futs) = client.live_snapshots_with_gen();
+    cache_last_client_snapshots(&client, snap_gen, &subs, &futs);
+    Some((client, subs, futs))
+}
+
 /// `client.subscriptions[key] = val` written on a tagged snapshot — persist it
 /// to the live client so subsequent `handle_message` snapshots see it.
 pub fn value_subs_insert(url: &str, key: &str, val: Value) {
@@ -890,7 +1306,7 @@ pub fn value_subs_remove(url: &str, key: &str) {
     if let Some(c) = get_client(url) {
         c.with(|core| {
             if core.subscriptions.remove(key).is_some() {
-                core.subscriptions_cache = None;
+                c.mark_subs_dirty(core);
             }
         });
     }
@@ -1167,12 +1583,16 @@ pub async fn ensure_client_with_options(
                 };
                 match frame {
                     Ok(Message::Text(t)) => {
+                        st.inbound_queued.fetch_add(1, Ordering::Release);
                         if in_tx.send(RawInboundFrame::Text(t)).is_err() {
+                            st.inbound_queued.fetch_sub(1, Ordering::Relaxed);
                             break;
                         }
                     }
                     Ok(Message::Binary(b)) => {
+                        st.inbound_queued.fetch_add(1, Ordering::Release);
                         if in_tx.send(RawInboundFrame::Binary(b)).is_err() {
+                            st.inbound_queued.fetch_sub(1, Ordering::Relaxed);
                             break;
                         }
                     }
@@ -1259,12 +1679,15 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
         let (gen_tx, gen_rx) = watch::channel(0u64);
         let state = Arc::new(ClientState {
             url: url.to_owned(),
+            url_arc: Arc::from(url),
             core: Mutex::new(ClientCore {
                 outgoing: Some(out_tx),
                 pending_rx: Some(out_rx),
                 pending_in_tx: Some(in_tx),
                 connecting: false,
                 mock_incoming: VecDeque::new(),
+                hot_resolved_key: String::new(),
+                hot_resolved_val: None,
                 resolved: HashMap::new(),
                 resolved_ohlcv: HashMap::new(),
                 resolved_list: HashMap::new(),
@@ -1274,6 +1697,9 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
                 subscriptions_cache: None,
                 futures: HashSet::new(),
                 futures_cache: None,
+                client_value_cache: None,
+                snapshots_gen: 1,
+                last_watched_hash: None,
                 flights: HashMap::new(),
                 connected: false,
                 closed: false,
@@ -1285,8 +1711,11 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
                 gen_tx,
             }),
             inbound_rx: tokio::sync::Mutex::new(in_rx),
+            inbound_queued: AtomicUsize::new(0),
             gen_rx,
             close_notify: Notify::new(),
+            snapshots_gen: AtomicU64::new(1),
+            has_settled: AtomicBool::new(false),
             connected: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             mock: AtomicBool::new(false),
@@ -1326,15 +1755,14 @@ pub fn drop_client(url: &str) {
 pub fn mock_setup(url: &str) {
     let c = ensure_slot(url);
     c.with_mut(|core| {
+        core.hot_resolved_val = None;
         core.resolved.clear();
         core.resolved_ohlcv.clear();
         core.resolved_list.clear();
         core.resolved_dict.clear();
         core.rejections.clear();
         core.subscriptions.clear();
-        core.subscriptions_cache = None;
         core.futures.clear();
-        core.futures_cache = None;
         core.flights.clear();
         core.mock = true;
         core.connected = true;
@@ -1344,6 +1772,8 @@ pub fn mock_setup(url: &str) {
         // reading) so they don't leak an extra handler dispatch / sent frame.
         core.mock_incoming.clear();
         core.ws_test_completed = false;
+        c.has_settled.store(false, Ordering::Release);
+        c.mark_both_dirty(core);
         c.mock.store(true, Ordering::Release);
         c.connected.store(true, Ordering::Release);
     });
@@ -1408,40 +1838,61 @@ impl ClientHandle {
     /// Build a typed handle directly from an already-resolved `Arc<ClientState>`
     /// without touching the global registry.
     pub(crate) fn from_client(client: &Arc<ClientState>) -> ClientHandle {
-        let (subscriptions, futures) = client.live_snapshots();
-        let url = Value::Str(client.url.clone().into());
-        let mut m = indexmap::IndexMap::with_capacity(3);
-        m.insert("url".to_string(), url.clone());
-        m.insert("subscriptions".to_string(), Value::Dict(Arc::clone(&subscriptions)));
-        m.insert("futures".to_string(), futures.clone());
+        let (subscriptions, futures, value) = client.with(|c| cached_client_parts(&client.url, c));
         ClientHandle {
-            url,
+            url: Value::Str(client.url.clone().into()),
             subscriptions,
             futures,
             rejections: Value::Null,
-            value: Value::Map(m),
+            value,
             client: Some(Arc::clone(client)),
         }
     }
 
     pub fn from_value(value: &Value) -> ClientHandle {
         if let Value::Dict(m) = value {
-            // Fast path: a client map carrying both registries serves them from the live
-            // client using cached Arc snapshots (zero IndexMap rebuilds per frame).
-            if m.contains_key("subscriptions") && m.contains_key("futures") {
-                if let Some(url_val @ Value::Str(u)) = m.get("url") {
-                    if let Some(c) = get_client(u) {
-                        let (subscriptions, futures) = c.live_snapshots();
-                        let rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
-                        return ClientHandle {
-                            url: url_val.clone(),
-                            subscriptions,
-                            futures,
-                            rejections,
-                            value: value.clone(),
-                            client: Some(c),
-                        };
+            // Fast path: standard 3-key client map created by `cached_client_parts`
+            // (`["url", "subscriptions", "futures"]`) avoids IndexMap hashing and
+            // resolves live snapshots from the thread-local cache without locking.
+            let live_parts = if m.len() == 3 {
+                match (m.get_index(0), m.get_index(1), m.get_index(2)) {
+                    (Some((k0, url_val @ Value::Str(u))), Some((k1, _)), Some((k2, _)))
+                        if k0 == "url" && k1 == "subscriptions" && k2 == "futures" =>
+                    {
+                        Some((url_val, u.as_ref(), Value::Null))
                     }
+                    _ if m.contains_key("subscriptions") && m.contains_key("futures") => {
+                        match m.get("url") {
+                            Some(url_val @ Value::Str(u)) => {
+                                let rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
+                                Some((url_val, u.as_ref(), rejections))
+                            }
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                }
+            } else if m.contains_key("subscriptions") && m.contains_key("futures") {
+                match m.get("url") {
+                    Some(url_val @ Value::Str(u)) => {
+                        let rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
+                        Some((url_val, u.as_ref(), rejections))
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if let Some((url_val, u, rejections)) = live_parts {
+                if let Some((c, subscriptions, futures)) = get_client_with_snapshots(u) {
+                    return ClientHandle {
+                        url: url_val.clone(),
+                        subscriptions,
+                        futures,
+                        rejections,
+                        value: value.clone(),
+                        client: Some(c),
+                    };
                 }
             }
             let url = m.get("url").cloned().unwrap_or(Value::Null);
@@ -1579,7 +2030,7 @@ impl ClientHandle {
             self.with_live_client(|c| {
                 c.with_mut(|core| {
                     if core.futures.remove(k) {
-                        core.futures_cache = None;
+                        c.mark_futures_dirty(core);
                     }
                 });
             });
@@ -1593,7 +2044,11 @@ impl ClientHandle {
     pub fn remove_rejection<'k>(&mut self, key: impl Into<Option<&'k str>>) {
         if let Some(k) = key.into() {
             self.with_live_client(|c| {
-                c.with_mut(|core| { core.rejections.remove(k); });
+                c.with_mut(|core| {
+                    if core.rejections.remove(k).is_some() {
+                        c.refresh_has_settled(core);
+                    }
+                });
             });
             if let Value::Dict(m) = &mut self.rejections {
                 Arc::make_mut(m).shift_remove(k);
@@ -2658,5 +3113,60 @@ mod tests {
         assert_eq!(parse_raw_binary(&frame), crate::exchange_stubs::bytes_to_value(&frame));
         // json over the binary opcode is still parsed
         assert!(matches!(parse_raw_binary(b"{\"x\":true}"), Value::Dict(_)));
+    }
+
+    #[test]
+    fn hot_resolved_spill_and_tls_snapshot_invalidation() {
+        let url = "ws://hot-slot-tls.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let h1 = vec!["a".to_string()];
+        let h2 = vec!["b".to_string()];
+        let both = vec!["a".to_string(), "b".to_string()];
+
+        // Single-hash hot slot overwrites in-place and clears has_settled on take.
+        assert!(!client.has_settled.load(Ordering::Acquire));
+        client.resolve("a", Value::Int(1));
+        client.resolve("a", Value::Int(2));
+        assert!(client.with(|c| c.resolved.is_empty() && c.hot_resolved_val.is_some()));
+        assert_eq!(client.take_settled(&h1), Some(Ok(Value::Int(2))));
+        assert!(!client.has_settled.load(Ordering::Acquire));
+        assert_eq!(client.take_settled(&h1), None);
+
+        // Second distinct hash spills to HashMap, then drains back to empty.
+        client.resolve("a", Value::Int(10));
+        client.resolve("b", Value::Int(20));
+        assert!(client.with(|c| c.hot_resolved_val.is_none() && c.resolved.len() == 2));
+        assert_eq!(client.take_settled(&h2), Some(Ok(Value::Int(20))));
+        assert!(client.has_settled.load(Ordering::Acquire));
+        assert_eq!(client.take_settled(&both), Some(Ok(Value::Int(10))));
+        assert!(!client.has_settled.load(Ordering::Acquire));
+
+        // Thread-local ClientHandle snapshot cache refreshes immediately on sub/future writes.
+        let cv = client.client_value();
+        let ch1 = ClientHandle::from_value(&cv);
+        assert!(!ch1.subscriptions.contains_key("sub1"));
+        client.subscribe_once("sub1", Value::Bool(true));
+        let ch2 = ClientHandle::from_value(&cv);
+        assert!(ch2.subscriptions.contains_key("sub1"));
+        client.note_futures(&h1);
+        let ch3 = ClientHandle::from_value(&cv);
+        assert!(!matches!(ch3.futures.at("a"), Value::Null));
+        value_subs_remove(url, "sub1");
+        let ch4 = ClientHandle::from_value(&cv);
+        assert!(!ch4.subscriptions.contains_key("sub1"));
+
+        drop_client(url);
+    }
+
+    #[test]
+    fn fast_json_matches_decoder_on_small_objects() {
+        let frame = r#"{"e":"depthUpdate","E":1700000000123,"big":18446744073709551615,"f":1.25,"esc":"a\nb","dup":1,"dup":2,"ok":true,"n":null,"b":[["95000.1","1.2"]]}"#;
+        let fast = parse_text(frame);
+        let full = crate::json_decoder::decode(frame).unwrap();
+        assert_eq!(
+            serde_json::Value::from(&fast).to_string(),
+            serde_json::Value::from(&full).to_string()
+        );
     }
 }

@@ -57,6 +57,33 @@ fn timings_add(http_calls: u64, http_nanos: u64, json_nanos: u64) {
     });
 }
 
+#[derive(Clone)]
+enum DrivenUrls {
+    One(std::sync::Arc<str>),
+    Many(Vec<std::sync::Arc<str>>),
+}
+
+impl DrivenUrls {
+    #[inline]
+    fn contains(&self, url: &str) -> bool {
+        match self {
+            DrivenUrls::One(u) => u.as_ref() == url,
+            DrivenUrls::Many(v) => v.iter().any(|u| u.as_ref() == url),
+        }
+    }
+    fn extended(&self, url: std::sync::Arc<str>) -> DrivenUrls {
+        match self {
+            DrivenUrls::One(u) => DrivenUrls::Many(vec![std::sync::Arc::clone(u), url]),
+            DrivenUrls::Many(v) => {
+                let mut next = Vec::with_capacity(v.len() + 1);
+                next.extend(v.iter().cloned());
+                next.push(url);
+                DrivenUrls::Many(next)
+            }
+        }
+    }
+}
+
 tokio::task_local! {
     // URLs whose WS drive loop is active on the current task's call stack. A
     // spawned coroutine that does a nested `self.watch(sameUrl)` (bitvavo's
@@ -65,7 +92,7 @@ tokio::task_local! {
     // resolving. Instead it just sends its subscribe frame and returns; the
     // outer loop processes the reply. Task-local so it survives task migration;
     // immutable, so a nested drive extends it with its own scope, not a lock.
-    static WS_DRIVEN_URLS: Vec<String>;
+    static WS_DRIVEN_URLS: DrivenUrls;
 }
 
 /// Snapshot + reset the global HTTP/JSON timings. Returns
@@ -1618,6 +1645,22 @@ fn ws_string_list(v: &Value) -> Vec<String> {
     }
 }
 
+/// Inline single-hash storage for `watch*` so single-hash watches avoid Vec heap allocations.
+pub enum WsHashes {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl WsHashes {
+    #[inline]
+    fn as_slice(&self) -> &[String] {
+        match self {
+            WsHashes::One(s) => std::slice::from_ref(s),
+            WsHashes::Many(v) => v.as_slice(),
+        }
+    }
+}
+
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let url_str = url.to_string();
@@ -1654,37 +1697,41 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn ws_run<T: crate::pro::ws_client::Settled>(
         &mut self,
         url: String,
-        hashes: Vec<String>,
+        hashes: WsHashes,
         message: Value,
-        subscribe_hashes: Vec<String>,
+        subscribe_hashes: WsHashes,
         subscription: Value,
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
-        let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
-            .iter()
-            .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
-        // binary frames are decompressed unless the exchange opts out (mexc, paradex)
-        let __decompress_binary = !matches!(self.options.get("decompressBinary"), Some(Value::Bool(false)));
-        // options.ws.options.headers ride on the upgrade request, as in the other ports
-        let __ws_options = self.options.get("ws").unwrap_or(&Value::Null).at("options");
-        let __ws_headers: Vec<(String, String)> = match __ws_options.at("headers") {
-            Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
-                Value::Str(s) => Some((k.clone(), s.to_string())),
-                Value::Int(n) => Some((k.clone(), n.to_string())),
-                _ => None,
-            }).collect(),
-            _ => Vec::new(),
-        };
-        let client = match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
-            Ok(c) => c,
-            Err(e) => panic!("{}", e),
+        let client = if let Some(c) = crate::pro::ws_client::get_connected_client(&url) {
+            c
+        } else {
+            let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
+                .iter()
+                .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
+            // binary frames are decompressed unless the exchange opts out (mexc, paradex)
+            let __decompress_binary = !matches!(self.options.get("decompressBinary"), Some(Value::Bool(false)));
+            // options.ws.options.headers ride on the upgrade request, as in the other ports
+            let __ws_options = self.options.get("ws").unwrap_or(&Value::Null).at("options");
+            let __ws_headers: Vec<(String, String)> = match __ws_options.at("headers") {
+                Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
+                    Value::Str(s) => Some((k.clone(), s.to_string())),
+                    Value::Int(n) => Some((k.clone(), n.to_string())),
+                    _ => None,
+                }).collect(),
+                _ => Vec::new(),
+            };
+            match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
+                Ok(c) => c,
+                Err(e) => panic!("{}", e),
+            }
         };
         if crate::pro::ws_client::ws_debug_enabled() {
-            eprintln!("[wswait] {:?}", hashes);
+            eprintln!("[wswait] {:?}", hashes.as_slice());
         }
-        // Register watched futures and subscribe hashes in a single lock.
+        // Register watched futures, subscribe hashes, and obtain cached ClientHandle in one lock.
         // Send the message if any subscribe hash was newly added, or if none were
         // provided (mirrors TS `subscribeHashes === undefined || missingSubscriptions.length`).
-        let send_subscribe = client.prepare_watch(&hashes, &subscribe_hashes, subscription);
+        let (send_subscribe, client_handle) = client.prepare_watch_and_handle(hashes.as_slice(), subscribe_hashes.as_slice(), subscription);
         if send_subscribe && !matches!(message, Value::Null) {
             let payload = match &message {
                 Value::Str(s) => s.to_string(),
@@ -1699,29 +1746,36 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         // `futures` live from the registry, so this stays coherent as
         // subscriptions come and go.
         if let Value::Dict(m) = &mut self.clients {
-            if !m.contains_key(&url) {
-                Arc::make_mut(m).insert(url.clone(), client.client_value());
+            let present = if m.len() == 1 {
+                m.get_index(0).is_some_and(|(k, _)| k == &url)
+            } else {
+                m.contains_key(&url)
+            };
+            if !present {
+                Arc::make_mut(m).insert(url.clone(), client_handle.as_value());
             }
         }
         // If an ancestor ws_run on this task is already driving `url`, don't
         // start a nested loop — the subscribe frame was sent above; report the
         // current settled state and let the outer loop resolve `hashes`.
-        let driving = WS_DRIVEN_URLS
-            .try_with(|v| v.iter().any(|u| u == &url))
-            .unwrap_or(false);
-        if driving {
-            return match client.take_settled_as::<T>(&hashes) {
-                Some(Ok(v)) => v,
-                _ => T::default(),
-            };
-        }
-        // Mark `url` for the duration of this drive so a nested watch on the same
-        // url takes the branch above. The inner scope carries the ancestors' urls
-        // plus this one, and restores the outer set on the way out.
-        let mut urls = WS_DRIVEN_URLS.try_with(|v| v.clone()).unwrap_or_default();
-        urls.push(url.clone());
+        let next_urls = match WS_DRIVEN_URLS.try_with(|v| {
+            if v.contains(&url) {
+                None
+            } else {
+                Some(v.extended(client.url_arc()))
+            }
+        }) {
+            Ok(None) => {
+                return match client.take_settled_as::<T>(hashes.as_slice()) {
+                    Some(Ok(v)) => v,
+                    _ => T::default(),
+                };
+            }
+            Ok(Some(extended)) => extended,
+            Err(_) => DrivenUrls::One(client.url_arc()),
+        };
         WS_DRIVEN_URLS
-            .scope(urls, self.ws_drive_loop(client, hashes, url))
+            .scope(next_urls, self.ws_drive_loop(client, client_handle, hashes, url))
             .await
     } }
 
@@ -1757,13 +1811,14 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn ws_drive_loop<T: crate::pro::ws_client::Settled>(
         &mut self,
         client: std::sync::Arc<crate::pro::ws_client::ClientState>,
-        hashes: Vec<String>,
+        client_handle: crate::pro::ws_client::ClientHandle,
+        hashes: WsHashes,
         url: String,
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
         const WS_MAX_DRAIN_BATCH: usize = 1024;
         let is_mock = client.is_mock();
         let decompress_binary = client.decompress_binary();
-        let client_handle = crate::pro::ws_client::ClientHandle::from_client(&client);
+        let mut raw_batch = Vec::new();
         let mut handled = 0usize;
         loop {
             // Drain queued raw frames until empty or WS_MAX_DRAIN_BATCH total for this turn
@@ -1771,13 +1826,14 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             // Mock mode delivers strictly one preloaded frame per watch call.
             if !is_mock {
                 while handled < WS_MAX_DRAIN_BATCH {
-                    match client.try_recv_raw() {
-                        Some(raw) => {
-                            handled += 1;
-                            let msg = raw.decode(decompress_binary);
-                            self.ws_handle_message(&client_handle, msg).await;
-                        }
-                        None => break,
+                    client.drain_raw_into(&mut raw_batch, WS_MAX_DRAIN_BATCH - handled);
+                    if raw_batch.is_empty() {
+                        break;
+                    }
+                    for raw in raw_batch.drain(..) {
+                        handled += 1;
+                        let msg = raw.decode(decompress_binary);
+                        self.ws_handle_message(&client_handle, msg).await;
                     }
                 }
             }
@@ -1796,7 +1852,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                     }
                 }
             }
-            if let Some(settled) = client.take_settled_as::<T>(&hashes) {
+            if let Some(settled) = client.take_settled_as::<T>(hashes.as_slice()) {
                 match settled {
                     Ok(v) => return v,
                     Err(e) => panic!("{e}"),
@@ -1888,8 +1944,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = Value> + Send {
         let hash_s = message_hash.into().unwrap_or("null").to_string();
         let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
-        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
-        async move { self.ws_run::<Value>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.clone() };
+        async move { self.ws_run::<Value>(url_s, WsHashes::One(hash_s), message, WsHashes::One(sub_hash_s), subscription).await }
     }
 
     fn watch_list<'a>(
@@ -1902,8 +1958,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = crate::value::List> + Send {
         let hash_s = message_hash.into().unwrap_or("null").to_string();
         let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
-        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
-        async move { self.ws_run::<crate::value::List>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.clone() };
+        async move { self.ws_run::<crate::value::List>(url_s, WsHashes::One(hash_s), message, WsHashes::One(sub_hash_s), subscription).await }
     }
 
     fn watch_multiple<'a>(
@@ -1916,7 +1972,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = Value> + Send {
         let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
         let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
-        async move { self.ws_run::<Value>(url_s, hashes, message, sub_hashes, subscription).await }
+        async move { self.ws_run::<Value>(url_s, WsHashes::Many(hashes), message, WsHashes::Many(sub_hashes), subscription).await }
     }
 
     fn watch_multiple_list<'a>(
@@ -1929,7 +1985,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = crate::value::List> + Send {
         let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
         let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
-        async move { self.ws_run::<crate::value::List>(url_s, hashes, message, sub_hashes, subscription).await }
+        async move { self.ws_run::<crate::value::List>(url_s, WsHashes::Many(hashes), message, WsHashes::Many(sub_hashes), subscription).await }
     }
 
     fn watch_dict<'a>(
@@ -1942,8 +1998,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = crate::value::Dict> + Send {
         let hash_s = message_hash.into().unwrap_or("null").to_string();
         let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
-        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
-        async move { self.ws_run::<crate::value::Dict>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.clone() };
+        async move { self.ws_run::<crate::value::Dict>(url_s, WsHashes::One(hash_s), message, WsHashes::One(sub_hash_s), subscription).await }
     }
 
     fn watch_multiple_dict<'a>(
@@ -1956,7 +2012,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = crate::value::Dict> + Send {
         let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
         let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
-        async move { self.ws_run::<crate::value::Dict>(url_s, hashes, message, sub_hashes, subscription).await }
+        async move { self.ws_run::<crate::value::Dict>(url_s, WsHashes::Many(hashes), message, WsHashes::Many(sub_hashes), subscription).await }
     }
 
     fn watch_multiple_as<'a, T: crate::pro::ws_client::Settled>(
@@ -1969,7 +2025,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = T> + Send {
         let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
         let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
-        async move { self.ws_run::<T>(url_s, hashes, message, sub_hashes, subscription).await }
+        async move { self.ws_run::<T>(url_s, WsHashes::Many(hashes), message, WsHashes::Many(sub_hashes), subscription).await }
     }
 
 
