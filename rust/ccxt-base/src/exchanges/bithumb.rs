@@ -1783,7 +1783,7 @@ impl Bithumb {
                 type_var = Some(("limit").to_string());
             }
         }
-        let mut amount: Option<String> = self.fix_comma_number(self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("order_qty"), Value::from("units"), Value::from("volume")])), &[]));
+        let mut amount: Option<String> = self.fix_comma_number(self.safe_string_n_opt(&(order.clone()), ["order_qty", "units", "volume"], &[]));
         let mut remaining: Option<String> = self.fix_comma_number(self.safe_string2_opt(&(order.clone()), Value::from("units_remaining"), Value::from("remaining_volume"), &[]));
         if (remaining.clone()).is_none() {
             if (((status.clone()).as_deref()) == Some("closed")) {
@@ -1805,7 +1805,7 @@ impl Bithumb {
         if (symbol.clone()).is_none() {
             symbol = self.safe_string_k_opt(&(marketResolved.clone()), "symbol", &[]);
         }
-        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("order_id"), Value::from("uuid"), Value::from("algo_order_id")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), ["order_id", "uuid", "algo_order_id"], &[]);
         let mut rawTrades: crate::value::List = self.safe_list2_t(&(order.clone()), Value::from("contract"), Value::from("trades"));
         let feeCost: Option<f64> = self.safe_number_k(&(order.clone()), "reserved_fee", &[]).as_f64();
         let mut fee: Option<crate::value::Dict> = None;

@@ -1243,7 +1243,7 @@ impl Bybit {
         //         "S": "BUY"
         //     }
         //
-        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("i"), Value::from("T"), Value::from("v")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["i", "T", "v"], &[]);
         let isContract: bool = ((self.safe_bool_k_opt(&(trade.clone()), "BT", &[])).is_some());
         let mut marketType: String = ("spot").to_string();
         if isContract {
@@ -2356,7 +2356,7 @@ impl Bybit {
         let mut account: crate::value::Dict = self.account();
         let mut currencyId: Option<String> = self.safe_string2_opt(&(balance.clone()), Value::from("a"), Value::from("coin"), &[]);
         let mut code: Option<String> = { let __ba0 = currencyId.clone(); self.safe_currency_code(__ba0.as_deref(), None::<&crate::types::Currency>) };
-        { let __key = ("free").to_string(); let __item = Value::from(self.safe_string_n_opt(&(balance.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("availableToWithdraw"), Value::from("f"), Value::from("free")])), &[])); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
+        { let __key = ("free").to_string(); let __item = Value::from(self.safe_string_n_opt(&(balance.clone()), ["availableToWithdraw", "f", "free"], &[])); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
         let mut used: Option<String> = self.safe_string2_opt(&(balance.clone()), Value::from("l"), Value::from("locked"), &[]);
         if (used.clone()).is_some() {
             { let __key = ("used").to_string(); let __item = Value::from(used.clone()); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
@@ -2525,7 +2525,7 @@ impl Bybit {
         //       "connId":"cojifin88smerbj9t560-406"
         //   }
         //
-        let mut code: Option<String> = self.safe_string_n_opt(&(message.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("code"), Value::from("ret_code"), Value::from("retCode")])), &[]);
+        let mut code: Option<String> = self.safe_string_n_opt(&(message.clone()), ["code", "ret_code", "retCode"], &[]);
         let __try_1: Result<Option<bool>, String> = ('__try_blk_2: {
             if (((code.clone()).is_some()) && ((((code.clone()).as_deref()) != Some("0")))) {
                 let mut feedback: String = format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = self.json(&(message.clone())); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } });

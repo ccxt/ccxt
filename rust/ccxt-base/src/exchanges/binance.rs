@@ -2779,7 +2779,7 @@ impl Binance {
         //         "updatedAt": 1785936601012
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("T"), Value::from("time"), Value::from("executionAt")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), ["T", "time", "executionAt"], &[]).as_i64();
         let mut amount: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("q"), Value::from("qty"), &[]);
         amount = { let __d = amount.clone(); self.safe_string_k_opt(&(trade.clone()), "quantity", &[&__d]) };
         let mut marketId: Option<String> = self.safe_string_k_opt(&(trade.clone()), "symbol", &[]);
@@ -2826,11 +2826,11 @@ impl Binance {
             }
         }
         // linear and spot trades carry the cost in quoteQty, inverse trades in baseQty, the futures endpoints return both fields with the unused one as "0" (see the note in parseOrder)
-        let mut cost: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("quoteQty"), Value::from("baseQty"), Value::from("total")])), &[]);
+        let mut cost: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["quoteQty", "baseQty", "total"], &[]);
         if (((marketResolved.clone()).inverse) == Some(true)) {
             cost = { let __d = cost.clone(); self.safe_string_k_opt(&(trade.clone()), "baseQty", &[&__d]) };
         }
-        return { let __bm1 = marketResolved.clone(); self.safe_trade({ let mut __m = indexmap::IndexMap::with_capacity(14); __m.insert("info".to_string(), Value::from(trade.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("t"), Value::from("a"), Value::from("tradeId"), Value::from("id"), Value::from("executionId")])), &[]))); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(&(trade.clone()), "orderId", &[]))); __m.insert("type".to_string(), Value::from(self.safe_string_lower2_opt(&(trade.clone()), Value::from("type"), Value::from("orderType"), &[]))); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("takerOrMaker".to_string(), Value::from(takerOrMaker.clone())); __m.insert("price".to_string(), Value::from(self.safe_string2_opt(&(trade.clone()), Value::from("p"), Value::from("price"), &[]))); __m.insert("amount".to_string(), Value::from(amount.clone())); __m.insert("cost".to_string(), Value::from(cost.clone())); __m.insert("fee".to_string(), (if let Some(__d) = fee.clone() { Value::Dict(__d) } else { Value::Null })); std::sync::Arc::new(__m) }, Some(&__bm1)) };
+        return { let __bm1 = marketResolved.clone(); self.safe_trade({ let mut __m = indexmap::IndexMap::with_capacity(14); __m.insert("info".to_string(), Value::from(trade.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(trade.clone()), ["t", "a", "tradeId", "id", "executionId"], &[]))); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(&(trade.clone()), "orderId", &[]))); __m.insert("type".to_string(), Value::from(self.safe_string_lower2_opt(&(trade.clone()), Value::from("type"), Value::from("orderType"), &[]))); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("takerOrMaker".to_string(), Value::from(takerOrMaker.clone())); __m.insert("price".to_string(), Value::from(self.safe_string2_opt(&(trade.clone()), Value::from("p"), Value::from("price"), &[]))); __m.insert("amount".to_string(), Value::from(amount.clone())); __m.insert("cost".to_string(), Value::from(cost.clone())); __m.insert("fee".to_string(), (if let Some(__d) = fee.clone() { Value::Dict(__d) } else { Value::Null })); std::sync::Arc::new(__m) }, Some(&__bm1)) };
     }
 
     pub async fn fetch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
@@ -3059,7 +3059,7 @@ impl Binance {
         // * @returns {object} request to be sent to the exchange
         // */
         let mut market: crate::types::Market = crate::types::Market::from_value({ let __ua0 = (symbol.clone()).unwrap_or_default(); crate::types::IntoRaw::into_raw(self.market(__ua0.as_str())) });
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("newClientOrderId"), Value::from("clientOrderId"), Value::from("origClientOrderId")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["newClientOrderId", "clientOrderId", "origClientOrderId"], &[]);
         if { let _ = side.clone(); false } {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editSpotOrderRequest() requires a side argument")));
         }
@@ -3183,7 +3183,7 @@ impl Binance {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editContractOrder() requires a side argument")));
         }
         let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("symbol".to_string(), Value::from((market.clone()).id.clone())); __m.insert("side".to_string(), Value::from(((side.clone()).as_deref().unwrap_or("")).to_uppercase())); __m.insert("orderId".to_string(), Value::from(id.clone())); __m.insert("quantity".to_string(), Value::from({ let __ba0 = symbol.clone(); self.amount_to_precision(__ba0.as_deref(), &(amount)) })); std::sync::Arc::new(__m) };
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("newClientOrderId"), Value::from("clientOrderId"), Value::from("origClientOrderId")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["newClientOrderId", "clientOrderId", "origClientOrderId"], &[]);
         if (price).is_some() {
             { let __key = ("price").to_string(); let __item = Value::from({ let __ba0 = symbol.clone(); self.price_to_precision(__ba0.as_deref(), &(price)) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
@@ -3982,7 +3982,7 @@ impl Binance {
                 return { let __bm1: Option<crate::types::Market> = market.clone(); self.safe_order(&({ let mut __m = indexmap::IndexMap::new(); __m.insert("info".to_string(), Value::from(order.clone())); __m.insert("status".to_string(), Value::from("rejected")); std::sync::Arc::new(__m) }), __bm1.as_ref()) };
             }
         }
-        let mut status: Option<String> = self.parse_order_status(self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("status"), Value::from("strategyStatus"), Value::from("algoStatus")])), &[]));
+        let mut status: Option<String> = self.parse_order_status(self.safe_string_n_opt(&(order.clone()), ["status", "strategyStatus", "algoStatus"], &[]));
         let mut marketId: Option<String> = self.safe_string_k_opt(&(order.clone()), "symbol", &[]);
         let isContract: bool = ((((self.safe_string_k_opt(&(order.clone()), "positionSide", &[])).is_some())) || (((self.safe_string_k_opt(&(order.clone()), "cumQuote", &[])).is_some())));
         let mut marketType: Option<String> = Some(("spot").to_string());
@@ -3991,7 +3991,7 @@ impl Binance {
         }
         let mut marketResolved: crate::types::Market = self.safe_market(marketId.clone(), market.clone(), (Value::Null).as_text().map(std::borrow::Cow::into_owned), marketType.clone());
         let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved.clone()), "symbol", &[]);
-        let mut filled: String = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("executedQty"), Value::from("filledQty"), Value::from("actualQty")])), &[Value::from("0")]).unwrap_or_default();
+        let mut filled: String = self.safe_string_n_opt(&(order.clone()), ["executedQty", "filledQty", "actualQty"], &[Value::from("0")]).unwrap_or_default();
         let mut timestamp: Option<i64> = self.safe_integer2(&(order.clone()), Value::from("time"), Value::from("createTime"), &[]).as_i64();
         if (timestamp).is_none() {
             // spot conditional orders (STOP_LOSS, TAKE_PROFIT, trailing) report workingTime as -1 until they are triggered
@@ -3999,12 +3999,12 @@ impl Binance {
             if (((workingTime).is_some()) && (matches!((workingTime, Some(0i64)), (Some(__a), Some(__b)) if __a > __b))) {
                 timestamp = workingTime;
             } else {
-                timestamp = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("transactTime"), Value::from("updateTime"), Value::from("createdAt")])), &[]).as_i64();
+                timestamp = self.safe_integer_n(&(order.clone()), ["transactTime", "updateTime", "createdAt"], &[]).as_i64();
             }
         }
         let mut lastTradeTimestamp: Option<i64> = None;
         if (((((self.safe_integer_k(&(order.clone()), "transactTime", &[]).as_i64()).is_some()) || ((self.safe_integer_k(&(order.clone()), "updateTime", &[]).as_i64()).is_some()))) || ((self.safe_integer_k(&(order.clone()), "updatedAt", &[]).as_i64()).is_some())) {
-            let timestampValue: Option<i64> = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("updateTime"), Value::from("transactTime"), Value::from("updatedAt")])), &[]).as_i64();
+            let timestampValue: Option<i64> = self.safe_integer_n(&(order.clone()), ["updateTime", "transactTime", "updatedAt"], &[]).as_i64();
             if (((status.clone()).as_deref()) == Some("open")) {
                 if ({ let __p0 = filled.clone(); crate::precise::Precise::stringGt(&__p0, "0") }).as_bool().unwrap_or(false) {
                     lastTradeTimestamp = timestampValue;
@@ -4013,10 +4013,10 @@ impl Binance {
                 lastTradeTimestamp = timestampValue;
             }
         }
-        let lastUpdateTimestamp: Option<i64> = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("transactTime"), Value::from("updateTime"), Value::from("updatedAt")])), &[]).as_i64();
+        let lastUpdateTimestamp: Option<i64> = self.safe_integer_n(&(order.clone()), ["transactTime", "updateTime", "updatedAt"], &[]).as_i64();
         let mut average: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("avgPrice"), Value::from("avgFilledPrice"), &[]);
         let mut price: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("price"), Value::from("limitPrice"), &[]);
-        let mut amount: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("origQty"), Value::from("quantity"), Value::from("qty")])), &[]);
+        let mut amount: Option<String> = self.safe_string_n_opt(&(order.clone()), ["origQty", "quantity", "qty"], &[]);
         // - Spot/Margin market: cummulativeQuoteQty
         // - Linear futures: cumQuote, inverse futures: cumBase.
         //   Since 2026-08-05 both endpoints return both fields, the unused one as "0",
@@ -4045,7 +4045,7 @@ impl Binance {
         if (feeCost).is_some() {
             fee = Some({ let mut __m = indexmap::IndexMap::new(); __m.insert("currency".to_string(), Value::from(self.safe_string2_opt(&(order.clone()), Value::from("quoteAsset"), Value::from("quote"), &[]))); __m.insert("cost".to_string(), Value::from(feeCost)); __m.insert("rate".to_string(), Value::Null); std::sync::Arc::new(__m) });
         }
-        return { let __bm1 = marketResolved.clone(); self.safe_order(&({ let mut __m = indexmap::IndexMap::with_capacity(24); __m.insert("info".to_string(), Value::from(order.clone())); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("strategyId"), Value::from("orderId"), Value::from("algoId")])), &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientOrderId"), Value::from("newClientStrategyId"), Value::from("clientAlgoId")])), &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("type".to_string(), Value::from(self.parse_order_type_by_market(type_var.clone(), marketType.clone()))); __m.insert("timeInForce".to_string(), Value::from(timeInForce.clone())); __m.insert("postOnly".to_string(), Value::from(postOnly)); __m.insert("reduceOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(order.clone()), "reduceOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("price".to_string(), Value::from(price.clone())); __m.insert("triggerPrice".to_string(), Value::from(triggerPrice)); __m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice)); __m.insert("amount".to_string(), Value::from(amount.clone())); __m.insert("cost".to_string(), Value::from(cost.clone())); __m.insert("average".to_string(), Value::from(average.clone())); __m.insert("filled".to_string(), Value::from(filled.clone())); __m.insert("remaining".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(status.clone())); __m.insert("fee".to_string(), (if let Some(__d) = fee.clone() { Value::Dict(__d) } else { Value::Null })); __m.insert("trades".to_string(), Value::Arr(fills.clone())); std::sync::Arc::new(__m) }), Some(&__bm1)) };
+        return { let __bm1 = marketResolved.clone(); self.safe_order(&({ let mut __m = indexmap::IndexMap::with_capacity(24); __m.insert("info".to_string(), Value::from(order.clone())); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(order.clone()), ["strategyId", "orderId", "algoId"], &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_n_opt(&(order.clone()), ["clientOrderId", "newClientStrategyId", "clientAlgoId"], &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("type".to_string(), Value::from(self.parse_order_type_by_market(type_var.clone(), marketType.clone()))); __m.insert("timeInForce".to_string(), Value::from(timeInForce.clone())); __m.insert("postOnly".to_string(), Value::from(postOnly)); __m.insert("reduceOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(order.clone()), "reduceOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("price".to_string(), Value::from(price.clone())); __m.insert("triggerPrice".to_string(), Value::from(triggerPrice)); __m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice)); __m.insert("amount".to_string(), Value::from(amount.clone())); __m.insert("cost".to_string(), Value::from(cost.clone())); __m.insert("average".to_string(), Value::from(average.clone())); __m.insert("filled".to_string(), Value::from(filled.clone())); __m.insert("remaining".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(status.clone())); __m.insert("fee".to_string(), (if let Some(__d) = fee.clone() { Value::Dict(__d) } else { Value::Null })); __m.insert("trades".to_string(), Value::Arr(fills.clone())); std::sync::Arc::new(__m) }), Some(&__bm1)) };
     }
 
     pub async fn create_orders(&mut self, orders: Vec<crate::types::OrderRequest>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
@@ -4372,7 +4372,7 @@ impl Binance {
         // set by the caller: the algo order endpoints name the client id, trigger and activation fields differently
         let isAlgoOrder: bool = self.safe_bool_k_opt(&(params.clone()), "isAlgoOrder", &[]).unwrap_or(false);
         let mut paramsAlgo: crate::value::Dict = self.omit_t(&(params.clone()), &["isAlgoOrder"], &[]);
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsAlgo.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientAlgoId"), Value::from("newClientOrderId"), Value::from("clientOrderId")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsAlgo.clone()), ["clientAlgoId", "newClientOrderId", "clientOrderId"], &[]);
         let mut initialUppercaseType: String = ((type_var.clone()).as_deref().unwrap_or("")).to_uppercase();
         let isMarketOrder: bool = (((initialUppercaseType.clone()).as_str()) == ("MARKET"));
         let isLimitOrder: bool = (((initialUppercaseType.clone()).as_str()) == ("LIMIT"));
@@ -4398,7 +4398,7 @@ impl Binance {
         let mut takeProfitPrice: Option<String> = self.safe_string_k_opt(&(paramsPapi.clone()), "takeProfitPrice", &[]);
         let mut trailingDelta: Option<String> = self.safe_string_k_opt(&(paramsPapi.clone()), "trailingDelta", &[]);
         let mut trailingTriggerPrice: Option<String> = self.safe_string2_opt(&(paramsPapi.clone()), Value::from("trailingTriggerPrice"), Value::from("activationPrice"), &[]);
-        let mut trailingPercent: Option<String> = self.safe_string_n_opt(&(paramsPapi.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("trailingPercent"), Value::from("callbackRate"), Value::from("trailingDelta")])), &[]);
+        let mut trailingPercent: Option<String> = self.safe_string_n_opt(&(paramsPapi.clone()), ["trailingPercent", "callbackRate", "trailingDelta"], &[]);
         let mut priceMatch: Option<String> = self.safe_string_k_opt(&(paramsPapi.clone()), "priceMatch", &[]);
         let isTrailingPercentOrder: bool = (trailingPercent.clone()).is_some();
         let isStopLoss: bool = (((stopLossPrice.clone()).is_some()) || ((trailingDelta.clone()).is_some()));
@@ -4834,7 +4834,7 @@ impl Binance {
         let isLinearType: bool = self.is_linear((type_var.clone()).unwrap_or_default(), subType.clone());
         let isInverseType: bool = self.is_inverse((type_var.clone()).unwrap_or_default(), subType.clone());
         let isContractConditional: bool = (((((((isLinearType) || (isInverseType)))) && ((((isConditional) == Some(true)))))) && ((!(((isPortfolioMargin) == Some(true))))));
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsPapi.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("origClientOrderId"), Value::from("clientOrderId"), Value::from("clientAlgoId")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsPapi.clone()), ["origClientOrderId", "clientOrderId", "clientAlgoId"], &[]);
         if (clientOrderId.clone()).is_some() {
             if isOptionType {
                 { let __key = ("clientOrderId").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -4937,7 +4937,7 @@ impl Binance {
                     panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrders() requires a symbol argument")));
                 }
             }
-            let until: Option<i64> = self.safe_integer_n(&(paramsPaginate.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("until"), Value::from("till"), Value::from("endTime")])), &[]).as_i64();
+            let until: Option<i64> = self.safe_integer_n(&(paramsPaginate.clone()), ["until", "till", "endTime"], &[]).as_i64();
             paramsPaginate = Some(self.omit_t(&(paramsPaginate.clone()), &["stop", "trigger", "conditional", "until", "till", "endTime"], &[]));
             if (since).is_some() {
                 { let __key = ("startTime").to_string(); let __item = Value::from(since); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -5671,7 +5671,7 @@ impl Binance {
         let isSwapOrFuture: bool = ((self.safe_bool_k_opt(&(market.clone()), "swap", &[]).unwrap_or(false)) || (self.safe_bool_k_opt(&(market.clone()), "future", &[]).unwrap_or(false)));
         let isPortfolioMarginInverse: bool = { let __l = ((isPortfolioMargin)).unwrap_or(false); if __l { (isInverseType) } else { __l } };
         let isAlgoOrder: bool = ((((isSwapOrFuture) && ((((isConditional) == Some(true)))))) && ((!(isPortfolioMarginInverse))));
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsPapi.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("origClientOrderId"), Value::from("clientOrderId"), Value::from("newClientStrategyId"), Value::from("clientAlgoId")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsPapi.clone()), ["origClientOrderId", "clientOrderId", "newClientStrategyId", "clientAlgoId"], &[]);
         if (clientOrderId.clone()).is_some() {
             if isOptionType {
                 { let __key = ("clientOrderId").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -11289,12 +11289,12 @@ impl Binance {
         //         "createTime": 1624248872184
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_n(&(conversion.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("time"), Value::from("validTimestamp"), Value::from("createTime")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(conversion.clone()), ["time", "validTimestamp", "createTime"], &[]).as_i64();
         let mut fromCur: Option<String> = self.safe_string2_opt(&(conversion.clone()), Value::from("deductedAsset"), Value::from("fromAsset"), &[]);
         let mut fromCode: Option<String> = { let __ba0 = fromCur.clone(); let __bc1: Option<crate::types::Currency> = fromCurrency.clone(); self.safe_currency_code(__ba0.as_deref(), __bc1.as_ref()) };
         let mut to: Option<String> = self.safe_string2_opt(&(conversion.clone()), Value::from("targetAsset"), Value::from("toAsset"), &[]);
         let mut toCode: Option<String> = { let __ba0 = to.clone(); let __bc1: Option<crate::types::Currency> = toCurrency.clone(); self.safe_currency_code(__ba0.as_deref(), __bc1.as_ref()) };
-        return { let mut __m = indexmap::IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(conversion.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(conversion.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("tranId"), Value::from("orderId"), Value::from("quoteId")])), &[]))); __m.insert("fromCurrency".to_string(), Value::from(fromCode.clone())); __m.insert("fromAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("deductedAmount"), Value::from("fromAmount"), &[]).as_f64())); __m.insert("toCurrency".to_string(), Value::from(toCode.clone())); __m.insert("toAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("targetAmount"), Value::from("toAmount"), &[]).as_f64())); __m.insert("price".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); std::sync::Arc::new(__m) };
+        return { let mut __m = indexmap::IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(conversion.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(conversion.clone()), ["tranId", "orderId", "quoteId"], &[]))); __m.insert("fromCurrency".to_string(), Value::from(fromCode.clone())); __m.insert("fromAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("deductedAmount"), Value::from("fromAmount"), &[]).as_f64())); __m.insert("toCurrency".to_string(), Value::from(toCode.clone())); __m.insert("toAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("targetAmount"), Value::from("toAmount"), &[]).as_f64())); __m.insert("price".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); std::sync::Arc::new(__m) };
     }
 
     pub async fn fetch_funding_intervals(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::FundingRates> {

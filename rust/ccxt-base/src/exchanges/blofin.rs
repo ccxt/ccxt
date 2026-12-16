@@ -786,7 +786,7 @@ impl Blofin {
         marginMode = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
         query = __d1_2;
         { let __key = ("marginMode").to_string(); let __item = Value::from(marginMode.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
-        let mut triggerPriceAny: Option<String> = self.safe_string_n_opt(&(query.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopLossPrice"), Value::from("takeProfitPrice")])), &[]);
+        let mut triggerPriceAny: Option<String> = self.safe_string_n_opt(&(query.clone()), ["triggerPrice", "stopLossPrice", "takeProfitPrice"], &[]);
         let mut triggerPriceSlTp: Option<String> = self.safe_string2_opt(&(query.clone()), Value::from("stopLossPrice"), Value::from("takeProfitPrice"), &[]);
         let mut timeInForce: String = { let __d = "GTC"; self.safe_string_k_opt(&(query.clone()), "timeInForce", &[&__d]).unwrap_or_default() };
         let isHedged: bool = self.safe_bool_k_opt(&(query.clone()), "hedged", &[]).unwrap_or(false);
@@ -886,7 +886,7 @@ impl Blofin {
         //     "instType": "SWAP", // only in WS
         // }
         //
-        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("tpslId"), Value::from("orderId"), Value::from("algoId")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), ["tpslId", "orderId", "algoId"], &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&(order.clone()), "createTime", &[]).as_i64();
         let lastUpdateTimestamp: Option<i64> = self.safe_integer_k(&(order.clone()), "updateTime", &[]).as_i64();
         let lastTradeTimestamp: Option<i64> = self.safe_integer_k(&(order.clone()), "fillTime", &[]).as_i64();
@@ -910,7 +910,7 @@ impl Blofin {
         let mut marketResolved: crate::types::Market = { let __ba0 = marketId.clone(); let __bm1: Option<crate::types::Market> = market.clone(); self.safe_market(__ba0.as_deref(), __bm1.as_ref(), &[]) };
         let mut symbol: Option<String> = { let __ba0 = marketId.clone(); let __bm1 = marketResolved.clone(); self.safe_symbol(__ba0.as_deref(), Some(&__bm1), &[Value::from("-")]).as_text().map(std::borrow::Cow::into_owned) };
         let mut filled: Option<String> = self.safe_string_k_opt(&(order.clone()), "filledSize", &[]);
-        let mut price: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("px"), Value::from("price"), Value::from("orderPrice")])), &[]);
+        let mut price: Option<String> = self.safe_string_n_opt(&(order.clone()), ["px", "price", "orderPrice"], &[]);
         if (((price.clone()).as_deref()) == Some("-1")) {
             price = None;
         }

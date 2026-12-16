@@ -2527,7 +2527,7 @@ impl Mexc {
         let isContract: bool = (marketResolved.clone()).contract;
         let mut sideRaw: Option<String> = self.safe_string_k_opt(&(order.clone()), "side", &[]);
         let mut side: Option<String> = (if ((isContract) == (true)) { self.parse_contract_order_side(sideRaw.clone()) } else { self.parse_order_side(sideRaw.clone()) });
-        let timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("time"), Value::from("createTime"), Value::from("transactTime")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), ["time", "createTime", "transactTime"], &[]).as_i64();
         let mut fee: Option<crate::value::Dict> = None;
         let mut feeCurrency: Option<String> = self.safe_string_k_opt(&(order.clone()), "feeCurrency", &[]);
         if (feeCurrency.clone()).is_some() {
@@ -4225,7 +4225,7 @@ impl Mexc {
         //     }
         //
         let mut currencyId: Option<String> = self.safe_string2_opt(&(transfer.clone()), Value::from("currency"), Value::from("asset"), &[]);
-        let mut id: Option<String> = self.safe_string_n_opt(&(transfer.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("transact_id"), Value::from("txid"), Value::from("tranId")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(transfer.clone()), ["transact_id", "txid", "tranId"], &[]);
         let timestamp: Option<i64> = self.safe_integer2(&(transfer.clone()), Value::from("createTime"), Value::from("timestamp"), &[]).as_i64();
         let mut datetime: Option<String> = ((if (timestamp).is_some() { self.iso8601(&(timestamp)) } else { Value::Null })).as_text().map(std::borrow::Cow::into_owned);
         let mut direction: Option<String> = self.safe_string_k_opt(&(transfer.clone()), "type", &[]);
@@ -4243,7 +4243,7 @@ impl Mexc {
             accountFrom = self.safe_string_k_opt(&(transfer.clone()), "from", &[]);
             accountTo = self.safe_string_k_opt(&(transfer.clone()), "to", &[]);
         }
-        return { let mut __m = indexmap::IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(transfer.clone())); __m.insert("id".to_string(), Value::from(id.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime.clone())); __m.insert("currency".to_string(), Value::from({ let __ba0 = currencyId.clone(); let __bc1: Option<crate::types::Currency> = currency.clone(); self.safe_currency_code(__ba0.as_deref(), __bc1.as_ref()) })); __m.insert("amount".to_string(), Value::from(self.safe_number_k(&(transfer.clone()), "amount", &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(self.parse_account_id(accountFrom.clone()))); __m.insert("toAccount".to_string(), Value::from(self.parse_account_id(accountTo.clone()))); __m.insert("status".to_string(), Value::from(self.parse_transfer_status(self.safe_string_n_opt(&(transfer.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("transact_state"), Value::from("state"), Value::from("status")])), &[])))); std::sync::Arc::new(__m) };
+        return { let mut __m = indexmap::IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(transfer.clone())); __m.insert("id".to_string(), Value::from(id.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime.clone())); __m.insert("currency".to_string(), Value::from({ let __ba0 = currencyId.clone(); let __bc1: Option<crate::types::Currency> = currency.clone(); self.safe_currency_code(__ba0.as_deref(), __bc1.as_ref()) })); __m.insert("amount".to_string(), Value::from(self.safe_number_k(&(transfer.clone()), "amount", &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(self.parse_account_id(accountFrom.clone()))); __m.insert("toAccount".to_string(), Value::from(self.parse_account_id(accountTo.clone()))); __m.insert("status".to_string(), Value::from(self.parse_transfer_status(self.safe_string_n_opt(&(transfer.clone()), ["transact_state", "state", "status"], &[])))); std::sync::Arc::new(__m) };
     }
 
     pub fn parse_account_id(&self, mut status: Option<String>) -> Option<String> {

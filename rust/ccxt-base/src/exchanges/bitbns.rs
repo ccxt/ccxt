@@ -450,7 +450,7 @@ impl Bitbns {
                 let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
             }
             let mut market: crate::types::Market = { let __ba0 = symbol.clone(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("t_rate")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "t_rate"], &[]);
             let mut targetRate: Option<String> = self.safe_string_k_opt(&(params.clone()), "target_rate", &[]);
             let mut trailRate: Option<String> = self.safe_string_k_opt(&(params.clone()), "trail_rate", &[]);
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["triggerPrice", "stopPrice", "trail_rate", "target_rate", "t_rate"], &[]);

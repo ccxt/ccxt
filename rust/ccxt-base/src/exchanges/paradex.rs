@@ -1441,7 +1441,7 @@ impl Paradex {
         if (((price).is_some()) && (!(isMarket))) {
             { let __key = ("price").to_string(); let __item = Value::from({ let __ba0 = symbol.clone(); self.price_to_precision(__ba0.as_deref(), &(price)) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clOrdID"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clOrdID", "clientOrderId", "client_order_id"], &[]);
         if (clientOrderId.clone()).is_some() {
             { let __key = ("client_id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
@@ -1716,7 +1716,7 @@ impl Paradex {
                 let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
             }
             let mut request: crate::value::Dict = crate::value::Dict::default();
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clOrdID"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clOrdID", "clientOrderId", "client_order_id"], &[]);
             if (clientOrderId.clone()).is_some() {
                 { let __key = ("client_id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
                 let mut canceled: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __a0 = Value::from(self.extend_t(&(request.clone()), &[&(params.clone())])); self.call_method(Value::Str("private_delete_orders_by_client_id_client_id".into()), &[&__a0]).await }).unwrap_or_default();
@@ -1837,7 +1837,7 @@ impl Paradex {
                 let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
             }
             let mut request: crate::value::Dict = crate::value::Dict::default();
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clOrdID"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clOrdID", "clientOrderId", "client_order_id"], &[]);
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["clOrdID", "clientOrderId", "client_order_id"], &[]);
             if (clientOrderId.clone()).is_some() {
                 { let __key = ("client_id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }

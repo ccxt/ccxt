@@ -877,7 +877,7 @@ impl Lighter {
             let mut marketInfo: crate::value::Dict = self.safe_dict_k_t(&(market.clone()), "info");
             let mut amountScale: Option<String> = self.pow(("10").to_string(), { let __v = (marketInfo.clone()).get("size_decimals").cloned().unwrap_or(Value::Null); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } });
             let mut priceScale: Option<String> = self.pow(("10").to_string(), { let __v = (marketInfo.clone()).get("price_decimals").cloned().unwrap_or(Value::Null); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } });
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsAccountIndex.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("stopPrice"), Value::from("triggerPrice"), Value::from("stopLossPrice"), Value::from("takeProfitPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsAccountIndex.clone()), ["stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice"], &[]);
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(paramsAccountIndex.clone()), &["stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice"], &[]);
             let mut amountStr: Option<String> = None;
             let mut priceStr: Option<String> = { let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(price)) };

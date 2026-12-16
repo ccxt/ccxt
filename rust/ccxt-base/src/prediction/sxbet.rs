@@ -795,7 +795,7 @@ impl Sxbet {
             if postOnly {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() does not support postOnly - GTC orders may cross on entry")));
             }
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopLossPrice"), Value::from("takeProfitPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopLossPrice", "takeProfitPrice"], &[]);
             if (triggerPrice.clone()).is_some() {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() does not support trigger, stop-loss or take-profit orders")));
             }

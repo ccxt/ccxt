@@ -1982,7 +1982,7 @@ impl Phemex {
                 { let __key = ("clOrdID").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["clOrdID", "clientOrderId"], &[]);
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("stopPx"), Value::from("stopPrice"), Value::from("triggerPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), ["stopPx", "stopPrice", "triggerPrice"], &[]);
             if (triggerPrice.clone()).is_some() {
                 if isStableSettled {
                     { let __key = ("stopPxRp").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(triggerPrice.clone())) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -2286,7 +2286,7 @@ impl Phemex {
                     { let __key = ("baseQtyEV").to_string(); let __item = self.to_ev(Value::from(amount), Some(market.clone())); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
                 }
             }
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted2.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPx"), Value::from("stopPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted2.clone()), ["triggerPrice", "stopPx", "stopPrice"], &[]);
             if (triggerPrice.clone()).is_some() {
                 if isStableSettled {
                     { let __key = ("stopPxRp").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(triggerPrice.clone())) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -3007,7 +3007,7 @@ impl Phemex {
         let mut currencyResolved: crate::types::Currency = { let __ba0 = currencyId.clone(); self.safe_currency(__ba0.as_deref(), &[(if let Some(__c) = currency.clone() { __c.raw } else { Value::Null })]) };
         let mut code: Option<String> = self.safe_string_k_opt(&(currencyResolved.clone()), "code", &[]);
         let mut networkId: Option<String> = self.safe_string_k_opt(&(transaction.clone()), "chainName", &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(&(transaction.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("createdAt"), Value::from("submitedAt"), Value::from("submittedAt")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(transaction.clone()), ["createdAt", "submitedAt", "submittedAt"], &[]).as_i64();
         let mut type_var: Option<String> = self.safe_string_lower_k_opt(&(transaction.clone()), "type", &[]);
         let mut feeCost: Option<f64> = self.parse_number(&(self.from_en(self.safe_string_k_opt(&(transaction.clone()), "feeEv", &[]), self.safe_integer_k(&(currencyResolved.clone()), "valueScale", &[]).as_i64())), &[]).as_f64();
         if (feeCost).is_none() {
@@ -3326,11 +3326,11 @@ impl Phemex {
         let mut initialMarginPercentageString: Option<String> = ({ let __p0 = initialMarginString.clone(); let __p1 = notionalString.clone(); crate::precise::Precise::stringDiv(&__p0, &__p1) }).as_text().map(std::borrow::Cow::into_owned);
         let liquidationPrice: Option<f64> = self.safe_number2(&(position.clone()), Value::from("liquidationPrice"), Value::from("liquidationPriceRp"), &[]).as_f64();
         let mut markPriceString: Option<String> = self.safe_string2_opt(&(position.clone()), Value::from("markPrice"), Value::from("markPriceRp"), &[]);
-        let mut contracts: Option<String> = self.safe_string_n_opt(&(position.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("size"), Value::from("sizeRq"), Value::from("closedSizeRq")])), &[]);
+        let mut contracts: Option<String> = self.safe_string_n_opt(&(position.clone()), ["size", "sizeRq", "closedSizeRq"], &[]);
         let contractSize: Option<f64> = self.safe_number_k(&(marketResolved.clone()), "contractSize", &[]).as_f64();
         let mut contractSizeString: Option<String> = self.number_to_string(&(contractSize));
         let leverage: Option<f64> = self.parse_number(&(({ let __p0 = (self.safe_string2_opt(&(position.clone()), Value::from("leverage"), Value::from("leverageRr"), &[])); crate::precise::Precise::stringAbs(&__p0) }).as_text().map(std::borrow::Cow::into_owned)), &[]).as_f64();
-        let mut entryPriceString: Option<String> = self.safe_string_n_opt(&(position.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("avgEntryPrice"), Value::from("avgEntryPriceRp"), Value::from("openPrice")])), &[]);
+        let mut entryPriceString: Option<String> = self.safe_string_n_opt(&(position.clone()), ["avgEntryPrice", "avgEntryPriceRp", "openPrice"], &[]);
         let mut rawSide: Option<String> = self.safe_string_k_opt(&(position.clone()), "side", &[]);
         let mut side: Option<String> = None;
         if (rawSide.clone()).is_some() {

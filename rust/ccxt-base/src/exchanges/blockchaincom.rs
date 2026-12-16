@@ -344,7 +344,7 @@ impl Blockchaincom {
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["ordType", "clientOrderId", "clOrdId"], &[]);
             { let __ba1 = Value::from(side.clone()); self.check_required_argument(Value::from("createOrder"), &__ba1, Value::from("side"), &[]) };
             let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("ordType".to_string(), Value::from(uppercaseOrderType.clone())); __m.insert("symbol".to_string(), Value::from((market.clone()).id.clone())); __m.insert("side".to_string(), Value::from(((side.clone()).as_str()).to_uppercase())); __m.insert("orderQty".to_string(), Value::from({ let __ba0 = Some(symbol.clone()); self.amount_to_precision(__ba0.as_deref(), &(amount)) })); __m.insert("clOrdId".to_string(), Value::from(clientOrderId.clone())); std::sync::Arc::new(__m) };
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPx"), Value::from("stopPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), ["triggerPrice", "stopPx", "stopPrice"], &[]);
             let mut paramsOmitted2: crate::value::Dict = self.omit_t(&(paramsOmitted.clone()), &["triggerPrice", "stopPx", "stopPrice"], &[]);
             if (((((uppercaseOrderType.clone()).as_str()) == ("STOP"))) || ((((uppercaseOrderType.clone()).as_str()) == ("STOPLIMIT")))) {
                 if (triggerPrice.clone()).is_none() {

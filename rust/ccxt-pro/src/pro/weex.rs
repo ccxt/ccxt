@@ -1988,7 +1988,7 @@ impl Weex {
             let _ = self.handle_subscription_status(client.clone(), message.clone());
             return;
         }
-        let mut event: Option<String> = self.safe_string_n_opt(&(message.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("e"), Value::from("event"), Value::from("type")])), &[]);
+        let mut event: Option<String> = self.safe_string_n_opt(&(message.clone()), ["e", "event", "type"], &[]);
         if (((event.clone()).as_deref()) == Some("ping")) {
             self.handle_ping(client.clone(), message.clone());
         } else if (((event.clone()).as_deref()) == Some("ticker")) {

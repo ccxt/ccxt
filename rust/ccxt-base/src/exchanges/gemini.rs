@@ -1153,7 +1153,7 @@ impl Gemini {
             let mut priceString: Option<String> = { let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(price)) };
             let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("client_order_id".to_string(), Value::from(clientOrderId.clone())); __m.insert("symbol".to_string(), Value::from((market.clone()).id.clone())); __m.insert("amount".to_string(), Value::from(amountString.clone())); __m.insert("price".to_string(), Value::from(priceString.clone())); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("type".to_string(), Value::from("exchange limit")); std::sync::Arc::new(__m) };
             let mut typeValue: String = { let __d = type_var.clone(); self.safe_string_k_opt(&(params.clone()), "type", &[&__d]).unwrap_or_default() };
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stop_price"), Value::from("stopPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stop_price", "stopPrice"], &[]);
             // timeInForce and postOnly are consumed only by non-trigger orders
             let mut omitKeys: crate::value::List = std::sync::Arc::new(vec![Value::from("clientOrderId"), Value::from("client_order_id"), Value::from("type"), Value::from("triggerPrice"), Value::from("stop_price"), Value::from("stopPrice")]);
             let mut optionKeys: crate::value::List = crate::value::List::default();

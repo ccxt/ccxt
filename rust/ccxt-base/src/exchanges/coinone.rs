@@ -675,7 +675,7 @@ impl Coinone {
             side = Some(("buy").to_string());
         }
         let mut remainingString: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("remainQty"), Value::from("remain_qty"), &[]);
-        let mut amountString: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("originalQty"), Value::from("qty"), Value::from("original_qty")])), &[]);
+        let mut amountString: Option<String> = self.safe_string_n_opt(&(order.clone()), ["originalQty", "qty", "original_qty"], &[]);
         let mut status: Option<String> = self.safe_string_k_opt(&(order.clone()), "status", &[]);
         // https://github.com/ccxt/ccxt/pull/7067
         if (((status.clone()).as_deref()) == Some("live")) {

@@ -1098,7 +1098,7 @@ impl Myriad {
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                     let mut current: crate::value::Dict = self.safe_dict_or(&(orderResponses.clone()), &(i), Value::Null);
-                    let mut currentId: Option<String> = self.safe_string_n_opt(&(current.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("orderHash"), Value::from("hash"), Value::from("id")])), &[]);
+                    let mut currentId: Option<String> = self.safe_string_n_opt(&(current.clone()), ["orderHash", "hash", "id"], &[]);
                     if (((currentId.clone()).is_some()) && (((currentId.clone()) == (id.clone())))) {
                         return Some(current.clone());
                     }
@@ -1310,9 +1310,9 @@ impl Myriad {
             if ((rawOrderKeysLength) == (0i64)) {
                 rawOrder = self.safe_dict_k_t(&(fetchedInfo.clone()), "order");
             }
-            let mut networkId: Option<String> = self.safe_string_n_opt(&(fetched.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("networkId"), Value::from("network_id")])), &[]);
+            let mut networkId: Option<String> = self.safe_string_n_opt(&(fetched.clone()), ["networkId", "network_id"], &[]);
             if (networkId.clone()).is_none() {
-                networkId = self.safe_string_n_opt(&(fetchedInfo.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("networkId"), Value::from("network_id")])), &[]);
+                networkId = self.safe_string_n_opt(&(fetchedInfo.clone()), ["networkId", "network_id"], &[]);
             }
             if (networkId.clone()).is_none() {
                 networkId = networkIdParam.clone();
@@ -1407,9 +1407,9 @@ impl Myriad {
                     if ((rawOrderKeysLength) == (0i64)) {
                         rawOrder = self.safe_dict_k_t(&(fetchedInfo.clone()), "order");
                     }
-                    let mut fetchedNetworkId: Option<String> = self.safe_string_n_opt(&(fetched.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("networkId"), Value::from("network_id")])), &[]);
+                    let mut fetchedNetworkId: Option<String> = self.safe_string_n_opt(&(fetched.clone()), ["networkId", "network_id"], &[]);
                     if (fetchedNetworkId.clone()).is_none() {
-                        fetchedNetworkId = self.safe_string_n_opt(&(fetchedInfo.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("networkId"), Value::from("network_id")])), &[]);
+                        fetchedNetworkId = self.safe_string_n_opt(&(fetchedInfo.clone()), ["networkId", "network_id"], &[]);
                     }
                     if (fetchedNetworkId.clone()).is_none() {
                         fetchedNetworkId = networkIdParam.clone();

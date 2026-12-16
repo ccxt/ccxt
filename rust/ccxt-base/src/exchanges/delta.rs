@@ -1813,7 +1813,7 @@ impl Delta {
             if (symbol.clone()).is_some() {
                 market = Some({ let __ba0 = (symbol.clone()).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } });
             }
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientOrderId"), Value::from("client_oid"), Value::from("clientOid")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clientOrderId", "client_oid", "clientOid"], &[]);
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["clientOrderId", "client_oid", "clientOid"], &[]);
             let mut request: crate::value::Dict = crate::value::Dict::default();
             if (clientOrderId.clone()).is_some() {

@@ -272,14 +272,14 @@ impl Apex {
         //         "BT": false
         //     }
         //
-        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("i"), Value::from("id"), Value::from("v")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["i", "id", "v"], &[]);
         let mut marketId: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("s"), Value::from("symbol"), &[]);
         let mut marketResolved: crate::types::Market = self.parent.safe_market(marketId.clone(), market.clone(), (Value::Null).as_text().map(std::borrow::Cow::into_owned), None);
         let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved.clone()), "symbol", &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("t"), Value::from("T"), Value::from("createdAt")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), ["t", "T", "createdAt"], &[]).as_i64();
         let mut side: Option<String> = self.safe_string_lower2_opt(&(trade.clone()), Value::from("S"), Value::from("side"), &[]);
         let mut price: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("p"), Value::from("price"), &[]);
-        let mut amount: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("q"), Value::from("v"), Value::from("size")])), &[]);
+        let mut amount: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["q", "v", "size"], &[]);
         return { let __bm1 = marketResolved.clone(); self.safe_trade({ let mut __m = indexmap::IndexMap::with_capacity(14); __m.insert("id".to_string(), Value::from(id.clone())); __m.insert("info".to_string(), Value::from(trade.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("order".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("takerOrMaker".to_string(), Value::Null); __m.insert("price".to_string(), Value::from(price.clone())); __m.insert("amount".to_string(), Value::from(amount.clone())); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); std::sync::Arc::new(__m) }, Some(&__bm1)) };
     }
 
@@ -1073,7 +1073,7 @@ impl Apex {
         //       "connId":"cojifin88smerbj9t560-406"
         //   }
         //
-        let mut code: Option<String> = self.safe_string_n_opt(&(message.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("code"), Value::from("ret_code"), Value::from("retCode")])), &[]);
+        let mut code: Option<String> = self.safe_string_n_opt(&(message.clone()), ["code", "ret_code", "retCode"], &[]);
         let __try_1: Result<Option<bool>, String> = ('__try_blk_2: {
             if (((code.clone()).is_some()) && ((((code.clone()).as_deref()) != Some("0")))) {
                 let mut feedback: String = format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = self.json(&(message.clone())); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } });

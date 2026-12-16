@@ -944,7 +944,7 @@ impl Digifinex {
         let mut id: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("id"), Value::from("trade_id"), &[]);
         let mut orderId: Option<String> = self.safe_string_k_opt(&(trade.clone()), "order_id", &[]);
         let mut priceString: Option<String> = self.safe_string_k_opt(&(trade.clone()), "price", &[]);
-        let mut amountString: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("amount"), Value::from("volume"), Value::from("size")])), &[]);
+        let mut amountString: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["amount", "volume", "size"], &[]);
         let mut marketId: Option<String> = self.safe_string_upper2_opt(&(trade.clone()), Value::from("symbol"), Value::from("instrument_id"), &[]);
         let mut symbol: Option<String> = { let __ba0 = marketId.clone(); let __bm1: Option<crate::types::Market> = market.clone(); self.safe_symbol(__ba0.as_deref(), __bm1.as_ref(), &[]).as_text().map(std::borrow::Cow::into_owned) };
         let mut marketIdResolved: Option<String> = None;

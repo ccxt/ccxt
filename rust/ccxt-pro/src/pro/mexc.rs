@@ -871,7 +871,7 @@ impl Mexc {
         // return the first index of the cache that can be applied to the orderbook or -1 if not possible
         let nonce: Option<i64> = self.safe_integer_k(&(orderbook.clone()), "nonce", &[]).as_i64();
         let mut firstDelta: Option<crate::value::Dict> = self.safe_dict_or_o(&(cache.clone()), &(0i64), Value::Null);
-        let firstDeltaNonce: Option<i64> = self.safe_integer_n(&(firstDelta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("r"), Value::from("version"), Value::from("fromVersion")])), &[]).as_i64();
+        let firstDeltaNonce: Option<i64> = self.safe_integer_n(&(firstDelta.clone()), ["r", "version", "fromVersion"], &[]).as_i64();
         if (((nonce).is_none()) || ((firstDeltaNonce).is_none())) {
             return -(1i64);
         }
@@ -885,7 +885,7 @@ impl Mexc {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut delta: Option<crate::value::Dict> = self.safe_dict_or_o(&(cache.clone()), &(i), Value::Null);
-                let deltaNonce: Option<i64> = self.safe_integer_n(&(delta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("r"), Value::from("version"), Value::from("fromVersion")])), &[]).as_i64();
+                let deltaNonce: Option<i64> = self.safe_integer_n(&(delta.clone()), ["r", "version", "fromVersion"], &[]).as_i64();
                 if (deltaNonce).is_none() {
                     continue;
                 }
@@ -989,7 +989,7 @@ impl Mexc {
         }
         let __try_1: Result<Option<()>, String> = ('__try_blk_2: {
             self.handle_book_delta(storedOrderBook.clone(), (if let Some(__d) = data.clone() { Value::Dict(__d) } else { Value::Null }));
-            let timestamp: Option<i64> = self.safe_integer_n(&(message.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("t"), Value::from("ts"), Value::from("sendTime")])), &[]).as_i64();
+            let timestamp: Option<i64> = self.safe_integer_n(&(message.clone()), ["t", "ts", "sendTime"], &[]).as_i64();
             storedOrderBook.set_book_meta("timestamp", Value::from(timestamp));
             storedOrderBook.set_book_meta("datetime", self.iso8601(&(timestamp)));
             #[allow(unreachable_code)]
@@ -1038,7 +1038,7 @@ impl Mexc {
 
     pub fn handle_book_delta(&mut self, mut orderbook: Option<crate::pro::order_book::Book>, mut delta: Value) {
         let existingNonce: Option<i64> = self.safe_integer_k(Value::from(orderbook.clone()), "nonce", &[]).as_i64();
-        let deltaNonce: Option<i64> = self.safe_integer_n(&(delta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("r"), Value::from("version"), Value::from("fromVersion")])), &[]).as_i64();
+        let deltaNonce: Option<i64> = self.safe_integer_n(&(delta.clone()), ["r", "version", "fromVersion"], &[]).as_i64();
         if (((((deltaNonce).is_some()) && ((existingNonce).is_some()))) && (matches!((deltaNonce, existingNonce), (Some(__a), Some(__b)) if __a < __b))) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             // so, we just skip old updates

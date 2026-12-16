@@ -298,6 +298,46 @@ pub fn testSafeBool() {
     assert!((exchange.safe_bool_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]) == Value::Bool(true)));
     assert!((exchange.safe_bool_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]) == Value::Null));
 }
+pub fn testNormalizationShortcuts() {
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut tradeInput = Value::Map(indexmap::IndexMap::from([("price".to_string(), Value::Str("2.5".into())), ("amount".to_string(), Value::Str("4.1".into()))]));
+    let mut trade = Value::Dict(exchange.safe_trade(if let Value::Dict(d) = tradeInput.clone() { d } else { Default::default() }, None));
+    assert!((exchange.safe_number(&trade, Value::Str("cost".into()), &[]) == Value::Float(10.25f64)));
+    let mut fee = exchange.safe_dict(&trade, Value::Str("fee".into()), &[]);
+    assert!((exchange.safe_number(&fee, Value::Str("cost".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string(&fee, Value::Str("currency".into()), &[]) == Value::Null));
+    let mut tradeFees = exchange.safe_list(&trade, Value::Str("fees".into()), &[]);
+    assert!((tradeFees != Value::Null));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(tradeFees.clone())));
+    let mut withFeeInput = Value::Map(indexmap::IndexMap::from([("cost".to_string(), Value::Str("7.5".into())), ("fee".to_string(), Value::Map(indexmap::IndexMap::from([("cost".to_string(), Value::Str("0.5".into())), ("currency".to_string(), Value::Str("USD".into()))])))]));
+    let mut withFee = Value::Dict(exchange.safe_trade(if let Value::Dict(d) = withFeeInput.clone() { d } else { Default::default() }, None));
+    assert!((exchange.safe_number(&withFee, Value::Str("cost".into()), &[]) == Value::Float(7.5f64)));
+    let mut fees = exchange.safe_list(&withFee, Value::Str("fees".into()), &[]);
+    let mut singleFee = exchange.safe_dict(&fees, Value::Int(0i64), &[]);
+    assert!((exchange.safe_number(&singleFee, Value::Str("cost".into()), &[]) == Value::Float(0.5f64)));
+    let mut orderInput = Value::Map(indexmap::IndexMap::from([("type".to_string(), Value::Str("market".into())), ("filled".to_string(), Value::Str("2".into())), ("average".to_string(), Value::Str("3.25".into())), ("trades".to_string(), Value::Array(Vec::<Value>::new()))]));
+    let mut order = Value::Dict(exchange.safe_order(if let Value::Dict(d) = orderInput.clone() { d } else { Default::default() }, None));
+    assert!((exchange.safe_number(&order, Value::Str("cost".into()), &[]) == Value::Float(6.5f64)));
+    assert!((exchange.safe_string(&order, Value::Str("timeInForce".into()), &[]) == Value::Str("IOC".into())));
+    let mut orderTrades = exchange.safe_list(&order, Value::Str("trades".into()), &[]);
+    let mut orderFees = exchange.safe_list(&order, Value::Str("fees".into()), &[]);
+    assert!((orderTrades != Value::Null));
+    assert!((orderFees != Value::Null));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(orderTrades.clone())));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(orderFees.clone())));
+    let mut triggeredInput = Value::Map(indexmap::IndexMap::from([("type".to_string(), Value::Str("market".into())), ("triggerPrice".to_string(), Value::Str("25.5".into())), ("fee".to_string(), Value::Map(indexmap::IndexMap::from([("cost".to_string(), Value::Str("1.5".into()))])))]));
+    let mut triggered = Value::Dict(exchange.safe_order(if let Value::Dict(d) = triggeredInput.clone() { d } else { Default::default() }, None));
+    assert!((exchange.safe_string(&triggered, Value::Str("timeInForce".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number(&triggered, Value::Str("triggerPrice".into()), &[]) == Value::Float(25.5f64)));
+    let mut triggeredFees = exchange.safe_list(&triggered, Value::Str("fees".into()), &[]);
+    let mut triggeredFee = exchange.safe_dict(&triggeredFees, Value::Int(0i64), &[]);
+    assert!((exchange.safe_number(&triggeredFee, Value::Str("cost".into()), &[]) == Value::Float(1.5f64)));
+    let mut tickerInput = Value::Map(indexmap::IndexMap::from([("last".to_string(), Value::Str("12.5".into())), ("baseVolume".to_string(), Value::Str("10".into())), ("symbol".to_string(), Value::Str("BTC/USD".into()))]));
+    let mut ticker = Value::Dict(exchange.safe_ticker(tickerInput.clone(), None));
+    assert!((exchange.safe_number(&ticker, Value::Str("vwap".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number(&ticker, Value::Str("last".into()), &[]) == Value::Float(12.5f64)));
+    assert!((exchange.safe_string(&ticker, Value::Str("symbol".into()), &[]) == Value::Str("BTC/USD".into())));
+}
 pub fn testCacheSafeCalls() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let mut arrayCache = ArrayCache::new(Value::Int(100i64));
@@ -362,4 +402,5 @@ pub fn testSafeMethods() {
     testSafeNumber();
     testSafeBool();
     testCacheSafeCalls();
+    testNormalizationShortcuts();
 }

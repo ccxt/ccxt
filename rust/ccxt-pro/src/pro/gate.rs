@@ -2156,7 +2156,7 @@ impl Gate {
         let mut errs: Option<crate::value::Dict> = self.safe_dict_k_o(&(data.clone()), "errs");
         let mut error: Option<crate::value::Dict> = self.safe_dict_k_or_o(&(message.clone()), "error", (if let Some(__d) = errs.clone() { Value::Dict(__d) } else { Value::Null }));
         let mut code: Option<String> = self.safe_string2_opt(&(error.clone()), Value::from("code"), Value::from("label"), &[]);
-        let mut id: Option<String> = self.safe_string_n_opt(&(message.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("id"), Value::from("requestId"), Value::from("request_id")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(message.clone()), ["id", "requestId", "request_id"], &[]);
         if (error.clone()).is_some() {
             let mut messageHash: Option<String> = self.safe_string_opt(&((client.clone()).subscriptions.clone()), &(id.clone()), &[]);
             let __try_1: Result<Option<bool>, String> = ('__try_blk_2: {

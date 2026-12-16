@@ -868,7 +868,7 @@ impl Cryptocom {
             { let __key = ("exec_inst").to_string(); let __item = Value::Arr(std::sync::Arc::new(vec![Value::from("POST_ONLY")])); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             { let __key = ("time_in_force").to_string(); let __item = Value::from("GOOD_TILL_CANCEL"); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsValue.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("stopPrice"), Value::from("triggerPrice"), Value::from("ref_price")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsValue.clone()), ["stopPrice", "triggerPrice", "ref_price"], &[]);
         let stopLossPrice: Option<f64> = self.safe_number_k(&(paramsValue.clone()), "stopLossPrice", &[]).as_f64();
         let takeProfitPrice: Option<f64> = self.safe_number_k(&(paramsValue.clone()), "takeProfitPrice", &[]).as_f64();
         let isTrigger: bool = ((triggerPrice.clone()).is_some());
@@ -1070,7 +1070,7 @@ impl Cryptocom {
             { let __key = ("exec_inst").to_string(); let __item = Value::Arr(std::sync::Arc::new(vec![Value::from("POST_ONLY")])); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             { let __key = ("time_in_force").to_string(); let __item = Value::from("GOOD_TILL_CANCEL"); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("stopPrice"), Value::from("triggerPrice"), Value::from("ref_price")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["stopPrice", "triggerPrice", "ref_price"], &[]);
         let stopLossPrice: Option<f64> = self.safe_number_k(&(params.clone()), "stopLossPrice", &[]).as_f64();
         let takeProfitPrice: Option<f64> = self.safe_number_k(&(params.clone()), "takeProfitPrice", &[]).as_f64();
         let isTrigger: bool = ((triggerPrice.clone()).is_some());

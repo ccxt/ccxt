@@ -641,7 +641,7 @@ impl Bit2me {
         let mut stopLimitPrice: Option<String> = self.safe_string_k_opt(&(params.clone()), "stopLimitPrice", &[]);
         let isOco: bool = ((((stopLossPrice.clone()).is_some())) && (((takeProfitPrice.clone()).is_some())));
         // a lone stop loss or take profit is a stop-limit order, the exchange triggers it in either direction
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stopLossPrice"), Value::from("takeProfitPrice")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice"], &[]);
         let mut cost: Option<String> = self.safe_string_k_opt(&(params.clone()), "cost", &[]);
         // every order placed through the library is tagged with the broker id, CCXT-<id>
         let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(params.clone()), "clientOrderId", &[]);
@@ -1292,7 +1292,7 @@ impl Bit2me {
         let mut errorPayload: crate::value::Dict = self.safe_dict_k_t(&(response.clone()), "errorPayload");
         let mut payloadCode: Option<String> = self.safe_string_k_opt(&(errorPayload.clone()), "code", &[]);
         if (((((errorCode.clone()).is_some()) || ((errorsList.clone()).is_some()))) || ((payloadCode.clone()).is_some())) {
-            let mut message: Option<String> = self.safe_string_n_opt(&(response.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("message"), Value::from("description"), Value::from("error")])), &[]);
+            let mut message: Option<String> = self.safe_string_n_opt(&(response.clone()), ["message", "description", "error"], &[]);
             let mut feedback: String = format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", body.clone());
             self.throw_exactly_matched_exception(crate::value::KeyRead::key_read(&(&(self.exceptions.clone())), "exact"), &(payloadCode.clone()), feedback.clone());
             self.throw_broadly_matched_exception(crate::value::KeyRead::key_read(&(&(self.exceptions.clone())), "broad"), &(message.clone()), feedback.clone());

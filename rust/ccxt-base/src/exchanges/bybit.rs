@@ -1237,7 +1237,7 @@ impl Bybit {
             if (self.markets.clone()).is_none() {
                 let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
             }
-            let mut code: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("code"), Value::from("currency"), Value::from("baseCoin")])), &[]);
+            let mut code: Option<String> = self.safe_string_n_opt(&(params.clone()), ["code", "currency", "baseCoin"], &[]);
             let mut market: Option<crate::types::Market> = None;
             let mut parsedSymbols: Option<crate::value::List> = None;
             let mut hasOptionSymbol: bool = false;
@@ -1866,7 +1866,7 @@ impl Bybit {
         //         "feeCoin": "USDT"
         //  }
         //
-        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("execId"), Value::from("id"), Value::from("tradeId")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["execId", "id", "tradeId"], &[]);
         let mut marketId: Option<String> = self.safe_string_k_opt(&(trade.clone()), "symbol", &[]);
         let mut marketType: String = ("spot").to_string();
         if (trade.clone()).contains_key("createType") {
@@ -1885,10 +1885,10 @@ impl Bybit {
         }
         let mut marketResolved: crate::types::Market = self.safe_market(marketId.clone(), market.clone(), (Value::Null).as_text().map(std::borrow::Cow::into_owned), Some(marketType.clone()));
         let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved.clone()), "symbol", &[]);
-        let mut amountString: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("execQty"), Value::from("orderQty"), Value::from("size")])), &[]);
-        let mut priceString: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("execPrice"), Value::from("orderPrice"), Value::from("price")])), &[]);
+        let mut amountString: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["execQty", "orderQty", "size"], &[]);
+        let mut priceString: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["execPrice", "orderPrice", "price"], &[]);
         let mut costString: Option<String> = self.safe_string_k_opt(&(trade.clone()), "execValue", &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("time"), Value::from("execTime"), Value::from("tradeTime")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), ["time", "execTime", "tradeTime"], &[]).as_i64();
         let mut side: Option<String> = self.safe_string_lower_k_opt(&(trade.clone()), "side", &[]);
         if (side.clone()).is_none() {
             let isBuyer: Option<i64> = self.safe_integer_k(&(trade.clone()), "isBuyer", &[]).as_i64();
@@ -2223,9 +2223,9 @@ impl Bybit {
                             { let __key = ("debt").to_string(); let __item = Value::from(({ let __p0 = loan.clone(); let __p1 = interest.clone(); crate::precise::Precise::stringAdd(&__p0, &__p1) }).as_text().map(std::borrow::Cow::into_owned)); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
                         }
                         { let __key = ("total").to_string(); let __item = Value::from(self.safe_string2_opt(&(entry.clone()), Value::from("total"), Value::from("walletBalance"), &[])); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
-                        { let __key = ("free").to_string(); let __item = Value::from(self.safe_string_n_opt(&(entry.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("free"), Value::from("availableBalanceWithoutConvert"), Value::from("availableBalance"), Value::from("transferBalance")])), &[])); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
+                        { let __key = ("free").to_string(); let __item = Value::from(self.safe_string_n_opt(&(entry.clone()), ["free", "availableBalanceWithoutConvert", "availableBalance", "transferBalance"], &[])); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
                         { let __key = ("used").to_string(); let __item = Value::from(self.safe_string_k_opt(&(entry.clone()), "locked", &[])); std::sync::Arc::make_mut(&mut account).insert(__key, __item); }
-                        let mut currencyId: Option<String> = self.safe_string_n_opt(&(entry.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("tokenId"), Value::from("coin"), Value::from("currencyCoin")])), &[]);
+                        let mut currencyId: Option<String> = self.safe_string_n_opt(&(entry.clone()), ["tokenId", "coin", "currencyCoin"], &[]);
                         let mut code: Option<String> = { let __ba0 = currencyId.clone(); self.safe_currency_code(__ba0.as_deref(), None::<&crate::types::Currency>) };
                         if (code.clone()).is_some() {
                             { let __key = (code.clone()).unwrap_or_default(); let __item = Value::from(account.clone()); std::sync::Arc::make_mut(&mut result).insert(__key, __item); }
@@ -5132,7 +5132,7 @@ impl Bybit {
                 collateralString = ({ let __p0 = positionMarginString.clone(); let __p1 = unrealisedPnl.clone(); crate::precise::Precise::stringAdd(&__p0, &__p1) }).as_text().map(std::borrow::Cow::into_owned);
             }
         }
-        let mut entryPrice: Option<String> = self.omit_zero(Value::from(self.safe_string_n_opt(&(position.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("entryPrice"), Value::from("avgPrice"), Value::from("avgEntryPrice")])), &[])));
+        let mut entryPrice: Option<String> = self.omit_zero(Value::from(self.safe_string_n_opt(&(position.clone()), ["entryPrice", "avgPrice", "avgEntryPrice"], &[])));
         let mut liquidationPrice: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(&(position.clone()), "liqPrice", &[])));
         let mut leverage: Option<String> = self.safe_string_k_opt(&(position.clone()), "leverage", &[]);
         if (liquidationPrice.clone()).is_some() {

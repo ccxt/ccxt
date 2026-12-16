@@ -933,7 +933,7 @@ impl Coinbase {
         if (((((feeCurrencyId.clone()).is_none()) && ({ let _ = marketResolved.clone(); true }))) && ((feeCost).is_some())) {
             feeCurrencyId = self.safe_string_k_opt(&(marketResolved.clone()), "quote", &[]);
         }
-        let mut datetime: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("created_at"), Value::from("trade_time"), Value::from("time")])), &[]);
+        let mut datetime: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["created_at", "trade_time", "time"], &[]);
         let mut side: Option<String> = self.safe_string_lower2_opt(&(trade.clone()), Value::from("resource"), Value::from("side"), &[]);
         let mut takerOrMaker: Option<String> = self.safe_string_lower_k_opt(&(trade.clone()), "liquidity_indicator", &[]);
         let mut orderId: Option<String> = self.safe_string_k_opt(&(trade.clone()), "order_id", &[]);

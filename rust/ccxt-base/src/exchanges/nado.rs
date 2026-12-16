@@ -337,7 +337,7 @@ impl Nado {
         if (((type_var.clone()).as_str()) != ("limit")) {
             panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editOrder() supports limit orders only")));
         }
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stopLossPrice"), Value::from("takeProfitPrice")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice"], &[]);
         if (triggerPrice.clone()).is_some() {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editOrder() and editOrderWs() do not support trigger orders, cancel the trigger order and create a new one instead")));
         }

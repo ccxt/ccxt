@@ -1574,7 +1574,7 @@ impl Polymarket {
     pub fn parse_prediction_trade(&self, mut trade: crate::value::Dict, mut market: Option<crate::types::Market>) -> crate::value::Dict {
         // public data-api trades use 'asset'/'orderId'/'transactionHash'/'timestamp';
         // the private CLOB /data/trades use 'asset_id'/'taker_order_id'/'transaction_hash'/'match_time'
-        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("transactionHash"), Value::from("transaction_hash"), Value::from("id")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["transactionHash", "transaction_hash", "id"], &[]);
         let mut timestamp: Option<i64> = self.safe_integer_product_k(&(trade.clone()), "timestamp", Value::from(1000i64), &[]).as_i64();
         if (timestamp).is_none() {
             timestamp = self.safe_integer_product_k(&(trade.clone()), "match_time", Value::from(1000i64), &[]).as_i64();

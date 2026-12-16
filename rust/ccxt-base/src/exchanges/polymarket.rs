@@ -843,7 +843,7 @@ impl Polymarket {
     }
 
     pub fn create_order_request(&mut self, mut market: crate::types::Market, mut type_var: String, mut side: String, mut amount: Option<String>, mut price: Option<String>, mut params: crate::value::Dict) -> crate::value::Dict {
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stopLossPrice"), Value::from("takeProfitPrice"), Value::from("trailingPercent"), Value::from("trailingAmount")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "trailingPercent", "trailingAmount"], &[]);
         let mut attached: Option<crate::value::Dict> = self.safe_dict2_o(&(params.clone()), Value::from("stopLoss"), Value::from("takeProfit"));
         if (((((triggerPrice.clone()).is_some()) || ((attached.clone()).is_some()))) || ((self.safe_string2_opt(&(params.clone()), Value::from("stopLoss"), Value::from("takeProfit"), &[])).is_some())) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() does not support trigger or attached stop orders yet")));

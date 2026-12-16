@@ -1819,7 +1819,7 @@ impl Kucoin {
     pub fn get_cache_index(&self, mut orderbook: Option<crate::value::Dict>, mut cache: crate::value::List) -> i64 {
         let mut firstDelta: Option<crate::value::Dict> = self.safe_dict_or_o(&(cache.clone()), &(0i64), Value::Null);
         let nonce: Option<i64> = self.safe_integer_k(&(orderbook.clone()), "nonce", &[]).as_i64();
-        let firstDeltaStart: Option<i64> = self.safe_integer_n(&(firstDelta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("sequenceStart"), Value::from("sequence"), Value::from("O")])), &[]).as_i64();
+        let firstDeltaStart: Option<i64> = self.safe_integer_n(&(firstDelta.clone()), ["sequenceStart", "sequence", "O"], &[]).as_i64();
         if (((nonce).is_none()) || ((firstDeltaStart).is_none())) {
             return -(1i64);
         }
@@ -1833,8 +1833,8 @@ impl Kucoin {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut delta: Option<crate::value::Dict> = self.safe_dict_or_o(&(cache.clone()), &(i), Value::Null);
-                let deltaStart: Option<i64> = self.safe_integer_n(&(delta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("sequenceStart"), Value::from("sequence"), Value::from("O")])), &[]).as_i64();
-                let deltaEnd: Option<i64> = self.safe_integer_n(&(delta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("sequenceEnd"), Value::from("sequence"), Value::from("C")])), &[]).as_i64();
+                let deltaStart: Option<i64> = self.safe_integer_n(&(delta.clone()), ["sequenceStart", "sequence", "O"], &[]).as_i64();
+                let deltaEnd: Option<i64> = self.safe_integer_n(&(delta.clone()), ["sequenceEnd", "sequence", "C"], &[]).as_i64();
                 if (((deltaStart).is_none()) || ((deltaEnd).is_none())) {
                     continue;
                 }
@@ -1851,7 +1851,7 @@ impl Kucoin {
         if (timestamp).is_none() {
             timestamp = self.safe_integer2(&(delta.clone()), Value::from("time"), Value::from("timestamp"), &[]).as_i64();
         }
-        orderbook.set_book_meta("nonce", Value::from(self.safe_integer_n(&(delta.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("sequenceEnd"), Value::from("sequence"), Value::from("C")])), &[]).as_i64().or(timestamp)));
+        orderbook.set_book_meta("nonce", Value::from(self.safe_integer_n(&(delta.clone()), ["sequenceEnd", "sequence", "C"], &[]).as_i64().or(timestamp)));
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(&(timestamp)));
         let mut change: Option<String> = self.safe_string_k_opt(&(delta.clone()), "change", &[]);

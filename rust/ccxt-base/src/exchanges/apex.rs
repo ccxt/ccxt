@@ -670,7 +670,7 @@ impl Apex {
         let mut marketId: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("s"), Value::from("symbol"), &[]);
         let mut marketResolved: crate::types::Market = self.safe_market(marketId.clone(), market.clone(), None, None);
         let mut id: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("i"), Value::from("id"), &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("t"), Value::from("T"), Value::from("createdAt")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), ["t", "T", "createdAt"], &[]).as_i64();
         let mut priceString: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("p"), Value::from("price"), &[]);
         let mut amountString: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("v"), Value::from("size"), &[]);
         let mut side: Option<String> = self.safe_string_lower2_opt(&(trade.clone()), Value::from("S"), Value::from("side"), &[]);
@@ -823,7 +823,7 @@ impl Apex {
             if (page).is_some() {
                 { let __key = ("page").to_string(); let __item = Value::from(page); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
-            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("endTime"), Value::from("endTimeExclusive"), Value::from("until")])), &[]).as_i64();
+            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), ["endTime", "endTimeExclusive", "until"], &[]).as_i64();
             if (endTimeExclusive).is_some() {
                 { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(endTimeExclusive); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
@@ -1085,7 +1085,7 @@ impl Apex {
             }
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["timeInForce"], &[]);
             let mut paramsOmitted2: crate::value::Dict = self.omit_t(&(paramsOmitted.clone()), &["postOnly"], &[]);
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsOmitted2.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientId"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsOmitted2.clone()), ["clientId", "clientOrderId", "client_order_id"], &[]);
             let mut accountId: Option<String> = self.get_account_id().await;
             let mut finalClientOrderId: Option<String> = (if (clientOrderId.clone()).is_some() { clientOrderId.clone() } else { Some(self.generate_random_client_id_omni(accountId.clone())) });
             let mut paramsOmitted3: crate::value::Dict = self.omit_t(&(paramsOmitted2.clone()), &["clientId", "clientOrderId", "client_order_id", "stopLossPrice", "takeProfitPrice", "triggerPrice"], &[]);
@@ -1166,7 +1166,7 @@ impl Apex {
             let amountValue: Option<f64> = (if (amountNum).is_none() { Some((0i64) as f64) } else { amountNum });
             let amountNumber: Option<i64> = self.parse_to_int(&((((amountValue).unwrap_or(0.0)) * (mathPowResult))));
             let timestampSeconds: Option<i64> = self.parse_to_int(&(((((self.milliseconds()) as f64)) / (((1000i64) as f64)))));
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientId"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clientId", "clientOrderId", "client_order_id"], &[]);
             let mut finalClientOrderId: Option<String> = (if (clientOrderId.clone()).is_some() { clientOrderId.clone() } else { Some(self.generate_random_client_id_omni(self.safe_string_k_opt(&(std::sync::Arc::clone(&self.options)), "accountId", &[]))) });
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["clientId", "clientOrderId", "client_order_id"], &[]);
             if isContract {
@@ -1228,7 +1228,7 @@ impl Apex {
         let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
             let mut request: crate::value::Dict = crate::value::Dict::default();
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientId"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clientId", "clientOrderId", "client_order_id"], &[]);
             if (clientOrderId.clone()).is_some() {
                 { let __key = ("id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             } else {
@@ -1251,7 +1251,7 @@ impl Apex {
                 let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
             }
             let mut request: crate::value::Dict = crate::value::Dict::default();
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientId"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clientId", "clientOrderId", "client_order_id"], &[]);
             if (clientOrderId.clone()).is_some() {
                 { let __key = ("id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             } else {
@@ -1301,7 +1301,7 @@ impl Apex {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
-            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("endTime"), Value::from("endTimeExclusive"), Value::from("until")])), &[]).as_i64();
+            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), ["endTime", "endTimeExclusive", "until"], &[]).as_i64();
             if (endTimeExclusive).is_some() {
                 { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(endTimeExclusive); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
@@ -1362,7 +1362,7 @@ impl Apex {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
-            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("endTime"), Value::from("endTimeExclusive"), Value::from("until")])), &[]).as_i64();
+            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), ["endTime", "endTimeExclusive", "until"], &[]).as_i64();
             if (endTimeExclusive).is_some() {
                 { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(endTimeExclusive); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
@@ -1398,7 +1398,7 @@ impl Apex {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
-            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("endTime"), Value::from("endTimeExclusive"), Value::from("until")])), &[]).as_i64();
+            let endTimeExclusive: Option<i64> = self.safe_integer_n(&(params.clone()), ["endTime", "endTimeExclusive", "until"], &[]).as_i64();
             if (endTimeExclusive).is_some() {
                 { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(endTimeExclusive); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }

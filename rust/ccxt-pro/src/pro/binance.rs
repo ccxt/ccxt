@@ -2549,7 +2549,7 @@ impl Binance {
             timestamp = self.safe_integer2(&(message.clone()), Value::from("E"), Value::from("time"), &[]).as_i64();
         } else {
             // take the timestamp of the closing price for candlestick streams
-            timestamp = self.safe_integer_n(&(message.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("C"), Value::from("E"), Value::from("time")])), &[]).as_i64();
+            timestamp = self.safe_integer_n(&(message.clone()), ["C", "E", "time"], &[]).as_i64();
         }
         let mut market: crate::types::Market = self.parent.safe_market(marketId.clone(), { let __v = Value::Null; if matches!(&__v, Value::Null) { None } else { Some(crate::types::Market::from_value(__v)) } }, (Value::Null).as_text().map(std::borrow::Cow::into_owned), marketType.clone());
         let mut last: Option<String> = self.safe_string2_opt(&(message.clone()), Value::from("c"), Value::from("price"), &[]);
@@ -4014,7 +4014,7 @@ impl Binance {
             let mut paramsReturnRateLimits: crate::value::Dict = __d1_2;
             let mut payload: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("symbol".to_string(), { let __ba0 = symbol.clone(); self.market_id(__ba0.as_deref()) }); __m.insert("returnRateLimits".to_string(), (if let Some(__b) = returnRateLimits { Value::Bool(__b) } else { Value::Null })); std::sync::Arc::new(__m) };
             let isConditional: Option<bool> = self.safe_bool_n_opt(&(paramsReturnRateLimits.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("stop"), Value::from("trigger"), Value::from("conditional")])), &[]);
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsReturnRateLimits.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clientAlgoId"), Value::from("origClientOrderId"), Value::from("clientOrderId")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsReturnRateLimits.clone()), ["clientAlgoId", "origClientOrderId", "clientOrderId"], &[]);
             let shouldUseAlgoOrder: bool = ((((((((market.clone()).linear) == Some(true)))) && ((((((((market.clone()).swap) == (true)))) || (((((market.clone()).future) == (true))))))))) && ((((isConditional) == Some(true)))));
             if (clientOrderId.clone()).is_some() {
                 if shouldUseAlgoOrder {
@@ -4482,7 +4482,7 @@ impl Binance {
         if (((clientOrderId.clone()).is_none()) || ((((((clientOrderId.clone()).as_deref().unwrap_or("")).chars().count() as i64)) == (0i64)))) {
             clientOrderId = self.safe_string_k_opt(&(order.clone()), "c", &[]);
         }
-        let mut stopPrice: Option<String> = self.omit_zero(Value::from(self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("P"), Value::from("sp"), Value::from("tp")])), &[])));
+        let mut stopPrice: Option<String> = self.omit_zero(Value::from(self.safe_string_n_opt(&(order.clone()), ["P", "sp", "tp"], &[])));
         let mut orderType: Option<String> = self.safe_string_lower_k_opt(&(order.clone()), "o", &[]);
         // stop types are also sent for plain trigger orders, only the take profit types identify the price unambiguously
         let isTakeProfitType: bool = self.in_array(&(orderType.clone()), &(std::sync::Arc::new(vec![Value::from("take_profit"), Value::from("take_profit_market"), Value::from("take_profit_limit")])));

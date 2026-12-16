@@ -1009,7 +1009,7 @@ impl Bigone {
             let (__d0_1, __d1_2) = self.handle_post_only((((uppercaseType.clone()).as_str()) == ("MARKET")), ((exchangeSpecificParam) == (true)), &[Value::from(params.clone())]);
             postOnly = (__d0_1).as_bool();
             query = Some(__d1_2);
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(query.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(query.clone()), ["triggerPrice", "stopPrice", "stop_price"], &[]);
             let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("asset_pair_name".to_string(), Value::from((market.clone()).id.clone())); __m.insert("side".to_string(), Value::from(requestSide.clone())); __m.insert("amount".to_string(), Value::from({ let __ba0 = Some(symbol.clone()); self.amount_to_precision(__ba0.as_deref(), &(amount)) })); std::sync::Arc::new(__m) };
             if ((isLimit) || ((((uppercaseType.clone()).as_str()) == ("STOP_LIMIT")))) {
                 { let __key = ("price").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(price)) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }

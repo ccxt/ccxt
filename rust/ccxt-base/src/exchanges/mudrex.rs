@@ -424,7 +424,7 @@ impl Mudrex {
             let (__d0_1, __d1_2) = { let __bm1: Option<crate::types::Market> = { let __v = Value::Null; if matches!(&__v, Value::Null) { None } else { Some(crate::types::Market::from_value(__v)) } }; let __br0 = Value::from(params.clone()); let __br1 = Value::from("swap"); self.handle_market_type_and_params(Value::from("fetchBalance"), __bm1.as_ref(), &[&__br0, &__br1]) };
             let mut type_var: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
             let mut paramsMarketType: crate::value::Dict = __d1_2;
-            let mut requested: Option<String> = self.safe_string_n_opt(&(paramsMarketType.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("trade_currency"), Value::from("tradeCurrency"), Value::from("currency")])), &[]);
+            let mut requested: Option<String> = self.safe_string_n_opt(&(paramsMarketType.clone()), ["trade_currency", "tradeCurrency", "currency"], &[]);
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(paramsMarketType.clone()), &["trade_currency", "tradeCurrency", "currency"], &[]);
             let mut request: crate::value::Dict = crate::value::Dict::default();
             if (((type_var.clone()).as_deref()) == Some("spot")) {
@@ -548,11 +548,11 @@ impl Mudrex {
             let mut stopLoss: Option<crate::value::Dict> = self.safe_dict_k_o(&(params.clone()), "stopLoss");
             if (takeProfit.clone()).is_some() {
                 { let __key = ("is_takeprofit").to_string(); let __item = Value::from(true); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
-                { let __key = ("takeprofit_price").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(self.safe_string_n_opt(&(takeProfit.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("price")])), &[]))) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
+                { let __key = ("takeprofit_price").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(self.safe_string_n_opt(&(takeProfit.clone()), ["triggerPrice", "stopPrice", "price"], &[]))) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
             if (stopLoss.clone()).is_some() {
                 { let __key = ("is_stoploss").to_string(); let __item = Value::from(true); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
-                { let __key = ("stoploss_price").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(self.safe_string_n_opt(&(stopLoss.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("price")])), &[]))) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
+                { let __key = ("stoploss_price").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(self.safe_string_n_opt(&(stopLoss.clone()), ["triggerPrice", "stopPrice", "price"], &[]))) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
             let mut orderParams: crate::value::Dict = self.omit_t(&(params.clone()), &["leverage", "reduceOnly", "takeProfit", "stopLoss"], &[]);
             let mut response: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __a0 = Value::from(self.extend_t(&(request.clone()), &[&(orderParams.clone())])); self.call_method(Value::Str("private_post_futures_asset_id_order".into()), &[&__a0]).await }).unwrap_or_default();

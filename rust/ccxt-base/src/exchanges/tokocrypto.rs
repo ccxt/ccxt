@@ -994,7 +994,7 @@ impl Tokocrypto {
         let mut amount: Option<String> = self.safe_string_k_opt(&(order.clone()), "origQty", &[]);
         // - Spot/Margin market: cummulativeQuoteQty
         //   Note this is not the actual cost, since Binance futures uses leverage to calculate margins.
-        let mut cost: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("cummulativeQuoteQty"), Value::from("cumQuote"), Value::from("executedQuoteQty"), Value::from("cumBase")])), &[]);
+        let mut cost: Option<String> = self.safe_string_n_opt(&(order.clone()), ["cummulativeQuoteQty", "cumQuote", "executedQuoteQty", "cumBase"], &[]);
         let mut id: Option<String> = self.safe_string_k_opt(&(order.clone()), "orderId", &[]);
         let mut rawOrderType: Option<String> = self.safe_string_lower_k_opt(&(order.clone()), "type", &[]);
         let mut type_var: Option<String> = self.parse_order_type(rawOrderType.clone());

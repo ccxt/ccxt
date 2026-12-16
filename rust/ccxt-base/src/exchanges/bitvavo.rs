@@ -983,7 +983,7 @@ impl Bitvavo {
         let isMarketOrder: bool = ((((((((type_var.clone()).as_str()) == ("market")))) || (((((type_var.clone()).as_str()) == ("stopLoss")))))) || (((((type_var.clone()).as_str()) == ("takeProfit")))));
         let isLimitOrder: bool = ((((((((type_var.clone()).as_str()) == ("limit")))) || (((((type_var.clone()).as_str()) == ("stopLossLimit")))))) || (((((type_var.clone()).as_str()) == ("takeProfitLimit")))));
         let mut timeInForce: Option<String> = self.safe_string_k_opt(&(params.clone()), "timeInForce", &[]);
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("triggerAmount")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "triggerAmount"], &[]);
         let postOnly: bool = { let __br0 = Value::from(params.clone()); self.is_post_only(isMarketOrder, false, &[&__br0]) };
         let mut stopLossPrice: Option<String> = self.safe_string_k_opt(&(params.clone()), "stopLossPrice", &[]);
         let mut takeProfitPrice: Option<String> = self.safe_string_k_opt(&(params.clone()), "takeProfitPrice", &[]);
@@ -1119,7 +1119,7 @@ impl Bitvavo {
         let mut request: crate::value::Dict = crate::value::Dict::default();
         let mut market: crate::types::Market = { let __ba0 = (symbol.clone()).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
         let amountRemaining: Option<f64> = self.safe_number_k(&(params.clone()), "amountRemaining", &[]).as_f64();
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("triggerAmount")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "triggerAmount"], &[]);
         let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["amountRemaining", "triggerPrice", "stopPrice", "triggerAmount"], &[]);
         if (price).is_some() {
             { let __key = ("price").to_string(); let __item = Value::from({ let __ba0 = symbol.clone(); self.price_to_precision(__ba0.as_deref(), &(price)) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }

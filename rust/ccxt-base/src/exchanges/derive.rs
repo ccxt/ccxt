@@ -1436,7 +1436,7 @@ impl Derive {
                 { let __key = ("time_in_force").to_string(); let __item = Value::from(timeInForce.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
             // the venue supports exactly two standalone conditional kinds: 'stoploss' triggers on adverse crossing (the classic stop semantics, so both triggerPrice and stopLossPrice map onto it) and 'takeprofit' triggers on the favorable one; attached stop loss / take profit are not supported
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsDeriveWalletAddress.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("trigger_price")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsDeriveWalletAddress.clone()), ["triggerPrice", "stopPrice", "trigger_price"], &[]);
             let mut stopLossPrice: Option<String> = self.safe_string_k_opt(&(paramsDeriveWalletAddress.clone()), "stopLossPrice", &[]);
             let mut takeProfitPrice: Option<String> = self.safe_string_k_opt(&(paramsDeriveWalletAddress.clone()), "takeProfitPrice", &[]);
             if (((takeProfitPrice.clone()).is_some()) && ((((triggerPrice.clone()).is_some()) || ((stopLossPrice.clone()).is_some())))) {

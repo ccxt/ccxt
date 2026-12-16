@@ -1106,8 +1106,8 @@ impl Modetrade {
         //       "updatedTime": "1686149903.362"
         //   }
         //
-        let timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("timestamp"), Value::from("created_time"), Value::from("createdTime")])), &[]).as_i64();
-        let mut orderId: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("order_id"), Value::from("orderId"), Value::from("algoOrderId")])), &[]);
+        let timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), ["timestamp", "created_time", "createdTime"], &[]).as_i64();
+        let mut orderId: Option<String> = self.safe_string_n_opt(&(order.clone()), ["order_id", "orderId", "algoOrderId"], &[]);
         let mut clientOrderId: Option<String> = self.omit_zero(Value::from(self.safe_string2_opt(&(order.clone()), Value::from("client_order_id"), Value::from("clientOrderId"), &[])));
         let mut marketId: Option<String> = self.safe_string_k_opt(&(order.clone()), "symbol", &[]);
         let mut marketResolved: crate::types::Market = { let __ba0 = marketId.clone(); let __bm1: Option<crate::types::Market> = market.clone(); self.safe_market(__ba0.as_deref(), __bm1.as_ref(), &[]) };
@@ -1246,7 +1246,7 @@ impl Modetrade {
         } else if (((algoType.clone()).as_deref()) != Some("POSITIONAL_TP_SL")) {
             { let __key = (orderQtyKey.clone()).unwrap_or_default(); let __item = Value::from({ let __ba0 = symbol.clone(); self.amount_to_precision(__ba0.as_deref(), &(amount)) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
-        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clOrdID"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clOrdID", "clientOrderId", "client_order_id"], &[]);
         if (clientOrderId.clone()).is_some() {
             { let __key = ("client_order_id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         }
@@ -1435,7 +1435,7 @@ impl Modetrade {
             }
             let mut market: crate::types::Market = { let __ba0 = symbol.clone(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
             let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id.clone())); std::sync::Arc::new(__m) };
-            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("takeProfitPrice"), Value::from("stopLossPrice")])), &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"], &[]);
             if (triggerPrice.clone()).is_some() {
                 { let __key = ("triggerPrice").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(triggerPrice.clone())) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
@@ -1479,7 +1479,7 @@ impl Modetrade {
                 } else {
                     { let __key = ("order_type").to_string(); let __item = Value::from(orderType.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
                 }
-                let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clOrdID"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+                let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), ["clOrdID", "clientOrderId", "client_order_id"], &[]);
                 let mut paramsOrder: crate::value::Dict = self.omit_t(&(paramsOmitted.clone()), &["clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce"], &[]);
                 if (clientOrderId.clone()).is_some() {
                     { let __key = ("client_order_id").to_string(); let __item = Value::from(clientOrderId.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -1651,7 +1651,7 @@ impl Modetrade {
                 market = Some({ let __ba0 = (symbol.clone()).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } });
             }
             let trigger: bool = self.safe_bool2_opt(&(params.clone()), Value::from("stop"), Value::from("trigger"), &[]).unwrap_or(false);
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clOrdID"), Value::from("clientOrderId"), Value::from("client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(params.clone()), ["clOrdID", "clientOrderId", "client_order_id"], &[]);
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(params.clone()), &["stop", "trigger", "clOrdID", "clientOrderId", "client_order_id"], &[]);
             let mut response: crate::value::Dict = self.request_order_details(id.clone(), clientOrderId.clone(), ((trigger) == (true)), paramsOmitted.clone()).await;
             //

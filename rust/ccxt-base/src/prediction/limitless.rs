@@ -333,7 +333,7 @@ impl Limitless {
                 let mut __first_18 = true;
                 while { if !__first_18 { i += __step_17; } __first_18 = false; i < __end_16 } {
                     let mut raw: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __i = i; if __i >= 0 { (expandedRaw.clone()).get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null } }).unwrap_or_default();
-                    let mut groupId: Option<String> = self.safe_string_n_opt(&(raw.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("groupSlug"), Value::from("groupId")])), &[Value::from(self.safe_string_k_opt(&(raw.clone()), "slug", &[]))]);
+                    let mut groupId: Option<String> = self.safe_string_n_opt(&(raw.clone()), ["groupSlug", "groupId"], &[Value::from(self.safe_string_k_opt(&(raw.clone()), "slug", &[]))]);
                     let mut eventKey: String = self.shorten_slug(Value::from(groupId.clone()));
                     let mut m: Option<crate::types::Market> = self.parse_market(raw.clone());
                     std::sync::Arc::make_mut(&mut markets).push((if let Some(__m) = m.clone() { __m.raw } else { Value::Null }));
@@ -448,7 +448,7 @@ impl Limitless {
         let mut address: Option<String> = { let __d = slug.clone(); self.safe_string_k_opt(&(raw.clone()), "address", &[&__d]) };
         // groupSlug is stamped by expandGroupRows on children of a group row — prefer it over
         // the child's own numeric groupId so symbols/handles derive from the readable slug
-        let mut groupId: Option<String> = self.safe_string_n_opt(&(raw.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("groupSlug"), Value::from("groupId")])), &[Value::from(slug.clone())]);
+        let mut groupId: Option<String> = self.safe_string_n_opt(&(raw.clone()), ["groupSlug", "groupId"], &[Value::from(slug.clone())]);
         // CTF condition id — needed to redeem a resolved winning position
         let mut conditionId: Option<String> = self.safe_string_k_opt(&(raw.clone()), "conditionId", &[]);
         let mut tokens: crate::value::Dict = self.safe_dict_k_t(&(raw.clone()), "tokens");
@@ -2703,7 +2703,7 @@ impl Limitless {
                 let mut __first_12 = true;
                 while { if !__first_12 { i += __step_11; } __first_12 = false; i < __end_10 } {
                     let mut raw: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __i = i; if __i >= 0 { (expandedMarkets.clone()).get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null } }).unwrap_or_default();
-                    let mut groupId: Option<String> = self.safe_string_n_opt(&(raw.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("groupSlug"), Value::from("groupId")])), &[Value::from(self.safe_string_k_opt(&(raw.clone()), "slug", &[]))]);
+                    let mut groupId: Option<String> = self.safe_string_n_opt(&(raw.clone()), ["groupSlug", "groupId"], &[Value::from(self.safe_string_k_opt(&(raw.clone()), "slug", &[]))]);
                     let mut eventKey: String = self.shorten_slug(Value::from(groupId.clone()));
                     let mut m: Option<crate::value::Dict> = <crate::value::Dict as crate::value::EndpointBody>::from_body((if let Some(__m) = self.parse_market(raw.clone()) { __m.raw } else { Value::Null }));
                     if (m.clone()).is_none() {

@@ -1813,7 +1813,7 @@ impl Aster {
         let mut takeProfitPrice: Option<String> = self.safe_string_k_opt(&(params.clone()), "takeProfitPrice", &[]);
         let mut trailingDelta: Option<String> = self.safe_string_k_opt(&(params.clone()), "trailingDelta", &[]);
         let mut trailingTriggerPrice: Option<String> = self.safe_string2_opt(&(params.clone()), Value::from("trailingTriggerPrice"), Value::from("activationPrice"), &[]);
-        let mut trailingPercent: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("trailingPercent"), Value::from("callbackRate"), Value::from("trailingDelta")])), &[]);
+        let mut trailingPercent: Option<String> = self.safe_string_n_opt(&(params.clone()), ["trailingPercent", "callbackRate", "trailingDelta"], &[]);
         let isTrailingPercentOrder: bool = (trailingPercent.clone()).is_some();
         let isStopLoss: bool = (((stopLossPrice.clone()).is_some()) || ((trailingDelta.clone()).is_some()));
         let isTakeProfit: bool = (takeProfitPrice.clone()).is_some();

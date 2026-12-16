@@ -1480,7 +1480,7 @@ impl Kraken {
             }
         }
         let mut status: Option<String> = self.parse_order_status(self.safe_string_k_opt(&(orderOmitted.clone()), "status", &[]));
-        let mut id: Option<String> = self.safe_string_n_opt(&(orderOmitted.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("id"), Value::from("txid"), Value::from("order_id"), Value::from("amend_id")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(orderOmitted.clone()), ["id", "txid", "order_id", "amend_id"], &[]);
         if (((id.clone()).is_none()) || (((id.clone()).as_deref().unwrap_or("")).starts_with("["))) {
             let mut txid: Option<crate::value::List> = self.safe_list_k_o(&(orderOmitted.clone()), "txid");
             id = self.safe_string_opt(&(txid.clone()), &(0i64), &[]);
@@ -1711,7 +1711,7 @@ impl Kraken {
             if (price).is_some() {
                 { let __key = ("limit_price").to_string(); let __item = Value::from({ let __ba0 = Some(symbol.clone()); self.price_to_precision(__ba0.as_deref(), &(price)) }); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
-            let mut allTriggerPrices: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("stopLossPrice"), Value::from("takeProfitPrice"), Value::from("trailingAmount"), Value::from("trailingPercent"), Value::from("trailingLimitAmount"), Value::from("trailingLimitPercent")])), &[]);
+            let mut allTriggerPrices: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), ["stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"], &[]);
             if (allTriggerPrices.clone()).is_some() {
                 let mut offset: Option<String> = self.safe_string_k_opt(&(paramsOmitted.clone()), "offset", &[]);
                 paramsOmitted = self.omit_t(&(paramsOmitted.clone()), &["stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent", "offset"], &[]);

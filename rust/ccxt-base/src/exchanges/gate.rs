@@ -1900,15 +1900,15 @@ impl Gate {
         //         "gamma": "0"
         //     }
         //
-        let mut marketId: Option<String> = self.safe_string_n_opt(&(ticker.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("currency_pair"), Value::from("contract"), Value::from("name")])), &[]);
+        let mut marketId: Option<String> = self.safe_string_n_opt(&(ticker.clone()), ["currency_pair", "contract", "name"], &[]);
         let mut marketType: Option<String> = Some(("spot").to_string());
         if (self.safe_string_k_opt(&(ticker.clone()), "mark_price", &[])).is_some() {
             marketType = Some(("contract").to_string());
         }
         let mut symbol: Option<String> = { let __ba0 = marketId.clone(); let __bm1: Option<crate::types::Market> = market.clone(); self.safe_symbol(__ba0.as_deref(), __bm1.as_ref(), &[Value::from("_"), Value::from(marketType.clone())]).as_text().map(std::borrow::Cow::into_owned) };
         let mut last: Option<String> = self.safe_string2_opt(&(ticker.clone()), Value::from("last"), Value::from("last_price"), &[]);
-        let mut ask: Option<String> = self.safe_string_n_opt(&(ticker.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("lowest_ask"), Value::from("a"), Value::from("ask1_price")])), &[]);
-        let mut bid: Option<String> = self.safe_string_n_opt(&(ticker.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("highest_bid"), Value::from("b"), Value::from("bid1_price")])), &[]);
+        let mut ask: Option<String> = self.safe_string_n_opt(&(ticker.clone()), ["lowest_ask", "a", "ask1_price"], &[]);
+        let mut bid: Option<String> = self.safe_string_n_opt(&(ticker.clone()), ["highest_bid", "b", "bid1_price"], &[]);
         let mut high: Option<String> = self.safe_string_k_opt(&(ticker.clone()), "high_24h", &[]);
         let mut low: Option<String> = self.safe_string_k_opt(&(ticker.clone()), "low_24h", &[]);
         let mut bidVolume: Option<String> = self.safe_string2_opt(&(ticker.clone()), Value::from("B"), Value::from("bid1_size"), &[]);
@@ -3232,7 +3232,7 @@ impl Gate {
                 let price: Option<f64> = self.safe_number_k(&(rawOrder.clone()), "price", &[]).as_f64();
                 let mut orderParams: crate::value::Dict = self.safe_dict_k_t(&(rawOrder.clone()), "params");
                 let mut extendedParams: crate::value::Dict = self.extend_t(&(orderParams.clone()), &[&(params.clone())]);
-                let mut triggerValue: Option<String> = self.safe_string_n_opt(&(orderParams.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("takeProfitPrice"), Value::from("stopLossPrice")])), &[]);
+                let mut triggerValue: Option<String> = self.safe_string_n_opt(&(orderParams.clone()), ["triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"], &[]);
                 if (triggerValue.clone()).is_some() {
                     panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)")));
                 }
@@ -3880,7 +3880,7 @@ impl Gate {
             type_var = Some(((if isMarketOrder { "market" } else { "limit" })).to_string());
             side = Some(((if ({ let __p0 = amount.clone(); crate::precise::Precise::stringGt(&__p0, "0") }).as_bool().unwrap_or(false) { "buy" } else { "sell" })).to_string());
         }
-        let mut rawStatus: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("finish_as"), Value::from("status"), Value::from("open")])), &[]);
+        let mut rawStatus: Option<String> = self.safe_string_n_opt(&(order.clone()), ["finish_as", "status", "open"], &[]);
         let mut timestampStr: Option<String> = self.safe_string_k_opt(&(order.clone()), "create_time_ms", &[]);
         if (timestampStr.clone()).is_none() {
             timestampStr = self.safe_string2_opt(&(order.clone()), Value::from("create_time"), Value::from("ctime"), &[]);

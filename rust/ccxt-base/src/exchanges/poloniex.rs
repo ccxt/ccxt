@@ -867,9 +867,9 @@ impl Poloniex {
         //         "clientOrderId": ""
         //     }
         //
-        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("id"), Value::from("tradeID"), Value::from("trdId")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["id", "tradeID", "trdId"], &[]);
         let mut orderId: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("orderId"), Value::from("ordId"), &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("ts"), Value::from("createTime"), Value::from("cT"), Value::from("cTime")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), ["ts", "createTime", "cT", "cTime"], &[]).as_i64();
         let mut marketId: Option<String> = self.safe_string_k_opt(&(trade.clone()), "symbol", &[]);
         let mut marketResolved: crate::types::Market = { let __ba0 = marketId.clone(); let __bm1: Option<crate::types::Market> = market.clone(); self.safe_market(__ba0.as_deref(), __bm1.as_ref(), &[Value::from("_")]) };
         let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved.clone()), "symbol", &[]);
@@ -1144,7 +1144,7 @@ impl Poloniex {
         //        "clOrdId":"polo418876147745775616"
         //    }
         //
-        let mut timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("timestamp"), Value::from("createTime"), Value::from("cTime")])), &[]).as_i64();
+        let mut timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), ["timestamp", "createTime", "cTime"], &[]).as_i64();
         if (timestamp).is_none() {
             timestamp = self.parse8601(&(self.safe_string_k_opt(&(order.clone()), "date", &[])));
         }
@@ -1158,7 +1158,7 @@ impl Poloniex {
                 resultingTrades = self.safe_list_o(&(tradesByMarket.clone()), &({ let __d = marketId.clone(); self.safe_string_k_opt(&(marketResolved.clone()), "id", &[&__d]) }));
             }
         }
-        let mut price: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("price"), Value::from("rate"), Value::from("px")])), &[]);
+        let mut price: Option<String> = self.safe_string_n_opt(&(order.clone()), ["price", "rate", "px"], &[]);
         let mut amount: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("quantity"), Value::from("sz"), &[]);
         let mut filled: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("filledQuantity"), Value::from("execQty"), &[]);
         let mut status: Option<String> = self.parse_order_status(self.safe_string_k_opt(&(order.clone()), "state", &[]));
@@ -1170,7 +1170,7 @@ impl Poloniex {
         let mut side: Option<String> = self.safe_string_lower_k_opt(&(order.clone()), "side", &[]);
         let mut rawType: Option<String> = self.safe_string_k_opt(&(order.clone()), "type", &[]);
         let mut type_var: Option<String> = self.parse_order_type(rawType.clone());
-        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("orderNumber"), Value::from("id"), Value::from("orderId"), Value::from("ordId")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), ["orderNumber", "id", "orderId", "ordId"], &[]);
         let mut fee: Option<crate::value::Dict> = None;
         let mut feeCurrency: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("tokenFeeCurrency"), Value::from("feeCcy"), &[]);
         let mut feeCost: Option<String> = None;

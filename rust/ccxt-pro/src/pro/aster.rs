@@ -2021,7 +2021,7 @@ impl Aster {
         if (((clientOrderId.clone()).is_none()) || ((((((clientOrderId.clone()).as_deref().unwrap_or("")).chars().count() as i64)) == (0i64)))) {
             clientOrderId = self.safe_string_k_opt(&(order.clone()), "c", &[]);
         }
-        let mut stopPrice: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("P"), Value::from("sp"), Value::from("tp")])), &[]);
+        let mut stopPrice: Option<String> = self.safe_string_n_opt(&(order.clone()), ["P", "sp", "tp"], &[]);
         let mut timeInForce: Option<String> = self.safe_string_k_opt(&(order.clone()), "f", &[]);
         if (((timeInForce.clone()).as_deref()) == Some("GTX")) {
             // GTX means "Good Till Crossing" and is an equivalent way of saying Post Only

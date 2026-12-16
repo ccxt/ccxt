@@ -1766,7 +1766,7 @@ impl Okx {
         }
         let spot: bool = (market.clone()).spot;
         let contract: bool = (market.clone()).contract;
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("triggerPx")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["triggerPrice", "stopPrice", "triggerPx"], &[]);
         let mut timeInForce: String = { let __d = "GTC"; self.safe_string_k_opt(&(params.clone()), "timeInForce", &[&__d]).unwrap_or_default() };
         // const takeProfitPrice = this.safeValue2 (params, 'takeProfitPrice', 'tpTriggerPx');
         let tpOrdPx: Option<f64> = self.safe_number_k(&(params.clone()), "tpOrdPx", &[]).as_f64().or(price);
@@ -1781,7 +1781,7 @@ impl Okx {
         let hasTakeProfit: bool = ((takeProfit.clone()).is_some());
         let mut trailingPercent: Option<String> = self.safe_string2_opt(&(params.clone()), Value::from("trailingPercent"), Value::from("callbackRatio"), &[]);
         let isTrailingPercentOrder: bool = (trailingPercent.clone()).is_some();
-        let mut trailingPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("trailingAmount"), Value::from("trailingPrice"), Value::from("callbackSpread")])), &[]);
+        let mut trailingPrice: Option<String> = self.safe_string_n_opt(&(params.clone()), ["trailingAmount", "trailingPrice", "callbackSpread"], &[]);
         let isTrailingPriceOrder: bool = (trailingPrice.clone()).is_some();
         let trigger: bool = ((((triggerPrice.clone()).is_some())) || (((((type_var.clone()).as_deref()) == Some("trigger")))));
         let isReduceOnly: bool = (((self.safe_bool_k_opt(&(params.clone()), "reduceOnly", &[]).unwrap_or(false))) || (((closeFraction.clone()).is_some())));
@@ -1908,14 +1908,14 @@ impl Okx {
         } else if ((hasStopLoss) || (hasTakeProfit)) {
             let mut attachAlgoOrd: crate::value::Dict = crate::value::Dict::default();
             if hasStopLoss {
-                let mut stopLossTriggerPrice: Option<String> = self.safe_string_n_opt(&(stopLoss.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("slTriggerPx")])), &[]);
+                let mut stopLossTriggerPrice: Option<String> = self.safe_string_n_opt(&(stopLoss.clone()), ["triggerPrice", "stopPrice", "slTriggerPx"], &[]);
                 if (stopLossTriggerPrice.clone()).is_none() {
                     panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a trigger price in params[\"stopLoss\"][\"triggerPrice\"], or params[\"stopLoss\"][\"stopPrice\"], or params[\"stopLoss\"][\"slTriggerPx\"] for a stop loss order")));
                 }
                 let mut slTriggerPx: Option<String> = { let __ba0 = symbol.clone(); self.price_to_precision(__ba0.as_deref(), &(stopLossTriggerPrice.clone())) };
                 let mut slOrder: crate::value::Dict = crate::value::Dict::default();
                 { let __key = ("slTriggerPx").to_string(); let __item = Value::from(slTriggerPx.clone()); std::sync::Arc::make_mut(&mut slOrder).insert(__key, __item); }
-                let mut stopLossLimitPrice: Option<String> = self.safe_string_n_opt(&(stopLoss.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("price"), Value::from("stopLossPrice"), Value::from("slOrdPx")])), &[]);
+                let mut stopLossLimitPrice: Option<String> = self.safe_string_n_opt(&(stopLoss.clone()), ["price", "stopLossPrice", "slOrdPx"], &[]);
                 let mut stopLossOrderType: Option<String> = self.safe_string_k_opt(&(stopLoss.clone()), "type", &[]);
                 if (stopLossOrderType.clone()).is_some() {
                     let stopLossLimitOrderType: bool = ((((stopLossOrderType.clone()).as_deref()) == Some("limit")));
@@ -1946,13 +1946,13 @@ impl Okx {
                 attachAlgoOrd = self.extend_t(&(attachAlgoOrd.clone()), &[&(slOrder.clone())]);
             }
             if hasTakeProfit {
-                let mut takeProfitTriggerPrice: Option<String> = self.safe_string_n_opt(&(takeProfit.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("tpTriggerPx")])), &[]);
+                let mut takeProfitTriggerPrice: Option<String> = self.safe_string_n_opt(&(takeProfit.clone()), ["triggerPrice", "stopPrice", "tpTriggerPx"], &[]);
                 if (takeProfitTriggerPrice.clone()).is_none() {
                     panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a trigger price in params[\"takeProfit\"][\"triggerPrice\"], or params[\"takeProfit\"][\"stopPrice\"], or params[\"takeProfit\"][\"tpTriggerPx\"] for a take profit order")));
                 }
                 let mut tpOrder: crate::value::Dict = crate::value::Dict::default();
                 { let __key = ("tpTriggerPx").to_string(); let __item = Value::from({ let __ba0 = symbol.clone(); self.price_to_precision(__ba0.as_deref(), &(takeProfitTriggerPrice.clone())) }); std::sync::Arc::make_mut(&mut tpOrder).insert(__key, __item); }
-                let mut takeProfitLimitPrice: Option<String> = self.safe_string_n_opt(&(takeProfit.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("price"), Value::from("takeProfitPrice"), Value::from("tpOrdPx")])), &[]);
+                let mut takeProfitLimitPrice: Option<String> = self.safe_string_n_opt(&(takeProfit.clone()), ["price", "takeProfitPrice", "tpOrdPx"], &[]);
                 let mut takeProfitOrderType: Option<String> = self.safe_string2_opt(&(takeProfit.clone()), Value::from("type"), Value::from("tpOrdKind"), &[]);
                 if (takeProfitOrderType.clone()).is_some() {
                     let takeProfitLimitOrderType: bool = ((((takeProfitOrderType.clone()).as_deref()) == Some("limit")));
@@ -3803,7 +3803,7 @@ impl Okx {
         //     }
         //
         let mut address: Option<String> = self.safe_string_k_opt(&(depositAddress.clone()), "addr", &[]);
-        let mut tag: Option<String> = self.safe_string_n_opt(&(depositAddress.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("tag"), Value::from("pmtId"), Value::from("memo")])), &[]);
+        let mut tag: Option<String> = self.safe_string_n_opt(&(depositAddress.clone()), ["tag", "pmtId", "memo"], &[]);
         if (tag.clone()).is_none() {
             let mut addrEx: crate::value::Dict = self.safe_dict_k_t(&(depositAddress.clone()), "addrEx");
             tag = self.safe_string_k_opt(&(addrEx.clone()), "comment", &[]);
@@ -7201,7 +7201,7 @@ impl Okx {
         let mut fromCode: Option<String> = { let __ba0 = fromCoin.clone(); let __bc1: Option<crate::types::Currency> = fromCurrency.clone(); self.safe_currency_code(__ba0.as_deref(), __bc1.as_ref()) };
         let mut to: Option<String> = self.safe_string_k_opt(&(conversion.clone()), "quoteCcy", &[]);
         let mut toCode: Option<String> = { let __ba0 = to.clone(); let __bc1: Option<crate::types::Currency> = toCurrency.clone(); self.safe_currency_code(__ba0.as_deref(), __bc1.as_ref()) };
-        return { let mut __m = indexmap::IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(conversion.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(conversion.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("clQReqId"), Value::from("tradeId"), Value::from("quoteId")])), &[]))); __m.insert("fromCurrency".to_string(), Value::from(fromCode.clone())); __m.insert("fromAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("baseSz"), Value::from("fillBaseSz"), &[]).as_f64())); __m.insert("toCurrency".to_string(), Value::from(toCode.clone())); __m.insert("toAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("quoteSz"), Value::from("fillQuoteSz"), &[]).as_f64())); __m.insert("price".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("cnvtPx"), Value::from("fillPx"), &[]).as_f64())); __m.insert("fee".to_string(), Value::Null); std::sync::Arc::new(__m) };
+        return { let mut __m = indexmap::IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(conversion.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::from(self.safe_string_n_opt(&(conversion.clone()), ["clQReqId", "tradeId", "quoteId"], &[]))); __m.insert("fromCurrency".to_string(), Value::from(fromCode.clone())); __m.insert("fromAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("baseSz"), Value::from("fillBaseSz"), &[]).as_f64())); __m.insert("toCurrency".to_string(), Value::from(toCode.clone())); __m.insert("toAmount".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("quoteSz"), Value::from("fillQuoteSz"), &[]).as_f64())); __m.insert("price".to_string(), Value::from(self.safe_number2(&(conversion.clone()), Value::from("cnvtPx"), Value::from("fillPx"), &[]).as_f64())); __m.insert("fee".to_string(), Value::Null); std::sync::Arc::new(__m) };
     }
 
     pub async fn fetch_convert_currencies(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Currencies> {

@@ -1334,7 +1334,7 @@ impl Htx {
         let mut marketId: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("contract_code"), Value::from("symbol"), &[]);
         let mut marketResolved: crate::types::Market = { let __ba0 = marketId.clone(); let __bm1: Option<crate::types::Market> = market.clone(); self.safe_market(__ba0.as_deref(), __bm1.as_ref(), &[]) };
         let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved.clone()), "symbol", &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("ts"), Value::from("created-at"), Value::from("created_at"), Value::from("create_date"), Value::from("created_time")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(trade.clone()), ["ts", "created-at", "created_at", "create_date", "created_time"], &[]).as_i64();
         let mut order: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("order-id"), Value::from("order_id"), &[]);
         let mut side: Option<String> = self.safe_string2_opt(&(trade.clone()), Value::from("direction"), Value::from("side"), &[]);
         let mut rawType: Option<String> = self.safe_string_k_opt(&(trade.clone()), "type", &[]);
@@ -1354,7 +1354,7 @@ impl Htx {
         if (feeCost.clone()).is_none() {
             feeCost = ({ let __p0 = self.safe_string_k_opt(&(trade.clone()), "trade_fee", &[]); crate::precise::Precise::stringNeg(&__p0) }).as_text().map(std::borrow::Cow::into_owned);
         }
-        let mut feeCurrencyId: Option<String> = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("fee-currency"), Value::from("fee_asset"), Value::from("fee_currency")])), &[]);
+        let mut feeCurrencyId: Option<String> = self.safe_string_n_opt(&(trade.clone()), ["fee-currency", "fee_asset", "fee_currency"], &[]);
         let mut feeCurrency: Option<String> = { let __ba0 = feeCurrencyId.clone(); self.safe_currency_code(__ba0.as_deref(), None::<&crate::types::Currency>) };
         let mut filledPoints: Option<String> = self.safe_string_k_opt(&(trade.clone()), "filled-points", &[]);
         if (filledPoints.clone()).is_some() {
@@ -1377,7 +1377,7 @@ impl Htx {
         if (((safeId.clone()).is_some()) && ((({ let __t = (safeId.clone()).unwrap_or_default(); let __s = ("-").to_string(); if let Some(__b) = __t.find(__s.as_str()) { __t[..__b].chars().count() as i64 } else { -1i64 } }) >= (0i64)))) {
             id = safeId.clone();
         } else {
-            id = self.safe_string_n_opt(&(trade.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("trade_id"), Value::from("trade-id"), Value::from("id")])), &[]);
+            id = self.safe_string_n_opt(&(trade.clone()), ["trade_id", "trade-id", "id"], &[]);
         }
         return { let __bm1 = marketResolved.clone(); self.safe_trade({ let mut __m = indexmap::IndexMap::with_capacity(14); __m.insert("id".to_string(), Value::from(id.clone())); __m.insert("info".to_string(), Value::from(trade.clone())); __m.insert("order".to_string(), Value::from(order.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("type".to_string(), Value::from(type_var.clone())); __m.insert("side".to_string(), Value::from(side.clone())); __m.insert("takerOrMaker".to_string(), Value::from(takerOrMaker.clone())); __m.insert("price".to_string(), Value::from(priceString.clone())); __m.insert("amount".to_string(), Value::from(amountString.clone())); __m.insert("cost".to_string(), Value::from(costString.clone())); __m.insert("fee".to_string(), (if let Some(__d) = fee.clone() { Value::Dict(__d) } else { Value::Null })); std::sync::Arc::new(__m) }, Some(&__bm1)) };
     }
@@ -2407,7 +2407,7 @@ impl Htx {
             let trailing: bool = self.safe_bool_k_opt(&(paramsMarketType.clone()), "trailing", &[]).unwrap_or(false);
             let isAlgo: bool = ((((((((((((trigger) == Some(true)))) || (stopLoss))) || (takeProfit))) || (stopLossTakeProfit))) || (trailing)));
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&(paramsMarketType.clone()), &["stop", "stopLossTakeProfit", "trailing", "trigger", "stopLoss", "takeProfit"], &[]);
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("client_order_id"), Value::from("clientOrderId"), Value::from("algo_client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsOmitted.clone()), ["client_order_id", "clientOrderId", "algo_client_order_id"], &[]);
             let mut paramsClientOrderId: crate::value::Dict = (if (clientOrderId.clone()).is_some() { self.omit_t(&(paramsOmitted.clone()), &["client_order_id", "clientOrderId", "algo_client_order_id"], &[]) } else { paramsOmitted.clone() });
             if (clientOrderId.clone()).is_none() {
                 if isAlgo {
@@ -3466,7 +3466,7 @@ impl Htx {
         if (rejectedCreateOrders.clone()).is_some() {
             status = Some(("rejected").to_string());
         }
-        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("algo_id"), Value::from("id"), Value::from("order_id_str"), Value::from("order-id"), Value::from("order_id")])), &[]);
+        let mut id: Option<String> = self.safe_string_n_opt(&(order.clone()), ["algo_id", "id", "order_id_str", "order-id", "order_id"], &[]);
         let mut side: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("direction"), Value::from("side"), &[]);
         let mut contractCode: Option<String> = self.safe_string_k_opt(&(order.clone()), "contract_code", &[]);
         let isLinearOrder: bool = ((((((((contractCode.clone()).is_some())) && (({ let _ = marketResolved.clone(); true })))) && (((((marketResolved.clone()).linear) == Some(true)))))) && (((((marketResolved.clone()).spot) != (true)))));
@@ -3491,7 +3491,7 @@ impl Htx {
                 }
             }
         }
-        let timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("created_at"), Value::from("created-at"), Value::from("create_date"), Value::from("created_time")])), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n(&(order.clone()), ["created_at", "created-at", "create_date", "created_time"], &[]).as_i64();
         let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("client_order_id"), Value::from(format!("{}{}", "client-or", "der-id")), Value::from("algo_client_order_id")])), &[]);
         let mut cost: Option<String> = None;
         let mut amount: Option<String> = None;
@@ -3500,9 +3500,9 @@ impl Htx {
             cost = self.safe_string_k_opt(&(order.clone()), "field-cash-amount", &[]);
         } else {
             amount = self.safe_string2_opt(&(order.clone()), Value::from("volume"), Value::from("amount"), &[]);
-            cost = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("filled-cash-amount"), Value::from("field-cash-amount"), Value::from("trade_turnover")])), &[]);
+            cost = self.safe_string_n_opt(&(order.clone()), ["filled-cash-amount", "field-cash-amount", "trade_turnover"], &[]);
         }
-        let mut filled: Option<String> = self.safe_string_n_opt(&(order.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("filled-amount"), Value::from("field-amount"), Value::from("trade_volume")])), &[]);
+        let mut filled: Option<String> = self.safe_string_n_opt(&(order.clone()), ["filled-amount", "field-amount", "trade_volume"], &[]);
         let mut price: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("price"), Value::from("order_price"), &[]);
         let mut feeCost: Option<String> = self.safe_string2_opt(&(order.clone()), Value::from("filled-fees"), Value::from("field-fees"), &[]);
         feeCost = { let __d = feeCost.clone(); self.safe_string_k_opt(&(order.clone()), "fee", &[&__d]) };
@@ -3598,7 +3598,7 @@ impl Htx {
         let mut orderType: String = (typeStr.clone()).replacen("buy-", "", 1);
         orderType = (orderType.clone()).replacen("sell-", "", 1);
         let mut options: crate::value::Dict = self.safe_dict_or(&(std::sync::Arc::clone(&self.options)), &((market.clone()).market_type.clone()), Value::Null);
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsMarginMode.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop-price")])), &[]);
+        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsMarginMode.clone()), ["triggerPrice", "stopPrice", "stop-price"], &[]);
         if (triggerPrice.clone()).is_none() {
             let mut stopOrderTypes: crate::value::Dict = self.safe_dict_k_t(&(options.clone()), "stopOrderTypes");
             if (stopOrderTypes.clone()).contains_key((orderType.clone()).as_str()) {
@@ -3803,7 +3803,7 @@ impl Htx {
         let isTrigger: bool = (triggerPrice).is_some();
         let isStopLossTriggerOrder: bool = (stopLossTriggerPrice).is_some();
         let isTakeProfitTriggerOrder: bool = (takeProfitTriggerPrice).is_some();
-        let clientOrderId: Option<i64> = self.safe_integer_n(&(query.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("client_order_id"), Value::from("clientOrderId"), Value::from("algo_client_order_id")])), &[]).as_i64();
+        let clientOrderId: Option<i64> = self.safe_integer_n(&(query.clone()), ["client_order_id", "clientOrderId", "algo_client_order_id"], &[]).as_i64();
         if ((isLinear) && (((((((isTrailingPercentOrder) || (isTrigger))) || (isStopLossTriggerOrder))) || (isTakeProfitTriggerOrder)))) {
             if (clientOrderId).is_some() {
                 { let __key = ("algo_client_order_id").to_string(); let __item = Value::from(clientOrderId); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -3877,7 +3877,7 @@ impl Htx {
                 if !(isTrailingPercentOrder) {
                     { let __key = ("order_price_type").to_string(); let __item = Value::from(orderType.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
                 }
-                { let __key = ("lever_rate").to_string(); let __item = Value::from(self.safe_integer_n(&(query.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("leverRate"), Value::from("lever_rate"), Value::from("leverage")])), &[]).as_i64().unwrap_or(1i64)); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
+                { let __key = ("lever_rate").to_string(); let __item = Value::from(self.safe_integer_n(&(query.clone()), ["leverRate", "lever_rate", "leverage"], &[]).as_i64().unwrap_or(1i64)); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
             }
         }
         let mut broker: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body(self.options.get("broker").cloned().unwrap_or(Value::Null)).unwrap_or_default();
@@ -4238,7 +4238,7 @@ impl Htx {
             if (market.clone()).is_none() {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrder() requires a symbol argument")));
             }
-            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(query.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("client_order_id"), Value::from("clientOrderId"), Value::from("algo_client_order_id")])), &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(query.clone()), ["client_order_id", "clientOrderId", "algo_client_order_id"], &[]);
             if !(((isLinear) && (((((((trigger) == Some(true))) || (((stopLossTakeProfit) == Some(true))))) || (trailing))))) {
                 if (clientOrderId.clone()).is_none() {
                     { let __key = ("order_id").to_string(); let __item = Value::from(id.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
@@ -6073,7 +6073,7 @@ impl Htx {
         let amount: Option<f64> = self.safe_number_k(&(income.clone()), "amount", &[]).as_f64();
         let timestamp: Option<i64> = self.safe_integer2(&(income.clone()), Value::from("ts"), Value::from("created_time"), &[]).as_i64();
         let mut id: Option<String> = self.safe_string_k_opt(&(income.clone()), "id", &[]);
-        let mut currencyId: Option<String> = self.safe_string_n_opt(&(income.clone()), Value::Arr(std::sync::Arc::new(vec![Value::from("symbol"), Value::from("asset"), Value::from("currency")])), &[]);
+        let mut currencyId: Option<String> = self.safe_string_n_opt(&(income.clone()), ["symbol", "asset", "currency"], &[]);
         let mut code: Option<String> = { let __ba0 = currencyId.clone(); self.safe_currency_code(__ba0.as_deref(), None::<&crate::types::Currency>) };
         return { let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("info".to_string(), Value::from(income.clone())); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("code".to_string(), Value::from(code.clone())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::from(id.clone())); __m.insert("amount".to_string(), Value::from(amount)); std::sync::Arc::new(__m) };
     }
