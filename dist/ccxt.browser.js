@@ -182331,10 +182331,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
     safeCurrencyStructure(currency) {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        const networks = this.safeDict(currency, 'networks', {});
-        const keys = Object.keys(networks);
-        const length = keys.length;
-        if (length !== 0) {
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if ('networks' in currency) {
+            const networks = this.safeDict(currency, 'networks', {});
+            const keys = Object.keys(networks);
+            const length = keys.length;
             for(let i = 0; i < length; i++){
                 const key = keys[i];
                 const network = this.safeDict(networks, key, {});
@@ -182401,6 +182402,20 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 });
             }
         }
+        // Avoid building nested limits when the exchange already supplied them.
+        let defaultLimits = undefined;
+        if (!('limits' in currency)) {
+            defaultLimits = {
+                'deposit': {
+                    'min': undefined,
+                    'max': undefined
+                },
+                'withdraw': {
+                    'min': undefined,
+                    'max': undefined
+                }
+            };
+        }
         return this.extend({
             'info': undefined,
             'id': undefined,
@@ -182415,16 +182430,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             'fee': undefined,
             'fees': {},
             'networks': {},
-            'limits': {
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined
-                },
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined
-                }
-            }
+            'limits': defaultLimits
         }, currency);
     }
     safeMarketStructure(market = undefined) {
@@ -182746,21 +182752,17 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const shouldParseFees = parseFee || parseFees;
         const tradeFeeCopies = [];
         let trades = [];
-        const isTriggerOrSLTpOrder = this.safeString(orderDict, 'triggerPrice') !== undefined || this.safeString(orderDict, 'stopLossPrice') !== undefined || this.safeString(orderDict, 'takeProfitPrice') !== undefined;
         if (parseFilled || parseCost || shouldParseFees) {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            const firstTrade = this.safeDict(this.safeList(orderDict, 'trades'), 0);
-            // parse trades if they haven't already been parsed
-            const tradesAreParsed = firstTrade !== undefined && 'info' in firstTrade && 'id' in firstTrade;
-            if (!tradesAreParsed) {
-                trades = this.parseTrades(this.safeList(orderDict, 'trades', []), market);
-            } else {
-                trades = this.safeList(orderDict, 'trades', []);
+            trades = this.safeList(orderDict, 'trades', []);
+            // Skip trade parsing for orders with no fills.
+            const rawTradesLength = trades.length;
+            if (rawTradesLength > 0) {
+                const firstTrade = this.safeDict(trades, 0);
+                const tradesAreParsed = firstTrade !== undefined && 'info' in firstTrade && 'id' in firstTrade;
+                if (!tradesAreParsed) {
+                    trades = this.parseTrades(trades, market);
+                }
             }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             const tradesLength = trades.length;
             if (tradesLength > 0) {
                 if (parseFilled) {
@@ -182823,7 +182825,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 }
             }
         }
-        if (shouldParseFees) {
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        const tradeFeeCount = tradeFeeCopies.length;
+        if (parseFee && parseFees && tradeFeeCount === 0) {
+            orderDict['fees'] = [];
+        } else if (shouldParseFees) {
             const fees = this.arrayConcat(this.safeList(orderDict, 'fees', []), tradeFeeCopies);
             let reducedFees = fees;
             if (this.reduceFees) {
@@ -182868,50 +182874,24 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 remaining = '0';
             }
         }
-        // ensure that the average field is calculated correctly
-        const inverse = this.safeBool(market, 'inverse', false);
-        const contractSize = this.numberToString(this.safeValue(market, 'contractSize', 1));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if (average === undefined) {
-            if (filled !== undefined && cost !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(filled, '0')) {
-                const filledTimesContractSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(filled, contractSize);
-                if (inverse) {
-                    average = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, cost);
-                } else {
-                    average = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(cost, filledTimesContractSize);
-                }
-            }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        const costPriceExists = average !== undefined || price !== undefined;
-        if (parseCost && filled !== undefined && costPriceExists) {
-            let multiplyPrice = undefined;
-            if (average === undefined) {
-                multiplyPrice = price;
-            } else {
-                multiplyPrice = average;
-            }
-            // contract trading
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        const calculateAverage = average === undefined && filled !== undefined && cost !== undefined && _Precise_js__rspack_import_12/* .Precise.stringGt */.Y.stringGt(filled, '0');
+        const calculateCost = parseCost && filled !== undefined && (average !== undefined || price !== undefined || calculateAverage);
+        if (calculateAverage || calculateCost) {
+            const inverse = this.safeBool(market, 'inverse', false);
+            const contractSize = this.numberToString(this.safeValue(market, 'contractSize', 1));
             const filledTimesContractSize = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(filled, contractSize);
-            if (inverse) {
-                cost = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, multiplyPrice);
-            } else {
-                cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(filledTimesContractSize, multiplyPrice);
+            if (calculateAverage) {
+                average = inverse ? _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, cost) : _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(cost, filledTimesContractSize);
+            }
+            if (parseCost && (average !== undefined || price !== undefined)) {
+                const multiplyPrice = average === undefined ? price : average;
+                cost = inverse ? _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(filledTimesContractSize, multiplyPrice) : _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(filledTimesContractSize, multiplyPrice);
             }
         }
         // support for market orders
         const orderType = this.safeString(orderDict, 'type');
-        const emptyPrice = price === undefined || _Precise_js__rspack_import_12/* .Precise.stringEquals */.Y.stringEquals(price, '0');
-        if (emptyPrice && orderType === 'market') {
+        if (orderType === 'market' && (price === undefined || _Precise_js__rspack_import_12/* .Precise.stringEquals */.Y.stringEquals(price, '0'))) {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -182943,9 +182923,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let timeInForce = this.safeString(orderDict, 'timeInForce');
         const requestedPostOnly = this.safeBool(orderDict, 'postOnly');
         let postOnly = requestedPostOnly;
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if (timeInForce === undefined) {
-            if (!isTriggerOrSLTpOrder && this.safeString(orderDict, 'type') === 'market') {
+            if (orderType === 'market' && this.safeString(orderDict, 'triggerPrice') === undefined && this.safeString(orderDict, 'stopLossPrice') === undefined && this.safeString(orderDict, 'takeProfitPrice') === undefined) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
@@ -182970,7 +182950,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': this.safeString(orderDict, 'type'),
+            'type': orderType,
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -183114,22 +183094,30 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const amount = this.safeString(trade, 'amount');
         const price = this.safeString(trade, 'price');
         let cost = this.safeString(trade, 'cost');
-        if (cost === undefined) {
-            // contract trading
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if (cost === undefined && price !== undefined && amount !== undefined) {
             const contractSize = this.safeString(market, 'contractSize');
-            let multiplyPrice = price;
-            if (contractSize !== undefined) {
+            if (contractSize === undefined) {
+                cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(price, amount);
+            } else {
                 const inverse = this.safeBool(market, 'inverse', false);
-                if (inverse) {
-                    multiplyPrice = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', price);
-                }
-                multiplyPrice = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(multiplyPrice, contractSize);
+                const multiplyPrice = inverse ? _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv('1', price) : price;
+                cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(_Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(multiplyPrice, contractSize), amount);
             }
-            cost = _Precise_js__rspack_import_12/* .Precise.stringMul */.Y.stringMul(multiplyPrice, amount);
         }
-        const [resultFee, resultFees] = this.parsedFeeAndFees(trade);
-        trade['fee'] = resultFee;
-        trade['fees'] = resultFees;
+        // Bypass fee parsing for public trades without fee data.
+        if (this.safeDict(trade, 'fee') === undefined && this.safeList(trade, 'fees') === undefined) {
+            const emptyFee = {
+                'cost': undefined,
+                'currency': undefined
+            };
+            trade['fee'] = emptyFee;
+            trade['fees'] = [];
+        } else {
+            const [resultFee, resultFees] = this.parsedFeeAndFees(trade);
+            trade['fee'] = resultFee;
+            trade['fees'] = resultFees;
+        }
         trade['amount'] = this.parseNumber(amount);
         trade['price'] = this.parseNumber(price);
         trade['cost'] = this.parseNumber(cost);
@@ -183358,7 +183346,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let vwap = this.safeString(ticker, 'vwap');
         const baseVolume = this.safeString(ticker, 'baseVolume');
         const quoteVolume = this.safeString(ticker, 'quoteVolume');
-        if (vwap === undefined) {
+        // Skip decimal division when either volume is missing.
+        if (vwap === undefined && baseVolume !== undefined && quoteVolume !== undefined) {
             vwap = _Precise_js__rspack_import_12/* .Precise.stringDiv */.Y.stringDiv(this.omitZero(quoteVolume), baseVolume);
         }
         // calculate open
@@ -184587,10 +184576,36 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 return objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        const rowsLength = objectsValue.length;
+        let useLookup = false;
+        const lookup = {};
+        if (rowsLength >= 64 && Array.isArray(values)) {
+            const valuesLength = values.length;
+            if (valuesLength >= 16) {
+                useLookup = true;
+                const filters = this.toArray(values);
+                for(let j = 0; j < filters.length; j++){
+                    const candidate = filters[j];
+                    if (typeof candidate !== 'string') {
+                        useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[':' + candidate] = true;
+                }
+            }
+        }
         const results = [];
         for(let i = 0; i < objectsValue.length; i++){
             const item = objectsValue[i];
-            if (this.inArray(item[key], values)) {
+            const fieldValue = item[key];
+            if (useLookup && typeof fieldValue === 'string') {
+                const lookupKey = ':' + fieldValue;
+                if (lookupKey in lookup) {
+                    results.push(item);
+                }
+            } else if (this.inArray(fieldValue, values)) {
                 results.push(item);
             }
         }
@@ -184830,9 +184845,11 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (currencyId === undefined && currency !== undefined) {
             return currency;
         }
-        if (currencyId !== undefined && this.currencies_by_id !== undefined && currencyId in this.currencies_by_id) {
-            if (this.currencies_by_id[currencyId] !== undefined) {
-                return this.currencies_by_id[currencyId];
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if (currencyId !== undefined && this.currencies_by_id !== undefined) {
+            const cached = this.safeDict(this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return cached;
             }
         }
         let code = currencyId;
@@ -185793,8 +185810,18 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createSubAccount() is not supported yet');
     }
     safeCurrencyCode(currencyId, currency = undefined) {
-        const currencyResolved = this.safeCurrency(currencyId, currency);
-        return this.safeString(currencyResolved, 'code');
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if (currencyId === undefined) {
+            return this.safeString(currency, 'code');
+        }
+        if (this.currencies_by_id !== undefined) {
+            const cached = this.safeDict(this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return this.safeString(cached, 'code');
+            }
+        }
+        const code = this.commonCurrencyCode(currencyId.toUpperCase());
+        return code === '' ? undefined : code;
     }
     filterBySymbolSinceLimit(array, symbol = undefined, since = undefined, limit = undefined, tail = false) {
         return this.filterByValueSinceLimit(array, 'symbol', symbol, since, limit, 'timestamp', tail);
