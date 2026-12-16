@@ -166,3 +166,9 @@ futures = "0.3"
 tokio = { version = "1", features = ["rt", "macros"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
+
+# The hand-written `exchange_tests.rs` is gated on these venues. A scoped (granular) build
+# prunes their Cores and with them the generated features above, so they are declared here
+# as known `cfg` values: otherwise clippy fails with `unexpected_cfgs` under `-D warnings`.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("binance", "binanceusdm"))'] }
