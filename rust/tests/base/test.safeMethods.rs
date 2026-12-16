@@ -3,551 +3,353 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 fn equals(mut a: Value, mut b: Value) -> Value {
-
+    for prop in Value::Array(a.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>()).as_array().cloned().unwrap_or_default() {
+        if (a.read(&prop) != b.read(&prop)) {
+            return Value::Bool(false);
+        }
+    }
     return Value::Bool(true);
-
-    Value::Null
 }
 fn helperDefaultInputDict() -> Value {
-    return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("i".to_string(), Value::Int(1));
-        m.insert("f".to_string(), Value::Float(0.123));
-        m.insert("bool".to_string(), Value::Bool(true));
-        m.insert("list".to_string(), Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]));
-        m.insert("dict".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("listOfDicts".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(1));
-    m
-})]));
-        m.insert("str".to_string(), Value::Str("heLlo".into()));
-        m.insert("strNumber".to_string(), Value::Str("3".into()));
-        m.insert("zeroNumeric".to_string(), Value::Int(0));
-        m.insert("zeroString".to_string(), Value::Str("0".into()));
-        m.insert("undefined".to_string(), Value::Null);
-        m.insert("emptyString".to_string(), Value::Str("".into()));
-        m.insert("randomList".to_string(), Value::from(vec![Value::Str("Hi".into()), Value::Int(4)]));
-        m.insert("floatNumeric".to_string(), Value::Float(0.123));
-        m.insert("floatString".to_string(), Value::Str("0.123".into()));
-        m.insert("longInt".to_string(), Value::Int(123456789012345));
-        m.insert("tiny".to_string(), Value::Float(0.5));
-        m.insert("largeInt".to_string(), Value::Int(1000000000000000));
-    m
-});
-
-    Value::Null
+    return Value::Map(indexmap::IndexMap::from([("i".to_string(), Value::Int(1i64)), ("f".to_string(), Value::Float(0.123f64)), ("bool".to_string(), Value::Bool(true)), ("list".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)])), ("dict".to_string(), Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]))), ("listOfDicts".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]))])), ("str".to_string(), Value::Str("heLlo".into())), ("strNumber".to_string(), Value::Str("3".into())), ("zeroNumeric".to_string(), Value::Int(0i64)), ("zeroString".to_string(), Value::Str("0".into())), ("undefined".to_string(), Value::Null), ("emptyString".to_string(), Value::Str("".into())), ("randomList".to_string(), Value::Array(vec![Value::Str("Hi".into()), Value::Int(4i64)])), ("floatNumeric".to_string(), Value::Float(0.123f64)), ("floatString".to_string(), Value::Str("0.123".into())), ("longInt".to_string(), Value::Int(123456789012345i64)), ("tiny".to_string(), Value::Float(0.5f64)), ("largeInt".to_string(), Value::Int(1000000000000000i64))]));
 }
 pub fn testSafeString() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    // safeString
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("i".into()), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("f".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("bool".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("list".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("dict".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("str".into()), &[]).as_str() == Some("heLlo")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("zeroNumeric".into()), &[]).as_str() == Some("0")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("zeroString".into()), &[]).as_str() == Some("0")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("undefined".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputList.clone(), Value::Int(0), &[]).as_str() == Some("Hi")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("floatNumeric".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("floatString".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("longInt".into()), &[]).as_str() == Some("123456789012345")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&((exchange.safe_string(inputDict.clone(), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // the below fails in other langs
-    // // @ts-expect-error
-    // assert!(ccxt::runtime::is_true(&(exchange.safeString (inputDict, 'nonexistent', 1) === 1)));
-    // // @ts-expect-error
-    // assert!(ccxt::runtime::is_true(&(exchange.safeString (inputDict, 'nonexistent', true) === true)));
-    // // @ts-expect-error
-    // assert!(ccxt::runtime::is_true(&(exchange.safeString (inputDict, 'nonexistent', 0.2) === 0.2)));
-    // safeString2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string2(inputDict.clone(), Value::Str("a".into()), Value::Str("str".into()), &[]).as_str() == Some("heLlo")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string2(inputList.clone(), Value::Int(2), Value::Int(0), &[]).as_str() == Some("Hi")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string2(inputList.clone(), Value::Int(2), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    // safeStringN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]).as_str() == Some("heLlo")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(0)]), &[]).as_str() == Some("Hi")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // safeStringLower
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputDict.clone(), Value::Str("i".into()), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputDict.clone(), Value::Str("f".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputDict.clone(), Value::Str("str".into()), &[]).as_str() == Some("hello")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputDict.clone(), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputList.clone(), Value::Int(0), &[]).as_str() == Some("hi")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower(inputDict.clone(), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // safeStringLower2testSafeString
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputDict.clone(), Value::Str("a".into()), Value::Str("str".into()), &[]).as_str() == Some("hello")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputDict.clone(), Value::Str("a".into()), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputList.clone(), Value::Int(2), Value::Int(0), &[]).as_str() == Some("hi")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower2(inputDict.clone(), Value::Str("a".into()), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // safeStringLowerN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]).as_str() == Some("hello")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(0)]), &[]).as_str() == Some("hi")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_lower_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // safeStringUpper
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputDict.clone(), Value::Str("i".into()), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputDict.clone(), Value::Str("f".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputDict.clone(), Value::Str("str".into()), &[]).as_str() == Some("HELLO")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputDict.clone(), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputList.clone(), Value::Int(0), &[]).as_str() == Some("HI")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper(inputDict.clone(), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // safeStringUpper2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputDict.clone(), Value::Str("a".into()), Value::Str("str".into()), &[]).as_str() == Some("HELLO")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputDict.clone(), Value::Str("a".into()), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputList.clone(), Value::Int(2), Value::Int(0), &[]).as_str() == Some("HI")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper2(inputDict.clone(), Value::Str("a".into()), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
-    // safeStringUpperN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_str() == Some("0.123")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]).as_str() == Some("HELLO")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(0)]), &[]).as_str() == Some("HI")))));
-    // With defaults
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string_upper_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]).as_str() == Some("MiXed_Case")))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    assert!((exchange.safe_string(&inputDict, Value::Str("i".into()), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("bool".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string(&inputDict, Value::Str("list".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string(&inputDict, Value::Str("dict".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string(&inputDict, Value::Str("str".into()), &[]) == Value::Str("heLlo".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("zeroNumeric".into()), &[]) == Value::Str("0".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("zeroString".into()), &[]) == Value::Str("0".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("undefined".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string(&inputDict, Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string(&Value::Array(inputList.clone()), Value::Int(0i64), &[]) == Value::Str("Hi".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("floatNumeric".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("floatString".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("longInt".into()), &[]) == Value::Str("123456789012345".into())));
+    assert!((exchange.safe_string(&inputDict, Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("str".into()), &[]) == Value::Str("heLlo".into())));
+    assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(0i64), &[]) == Value::Str("Hi".into())));
+    assert!((exchange.safe_string2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Str("heLlo".into())));
+    assert!((exchange.safe_string_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_string_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(0i64)]), &[]) == Value::Str("Hi".into())));
+    assert!((exchange.safe_string_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string_lower(&inputDict, Value::Str("i".into()), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_lower(&inputDict, Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_lower(&inputDict, Value::Str("str".into()), &[]) == Value::Str("hello".into())));
+    assert!((exchange.safe_string_lower(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_lower(&inputDict, Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string_lower(&Value::Array(inputList.clone()), Value::Int(0i64), &[]) == Value::Str("hi".into())));
+    assert!((exchange.safe_string_lower(&inputDict, Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string_lower2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_lower2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_lower2(&inputDict, Value::Str("a".into()), Value::Str("str".into()), &[]) == Value::Str("hello".into())));
+    assert!((exchange.safe_string_lower2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_lower2(&inputDict, Value::Str("a".into()), Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string_lower2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(0i64), &[]) == Value::Str("hi".into())));
+    assert!((exchange.safe_string_lower2(&inputDict, Value::Str("a".into()), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string_lower_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_lower_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_lower_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Str("hello".into())));
+    assert!((exchange.safe_string_lower_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_string_lower_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_lower_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(0i64)]), &[]) == Value::Str("hi".into())));
+    assert!((exchange.safe_string_lower_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string_upper(&inputDict, Value::Str("i".into()), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_upper(&inputDict, Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_upper(&inputDict, Value::Str("str".into()), &[]) == Value::Str("HELLO".into())));
+    assert!((exchange.safe_string_upper(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_upper(&inputDict, Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string_upper(&Value::Array(inputList.clone()), Value::Int(0i64), &[]) == Value::Str("HI".into())));
+    assert!((exchange.safe_string_upper(&inputDict, Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string_upper2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_upper2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_upper2(&inputDict, Value::Str("a".into()), Value::Str("str".into()), &[]) == Value::Str("HELLO".into())));
+    assert!((exchange.safe_string_upper2(&inputDict, Value::Str("a".into()), Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_string_upper2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_upper2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(0i64), &[]) == Value::Str("HI".into())));
+    assert!((exchange.safe_string_upper2(&inputDict, Value::Str("a".into()), Value::Str("nonexistent".into()), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
+    assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Str("1".into())));
+    assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Str("0.123".into())));
+    assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Str("HELLO".into())));
+    assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_string_upper_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(0i64)]), &[]) == Value::Str("HI".into())));
+    assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
 }
 pub fn testSafeValue() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    let mut compareDict: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-        m
-    });
-    let mut compareList: Value = Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]);
-    // safeValue
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value(inputDict.clone(), Value::Str("i".into()), &[]), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value(inputDict.clone(), Value::Str("f".into()), &[]), &Value::Float(0.123))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value(inputDict.clone(), Value::Str("bool".into()), &[]), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&(equals(exchange.safe_value(inputDict.clone(), Value::Str("list".into()), &[]), compareList.clone()))));
-    let mut dictObject: Value = exchange.safe_value(inputDict.clone(), Value::Str("dict".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(dictObject.clone(), compareDict.clone()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(inputDict.clone(), Value::Str("str".into()), &[]).as_str() == Some("heLlo")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value(inputDict.clone(), Value::Str("strNumber".into()), &[]), &Value::Str("3".into()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(inputList.clone(), Value::Int(0), &[]).as_str() == Some("Hi")))));
-    // safeValue2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]), &Value::Float(0.123))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("bool".into()), &[]), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&(equals(exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("list".into()), &[]), compareList.clone()))));
-    dictObject = exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("dict".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(dictObject.clone(), compareDict.clone()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("str".into()), &[]).as_str() == Some("heLlo")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]), &Value::Str("3".into()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value2(inputList.clone(), Value::Int(2), Value::Int(0), &[]).as_str() == Some("Hi")))));
-    // safeValueN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]), &Value::Float(0.123))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&(equals(exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]), compareList.clone()))));
-    dictObject = exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(dictObject.clone(), compareDict.clone()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]).as_str() == Some("heLlo")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]), &Value::Str("3".into()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(0)]), &[]).as_str() == Some("Hi")))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    let mut compareDict = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]));
+    let mut compareList = vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)];
+    assert!((exchange.safe_value(&inputDict, Value::Str("i".into()), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_value(&inputDict, Value::Str("f".into()), &[]) == Value::Float(0.123f64)));
+    assert!((exchange.safe_value(&inputDict, Value::Str("bool".into()), &[]) == Value::Bool(true)));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(exchange.safe_value(&inputDict, Value::Str("list".into()), &[]), Value::Array(compareList.clone()))));
+    let mut dictObject = exchange.safe_value(&inputDict, Value::Str("dict".into()), &[]);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(dictObject.clone(), compareDict.clone())));
+    assert!((exchange.safe_value(&inputDict, Value::Str("str".into()), &[]) == Value::Str("heLlo".into())));
+    assert!((exchange.safe_value(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_value(&Value::Array(inputList.clone()), Value::Int(0i64), &[]) == Value::Str("Hi".into())));
+    assert!((exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Float(0.123f64)));
+    assert!((exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("bool".into()), &[]) == Value::Bool(true)));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("list".into()), &[]), Value::Array(compareList.clone()))));
+    dictObject = exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("dict".into()), &[]);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(dictObject.clone(), compareDict.clone())));
+    assert!((exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("str".into()), &[]) == Value::Str("heLlo".into())));
+    assert!((exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_value2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(0i64), &[]) == Value::Str("Hi".into())));
+    assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Float(0.123f64)));
+    assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]) == Value::Bool(true)));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]), Value::Array(compareList.clone()))));
+    dictObject = exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(dictObject.clone(), compareDict.clone())));
+    assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Str("heLlo".into())));
+    assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Str("3".into())));
+    assert!((exchange.safe_value_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(0i64)]), &[]) == Value::Str("Hi".into())));
 }
 pub fn testSafeDict() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    let mut compareDict: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-        m
-    });
-    // safeDict
-    let mut dictObject: Value = exchange.safe_dict(inputDict.clone(), Value::Str("dict".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(dictObject.clone(), compareDict.clone()))));
-    let mut listObject: Value = exchange.safe_dict(inputDict.clone(), Value::Str("list".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(listObject == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_dict(inputList.clone(), Value::Int(1), &[]) == Value::Null))));
-    // safeDict2
-    dictObject = exchange.safe_dict2(inputDict.clone(), Value::Str("a".into()), Value::Str("dict".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(dictObject.clone(), compareDict.clone()))));
-    listObject = exchange.safe_dict2(inputDict.clone(), Value::Str("a".into()), Value::Str("list".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(listObject == Value::Null))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_dict2(inputList.clone(), Value::Int(2), Value::Int(1), &[]) == Value::Null))));
-    // safeDictN
-    dictObject = exchange.safe_dict_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(dictObject.clone(), compareDict.clone()))));
-    listObject = exchange.safe_dict_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(listObject == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_dict_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]) == Value::Null))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    let mut compareDict = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]));
+    let mut dictObject = exchange.safe_dict(&inputDict, Value::Str("dict".into()), &[]);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(dictObject.clone(), compareDict.clone())));
+    let mut listObject = exchange.safe_dict(&inputDict, Value::Str("list".into()), &[]);
+    assert!((listObject == Value::Null));
+    assert!((exchange.safe_dict(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Null));
+    dictObject = exchange.safe_dict2(&inputDict, Value::Str("a".into()), Value::Str("dict".into()), &[]);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(dictObject.clone(), compareDict.clone())));
+    listObject = exchange.safe_dict2(&inputDict, Value::Str("a".into()), Value::Str("list".into()), &[]);
+    assert!((listObject == Value::Null));
+    assert!((exchange.safe_dict2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == Value::Null));
+    dictObject = exchange.safe_dict_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]).map_or(Value::Null, Value::Dict);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(dictObject.clone(), compareDict.clone())));
+    listObject = exchange.safe_dict_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]).map_or(Value::Null, Value::Dict);
+    assert!((listObject == Value::Null));
+    assert!((exchange.safe_dict_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]).map_or(Value::Null, Value::Dict) == Value::Null));
 }
 pub fn testSafeList() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    // safeList
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_list(inputDict.clone(), Value::Str("dict".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_list(inputList.clone(), Value::Int(1), &[]) == Value::Null))));
-    let mut arrayOfDicts: Value = exchange.safe_list(inputDict.clone(), Value::Str("listOfDicts".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(equals(arrayOfDicts.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-        m
-    })))));
-    // safeList2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_list2(inputDict.clone(), Value::Str("a".into()), Value::Str("dict".into()), &[]) == Value::Null))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_list2(inputList.clone(), Value::Int(2), Value::Int(1), &[]) == Value::Null))));
-    // safeListN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_list_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_list_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]) == Value::Null))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    assert!((exchange.safe_list(&inputDict, Value::Str("dict".into()), &[]) == Value::Null));
+    assert!((exchange.safe_list(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Null));
+    let mut arrayOfDicts = exchange.safe_list(&inputDict, Value::Str("listOfDicts".into()), &[]);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(arrayOfDicts.read(&Value::Int(0i64)), Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))])))));
+    assert!((exchange.safe_list2(&inputDict, Value::Str("a".into()), Value::Str("dict".into()), &[]) == Value::Null));
+    assert!((exchange.safe_list2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == Value::Null));
+    assert!((exchange.safe_list_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]).map_or(Value::Null, Value::Arr) == Value::Null));
+    assert!((exchange.safe_list_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]).map_or(Value::Null, Value::Arr) == Value::Null));
 }
 pub fn testSafeInteger() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    // safeInteger
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    let mut factor: Value = Value::Int(10);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer(inputDict.clone(), Value::Str("i".into()), &[]).as_f64() == Some(1.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer(inputDict.clone(), Value::Str("f".into()), &[]).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_f64() == Some(3.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer(inputList.clone(), Value::Int(1), &[]).as_f64() == Some(2.0)))));
-    // safeInteger2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == Some(1.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_f64() == Some(3.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer2(inputList.clone(), Value::Int(2), Value::Int(1), &[]).as_f64() == Some(2.0)))));
-    // safeIntegerN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == Some(1.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_f64() == Some(3.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]).as_f64() == Some(2.0)))));
-    // safeIntegerOmitZero
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_omit_zero(inputDict.clone(), Value::Str("i".into()), &[]).as_f64() == Some(1.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_omit_zero(inputDict.clone(), Value::Str("f".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_omit_zero(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_f64() == Some(3.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_omit_zero(inputList.clone(), Value::Int(1), &[]).as_f64() == Some(2.0)))));
-    // safeIntegerProduct
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("i".into()), factor.clone(), &[]).as_f64() == Some(10.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("f".into()), factor.clone(), &[]).as_f64() == Some(1.0))))); // NB the result is 1
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("strNumber".into()), factor.clone(), &[]).as_f64() == Some(30.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputList.clone(), Value::Int(1), factor.clone(), &[]).as_f64() == Some(20.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("longInt".into()), Value::Float(0.000001), &[]).as_f64() == Some(123456789.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("inexistent".into()), Value::Float(0.000001), &[Value::Int(123456789)]).as_f64() == Some(123456789.0)))));
-    // regression: 0.5 * 0.000001 is 5e-7, the product is rendered in exponential notation and the old parseInt-based truncation returned 5 instead of 0
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("tiny".into()), Value::Float(0.000001), &[]).as_f64() == Some(0.0)))));
-    // a product of 1e18 stays within fixed notation (no exponential form) and fits signed int64 range in non-JS target languages
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product(inputDict.clone(), Value::Str("largeInt".into()), Value::Int(1000), &[]).as_f64() == Some(1000000000000000000.0)))));
-    // safeIntegerProduct2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), factor.clone(), &[]).as_f64() == Some(10.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), factor.clone(), &[]).as_f64() == Some(1.0))))); // NB the result is 1
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), factor.clone(), &[]).as_f64() == Some(30.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product2(inputList.clone(), Value::Int(2), Value::Int(1), factor.clone(), &[]).as_f64() == Some(20.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product2(inputDict.clone(), Value::Str("a".into()), Value::Str("tiny".into()), Value::Float(0.000001), &[]).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product2(inputDict.clone(), Value::Str("a".into()), Value::Str("largeInt".into()), Value::Int(1000), &[]).as_f64() == Some(1000000000000000000.0)))));
-    // safeIntegerProductN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), factor.clone(), &[]).as_f64() == Some(10.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), factor.clone(), &[]).as_f64() == Some(1.0))))); // NB the result is 1
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), factor.clone(), &[]).as_f64() == Some(30.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), factor.clone(), &[]).as_f64() == Some(20.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("tiny".into())]), Value::Float(0.000001), &[]).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_integer_product_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("largeInt".into())]), Value::Int(1000), &[]).as_f64() == Some(1000000000000000000.0)))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    let mut factor = 10i64;
+    assert!((exchange.safe_integer(&inputDict, Value::Str("i".into()), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer(&inputDict, Value::Str("f".into()), &[]) == Value::Int(0i64)));
+    assert!((exchange.safe_integer(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Int(3i64)));
+    assert!((exchange.safe_integer(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Int(2i64)));
+    assert!((exchange.safe_integer2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Int(0i64)));
+    assert!((exchange.safe_integer2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Int(3i64)));
+    assert!((exchange.safe_integer2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == Value::Int(2i64)));
+    assert!((exchange.safe_integer_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Int(0i64)));
+    assert!((exchange.safe_integer_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Int(3i64)));
+    assert!((exchange.safe_integer_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]) == Value::Int(2i64)));
+    assert!((exchange.safe_integer_omit_zero(&inputDict, Value::Str("i".into()), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer_omit_zero(&inputDict, Value::Str("f".into()), &[]) == Value::Null));
+    assert!((exchange.safe_integer_omit_zero(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Int(3i64)));
+    assert!((exchange.safe_integer_omit_zero(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Int(2i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("i".into()), Value::Int(factor), &[]) == Value::Int(10i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("f".into()), Value::Int(factor), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("strNumber".into()), Value::Int(factor), &[]) == Value::Int(30i64)));
+    assert!((exchange.safe_integer_product(&Value::Array(inputList.clone()), Value::Int(1i64), Value::Int(factor), &[]) == Value::Int(20i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("longInt".into()), Value::Float(0.000001f64), &[]) == Value::Int(123456789i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("inexistent".into()), Value::Float(0.000001f64), &[Value::Int(123456789i64)]) == Value::Int(123456789i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("tiny".into()), Value::Float(0.000001f64), &[]) == Value::Int(0i64)));
+    assert!((exchange.safe_integer_product(&inputDict, Value::Str("largeInt".into()), Value::Int(1000i64), &[]) == Value::Int(1000000000000000000i64)));
+    assert!((exchange.safe_integer_product2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), Value::Int(factor), &[]) == Value::Int(10i64)));
+    assert!((exchange.safe_integer_product2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), Value::Int(factor), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer_product2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), Value::Int(factor), &[]) == Value::Int(30i64)));
+    assert!((exchange.safe_integer_product2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), Value::Int(factor), &[]) == Value::Int(20i64)));
+    assert!((exchange.safe_integer_product2(&inputDict, Value::Str("a".into()), Value::Str("tiny".into()), Value::Float(0.000001f64), &[]) == Value::Int(0i64)));
+    assert!((exchange.safe_integer_product2(&inputDict, Value::Str("a".into()), Value::Str("largeInt".into()), Value::Int(1000i64), &[]) == Value::Int(1000000000000000000i64)));
+    assert!((exchange.safe_integer_product_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), Value::Int(factor), &[]) == Value::Int(10i64)));
+    assert!((exchange.safe_integer_product_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), Value::Int(factor), &[]) == Value::Int(1i64)));
+    assert!((exchange.safe_integer_product_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), Value::Int(factor), &[]) == Value::Int(30i64)));
+    assert!((exchange.safe_integer_product_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), Value::Int(factor), &[]) == Value::Int(20i64)));
+    assert!((exchange.safe_integer_product_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("tiny".into())]), Value::Float(0.000001f64), &[]) == Value::Int(0i64)));
+    assert!((exchange.safe_integer_product_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("largeInt".into())]), Value::Int(1000i64), &[]) == Value::Int(1000000000000000000i64)));
 }
 pub fn testSafeTimestamp() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    // safeTimestamp
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp(inputDict.clone(), Value::Str("i".into()), &[]).as_f64() == Some(1000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp(inputDict.clone(), Value::Str("f".into()), &[]).as_f64() == Some(123.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_f64() == Some(3000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp(inputList.clone(), Value::Int(1), &[]).as_f64() == Some(2000.0)))));
-    // 1e15 seconds multiplied by 1000 is 1e18 ms, the largest timestamp product every language represents exactly
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp(inputDict.clone(), Value::Str("largeInt".into()), &[]).as_f64() == Some(1000000000000000000.0)))));
-    // safeTimestamp2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == Some(1000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_f64() == Some(123.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_f64() == Some(3000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp2(inputList.clone(), Value::Int(2), Value::Int(1), &[]).as_f64() == Some(2000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp2(inputDict.clone(), Value::Str("a".into()), Value::Str("largeInt".into()), &[]).as_f64() == Some(1000000000000000000.0)))));
-    // safeTimestampN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == Some(1000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_f64() == Some(123.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_f64() == Some(3000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]).as_f64() == Some(2000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_timestamp_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("largeInt".into())]), &[]).as_f64() == Some(1000000000000000000.0)))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    assert!((exchange.safe_timestamp(&inputDict, Value::Str("i".into()), &[]) == Value::Int(1000i64)));
+    assert!((exchange.safe_timestamp(&inputDict, Value::Str("f".into()), &[]) == Value::Int(123i64)));
+    assert!((exchange.safe_timestamp(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Int(3000i64)));
+    assert!((exchange.safe_timestamp(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Int(2000i64)));
+    assert!((exchange.safe_timestamp(&inputDict, Value::Str("largeInt".into()), &[]) == Value::Int(1000000000000000000i64)));
+    assert!((exchange.safe_timestamp2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Int(1000i64)));
+    assert!((exchange.safe_timestamp2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Int(123i64)));
+    assert!((exchange.safe_timestamp2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Int(3000i64)));
+    assert!((exchange.safe_timestamp2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == Value::Int(2000i64)));
+    assert!((exchange.safe_timestamp2(&inputDict, Value::Str("a".into()), Value::Str("largeInt".into()), &[]) == Value::Int(1000000000000000000i64)));
+    assert!((exchange.safe_timestamp_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Int(1000i64)));
+    assert!((exchange.safe_timestamp_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Int(123i64)));
+    assert!((exchange.safe_timestamp_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Int(3000i64)));
+    assert!((exchange.safe_timestamp_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]) == Value::Int(2000i64)));
+    assert!((exchange.safe_timestamp_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("largeInt".into())]), &[]) == Value::Int(1000000000000000000i64)));
 }
 pub fn testSafeFloat() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    // safeFloat
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float(inputDict.clone(), Value::Str("i".into()), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(1)).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float(inputDict.clone(), Value::Str("f".into()), &[]).as_f64() == Some(0.123)))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(3)).as_f64()))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float(inputList.clone(), Value::Int(1), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(2)).as_f64()))));
-    // safeFloat2
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(1)).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_f64() == Some(0.123)))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(3)).as_f64()))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float2(inputList.clone(), Value::Int(2), Value::Int(1), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(2)).as_f64()))));
-    // safeFloatN
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(1)).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_f64() == Some(0.123)))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(3)).as_f64()))));
-    // @ts-expect-error
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_float_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]).as_f64() == ccxt::runtime::parse_float(&Value::Int(2)).as_f64()))));
-    // safeFloat - negative paths (missing key, empty string, non-numeric string, undefined container)
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(inputDict.clone(), Value::Str("nonexistent".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(inputDict.clone(), Value::Str("nonexistent".into()), &[Value::Int(5)]).as_f64() == Some(5.0)))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(inputDict.clone(), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(inputDict.clone(), Value::Str("str".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(inputDict.clone(), Value::Str("undefined".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(Value::Null, Value::Str("i".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(Value::Null, Value::Str("i".into()), &[Value::Int(7)]).as_f64() == Some(7.0)))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float(inputList.clone(), Value::Int(5), &[]) == Value::Null))));
-    // safeFloat2 - negative paths
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float2(inputDict.clone(), Value::Str("nonexistent".into()), Value::Str("nonexistent2".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float2(inputDict.clone(), Value::Str("nonexistent".into()), Value::Str("str".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float2(inputDict.clone(), Value::Str("nonexistent".into()), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float2(inputDict.clone(), Value::Str("nonexistent".into()), Value::Str("nonexistent2".into()), &[Value::Int(9)]).as_f64() == Some(9.0)))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float2(Value::Null, Value::Str("i".into()), Value::Str("f".into()), &[]) == Value::Null))));
-    // safeFloatN - negative paths
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Int(11)]).as_f64() == Some(11.0)))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float_n(Value::Null, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.safe_float_n(inputList.clone(), Value::from(vec![Value::Int(5), Value::Int(6)]), &[]) == Value::Null))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    assert!((exchange.safe_float(&inputDict, Value::Str("i".into()), &[]) == Value::Float(Value::Int(1i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float(&inputDict, Value::Str("f".into()), &[]) == Value::Float(0.123f64)));
+    assert!((exchange.safe_float(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Float(Value::Int(3i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Float(Value::Int(2i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Float(Value::Int(1i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Float(0.123f64)));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == Value::Float(Value::Int(3i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == Value::Float(Value::Int(2i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Float(Value::Int(1i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Float(0.123f64)));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Float(Value::Int(3i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]) == Value::Float(Value::Int(2i64).to_string().parse::<f64>().unwrap_or(f64::NAN))));
+    assert!((exchange.safe_float(&inputDict, Value::Str("nonexistent".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float(&inputDict, Value::Str("nonexistent".into()), &[Value::Int(5i64)]) == Value::Int(5i64)));
+    assert!((exchange.safe_float(&inputDict, Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float(&inputDict, Value::Str("str".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float(&inputDict, Value::Str("undefined".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float(&Value::Null, Value::Str("i".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float(&Value::Null, Value::Str("i".into()), &[Value::Int(7i64)]) == Value::Int(7i64)));
+    assert!((exchange.safe_float(&Value::Array(inputList.clone()), Value::Int(5i64), &[]) == Value::Null));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("nonexistent2".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("str".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("nonexistent2".into()), &[Value::Int(9i64)]) == Value::Int(9i64)));
+    assert!((exchange.safe_float2(&Value::Null, Value::Str("i".into()), Value::Str("f".into()), &[]) == Value::Null));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Int(11i64)]) == Value::Int(11i64)));
+    assert!((exchange.safe_float_n(&Value::Null, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Null));
+    assert!((exchange.safe_float_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(5i64), Value::Int(6i64)]), &[]) == Value::Null));
 }
 pub fn testSafeNumber() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    // safeNumber
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputDict.clone(), Value::Str("i".into()), &[]).as_f64() == exchange.parse_number(Value::Int(1), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputDict.clone(), Value::Str("f".into()), &[]).as_f64() == exchange.parse_number(Value::Float(0.123), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputDict.clone(), Value::Str("strNumber".into()), &[]).as_f64() == exchange.parse_number(Value::Int(3), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputList.clone(), Value::Int(1), &[]).as_f64() == exchange.parse_number(Value::Int(2), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputList.clone(), Value::Str("bool".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputList.clone(), Value::Str("list".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputList.clone(), Value::Str("dict".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(inputList.clone(), Value::Str("str".into()), &[]) == Value::Null))));
-    // safeNumber2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number2(inputDict.clone(), Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == exchange.parse_number(Value::Int(1), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number2(inputDict.clone(), Value::Str("a".into()), Value::Str("f".into()), &[]).as_f64() == exchange.parse_number(Value::Float(0.123), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number2(inputDict.clone(), Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_f64() == exchange.parse_number(Value::Int(3), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number2(inputList.clone(), Value::Int(2), Value::Int(1), &[]).as_f64() == exchange.parse_number(Value::Int(2), &[]).as_f64()))));
-    // safeNumberN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == exchange.parse_number(Value::Int(1), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_f64() == exchange.parse_number(Value::Float(0.123), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_f64() == exchange.parse_number(Value::Int(3), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]).as_f64() == exchange.parse_number(Value::Int(2), &[]).as_f64()))));
-    // safeNumberOmitZero
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_omit_zero(inputDict.clone(), Value::Str("zeroNumeric".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_omit_zero(inputDict.clone(), Value::Str("zeroString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_omit_zero(inputDict.clone(), Value::Str("undefined".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_omit_zero(inputDict.clone(), Value::Str("emptyString".into()), &[]) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_omit_zero(inputDict.clone(), Value::Str("floatNumeric".into()), &[]) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number_omit_zero(inputDict.clone(), Value::Str("floatString".into()), &[]) != Value::Null))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    assert!((exchange.safe_number(&inputDict, Value::Str("i".into()), &[]) == exchange.parse_number(Value::Int(1i64), &[])));
+    assert!((exchange.safe_number(&inputDict, Value::Str("f".into()), &[]) == exchange.parse_number(Value::Float(0.123f64), &[])));
+    assert!((exchange.safe_number(&inputDict, Value::Str("strNumber".into()), &[]) == exchange.parse_number(Value::Int(3i64), &[])));
+    assert!((exchange.safe_number(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == exchange.parse_number(Value::Int(2i64), &[])));
+    assert!((exchange.safe_number(&Value::Array(inputList.clone()), Value::Str("bool".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number(&Value::Array(inputList.clone()), Value::Str("list".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number(&Value::Array(inputList.clone()), Value::Str("dict".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number(&Value::Array(inputList.clone()), Value::Str("str".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == exchange.parse_number(Value::Int(1i64), &[])));
+    assert!((exchange.safe_number2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == exchange.parse_number(Value::Float(0.123f64), &[])));
+    assert!((exchange.safe_number2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]) == exchange.parse_number(Value::Int(3i64), &[])));
+    assert!((exchange.safe_number2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == exchange.parse_number(Value::Int(2i64), &[])));
+    assert!((exchange.safe_number_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == exchange.parse_number(Value::Int(1i64), &[])));
+    assert!((exchange.safe_number_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == exchange.parse_number(Value::Float(0.123f64), &[])));
+    assert!((exchange.safe_number_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == exchange.parse_number(Value::Int(3i64), &[])));
+    assert!((exchange.safe_number_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]) == exchange.parse_number(Value::Int(2i64), &[])));
+    assert!((exchange.safe_number_omit_zero(&inputDict, Value::Str("zeroNumeric".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number_omit_zero(&inputDict, Value::Str("zeroString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number_omit_zero(&inputDict, Value::Str("undefined".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number_omit_zero(&inputDict, Value::Str("emptyString".into()), &[]) == Value::Null));
+    assert!((exchange.safe_number_omit_zero(&inputDict, Value::Str("floatNumeric".into()), &[]) != Value::Null));
+    assert!((exchange.safe_number_omit_zero(&inputDict, Value::Str("floatString".into()), &[]) != Value::Null));
 }
 pub fn testSafeBool() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut inputDict: Value = helperDefaultInputDict();
-    let mut inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
-    // safeBool
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_bool(inputDict.clone(), Value::Str("bool".into()), &[]).as_bool() == Some(true)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_bool(inputList.clone(), Value::Int(1), &[]) == Value::Null))));
-    // safeBool2
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_bool2(inputDict.clone(), Value::Str("a".into()), Value::Str("bool".into()), &[]).as_bool() == Some(true)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_bool2(inputList.clone(), Value::Int(2), Value::Int(1), &[]) == Value::Null))));
-    // safeBoolN
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_bool_n(inputDict.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]).as_bool() == Some(true)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_bool_n(inputList.clone(), Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]) == Value::Null))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut inputDict = helperDefaultInputDict();
+    let mut inputList = vec![Value::Str("Hi".into()), Value::Int(2i64)];
+    assert!((exchange.safe_bool(&inputDict, Value::Str("bool".into()), &[]) == Value::Bool(true)));
+    assert!((exchange.safe_bool(&Value::Array(inputList.clone()), Value::Int(1i64), &[]) == Value::Null));
+    assert!((exchange.safe_bool2(&inputDict, Value::Str("a".into()), Value::Str("bool".into()), &[]) == Value::Bool(true)));
+    assert!((exchange.safe_bool2(&Value::Array(inputList.clone()), Value::Int(2i64), Value::Int(1i64), &[]) == Value::Null));
+    assert!((exchange.safe_bool_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]) == Value::Bool(true)));
+    assert!((exchange.safe_bool_n(&Value::Array(inputList.clone()), Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]) == Value::Null));
 }
 pub fn testCacheSafeCalls() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    // init array cache tests
-    // Test cache types - ArrayCache
-    let mut arrayCache = ArrayCache::new(Value::Int(100));
-    arrayCache.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
-            m.insert("id".to_string(), Value::Str("order1".into()));
-            m.insert("price".to_string(), Value::Int(50000));
-        m
-    }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&arrayCache).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    // Test cache types - ArrayCacheByTimestamp
-    let mut arrayCacheByTimestamp = ArrayCacheByTimestamp::new(Value::Int(100));
-    arrayCacheByTimestamp.append(Value::from(vec![Value::Int(1000), Value::Int(50000), Value::Int(1), Value::Int(2), Value::Int(3)]));
-    let mut arrayCacheByTimestampData: Value = exchange.safe_value(arrayCacheByTimestamp.clone(), Value::Str("Data".into()), &[]);
-    let mut cacheByTimestampData: Value = (if (arrayCacheByTimestampData != Value::Null) { arrayCacheByTimestampData.clone() } else { arrayCacheByTimestamp.clone() });
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&cacheByTimestampData).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    // Test cache types - ArrayCacheBySymbolById
-    let mut arrayCacheBySymbolById = ArrayCacheBySymbolById::new(Value::Int(100));
-    arrayCacheBySymbolById.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
-            m.insert("id".to_string(), Value::Str("order2".into()));
-            m.insert("price".to_string(), Value::Int(3000));
-        m
-    }));
-    // Use direct property access for object attributes
-    let mut arrayCacheBySymbolByIdHashmap: Value = get_value(&arrayCacheBySymbolById, &Value::Str("hashmap".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null), &Value::Str("order2".into())) != Value::Null))));
-    let mut arrayCacheBySymbolByIdData: Value = exchange.safe_value(arrayCacheBySymbolById.clone(), Value::Str("Data".into()), &[]);
-    let mut cacheBySymbolByIdData: Value = (if (arrayCacheBySymbolByIdData != Value::Null) { arrayCacheBySymbolByIdData.clone() } else { arrayCacheBySymbolById.clone() });
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&cacheBySymbolByIdData).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    // Test cache types - ArrayCacheBySymbolBySide
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut arrayCache = ArrayCache::new(Value::Int(100i64));
+    arrayCache.append(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("BTC/USDT".into())), ("id".to_string(), Value::Str("order1".into())), ("price".to_string(), Value::Int(50000i64))])));
+    assert!((arrayCache.size() > 0i64));
+    let mut arrayCacheByTimestamp = ArrayCacheByTimestamp::new(Value::Int(100i64));
+    arrayCacheByTimestamp.append(Value::Array(vec![Value::Int(1000i64), Value::Int(50000i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]));
+    let mut arrayCacheByTimestampData = exchange.safe_list(&Value::from(&arrayCacheByTimestamp), Value::Str("Data".into()), &[]);
+    let mut cacheByTimestampData = (if (arrayCacheByTimestampData != Value::Null) { arrayCacheByTimestampData.clone() } else { Value::from(&arrayCacheByTimestamp) });
+    assert!(((cacheByTimestampData.len() as i64) > 0i64));
+    let mut arrayCacheBySymbolById = ArrayCacheBySymbolById::new(Value::Int(100i64));
+    arrayCacheBySymbolById.append(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("ETH/USDT".into())), ("id".to_string(), Value::Str("order2".into())), ("price".to_string(), Value::Int(3000i64))])));
+    let mut arrayCacheBySymbolByIdHashmap = Value::Dict(arrayCacheBySymbolById.hashmap());
+    let mut ethOrderBucket = exchange.safe_dict(&arrayCacheBySymbolByIdHashmap, Value::Str("ETH/USDT".into()), &[]);
+    assert!((ethOrderBucket != Value::Null));
+    assert!((ethOrderBucket.key_read("order2") != Value::Null));
+    let mut arrayCacheBySymbolByIdData = exchange.safe_list(&Value::from(&arrayCacheBySymbolById), Value::Str("Data".into()), &[]);
+    let mut cacheBySymbolByIdData = (if (arrayCacheBySymbolByIdData != Value::Null) { arrayCacheBySymbolByIdData.clone() } else { Value::from(&arrayCacheBySymbolById) });
+    assert!(((cacheBySymbolByIdData.len() as i64) > 0i64));
     let mut arrayCacheBySymbolBySide = ArrayCacheBySymbolBySide::new(Value::Null);
-    arrayCacheBySymbolBySide.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BNB/USDT".into()));
-            m.insert("side".to_string(), Value::Str("buy".into()));
-            m.insert("price".to_string(), Value::Int(400));
-        m
-    }));
-    // Use direct property access for object attributes
-    let mut arrayCacheBySymbolBySideHashmap: Value = get_value(&arrayCacheBySymbolBySide, &Value::Str("hashmap".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(arrayCacheBySymbolBySideHashmap.as_map().and_then(|__m| __m.get("BNB/USDT")).cloned().unwrap_or(Value::Null) != Value::Null))));
-    let mut arrayCacheBySymbolBySideData: Value = exchange.safe_value(arrayCacheBySymbolBySide.clone(), Value::Str("Data".into()), &[]);
-    let mut cacheBySymbolBySideData: Value = (if (arrayCacheBySymbolBySideData != Value::Null) { arrayCacheBySymbolBySideData.clone() } else { arrayCacheBySymbolBySide.clone() });
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&cacheBySymbolBySideData).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    // Test map[string]map[string]interface{} (ArrayCache.hashmap)
-    // Use direct property access for object attributes
-    let mut arrayCacheHashmapDirect: Value = get_value(&arrayCache, &Value::Str("hashmap".into()));
-    let mut nestedMap: Value = arrayCacheHashmapDirect.clone();
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(nestedMap.clone(), Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
-    // Test map[string]*ArrayCache (Trades structure)
-    let mut tradesMap: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("BTC/USDT".to_string(), arrayCache.clone());
-            m.insert("ETH/USDT".to_string(), arrayCacheBySymbolById.clone());
-        m
-    });
-    let mut stored: Value = exchange.safe_value(tradesMap.clone(), Value::Str("BTC/USDT".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(stored != Value::Null))));
-    // Use direct property access for hashmap (object attribute)
-    let mut retrievedArrayCacheHashmap: Value = get_value(&stored, &Value::Str("hashmap".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheHashmap != Value::Null))));
-    let mut retrievedArrayCacheBySymbolById: Value = exchange.safe_value(tradesMap.clone(), Value::Str("ETH/USDT".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheBySymbolById != Value::Null))));
-    // Use direct property access for hashmap (object attribute)
-    let mut retrievedArrayCacheBySymbolByIdHashmap: Value = get_value(&retrievedArrayCacheBySymbolById, &Value::Str("hashmap".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheBySymbolByIdHashmap != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(tradesMap.clone(), Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
-    // Test map[string]*ArrayCacheByTimestamp (Ohlcvs inner structure)
-    let mut ohlcvInnerMap: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("1m".to_string(), arrayCacheByTimestamp.clone());
-            m.insert("5m".to_string(), ArrayCacheByTimestamp::new(Value::Int(100)));
-        m
-    });
-    let mut retrievedArrayCacheByTimestamp: Value = exchange.safe_value(ohlcvInnerMap.clone(), Value::Str("1m".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheByTimestamp != Value::Null))));
-    // Use direct property access for object attributes
-    let mut retrievedArrayCacheByTimestampHashmap: Value = get_value(&retrievedArrayCacheByTimestamp, &Value::Str("hashmap".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheByTimestampHashmap != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(ohlcvInnerMap.clone(), Value::Str("5m".into()), &[]) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(ohlcvInnerMap.clone(), Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
-    // Test map[string]*ArrayCacheBySymbolBySide
-    let mut cacheBySideMap: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("BTC/USDT".to_string(), arrayCacheBySymbolBySide.clone());
-        m
-    });
-    let mut retrievedArrayCacheBySymbolBySide: Value = exchange.safe_value(cacheBySideMap.clone(), Value::Str("BTC/USDT".into()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheBySymbolBySide != Value::Null))));
-    let mut retrievedArrayCacheBySymbolBySideHashmap: Value = get_value(&retrievedArrayCacheBySymbolBySide, &Value::Str("hashmap".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(retrievedArrayCacheBySymbolBySideHashmap != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_value(cacheBySideMap.clone(), Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
+    arrayCacheBySymbolBySide.append(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("BNB/USDT".into())), ("side".to_string(), Value::Str("buy".into())), ("price".to_string(), Value::Int(400i64))])));
+    let mut arrayCacheBySymbolBySideHashmap = Value::Dict(arrayCacheBySymbolBySide.hashmap());
+    assert!((arrayCacheBySymbolBySideHashmap.key_read("BNB/USDT") != Value::Null));
+    let mut arrayCacheBySymbolBySideData = exchange.safe_list(&Value::from(&arrayCacheBySymbolBySide), Value::Str("Data".into()), &[]);
+    let mut cacheBySymbolBySideData = (if (arrayCacheBySymbolBySideData != Value::Null) { arrayCacheBySymbolBySideData.clone() } else { Value::from(&arrayCacheBySymbolBySide) });
+    assert!(((cacheBySymbolBySideData.len() as i64) > 0i64));
+    let mut arrayCacheHashmapDirect = Value::Dict(arrayCache.hashmap());
+    let mut nestedMap = arrayCacheHashmapDirect.clone();
+    assert!((exchange.safe_value(&nestedMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null));
+    let mut tradesMap = Value::Map(indexmap::IndexMap::from([("BTC/USDT".to_string(), Value::from(&arrayCache)), ("ETH/USDT".to_string(), Value::from(&arrayCacheBySymbolById))]));
+    let mut stored = exchange.safe_value(&tradesMap, Value::Str("BTC/USDT".into()), &[]);
+    assert!((stored != Value::Null));
+    let mut retrievedArrayCacheHashmap = stored.key_read("hashmap");
+    assert!((retrievedArrayCacheHashmap != Value::Null));
+    let mut retrievedArrayCacheBySymbolById = exchange.safe_value(&tradesMap, Value::Str("ETH/USDT".into()), &[]);
+    assert!((retrievedArrayCacheBySymbolById != Value::Null));
+    let mut retrievedArrayCacheBySymbolByIdHashmap = retrievedArrayCacheBySymbolById.key_read("hashmap");
+    assert!((retrievedArrayCacheBySymbolByIdHashmap != Value::Null));
+    assert!((exchange.safe_value(&tradesMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null));
+    let mut ohlcvInnerMap = Value::Map(indexmap::IndexMap::from([("1m".to_string(), Value::from(&arrayCacheByTimestamp)), ("5m".to_string(), Value::from(ArrayCacheByTimestamp::new(Value::Int(100i64))))]));
+    let mut retrievedArrayCacheByTimestamp = exchange.safe_value(&ohlcvInnerMap, Value::Str("1m".into()), &[]);
+    assert!((retrievedArrayCacheByTimestamp != Value::Null));
+    let mut retrievedArrayCacheByTimestampHashmap = retrievedArrayCacheByTimestamp.key_read("hashmap");
+    assert!((retrievedArrayCacheByTimestampHashmap != Value::Null));
+    assert!((exchange.safe_value(&ohlcvInnerMap, Value::Str("5m".into()), &[]) != Value::Null));
+    assert!((exchange.safe_value(&ohlcvInnerMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null));
+    let mut cacheBySideMap = Value::Map(indexmap::IndexMap::from([("BTC/USDT".to_string(), Value::from(&arrayCacheBySymbolBySide))]));
+    let mut retrievedArrayCacheBySymbolBySide = exchange.safe_value(&cacheBySideMap, Value::Str("BTC/USDT".into()), &[]);
+    assert!((retrievedArrayCacheBySymbolBySide != Value::Null));
+    let mut retrievedArrayCacheBySymbolBySideHashmap = retrievedArrayCacheBySymbolBySide.key_read("hashmap");
+    assert!((retrievedArrayCacheBySymbolBySideHashmap != Value::Null));
+    assert!((exchange.safe_value(&cacheBySideMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null));
 }
 pub fn testSafeMethods() {
     testSafeString();

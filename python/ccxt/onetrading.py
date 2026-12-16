@@ -5,19 +5,19 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.onetrading import ImplicitAPI
-from ccxt.base.types import Balances, Currencies, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
+from ccxt.base.types import Balances, Bool, Currencies, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -28,7 +28,7 @@ class onetrading(Exchange, ImplicitAPI):
         return self.deep_extend(super(onetrading, self).describe(), {
             'id': 'onetrading',
             'name': 'One Trading',
-            'countries': ['AT'],  # Austria
+            'countries': ['AT'],
             'rateLimit': 300,
             'version': 'v1',
             'pro': True,
@@ -166,52 +166,110 @@ class onetrading(Exchange, ImplicitAPI):
                     'private': 'https://api.onetrading.com/fast',
                 },
                 'www': 'https://onetrading.com/',
-                'doc': [
-                    'https://docs.onetrading.com',
-                ],
+                'doc': ['https://docs.onetrading.com'],
                 'fees': 'https://onetrading.com/fees',
             },
             'api': {
                 'public': {
                     'get': {
-                        'currencies': {'cost': 1},
-                        'candlesticks/{instrument_code}': {'cost': 1},
-                        'fees': {'cost': 1},
-                        'instruments': {'cost': 1},
-                        'order-book/{instrument_code}': {'cost': 1},
-                        'market-ticker': {'cost': 1},
-                        'market-ticker/{instrument_code}': {'cost': 1},
-                        'time': {'cost': 1},
-                        'funding-rate': {'cost': 1},
-                        'funding-rate/history': {'cost': 1},
-                        'funding-rate/settings': {'cost': 1},
+                        'currencies': {
+                            'cost': 1,
+                        },
+                        'candlesticks/{instrument_code}': {
+                            'cost': 1,
+                        },
+                        'fees': {
+                            'cost': 1,
+                        },
+                        'instruments': {
+                            'cost': 1,
+                        },
+                        'order-book/{instrument_code}': {
+                            'cost': 1,
+                        },
+                        'market-ticker': {
+                            'cost': 1,
+                        },
+                        'market-ticker/{instrument_code}': {
+                            'cost': 1,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
+                        'funding-rate': {
+                            'cost': 1,
+                        },
+                        'funding-rate/history': {
+                            'cost': 1,
+                        },
+                        'funding-rate/settings': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account/balances': {'cost': 1},
-                        'account/fees': {'cost': 1},
-                        'account/orders': {'cost': 1},
-                        'account/orders/{order_id}': {'cost': 1},
-                        'account/orders/client/{client_id}': {'cost': 1},
-                        'account/orders/{order_id}/trades': {'cost': 1},
-                        'account/trades': {'cost': 1},
-                        'account/trade/{trade_id}': {'cost': 1},
-                        'account/futures/summary': {'cost': 1},
-                        'account/futures/positions': {'cost': 1},
-                        'account/futures/positions-history': {'cost': 1},
-                        'account/futures/positions/{position_id}/trades': {'cost': 1},
-                        'account/futures/positions/{position_id}/funding-payments': {'cost': 1},
-                        'account/futures/funding-payments': {'cost': 1},
+                        'account/balances': {
+                            'cost': 1,
+                        },
+                        'account/fees': {
+                            'cost': 1,
+                        },
+                        'account/orders': {
+                            'cost': 1,
+                        },
+                        'account/orders/{order_id}': {
+                            'cost': 1,
+                        },
+                        'account/orders/client/{client_id}': {
+                            'cost': 1,
+                        },
+                        'account/orders/{order_id}/trades': {
+                            'cost': 1,
+                        },
+                        'account/trades': {
+                            'cost': 1,
+                        },
+                        'account/trade/{trade_id}': {
+                            'cost': 1,
+                        },
+                        'account/futures/summary': {
+                            'cost': 1,
+                        },
+                        'account/futures/positions': {
+                            'cost': 1,
+                        },
+                        'account/futures/positions-history': {
+                            'cost': 1,
+                        },
+                        'account/futures/positions/{position_id}/trades': {
+                            'cost': 1,
+                        },
+                        'account/futures/positions/{position_id}/funding-payments': {
+                            'cost': 1,
+                        },
+                        'account/futures/funding-payments': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'account/orders': {'cost': 1},
-                        'subaccounts/transfers': {'cost': 1},
+                        'account/orders': {
+                            'cost': 1,
+                        },
+                        'subaccounts/transfers': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'account/orders': {'cost': 1},
-                        'account/orders/{order_id}': {'cost': 1},
-                        'account/orders/client/{client_id}': {'cost': 1},
+                        'account/orders': {
+                            'cost': 1,
+                        },
+                        'account/orders/{order_id}': {
+                            'cost': 1,
+                        },
+                        'account/orders/client/{client_id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -336,13 +394,13 @@ class onetrading(Exchange, ImplicitAPI):
                 },
             },
             'commonCurrencies': {
-                'MIOTA': 'IOTA',  # https://github.com/ccxt/ccxt/issues/7487
+                'MIOTA': 'IOTA',
             },
             # exchange-specific options
             'options': {
                 'mica': True,
                 'fetchTradingFees': {
-                    'method': 'fetchPrivateTradingFees',  # or 'fetchPublicTradingFees'
+                    'method': 'fetchPrivateTradingFees',
                 },
                 'fiat': ['EUR', 'CHF'],
             },
@@ -375,8 +433,8 @@ class onetrading(Exchange, ImplicitAPI):
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'untilDays': 30,  # days between start-end
+                        'daysBack': 100000,
+                        'untilDays': 30,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
@@ -388,18 +446,18 @@ class onetrading(Exchange, ImplicitAPI):
                     'fetchOpenOrders': {
                         'marginMode': False,
                         'limit': 100,
-                        'untilDays': 30,  # days between start-end
+                        'untilDays': 30,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
                     },
-                    'fetchOrders': None,  # todo
+                    'fetchOrders': None,
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'daysBackCanceled': 1 / 12,  # todo
-                        'untilDays': 30,  # days between start-end
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1 / 12,
+                        'untilDays': 30,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -474,8 +532,14 @@ class onetrading(Exchange, ImplicitAPI):
             'withdraw': None,
             'deposit': None,
             'limits': {
-                'amount': {'min': None, 'max': None},
-                'withdraw': {'min': None, 'max': None},
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'withdraw': {
+                    'min': None,
+                    'max': None,
+                },
             },
             'networks': {},
         })
@@ -592,26 +656,31 @@ class onetrading(Exchange, ImplicitAPI):
             marketType = 'swap'
         elif isFuture:
             marketType = 'future'
+        settle = quote if isContract else None
+        settleId = quoteId if isContract else None
+        linear = True if isContract else None
+        inverse = False if isContract else None
+        contractSize = self.parse_number('1') if isContract else None
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
             'base': base,
             'quote': quote,
-            'settle': quote if isContract else None,
+            'settle': settle,
             'baseId': baseId,
             'quoteId': quoteId,
-            'settleId': quoteId if isContract else None,
+            'settleId': settleId,
             'type': marketType,
             'spot': not isContract,
             'margin': False,
             'swap': isPerp,
             'future': isFuture,
             'option': False,
-            'active': (state == 'ACTIVE') or (state == 'POST_ONLY'),  # POST_ONLY markets accept maker orders and reject taker orders — deliberately flagged tradeable rather than hidden, ccxt has no partial-trading flag
+            'active': (state == 'ACTIVE') or (state == 'POST_ONLY'),
             'contract': isContract,
-            'linear': True if isContract else None,
-            'inverse': False if isContract else None,
-            'contractSize': self.parse_number('1') if isContract else None,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
             'strike': None,
@@ -656,7 +725,7 @@ class onetrading(Exchange, ImplicitAPI):
         method = self.safe_string(params, 'method')
         paramsOmitted = self.omit(params, 'method')
         if method is None:
-            options = self.safe_dict(self.options, 'fetchTradingFees', {})
+            options = self.options['fetchTradingFees']
             method = self.safe_string(options, 'method', 'fetchPrivateTradingFees')
         if method == 'fetchPrivateTradingFees':
             return self.fetch_private_trading_fees(paramsOmitted)
@@ -724,7 +793,7 @@ class onetrading(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.market(symbol)
-            tierObject = firstSpotTier if (self.safe_bool(market, 'spot', False)) else firstFuturesTier
+            tierObject = firstSpotTier if (market['spot']) else firstFuturesTier
             result[symbol] = {
                 'info': spotFees,
                 'symbol': symbol,
@@ -789,8 +858,8 @@ class onetrading(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.market(symbol)
-            makerFee = spotMakerFee if (self.safe_bool(market, 'spot', False)) else futuresMakerFee
-            takerFee = spotTakerFee if (self.safe_bool(market, 'spot', False)) else futuresTakerFee
+            makerFee = spotMakerFee if (market['spot']) else futuresMakerFee
+            takerFee = spotTakerFee if (market['spot']) else futuresTakerFee
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -945,7 +1014,7 @@ class onetrading(Exchange, ImplicitAPI):
         result = {}
         rawTickers = self.to_array(response)
         for i in range(0, len(rawTickers)):
-            ticker = self.parse_ticker(rawTickers[i])
+            ticker = self.parse_ticker(self.safe_dict(rawTickers, i, {}))
             symbol = ticker['symbol']
             if symbol is not None:
                 result[symbol] = ticker
@@ -953,7 +1022,7 @@ class onetrading(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.onetrading.com/rest/public/orderbook
 
@@ -967,12 +1036,6 @@ class onetrading(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'instrument_code': market['id'],
-            # level 1 means only the best bid and ask
-            # level 2 is a compiled order book up to market precision
-            # level 3 is a full orderbook
-            # if you wish to get regular updates about orderbooks please use the Websocket channel
-            # heavy usage of this endpoint may result in limited access according to rate limits rules
-            # 'level': 3, // default
         }
         if limit is not None:
             request['depth'] = limit
@@ -1035,7 +1098,7 @@ class onetrading(Exchange, ImplicitAPI):
         timestamp = self.parse8601(self.safe_string(response, 'time'))
         return self.parse_order_book(response, market['symbol'], timestamp, 'bids', 'asks', 'price', 'amount')
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "instrument_code":"BTC_EUR",
@@ -1120,7 +1183,7 @@ class onetrading(Exchange, ImplicitAPI):
             request['from'] = self.iso8601(now - limitResolved * duration)
         else:
             request['from'] = self.iso8601(since)
-            request['to'] = self.iso8601(self.sum(since, limitResolved * duration))
+            request['to'] = self.iso8601((since + (limitResolved * duration)))
         response = self.publicGetCandlesticksInstrumentCode(self.extend(request, params))
         #
         #     [
@@ -1213,7 +1276,9 @@ class onetrading(Exchange, ImplicitAPI):
 
     def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_list(response, 'balances', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(balances)):
             balance = self.safe_dict(balances, i)
             currencyId = self.safe_string(balance, 'currency_code')
@@ -1409,15 +1474,9 @@ class onetrading(Exchange, ImplicitAPI):
         self.check_required_argument('createOrder', side, 'side')
         request = {
             'instrument_code': market['id'],
-            'type': uppercaseType,  # LIMIT, MARKET, STOP
-            'side': side.upper(),  # or SELL
+            'type': uppercaseType,
+            'side': side.upper(),
             'amount': self.amount_to_precision(symbol, amount),
-            # "price": "1234.5678", // required for LIMIT and STOP orders
-            # "client_id": "d75fb03b-b599-49e9-b926-3f0b6d103206", // optional
-            # "time_in_force": "GOOD_TILL_CANCELLED", // limit orders only, GOOD_TILL_CANCELLED, GOOD_TILL_TIME, IMMEDIATE_OR_CANCELLED and FILL_OR_KILL
-            # "expire_after": "2020-07-02T19:40:13Z", // required for GOOD_TILL_TIME
-            # "is_post_only": false, // limit orders only, optional
-            # "trigger_price": "1234.5678" // required for stop orders
         }
         priceIsRequired = False
         if uppercaseType == 'LIMIT' or uppercaseType == 'STOP':
@@ -1437,7 +1496,7 @@ class onetrading(Exchange, ImplicitAPI):
             request['client_id'] = clientOrderId
         triggerKeys = ['triggerPrice', 'trigger_price', 'stopPrice'] if (triggerPrice is not None) else []
         clientOrderIdKeys = ['clientOrderId', 'client_id'] if (clientOrderId is not None) else []
-        paramsOmitted = self.omit(params, self.array_concat(self.array_concat(triggerKeys, clientOrderIdKeys), ['timeInForce']))
+        paramsOmitted = self.omit(params, ((triggerKeys + clientOrderIdKeys) + ['timeInForce']))
         timeInForce = self.safe_string_2(params, 'timeInForce', 'time_in_force', 'GOOD_TILL_CANCELLED')
         request['time_in_force'] = timeInForce
         response = self.privatePostAccountOrders(self.extend(request, paramsOmitted))
@@ -1466,7 +1525,7 @@ class onetrading(Exchange, ImplicitAPI):
         https://docs.onetrading.com/rest/trading/cancel-order-client-id
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1474,22 +1533,13 @@ class onetrading(Exchange, ImplicitAPI):
             self.load_markets()
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'client_id')
         paramsOmitted = self.omit(params, ['clientOrderId', 'client_id'])
-        method = 'privateDeleteAccountOrdersOrderId'
         request = {}
-        if clientOrderId is not None:
-            method = 'privateDeleteAccountOrdersClientClientId'
-            request['client_id'] = clientOrderId
-        else:
-            request['order_id'] = id
-        response = None
-        if method == 'privateDeleteAccountOrdersOrderId':
-            response = self.privateDeleteAccountOrdersOrderId(self.extend(request, paramsOmitted))
-        else:
-            response = self.privateDeleteAccountOrdersClientClientId(self.extend(request, paramsOmitted))
-        #
         # responds with an empty body
-        #
-        return self.parse_order(response)
+        if clientOrderId is not None:
+            request['client_id'] = clientOrderId
+            return self.parse_order(self.extend({}, self.privateDeleteAccountOrdersClientClientId(self.extend(request, paramsOmitted))))
+        request['order_id'] = id
+        return self.parse_order(self.extend({}, self.privateDeleteAccountOrdersOrderId(self.extend(request, paramsOmitted))))
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1497,7 +1547,7 @@ class onetrading(Exchange, ImplicitAPI):
 
         https://docs.onetrading.com/rest/trading/cancel-all-orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1513,7 +1563,11 @@ class onetrading(Exchange, ImplicitAPI):
         #         "a10e9bd1-8f72-4cfe-9f1b-7f1c8a9bd8ee"
         #     ]
         #
-        return [self.safe_order({'info': response})]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1537,7 +1591,9 @@ class onetrading(Exchange, ImplicitAPI):
         #         "a10e9bd1-8f72-4cfe-9f1b-7f1c8a9bd8ee"
         #     ]
         #
-        order = self.safe_order({'info': response})
+        order = self.safe_order({
+            'info': response,
+        })
         return [order]
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -1615,16 +1671,7 @@ class onetrading(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'from': this.iso8601 (since),
-            # 'to': this.iso8601 (this.milliseconds ()), // max range is 30 days
-            # 'instrument_code': market['id'],
-            # 'with_cancelled_and_rejected': false, // default is false, orders which have been cancelled by the user before being filled or rejected by the system as invalid, additionally, all inactive filled orders which would return with "with_just_filled_inactive"
-            # 'with_just_filled_inactive': false, // orders which have been filled and are no longer open, use of "with_cancelled_and_rejected" extends "with_just_filled_inactive" and in case both are specified the latter is ignored
-            # 'with_just_orders': false, // do not return any trades corresponding to the orders, it may be significantly faster and should be used if user is not interesting in trade information
-            # 'max_page_size': 100,
-            # 'cursor': 'string', // pointer specifying the position from which the next pages should be returned
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1734,7 +1781,7 @@ class onetrading(Exchange, ImplicitAPI):
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
-            'with_cancelled_and_rejected': True,  # default is false, orders which have been cancelled by the user before being filled or rejected by the system as invalid, additionally, all inactive filled orders which would return with "with_just_filled_inactive"
+            'with_cancelled_and_rejected': True,
         }
         return self.fetch_open_orders(symbol, since, limit, self.extend(request, params))
 
@@ -1755,8 +1802,6 @@ class onetrading(Exchange, ImplicitAPI):
             self.load_markets()
         request = {
             'order_id': id,
-            # 'max_page_size': 100,
-            # 'cursor': 'string', // pointer specifying the position from which the next pages should be returned
         }
         if limit is not None:
             request['max_page_size'] = limit
@@ -1812,13 +1857,7 @@ class onetrading(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'from': this.iso8601 (since),
-            # 'to': this.iso8601 (this.milliseconds ()), // max range is 30 days
-            # 'instrument_code': market['id'],
-            # 'max_page_size': 100,
-            # 'cursor': 'string', // pointer specifying the position from which the next pages should be returned
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1869,7 +1908,7 @@ class onetrading(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + self.version + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         if apiName == 'public':
@@ -1884,13 +1923,22 @@ class onetrading(Exchange, ImplicitAPI):
             bodyJson = self.json(query) if (method == 'POST') else None
             if method == 'POST':
                 headersSigned['Content-Type'] = 'application/json'
-            else:
-                if len(query) > 0:
-                    url += '?' + self.urlencode(query)
-            return {'url': url, 'method': method, 'body': bodyJson, 'headers': headersSigned}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            elif len(query) > 0:
+                url += '?' + self.urlencode(query)
+            return {
+                'url': url,
+                'method': method,
+                'body': bodyJson,
+                'headers': headersSigned,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

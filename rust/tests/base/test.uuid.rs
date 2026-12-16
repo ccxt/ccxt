@@ -3,46 +3,38 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUuid() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // uuid() - standard UUID v4: xxxxxxxx-xxxx-4xxx-[89ab]xxx-xxxxxxxxxxxx
-    let mut id1: Value = exchange.uuid(&[]); // need type for .length understanding
-    let mut id2: Value = exchange.uuid(&[]);
-    assert!(ccxt::runtime::is_true(&((id1 != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((id2 != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((id1.as_str() != id2.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Str(format!("{}", id1).into()).as_str() == id1.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Str(format!("{}", id2).into()).as_str() == id2.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id1.len() as i64).as_f64() == Some(36.0)))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id2.len() as i64).as_f64() == Some(36.0)))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id1.as_str().and_then(|__s| __s.find("-")).map(|__i| __i as i64).unwrap_or(-1)).as_f64() == Some(8.0)))));
-    // uuid16() - 16-char hex string
-    let mut id16a: Value = exchange.uuid16(&[]);
-    let mut id16b: Value = exchange.uuid16(&[]);
-    assert!(ccxt::runtime::is_true(&((id16a != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((id16b != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((id16a.as_str() != id16b.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Str(format!("{}", id16a).into()).as_str() == id16a.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Str(format!("{}", id16b).into()).as_str() == id16b.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id16a.len() as i64).as_f64() == Some(16.0)))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id16b.len() as i64).as_f64() == Some(16.0)))));
-    // uuid22() - 22-char hex string
-    let mut id22a: Value = exchange.uuid22(&[]);
-    let mut id22b: Value = exchange.uuid22(&[]);
-    assert!(ccxt::runtime::is_true(&((id22a != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((id22b != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((id22a.as_str() != id22b.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Str(format!("{}", id22a).into()).as_str() == id22a.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Str(format!("{}", id22b).into()).as_str() == id22b.as_str()))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id22a.len() as i64).as_f64() == Some(22.0)))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(id22b.len() as i64).as_f64() == Some(22.0)))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut id1 = exchange.uuid(&[]);
+    let mut id2 = exchange.uuid(&[]);
+    assert!((Value::from(id1.clone()) != Value::Null));
+    assert!((Value::from(id2.clone()) != Value::Null));
+    assert!((Value::from(id1.clone()) != Value::from(id2.clone())));
+    assert!((Value::from(Value::from(id1.clone()).to_string()) == Value::from(id1.clone())));
+    assert!((Value::from(Value::from(id2.clone()).to_string()) == Value::from(id2.clone())));
+    assert!((Value::Int((Value::from(id1.clone()).len() as i64)) == Value::Int(36i64)));
+    assert!((Value::Int((Value::from(id2.clone()).len() as i64)) == Value::Int(36i64)));
+    assert!((Value::Int(id1.as_str().find("-").map_or(-1i64, |i| i as i64)) == Value::Int(8i64)));
+    let mut id16a = exchange.uuid16(&[]);
+    let mut id16b = exchange.uuid16(&[]);
+    assert!((Value::from(id16a.clone()) != Value::Null));
+    assert!((Value::from(id16b.clone()) != Value::Null));
+    assert!((Value::from(id16a.clone()) != Value::from(id16b.clone())));
+    assert!((Value::from(Value::from(id16a.clone()).to_string()) == Value::from(id16a.clone())));
+    assert!((Value::from(Value::from(id16b.clone()).to_string()) == Value::from(id16b.clone())));
+    assert!((Value::Int((Value::from(id16a.clone()).len() as i64)) == Value::Int(16i64)));
+    assert!((Value::Int((Value::from(id16b.clone()).len() as i64)) == Value::Int(16i64)));
+    let mut id22a = exchange.uuid22(&[]);
+    let mut id22b = exchange.uuid22(&[]);
+    assert!((Value::from(id22a.clone()) != Value::Null));
+    assert!((Value::from(id22b.clone()) != Value::Null));
+    assert!((Value::from(id22a.clone()) != Value::from(id22b.clone())));
+    assert!((Value::from(Value::from(id22a.clone()).to_string()) == Value::from(id22a.clone())));
+    assert!((Value::from(Value::from(id22b.clone()).to_string()) == Value::from(id22b.clone())));
+    assert!((Value::Int((Value::from(id22a.clone()).len() as i64)) == Value::Int(22i64)));
+    assert!((Value::Int((Value::from(id22b.clone()).len() as i64)) == Value::Int(22i64)));
 }

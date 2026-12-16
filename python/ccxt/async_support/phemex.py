@@ -7,21 +7,20 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.phemex import ImplicitAPI
 import asyncio
 import hashlib
-import numbers
-from ccxt.base.types import ADL, Balances, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import ADL, Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, FundingRate, FundingRateHistory, Int, LeverageTier, LeverageTiers, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import CancelPending
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import CancelPending
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -32,7 +31,7 @@ class phemex(Exchange, ImplicitAPI):
         return self.deep_extend(super(phemex, self).describe(), {
             'id': 'phemex',
             'name': 'Phemex',
-            'countries': ['CN'],  # China
+            'countries': ['CN'],
             'rateLimit': 120.5,
             'version': 'v1',
             'certified': False,
@@ -169,168 +168,420 @@ class phemex(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'cfg/v2/products': {'cost': 5},  # spot + contracts
-                        'cfg/fundingRates': {'cost': 5},
-                        'products': {'cost': 5},  # contracts only
-                        'nomics/trades': {'cost': 5},  # ?market=<symbol>&since=<since>
-                        'md/kline': {'cost': 5},  # ?from=1589811875&resolution=1800&symbol=sBTCUSDT&to=1592457935
-                        'md/v2/kline/list': {'cost': 5},  # perpetual api ?symbol=<symbol>&to=<to>&from=<from>&resolution=<resolution>
-                        'md/v2/kline': {'cost': 5},  # ?symbol=<symbol>&resolution=<resolution>&limit=<limit>
-                        'md/v2/kline/last': {'cost': 5},  # perpetual ?symbol=<symbol>&resolution=<resolution>&limit=<limit>
-                        'md/orderbook': {'cost': 5},  # ?symbol=<symbol>
-                        'md/trade': {'cost': 5},  # ?symbol=<symbol>
-                        'md/spot/ticker/24hr': {'cost': 5},  # ?symbol=<symbol>
-                        'exchange/public/cfg/chain-settings': {'cost': 5},  # ?currency=<currency>
+                        'cfg/v2/products': {
+                            'cost': 5,
+                        },
+                        'cfg/fundingRates': {
+                            'cost': 5,
+                        },
+                        'products': {
+                            'cost': 5,
+                        },
+                        'nomics/trades': {
+                            'cost': 5,
+                        },
+                        'md/kline': {
+                            'cost': 5,
+                        },
+                        'md/v2/kline/list': {
+                            'cost': 5,
+                        },
+                        'md/v2/kline': {
+                            'cost': 5,
+                        },
+                        'md/v2/kline/last': {
+                            'cost': 5,
+                        },
+                        'md/orderbook': {
+                            'cost': 5,
+                        },
+                        'md/trade': {
+                            'cost': 5,
+                        },
+                        'md/spot/ticker/24hr': {
+                            'cost': 5,
+                        },
+                        'exchange/public/cfg/chain-settings': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'v1': {
                     'get': {
-                        'md/fullbook': {'cost': 5},  # ?symbol=<symbol>
-                        'md/orderbook': {'cost': 5},  # ?symbol=<symbol>
-                        'md/trade': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'md/ticker/24hr': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'md/ticker/24hr/all': {'cost': 5},  # ?id=<id>
-                        'md/spot/ticker/24hr': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'md/spot/ticker/24hr/all': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'exchange/public/products': {'cost': 5},  # contracts only
-                        'api-data/public/data/funding-rate-history': {'cost': 5},
+                        'md/fullbook': {
+                            'cost': 5,
+                        },
+                        'md/orderbook': {
+                            'cost': 5,
+                        },
+                        'md/trade': {
+                            'cost': 5,
+                        },
+                        'md/ticker/24hr': {
+                            'cost': 5,
+                        },
+                        'md/ticker/24hr/all': {
+                            'cost': 5,
+                        },
+                        'md/spot/ticker/24hr': {
+                            'cost': 5,
+                        },
+                        'md/spot/ticker/24hr/all': {
+                            'cost': 5,
+                        },
+                        'exchange/public/products': {
+                            'cost': 5,
+                        },
+                        'api-data/public/data/funding-rate-history': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'v2': {
                     'get': {
-                        'public/products': {'cost': 5},
-                        'public/products-plus': {'cost': 5},
-                        'public/index-sources': {'cost': 5},  # ?symbol=<symbol>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'md/v2/orderbook': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'md/v2/trade': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'md/v2/ticker/24hr': {'cost': 5},  # ?symbol=<symbol>&id=<id>
-                        'md/v2/ticker/24hr/all': {'cost': 5},  # ?id=<id>
-                        'api-data/public/data/funding-rate-history': {'cost': 5},
+                        'public/products': {
+                            'cost': 5,
+                        },
+                        'public/products-plus': {
+                            'cost': 5,
+                        },
+                        'public/index-sources': {
+                            'cost': 5,
+                        },
+                        'md/v2/orderbook': {
+                            'cost': 5,
+                        },
+                        'md/v2/trade': {
+                            'cost': 5,
+                        },
+                        'md/v2/ticker/24hr': {
+                            'cost': 5,
+                        },
+                        'md/v2/ticker/24hr/all': {
+                            'cost': 5,
+                        },
+                        'api-data/public/data/funding-rate-history': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'private': {
                     'get': {
                         # spot
-                        'spot/orders/active': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID>
+                        'spot/orders/active': {
+                            'cost': 1,
+                        },
                         # 'spot/orders/active': 5, // ?symbol=<symbol>&clOrDID=<clOrdID>
-                        'spot/orders': {'cost': 1},  # ?symbol=<symbol>
-                        'spot/wallets': {'cost': 5},  # ?currency=<currency>
-                        'exchange/spot/order': {'cost': 5},  # ?symbol=<symbol>&ordStatus=<ordStatus5,orderStatus2>ordType=<ordType5,orderType2>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'exchange/spot/order/trades': {'cost': 5},  # ?symbol=<symbol>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'exchange/order/v2/orderList': {'cost': 5},  # ?symbol=<symbol>&currency=<currency>&ordStatus=<ordStatus>&ordType=<ordType>&start=<start>&end=<end>&offset=<offset>&limit=<limit>&withCount=<withCount></withCount>
-                        'exchange/order/v2/tradingList': {'cost': 5},  # ?symbol=<symbol>&currency=<currency>&execType=<execType>&offset=<offset>&limit=<limit>&withCount=<withCount>
+                        'spot/orders': {
+                            'cost': 1,
+                        },
+                        'spot/wallets': {
+                            'cost': 5,
+                        },
+                        'exchange/spot/order': {
+                            'cost': 5,
+                        },
+                        'exchange/spot/order/trades': {
+                            'cost': 5,
+                        },
+                        'exchange/order/v2/orderList': {
+                            'cost': 5,
+                        },
+                        'exchange/order/v2/tradingList': {
+                            'cost': 5,
+                        },
                         # swap
-                        'accounts/accountPositions': {'cost': 1},  # ?currency=<currency>
-                        'g-accounts/accountPositions': {'cost': 1},  # ?currency=<currency>
-                        'g-accounts/positions': {'cost': 25},  # ?currency=<currency>
-                        'g-accounts/risk-unit': {'cost': 1},
-                        'api-data/futures/funding-fees': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/g-futures/funding-fees': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/futures/orders': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/g-futures/orders': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/futures/orders/by-order-id': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/g-futures/orders/by-order-id': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/futures/trades': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/g-futures/trades': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/futures/trading-fees': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/g-futures/trading-fees': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/futures/v2/tradeAccountDetail': {'cost': 5},  # ?currency=<currency>&type=<type>&limit=<limit>&offset=<offset>&start=<start>&end=<end>&withCount=<withCount>
-                        'api-data/g-futures/closedPosition': {'cost': 5},
-                        'g-orders/activeList': {'cost': 1},  # ?symbol=<symbol>
-                        'orders/activeList': {'cost': 1},  # ?symbol=<symbol>
-                        'exchange/order/list': {'cost': 5},  # ?symbol=<symbol>&start=<start>&end=<end>&offset=<offset>&limit=<limit>&ordStatus=<ordStatus>&withCount=<withCount>
-                        'exchange/order': {'cost': 5},  # ?symbol=<symbol>&orderID=<orderID5,orderID2>
+                        'accounts/accountPositions': {
+                            'cost': 1,
+                        },
+                        'g-accounts/accountPositions': {
+                            'cost': 1,
+                        },
+                        'g-accounts/positions': {
+                            'cost': 25,
+                        },
+                        'g-accounts/risk-unit': {
+                            'cost': 1,
+                        },
+                        'api-data/futures/funding-fees': {
+                            'cost': 5,
+                        },
+                        'api-data/g-futures/funding-fees': {
+                            'cost': 5,
+                        },
+                        'api-data/futures/orders': {
+                            'cost': 5,
+                        },
+                        'api-data/g-futures/orders': {
+                            'cost': 5,
+                        },
+                        'api-data/futures/orders/by-order-id': {
+                            'cost': 5,
+                        },
+                        'api-data/g-futures/orders/by-order-id': {
+                            'cost': 5,
+                        },
+                        'api-data/futures/trades': {
+                            'cost': 5,
+                        },
+                        'api-data/g-futures/trades': {
+                            'cost': 5,
+                        },
+                        'api-data/futures/trading-fees': {
+                            'cost': 5,
+                        },
+                        'api-data/g-futures/trading-fees': {
+                            'cost': 5,
+                        },
+                        'api-data/futures/v2/tradeAccountDetail': {
+                            'cost': 5,
+                        },
+                        'api-data/g-futures/closedPosition': {
+                            'cost': 5,
+                        },
+                        'g-orders/activeList': {
+                            'cost': 1,
+                        },
+                        'orders/activeList': {
+                            'cost': 1,
+                        },
+                        'exchange/order/list': {
+                            'cost': 5,
+                        },
+                        'exchange/order': {
+                            'cost': 5,
+                        },
                         # 'exchange/order': 5, // ?symbol=<symbol>&clOrdID=<clOrdID5,clOrdID2>
-                        'exchange/order/trade': {'cost': 5},  # ?symbol=<symbol>&start=<start>&end=<end>&limit=<limit>&offset=<offset>&withCount=<withCount>
-                        'phemex-user/users/children': {'cost': 5},  # ?offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'phemex-user/wallets/v2/depositAddress': {'cost': 5},  # ?_t=1592722635531&currency=USDT
-                        'phemex-user/wallets/tradeAccountDetail': {'cost': 5},  # ?bizCode=&currency=&end=1642443347321&limit=10&offset=0&side=&start=1&type=4&withCount=true
-                        'phemex-deposit/wallets/api/depositAddress': {'cost': 5},  # ?currency=<currency>&chainName=<chainName>
-                        'phemex-deposit/wallets/api/depositHist': {'cost': 5},  # ?currency=<currency>&offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'phemex-deposit/wallets/api/chainCfg': {'cost': 5},  # ?currency=<currency>
-                        'phemex-withdraw/wallets/api/withdrawHist': {'cost': 5},  # ?currency=<currency>&chainName=<chainNameList>&offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'phemex-withdraw/wallets/api/asset/info': {'cost': 5},  # ?currency=<currency>&amount=<amount>
-                        'phemex-user/order/closedPositionList': {'cost': 5},  # ?currency=USD&limit=10&offset=0&symbol=&withCount=true
-                        'exchange/margins/transfer': {'cost': 5},  # ?start=<start>&end=<end>&offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'exchange/wallets/confirm/withdraw': {'cost': 5},  # ?code=<withdrawConfirmCode>
-                        'exchange/wallets/withdrawList': {'cost': 5},  # ?currency=<currency>&limit=<limit>&offset=<offset>&withCount=<withCount>
-                        'exchange/wallets/depositList': {'cost': 5},  # ?currency=<currency>&offset=<offset>&limit=<limit>
-                        'exchange/wallets/v2/depositAddress': {'cost': 5},  # ?currency=<currency>
-                        'api-data/spots/funds': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'api-data/spots/orders': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/spots/orders/by-order-id': {'cost': 5},  # ?symbol=<symbol>&oderId=<orderID>&clOrdID=<clOrdID>
-                        'api-data/spots/pnls': {'cost': 5},
-                        'api-data/spots/trades': {'cost': 5},  # ?symbol=<symbol>
-                        'api-data/spots/trades/by-order-id': {'cost': 5},  # ?symbol=<symbol>&oderId=<orderID>&clOrdID=<clOrdID>
-                        'assets/convert': {'cost': 5},  # ?startTime=<startTime>&endTime=<endTime>&limit=<limit>&offset=<offset>
+                        'exchange/order/trade': {
+                            'cost': 5,
+                        },
+                        'phemex-user/users/children': {
+                            'cost': 5,
+                        },
+                        'phemex-user/wallets/v2/depositAddress': {
+                            'cost': 5,
+                        },
+                        'phemex-user/wallets/tradeAccountDetail': {
+                            'cost': 5,
+                        },
+                        'phemex-deposit/wallets/api/depositAddress': {
+                            'cost': 5,
+                        },
+                        'phemex-deposit/wallets/api/depositHist': {
+                            'cost': 5,
+                        },
+                        'phemex-deposit/wallets/api/chainCfg': {
+                            'cost': 5,
+                        },
+                        'phemex-withdraw/wallets/api/withdrawHist': {
+                            'cost': 5,
+                        },
+                        'phemex-withdraw/wallets/api/asset/info': {
+                            'cost': 5,
+                        },
+                        'phemex-user/order/closedPositionList': {
+                            'cost': 5,
+                        },
+                        'exchange/margins/transfer': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/confirm/withdraw': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/withdrawList': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/depositList': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/v2/depositAddress': {
+                            'cost': 5,
+                        },
+                        'api-data/spots/funds': {
+                            'cost': 5,
+                        },
+                        'api-data/spots/orders': {
+                            'cost': 5,
+                        },
+                        'api-data/spots/orders/by-order-id': {
+                            'cost': 5,
+                        },
+                        'api-data/spots/pnls': {
+                            'cost': 5,
+                        },
+                        'api-data/spots/trades': {
+                            'cost': 5,
+                        },
+                        'api-data/spots/trades/by-order-id': {
+                            'cost': 5,
+                        },
+                        'assets/convert': {
+                            'cost': 5,
+                        },
                         # transfer
-                        'assets/transfer': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'assets/spots/sub-accounts/transfer': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'assets/futures/sub-accounts/transfer': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'assets/quote': {'cost': 5},  # ?fromCurrency=<currency>&toCurrency=<currency>&amountEv=<amount>
+                        'assets/transfer': {
+                            'cost': 5,
+                        },
+                        'assets/spots/sub-accounts/transfer': {
+                            'cost': 5,
+                        },
+                        'assets/futures/sub-accounts/transfer': {
+                            'cost': 5,
+                        },
+                        'assets/quote': {
+                            'cost': 5,
+                        },
                         # deposit/withdraw
                         # copy trade
-                        'phemex-lb/public/api/trader/performance-info': {'cost': 5},  # ?strategyIds=<strategyIds>&pageNum=<pageNum>&pageSize=<pageSize>
+                        'phemex-lb/public/api/trader/performance-info': {
+                            'cost': 5,
+                        },
                         # uta
-                        'uta-api/risk/risk-mode': {'cost': 5},
-                        'uta-api/risk/risk-units': {'cost': 5},  # ?currency=<currency>&riskType=<riskType>
-                        'uta-biz/assets': {'cost': 5},  # ?currency=<currency>
-                        'uta-funds/contract/borrow': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'uta-funds/contract/payback': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'uta-funds/contract/borrow/interests': {'cost': 5},  # ?currency=<currency>&start=<start>&end=<end>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'uta-exchanger/assets/convert': {'cost': 5},  # ?fromCurrency=<currency>&toCurrency=<currency>&start=<start>&end=<end>&offset=<offset>&limit=<limit>
+                        'uta-api/risk/risk-mode': {
+                            'cost': 5,
+                        },
+                        'uta-api/risk/risk-units': {
+                            'cost': 5,
+                        },
+                        'uta-biz/assets': {
+                            'cost': 5,
+                        },
+                        'uta-funds/contract/borrow': {
+                            'cost': 5,
+                        },
+                        'uta-funds/contract/payback': {
+                            'cost': 5,
+                        },
+                        'uta-funds/contract/borrow/interests': {
+                            'cost': 5,
+                        },
+                        'uta-exchanger/assets/convert': {
+                            'cost': 5,
+                        },
                     },
                     'post': {
                         # spot
-                        'spot/orders': {'cost': 1},
+                        'spot/orders': {
+                            'cost': 1,
+                        },
                         # swap
-                        'orders': {'cost': 1},
-                        'g-orders': {'cost': 1},
-                        'positions/assign': {'cost': 5},  # ?symbol=<symbol>&posBalance=<posBalance>&posBalanceEv=<posBalanceEv>
-                        'exchange/wallets/transferOut': {'cost': 5},
-                        'exchange/wallets/transferIn': {'cost': 5},
-                        'exchange/margins': {'cost': 5},
-                        'exchange/wallets/createWithdraw': {'cost': 5},  # ?otpCode=<otpCode>
-                        'exchange/wallets/cancelWithdraw': {'cost': 5},
-                        'exchange/wallets/createWithdrawAddress': {'cost': 5},  # ?otpCode={optCode}
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'g-orders': {
+                            'cost': 1,
+                        },
+                        'positions/assign': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/transferOut': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/transferIn': {
+                            'cost': 5,
+                        },
+                        'exchange/margins': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/createWithdraw': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/cancelWithdraw': {
+                            'cost': 5,
+                        },
+                        'exchange/wallets/createWithdrawAddress': {
+                            'cost': 5,
+                        },
                         # transfer
-                        'assets/transfer': {'cost': 5},
-                        'assets/spots/sub-accounts/transfer': {'cost': 5},  # for sub-account only
-                        'assets/futures/sub-accounts/transfer': {'cost': 5},  # for sub-account only
-                        'assets/universal-transfer': {'cost': 5},  # for Main account only
-                        'assets/convert': {'cost': 5},
+                        'assets/transfer': {
+                            'cost': 5,
+                        },
+                        'assets/spots/sub-accounts/transfer': {
+                            'cost': 5,
+                        },
+                        'assets/futures/sub-accounts/transfer': {
+                            'cost': 5,
+                        },
+                        'assets/universal-transfer': {
+                            'cost': 5,
+                        },
+                        'assets/convert': {
+                            'cost': 5,
+                        },
                         # withdraw
-                        'phemex-withdraw/wallets/api/createWithdraw': {'cost': 5},  # ?currency=<currency>&address=<address>&amount=<amount>&addressTag=<addressTag>&chainName=<chainName>
-                        'phemex-withdraw/wallets/api/cancelWithdraw': {'cost': 5},  # ?id=<id>
+                        'phemex-withdraw/wallets/api/createWithdraw': {
+                            'cost': 5,
+                        },
+                        'phemex-withdraw/wallets/api/cancelWithdraw': {
+                            'cost': 5,
+                        },
                         # uta
-                        'uta-account/switch-mode': {'cost': 5},  # ?riskMode=<riskMode>
-                        'uta-funds/contract/payback': {'cost': 5},  # body: currency, amountRv
+                        'uta-account/switch-mode': {
+                            'cost': 5,
+                        },
+                        'uta-funds/contract/payback': {
+                            'cost': 5,
+                        },
                     },
                     'put': {
                         # spot
-                        'spot/orders/create': {'cost': 1},  # ?symbol=<symbol>&trigger=<trigger>&clOrdID=<clOrdID>&priceEp=<priceEp>&baseQtyEv=<baseQtyEv>&quoteQtyEv=<quoteQtyEv>&stopPxEp=<stopPxEp>&text=<text>&side=<side>&qtyType=<qtyType>&ordType=<ordType>&timeInForce=<timeInForce>&execInst=<execInst>
-                        'spot/orders': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID>&origClOrdID=<origClOrdID>&clOrdID=<clOrdID>&priceEp=<priceEp>&baseQtyEV=<baseQtyEV>&quoteQtyEv=<quoteQtyEv>&stopPxEp=<stopPxEp>
+                        'spot/orders/create': {
+                            'cost': 1,
+                        },
+                        'spot/orders': {
+                            'cost': 1,
+                        },
                         # swap
-                        'orders/replace': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID>&origClOrdID=<origClOrdID>&clOrdID=<clOrdID>&price=<price>&priceEp=<priceEp>&orderQty=<orderQty>&stopPx=<stopPx>&stopPxEp=<stopPxEp>&takeProfit=<takeProfit>&takeProfitEp=<takeProfitEp>&stopLoss=<stopLoss>&stopLossEp=<stopLossEp>&pegOffsetValueEp=<pegOffsetValueEp>&pegPriceType=<pegPriceType>
-                        'g-orders/replace': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID>&origClOrdID=<origClOrdID>&clOrdID=<clOrdID>&price=<price>&priceEp=<priceEp>&orderQty=<orderQty>&stopPx=<stopPx>&stopPxEp=<stopPxEp>&takeProfit=<takeProfit>&takeProfitEp=<takeProfitEp>&stopLoss=<stopLoss>&stopLossEp=<stopLossEp>&pegOffsetValueEp=<pegOffsetValueEp>&pegPriceType=<pegPriceType>
-                        'g-orders/create': {'cost': 1},
-                        'positions/leverage': {'cost': 5},  # ?symbol=<symbol>&leverage=<leverage>&leverageEr=<leverageEr>
-                        'g-positions/leverage': {'cost': 5},  # ?symbol=<symbol>&leverage=<leverage>&leverageEr=<leverageEr>
-                        'g-positions/switch-pos-mode-sync': {'cost': 5},  # ?symbol=<symbol>&targetPosMode=<targetPosMode>
-                        'positions/riskLimit': {'cost': 5},  # ?symbol=<symbol>&riskLimit=<riskLimit>&riskLimitEv=<riskLimitEv>
+                        'orders/replace': {
+                            'cost': 1,
+                        },
+                        'g-orders/replace': {
+                            'cost': 1,
+                        },
+                        'g-orders/create': {
+                            'cost': 1,
+                        },
+                        'positions/leverage': {
+                            'cost': 5,
+                        },
+                        'g-positions/leverage': {
+                            'cost': 5,
+                        },
+                        'g-positions/switch-pos-mode-sync': {
+                            'cost': 5,
+                        },
+                        'positions/riskLimit': {
+                            'cost': 5,
+                        },
                     },
                     'delete': {
                         # spot
-                        'spot/orders': {'cost': 2},  # ?symbol=<symbol>&orderID=<orderID>
-                        'spot/orders/all': {'cost': 2},  # ?symbol=<symbol>&untriggered=<untriggered>
+                        'spot/orders': {
+                            'cost': 2,
+                        },
+                        'spot/orders/all': {
+                            'cost': 2,
+                        },
                         # 'spot/orders': 5, // ?symbol=<symbol>&clOrdID=<clOrdID>
                         # swap
-                        'orders/cancel': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID>
-                        'orders': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID1>,<orderID2>,<orderID3>
-                        'orders/all': {'cost': 3},  # ?symbol=<symbol>&untriggered=<untriggered>&text=<text>
-                        'g-orders/cancel': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID>
-                        'g-orders': {'cost': 1},  # ?symbol=<symbol>&orderID=<orderID1>,<orderID2>,<orderID3>
-                        'g-orders/all': {'cost': 3},  # ?symbol=<symbol>&untriggered=<untriggered>&text=<text>
+                        'orders/cancel': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/all': {
+                            'cost': 3,
+                        },
+                        'g-orders/cancel': {
+                            'cost': 1,
+                        },
+                        'g-orders': {
+                            'cost': 1,
+                        },
+                        'g-orders/all': {
+                            'cost': 3,
+                        },
                     },
                 },
             },
@@ -356,8 +607,8 @@ class phemex(Exchange, ImplicitAPI):
                             'index': True,
                         },
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -378,7 +629,7 @@ class phemex(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'limit': 200,
                         'daysBack': 100000,
-                        'untilDays': 2,  # todo implement
+                        'untilDays': 2,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
@@ -458,170 +709,170 @@ class phemex(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     # not documented
-                    '401': AuthenticationError,  # {"code":"401","msg":"401 Failed to load API KEY."}
-                    '412': BadRequest,  # {"code":412,"msg":"Missing parameter - resolution","data":null}
-                    '6001': BadRequest,  # {"error":{"code":6001,"message":"invalid argument"},"id":null,"result":null}
+                    '401': AuthenticationError,
+                    '412': BadRequest,
+                    '6001': BadRequest,
                     # documented
-                    '19999': BadRequest,  # REQUEST_IS_DUPLICATED Duplicated request ID
-                    '10001': DuplicateOrderId,  # OM_DUPLICATE_ORDERID Duplicated order ID
-                    '10002': OrderNotFound,  # OM_ORDER_NOT_FOUND Cannot find order ID
-                    '10003': CancelPending,  # OM_ORDER_PENDING_CANCEL Cannot cancel while order is already in pending cancel status
-                    '10004': CancelPending,  # OM_ORDER_PENDING_REPLACE Cannot cancel while order is already in pending cancel status
-                    '10005': CancelPending,  # OM_ORDER_PENDING Cannot cancel while order is already in pending cancel status
-                    '11001': InsufficientFunds,  # TE_NO_ENOUGH_AVAILABLE_BALANCE Insufficient available balance
-                    '11002': InvalidOrder,  # TE_INVALID_RISK_LIMIT Invalid risk limit value
-                    '11003': InsufficientFunds,  # TE_NO_ENOUGH_BALANCE_FOR_NEW_RISK_LIMIT Insufficient available balance
-                    '11004': InvalidOrder,  # TE_INVALID_LEVERAGE invalid input or new leverage is over maximum allowed leverage
-                    '11005': InsufficientFunds,  # TE_NO_ENOUGH_BALANCE_FOR_NEW_LEVERAGE Insufficient available balance
-                    '11006': ExchangeError,  # TE_CANNOT_CHANGE_POSITION_MARGIN_WITHOUT_POSITION Position size is zero. Cannot change margin
-                    '11007': ExchangeError,  # TE_CANNOT_CHANGE_POSITION_MARGIN_FOR_CROSS_MARGIN Cannot change margin under CrossMargin
-                    '11008': ExchangeError,  # TE_CANNOT_REMOVE_POSITION_MARGIN_MORE_THAN_ADDED exceeds the maximum removable Margin
-                    '11009': ExchangeError,  # TE_CANNOT_REMOVE_POSITION_MARGIN_DUE_TO_UNREALIZED_PNL exceeds the maximum removable Margin
-                    '11010': InsufficientFunds,  # TE_CANNOT_ADD_POSITION_MARGIN_DUE_TO_NO_ENOUGH_AVAILABLE_BALANCE Insufficient available balance
-                    '11011': InvalidOrder,  # TE_REDUCE_ONLY_ABORT Cannot accept reduce only order
-                    '11012': InvalidOrder,  # TE_REPLACE_TO_INVALID_QTY Order quantity Error
-                    '11013': InvalidOrder,  # TE_CONDITIONAL_NO_POSITION Position size is zero. Cannot determine conditional order's quantity
-                    '11014': InvalidOrder,  # TE_CONDITIONAL_CLOSE_POSITION_WRONG_SIDE Close position conditional order has the same side
-                    '11015': InvalidOrder,  # TE_CONDITIONAL_TRIGGERED_OR_CANCELED
-                    '11016': BadRequest,  # TE_ADL_NOT_TRADING_REQUESTED_ACCOUNT Request is routed to the wrong trading engine
-                    '11017': ExchangeError,  # TE_ADL_CANNOT_FIND_POSITION Cannot find requested position on current account
-                    '11018': ExchangeError,  # TE_NO_NEED_TO_SETTLE_FUNDING The current account does not need to pay a funding fee
-                    '11019': ExchangeError,  # TE_FUNDING_ALREADY_SETTLED The current account already pays the funding fee
-                    '11020': ExchangeError,  # TE_CANNOT_TRANSFER_OUT_DUE_TO_BONUS Withdraw to wallet needs to remove all remaining bonus. However if bonus is used by position or order cost, withdraw fails.
-                    '11021': ExchangeError,  # TE_INVALID_BONOUS_AMOUNT // Grpc command cannot be negative number Invalid bonus amount
-                    '11022': AccountSuspended,  # TE_REJECT_DUE_TO_BANNED Account is banned
-                    '11023': ExchangeError,  # TE_REJECT_DUE_TO_IN_PROCESS_OF_LIQ Account is in the process of liquidation
-                    '11024': ExchangeError,  # TE_REJECT_DUE_TO_IN_PROCESS_OF_ADL Account is in the process of auto-deleverage
-                    '11025': BadRequest,  # TE_ROUTE_ERROR Request is routed to the wrong trading engine
-                    '11026': ExchangeError,  # TE_UID_ACCOUNT_MISMATCH
-                    '11027': BadSymbol,  # TE_SYMBOL_INVALID Invalid number ID or name
-                    '11028': BadSymbol,  # TE_CURRENCY_INVALID Invalid currency ID or name
-                    '11029': ExchangeError,  # TE_ACTION_INVALID Unrecognized request type
-                    '11030': ExchangeError,  # TE_ACTION_BY_INVALID
-                    '11031': InvalidOrder,  # TE_SO_NUM_EXCEEDS Number of total conditional orders exceeds the max limit
-                    '11032': InvalidOrder,  # TE_AO_NUM_EXCEEDS Number of total active orders exceeds the max limit
-                    '11033': DuplicateOrderId,  # TE_ORDER_ID_DUPLICATE Duplicated order ID
-                    '11034': InvalidOrder,  # TE_SIDE_INVALID Invalid side
-                    '11035': InvalidOrder,  # TE_ORD_TYPE_INVALID Invalid OrderType
-                    '11036': InvalidOrder,  # TE_TIME_IN_FORCE_INVALID Invalid TimeInForce
-                    '11037': InvalidOrder,  # TE_EXEC_INST_INVALID Invalid ExecType
-                    '11038': InvalidOrder,  # TE_TRIGGER_INVALID Invalid trigger type
-                    '11039': InvalidOrder,  # TE_STOP_DIRECTION_INVALID Invalid stop direction type
-                    '11040': InvalidOrder,  # TE_NO_MARK_PRICE Cannot get valid mark price to create conditional order
-                    '11041': InvalidOrder,  # TE_NO_INDEX_PRICE Cannot get valid index price to create conditional order
-                    '11042': InvalidOrder,  # TE_NO_LAST_PRICE Cannot get valid last market price to create conditional order
-                    '11043': InvalidOrder,  # TE_RISING_TRIGGER_DIRECTLY Conditional order would be triggered immediately
-                    '11044': InvalidOrder,  # TE_FALLING_TRIGGER_DIRECTLY Conditional order would be triggered immediately
-                    '11045': InvalidOrder,  # TE_TRIGGER_PRICE_TOO_LARGE Conditional order trigger price is too high
-                    '11046': InvalidOrder,  # TE_TRIGGER_PRICE_TOO_SMALL Conditional order trigger price is too low
-                    '11047': InvalidOrder,  # TE_BUY_TP_SHOULD_GT_BASE TakeProfile BUY conditional order trigger price needs to be greater than reference price
-                    '11048': InvalidOrder,  # TE_BUY_SL_SHOULD_LT_BASE StopLoss BUY condition order price needs to be less than the reference price
-                    '11049': InvalidOrder,  # TE_BUY_SL_SHOULD_GT_LIQ StopLoss BUY condition order price needs to be greater than liquidation price or it will not trigger
-                    '11050': InvalidOrder,  # TE_SELL_TP_SHOULD_LT_BASE TakeProfile SELL conditional order trigger price needs to be less than reference price
-                    '11051': InvalidOrder,  # TE_SELL_SL_SHOULD_LT_LIQ StopLoss SELL condition order price needs to be less than liquidation price or it will not trigger
-                    '11052': InvalidOrder,  # TE_SELL_SL_SHOULD_GT_BASE StopLoss SELL condition order price needs to be greater than the reference price
-                    '11053': InvalidOrder,  # TE_PRICE_TOO_LARGE
-                    '11054': InvalidOrder,  # TE_PRICE_WORSE_THAN_BANKRUPT Order price cannot be more aggressive than bankrupt price if this order has instruction to close a position
-                    '11055': InvalidOrder,  # TE_PRICE_TOO_SMALL Order price is too low
-                    '11056': InvalidOrder,  # TE_QTY_TOO_LARGE Order quantity is too large
-                    '11057': InvalidOrder,  # TE_QTY_NOT_MATCH_REDUCE_ONLY Does not allow ReduceOnly order without position
-                    '11058': InvalidOrder,  # TE_QTY_TOO_SMALL Order quantity is too small
-                    '11059': InvalidOrder,  # TE_TP_SL_QTY_NOT_MATCH_POS Position size is zero. Cannot accept any TakeProfit or StopLoss order
-                    '11060': InvalidOrder,  # TE_SIDE_NOT_CLOSE_POS TakeProfit or StopLoss order has wrong side. Cannot close position
-                    '11061': CancelPending,  # TE_ORD_ALREADY_PENDING_CANCEL Repeated cancel request
-                    '11062': InvalidOrder,  # TE_ORD_ALREADY_CANCELED Order is already canceled
-                    '11063': InvalidOrder,  # TE_ORD_STATUS_CANNOT_CANCEL Order is not able to be canceled under current status
-                    '11064': InvalidOrder,  # TE_ORD_ALREADY_PENDING_REPLACE Replace request is rejected because order is already in pending replace status
-                    '11065': InvalidOrder,  # TE_ORD_REPLACE_NOT_MODIFIED Replace request does not modify any parameters of the order
-                    '11066': InvalidOrder,  # TE_ORD_STATUS_CANNOT_REPLACE Order is not able to be replaced under current status
-                    '11067': InvalidOrder,  # TE_CANNOT_REPLACE_PRICE Market conditional order cannot change price
-                    '11068': InvalidOrder,  # TE_CANNOT_REPLACE_QTY Condtional order for closing position cannot change order quantity, since the order quantity is determined by position size already
-                    '11069': ExchangeError,  # TE_ACCOUNT_NOT_IN_RANGE The account ID in the request is not valid or is not in the range of the current process
-                    '11070': BadSymbol,  # TE_SYMBOL_NOT_IN_RANGE The symbol is invalid
-                    '11071': InvalidOrder,  # TE_ORD_STATUS_CANNOT_TRIGGER
-                    '11072': InvalidOrder,  # TE_TKFR_NOT_IN_RANGE The fee value is not valid
-                    '11073': InvalidOrder,  # TE_MKFR_NOT_IN_RANGE The fee value is not valid
-                    '11074': InvalidOrder,  # TE_CANNOT_ATTACH_TP_SL Order request cannot contain TP/SL parameters when the account already has positions
-                    '11075': InvalidOrder,  # TE_TP_TOO_LARGE TakeProfit price is too large
-                    '11076': InvalidOrder,  # TE_TP_TOO_SMALL TakeProfit price is too small
-                    '11077': InvalidOrder,  # TE_TP_TRIGGER_INVALID Invalid trigger type
-                    '11078': InvalidOrder,  # TE_SL_TOO_LARGE StopLoss price is too large
-                    '11079': InvalidOrder,  # TE_SL_TOO_SMALL StopLoss price is too small
-                    '11080': InvalidOrder,  # TE_SL_TRIGGER_INVALID Invalid trigger type
-                    '11081': InvalidOrder,  # TE_RISK_LIMIT_EXCEEDS Total potential position breaches current risk limit
-                    '11082': InsufficientFunds,  # TE_CANNOT_COVER_ESTIMATE_ORDER_LOSS The remaining balance cannot cover the potential unrealized PnL for this new order
-                    '11083': InvalidOrder,  # TE_TAKE_PROFIT_ORDER_DUPLICATED TakeProfit order already exists
-                    '11084': InvalidOrder,  # TE_STOP_LOSS_ORDER_DUPLICATED StopLoss order already exists
-                    '11085': DuplicateOrderId,  # TE_CL_ORD_ID_DUPLICATE ClOrdId is duplicated
-                    '11086': InvalidOrder,  # TE_PEG_PRICE_TYPE_INVALID PegPriceType is invalid
-                    '11087': InvalidOrder,  # TE_BUY_TS_SHOULD_LT_BASE The trailing order's StopPrice should be less than the current last price
-                    '11088': InvalidOrder,  # TE_BUY_TS_SHOULD_GT_LIQ The traling order's StopPrice should be greater than the current liquidation price
-                    '11089': InvalidOrder,  # TE_SELL_TS_SHOULD_LT_LIQ The traling order's StopPrice should be greater than the current last price
-                    '11090': InvalidOrder,  # TE_SELL_TS_SHOULD_GT_BASE The traling order's StopPrice should be less than the current liquidation price
-                    '11091': InvalidOrder,  # TE_BUY_REVERT_VALUE_SHOULD_LT_ZERO The PegOffset should be less than zero
-                    '11092': InvalidOrder,  # TE_SELL_REVERT_VALUE_SHOULD_GT_ZERO The PegOffset should be greater than zero
-                    '11093': InvalidOrder,  # TE_BUY_TTP_SHOULD_ACTIVATE_ABOVE_BASE The activation price should be greater than the current last price
-                    '11094': InvalidOrder,  # TE_SELL_TTP_SHOULD_ACTIVATE_BELOW_BASE The activation price should be less than the current last price
-                    '11095': InvalidOrder,  # TE_TRAILING_ORDER_DUPLICATED A trailing order exists already
-                    '11096': InvalidOrder,  # TE_CLOSE_ORDER_CANNOT_ATTACH_TP_SL An order to close position cannot have trailing instruction
-                    '11097': BadRequest,  # TE_CANNOT_FIND_WALLET_OF_THIS_CURRENCY This crypto is not supported
-                    '11098': BadRequest,  # TE_WALLET_INVALID_ACTION Invalid action on wallet
-                    '11099': ExchangeError,  # TE_WALLET_VID_UNMATCHED Wallet operation request has a wrong wallet vid
-                    '11100': InsufficientFunds,  # TE_WALLET_INSUFFICIENT_BALANCE Wallet has insufficient balance
-                    '11101': InsufficientFunds,  # TE_WALLET_INSUFFICIENT_LOCKED_BALANCE Locked balance in wallet is not enough for unlock/withdraw request
-                    '11102': BadRequest,  # TE_WALLET_INVALID_DEPOSIT_AMOUNT Deposit amount must be greater than zero
-                    '11103': BadRequest,  # TE_WALLET_INVALID_WITHDRAW_AMOUNT Withdraw amount must be less than zero
-                    '11104': BadRequest,  # TE_WALLET_REACHED_MAX_AMOUNT Deposit makes wallet exceed max amount allowed
-                    '11105': InsufficientFunds,  # TE_PLACE_ORDER_INSUFFICIENT_BASE_BALANCE Insufficient funds in base wallet
-                    '11106': InsufficientFunds,  # TE_PLACE_ORDER_INSUFFICIENT_QUOTE_BALANCE Insufficient funds in quote wallet
-                    '11107': ExchangeError,  # TE_CANNOT_CONNECT_TO_REQUEST_SEQ TradingEngine failed to connect with CrossEngine
-                    '11108': InvalidOrder,  # TE_CANNOT_REPLACE_OR_CANCEL_MARKET_ORDER Cannot replace/amend market order
-                    '11109': InvalidOrder,  # TE_CANNOT_REPLACE_OR_CANCEL_IOC_ORDER Cannot replace/amend ImmediateOrCancel order
-                    '11110': InvalidOrder,  # TE_CANNOT_REPLACE_OR_CANCEL_FOK_ORDER Cannot replace/amend FillOrKill order
-                    '11111': InvalidOrder,  # TE_MISSING_ORDER_ID OrderId is missing
-                    '11112': InvalidOrder,  # TE_QTY_TYPE_INVALID QtyType is invalid
-                    '11113': BadRequest,  # TE_USER_ID_INVALID UserId is invalid
-                    '11114': InvalidOrder,  # TE_ORDER_VALUE_TOO_LARGE Order value is too large
-                    '11115': InvalidOrder,  # TE_ORDER_VALUE_TOO_SMALL Order value is too small
-                    '11116': InvalidOrder,  # TE_BO_NUM_EXCEEDS Details: the total count of brakcet orders should equal or less than 5
-                    '11117': InvalidOrder,  # TE_BO_CANNOT_HAVE_BO_WITH_DIFF_SIDE Details: all bracket orders should have the same Side.
-                    '11118': InvalidOrder,  # TE_BO_TP_PRICE_INVALID Details: bracker order take profit price is invalid
-                    '11119': InvalidOrder,  # TE_BO_SL_PRICE_INVALID Details: bracker order stop loss price is invalid
-                    '11120': InvalidOrder,  # TE_BO_SL_TRIGGER_PRICE_INVALID Details: bracker order stop loss trigger price is invalid
-                    '11121': InvalidOrder,  # TE_BO_CANNOT_REPLACE Details: cannot replace bracket order.
-                    '11122': InvalidOrder,  # TE_BO_BOTP_STATUS_INVALID Details: bracket take profit order status is invalid
-                    '11123': InvalidOrder,  # TE_BO_CANNOT_PLACE_BOTP_OR_BOSL_ORDER Details: cannot place bracket take profit order
-                    '11124': InvalidOrder,  # TE_BO_CANNOT_REPLACE_BOTP_OR_BOSL_ORDER Details: cannot place bracket stop loss order
-                    '11125': InvalidOrder,  # TE_BO_CANNOT_CANCEL_BOTP_OR_BOSL_ORDER Details: cannot cancel bracket sl/tp order
-                    '11126': InvalidOrder,  # TE_BO_DONOT_SUPPORT_API Details: doesn't support bracket order via API
-                    '11128': InvalidOrder,  # TE_BO_INVALID_EXECINST Details: ExecInst value is invalid
-                    '11129': InvalidOrder,  # TE_BO_MUST_BE_SAME_SIDE_AS_POS Details: bracket order should have the same side as position's side
-                    '11130': InvalidOrder,  # TE_BO_WRONG_SL_TRIGGER_TYPE Details: bracket stop loss order trigger type is invalid
-                    '11131': InvalidOrder,  # TE_BO_WRONG_TP_TRIGGER_TYPE Details: bracket take profit order trigger type is invalid
-                    '11132': InvalidOrder,  # TE_BO_ABORT_BOSL_DUE_BOTP_CREATE_FAILED Details: cancel bracket stop loss order due failed to create take profit order.
-                    '11133': InvalidOrder,  # TE_BO_ABORT_BOSL_DUE_BOPO_CANCELED Details: cancel bracket stop loss order due main order canceled.
-                    '11134': InvalidOrder,  # TE_BO_ABORT_BOTP_DUE_BOPO_CANCELED Details: cancel bracket take profit order due main order canceled.
+                    '19999': BadRequest,
+                    '10001': DuplicateOrderId,
+                    '10002': OrderNotFound,
+                    '10003': CancelPending,
+                    '10004': CancelPending,
+                    '10005': CancelPending,
+                    '11001': InsufficientFunds,
+                    '11002': InvalidOrder,
+                    '11003': InsufficientFunds,
+                    '11004': InvalidOrder,
+                    '11005': InsufficientFunds,
+                    '11006': ExchangeError,
+                    '11007': ExchangeError,
+                    '11008': ExchangeError,
+                    '11009': ExchangeError,
+                    '11010': InsufficientFunds,
+                    '11011': InvalidOrder,
+                    '11012': InvalidOrder,
+                    '11013': InvalidOrder,
+                    '11014': InvalidOrder,
+                    '11015': InvalidOrder,
+                    '11016': BadRequest,
+                    '11017': ExchangeError,
+                    '11018': ExchangeError,
+                    '11019': ExchangeError,
+                    '11020': ExchangeError,
+                    '11021': ExchangeError,
+                    '11022': AccountSuspended,
+                    '11023': ExchangeError,
+                    '11024': ExchangeError,
+                    '11025': BadRequest,
+                    '11026': ExchangeError,
+                    '11027': BadSymbol,
+                    '11028': BadSymbol,
+                    '11029': ExchangeError,
+                    '11030': ExchangeError,
+                    '11031': InvalidOrder,
+                    '11032': InvalidOrder,
+                    '11033': DuplicateOrderId,
+                    '11034': InvalidOrder,
+                    '11035': InvalidOrder,
+                    '11036': InvalidOrder,
+                    '11037': InvalidOrder,
+                    '11038': InvalidOrder,
+                    '11039': InvalidOrder,
+                    '11040': InvalidOrder,
+                    '11041': InvalidOrder,
+                    '11042': InvalidOrder,
+                    '11043': InvalidOrder,
+                    '11044': InvalidOrder,
+                    '11045': InvalidOrder,
+                    '11046': InvalidOrder,
+                    '11047': InvalidOrder,
+                    '11048': InvalidOrder,
+                    '11049': InvalidOrder,
+                    '11050': InvalidOrder,
+                    '11051': InvalidOrder,
+                    '11052': InvalidOrder,
+                    '11053': InvalidOrder,
+                    '11054': InvalidOrder,
+                    '11055': InvalidOrder,
+                    '11056': InvalidOrder,
+                    '11057': InvalidOrder,
+                    '11058': InvalidOrder,
+                    '11059': InvalidOrder,
+                    '11060': InvalidOrder,
+                    '11061': CancelPending,
+                    '11062': InvalidOrder,
+                    '11063': InvalidOrder,
+                    '11064': InvalidOrder,
+                    '11065': InvalidOrder,
+                    '11066': InvalidOrder,
+                    '11067': InvalidOrder,
+                    '11068': InvalidOrder,
+                    '11069': ExchangeError,
+                    '11070': BadSymbol,
+                    '11071': InvalidOrder,
+                    '11072': InvalidOrder,
+                    '11073': InvalidOrder,
+                    '11074': InvalidOrder,
+                    '11075': InvalidOrder,
+                    '11076': InvalidOrder,
+                    '11077': InvalidOrder,
+                    '11078': InvalidOrder,
+                    '11079': InvalidOrder,
+                    '11080': InvalidOrder,
+                    '11081': InvalidOrder,
+                    '11082': InsufficientFunds,
+                    '11083': InvalidOrder,
+                    '11084': InvalidOrder,
+                    '11085': DuplicateOrderId,
+                    '11086': InvalidOrder,
+                    '11087': InvalidOrder,
+                    '11088': InvalidOrder,
+                    '11089': InvalidOrder,
+                    '11090': InvalidOrder,
+                    '11091': InvalidOrder,
+                    '11092': InvalidOrder,
+                    '11093': InvalidOrder,
+                    '11094': InvalidOrder,
+                    '11095': InvalidOrder,
+                    '11096': InvalidOrder,
+                    '11097': BadRequest,
+                    '11098': BadRequest,
+                    '11099': ExchangeError,
+                    '11100': InsufficientFunds,
+                    '11101': InsufficientFunds,
+                    '11102': BadRequest,
+                    '11103': BadRequest,
+                    '11104': BadRequest,
+                    '11105': InsufficientFunds,
+                    '11106': InsufficientFunds,
+                    '11107': ExchangeError,
+                    '11108': InvalidOrder,
+                    '11109': InvalidOrder,
+                    '11110': InvalidOrder,
+                    '11111': InvalidOrder,
+                    '11112': InvalidOrder,
+                    '11113': BadRequest,
+                    '11114': InvalidOrder,
+                    '11115': InvalidOrder,
+                    '11116': InvalidOrder,
+                    '11117': InvalidOrder,
+                    '11118': InvalidOrder,
+                    '11119': InvalidOrder,
+                    '11120': InvalidOrder,
+                    '11121': InvalidOrder,
+                    '11122': InvalidOrder,
+                    '11123': InvalidOrder,
+                    '11124': InvalidOrder,
+                    '11125': InvalidOrder,
+                    '11126': InvalidOrder,
+                    '11128': InvalidOrder,
+                    '11129': InvalidOrder,
+                    '11130': InvalidOrder,
+                    '11131': InvalidOrder,
+                    '11132': InvalidOrder,
+                    '11133': InvalidOrder,
+                    '11134': InvalidOrder,
                     # not documented
-                    '30000': BadRequest,  # {"code":30000,"msg":"Please double check input arguments","data":null}
-                    '30018': BadRequest,  # {"code":30018,"msg":"phemex.data.size.uplimt","data":null}
-                    '34003': PermissionDenied,  # {"code":34003,"msg":"Access forbidden","data":null}
-                    '35104': InsufficientFunds,  # {"code":35104,"msg":"phemex.spot.wallet.balance.notenough","data":null}
-                    '39995': RateLimitExceeded,  # {"code": "39995","msg": "Too many requests."}
-                    '39996': PermissionDenied,  # {"code": "39996","msg": "Access denied."}
-                    '39997': BadSymbol,  # {"code":39997,"msg":"Symbol not listed sMOVRUSDT","data":null}
+                    '30000': BadRequest,
+                    '30018': BadRequest,
+                    '34003': PermissionDenied,
+                    '35104': InsufficientFunds,
+                    '39995': RateLimitExceeded,
+                    '39996': PermissionDenied,
+                    '39997': BadSymbol,
                 },
                 'broad': {
-                    '401 Insufficient privilege': PermissionDenied,  # {"code": "401","msg": "401 Insufficient privilege."}
-                    '401 Request IP mismatch': PermissionDenied,  # {"code": "401","msg": "401 Request IP mismatch."}
-                    'Failed to find api-key': AuthenticationError,  # {"msg":"Failed to find api-key 1c5ec63fd-660d-43ea-847a-0d3ba69e106e","code":10500}
-                    'Missing required parameter': BadRequest,  # {"msg":"Missing required parameter","code":10500}
-                    'API Signature verification failed': AuthenticationError,  # {"msg":"API Signature verification failed.","code":10500}
-                    'Api key not found': AuthenticationError,  # {"msg":"Api key not found 698dc9e3-6faa-4910-9476-12857e79e198","code":"10500"}
+                    '401 Insufficient privilege': PermissionDenied,
+                    '401 Request IP mismatch': PermissionDenied,
+                    'Failed to find api-key': AuthenticationError,
+                    'Missing required parameter': BadRequest,
+                    'API Signature verification failed': AuthenticationError,
+                    'Api key not found': AuthenticationError,
                 },
             },
             'options': {
-                'brokerId': 'CCXT123456',  # updated from CCXT to CCXT123456
-                'x-phemex-request-expiry': 60,  # in seconds
+                'brokerId': 'CCXT123456',
+                'x-phemex-request-expiry': 60,
                 'createOrderByQuoteRequiresPrice': True,
                 'networks': {
                     'TRC20': 'TRX',
@@ -663,12 +914,12 @@ class phemex(Exchange, ImplicitAPI):
     def parse_safe_number(self, value: Str = None) -> Num:
         if value is None:
             return value
-        parts = value.split(',')
+        parts = (value).split(',')
         valueOption = ''.join(parts)
-        parts = valueOption.split(' ')
+        parts = (valueOption).split(' ')
         return self.safe_number(parts, 0)
 
-    def parse_swap_market(self, market: dict):
+    def parse_swap_market(self, market: dict) -> Market:
         #
         #     {
         #         "symbol":"BTCUSD", //
@@ -733,7 +984,8 @@ class phemex(Exchange, ImplicitAPI):
         if settleId != quoteId:
             inverse = True
             # some unhandled cases
-            if not ('baseCurrency' in market) and base == quote:
+            marketBaseCurrency = self.safe_string(market, 'baseCurrency')
+            if (marketBaseCurrency is None) and base == quote:
                 base = settle
         priceScale = self.safe_integer(market, 'priceScale')
         ratioScale = self.safe_integer(market, 'ratioScale')
@@ -756,9 +1008,11 @@ class phemex(Exchange, ImplicitAPI):
             # "1.0"
             contractSize = self.parse_number(contractSizeString)
         isLinear = not inverse
+        baseSymbol = base if (base is not None) else ''
+        settleSymbol = settle if (settle is not None) else ''
         return self.safe_market_structure({
             'id': id,
-            'symbol': base + '/' + quote + ':' + settle,
+            'symbol': baseSymbol + '/' + quote + ':' + settleSymbol,
             'base': base,
             'quote': quote,
             'settle': settle,
@@ -811,7 +1065,7 @@ class phemex(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_spot_market(self, market: dict):
+    def parse_spot_market(self, market: dict) -> Market:
         #
         #     {
         #         "symbol":"sBTCUSDT",
@@ -1112,12 +1366,12 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         v2ProductsData = self.safe_dict(v2Products, 'data', {})
-        products = self.safe_list(v2ProductsData, 'products', [])
+        spotProducts = self.safe_list(v2ProductsData, 'products', [])
         perpetualProductsV2 = self.safe_list(v2ProductsData, 'perpProductsV2', [])
-        products = self.array_concat(products, perpetualProductsV2)
-        riskLimits = self.safe_list(v2ProductsData, 'riskLimits', [])
+        products = (spotProducts + perpetualProductsV2)
+        riskLimitsV1 = self.safe_list(v2ProductsData, 'riskLimits', [])
         riskLimitsV2 = self.safe_list(v2ProductsData, 'riskLimitsV2', [])
-        riskLimits = self.array_concat(riskLimits, riskLimitsV2)
+        riskLimits = (riskLimitsV1 + riskLimitsV2)
         currencies = self.safe_list(v2ProductsData, 'currencies', [])
         riskLimitsById = self.index_by(riskLimits, 'symbol')
         v1ProductsById = self.index_by(v1ProductsData, 'symbol')
@@ -1132,15 +1386,18 @@ class phemex(Exchange, ImplicitAPI):
                 market = self.extend(market, riskLimitValues)
                 v1ProductsValues = self.safe_dict(v1ProductsById, id, {})
                 market = self.extend(market, v1ProductsValues)
-                market = self.parse_swap_market(market)
+                swapMarket = self.parse_swap_market(market)
+                if swapMarket is not None:
+                    result.append(swapMarket)
             else:
                 baseCurrency = self.safe_string(market, 'baseCurrency')
                 currencyValues = self.safe_dict(currenciesByCode, baseCurrency, {})
                 valueScale = self.safe_string(currencyValues, 'valueScale', '8')
-                market = self.extend(market, {'valueScale': valueScale})
-                market = self.parse_spot_market(market)
-            if market is not None:
-                result.append(market)
+                spotMarket = self.parse_spot_market(self.extend(market, {
+                    'valueScale': valueScale,
+                }))
+                if spotMarket is not None:
+                    result.append(spotMarket)
         return result
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -1172,7 +1429,7 @@ class phemex(Exchange, ImplicitAPI):
         id = self.safe_string(rawCurrency, 'currency')
         code = self.safe_currency_code(id)
         valueScaleString = self.safe_string(rawCurrency, 'valueScale')
-        valueScale = int(valueScaleString)
+        valueScale = self.safe_integer(rawCurrency, 'valueScale')
         minValueEv = self.safe_string(rawCurrency, 'minValueEv')
         maxValueEv = self.safe_string(rawCurrency, 'maxValueEv')
         minAmount = None
@@ -1208,12 +1465,12 @@ class phemex(Exchange, ImplicitAPI):
             'type': 'crypto',
         })
 
-    def custom_parse_bid_ask(self, bidask: list[object], priceKey: float = 0, amountKey: float = 1, market: Market = None) -> list[Num]:
+    def custom_parse_bid_ask(self, bidask: list, priceKey: float = 0, amountKey: float = 1, market: Market = None) -> list[Num]:
         if market is None:
             raise ArgumentsRequired(self.id + ' customParseBidAsk() requires a market argument')
         amount = self.safe_string(bidask, amountKey)
-        if self.safe_bool(market, 'spot', False):
-            amount = self.from_ev(amount, market)
+        if market['spot']:
+            amount = self.from_ev(self.safe_string(bidask, amountKey), market)
         return [
             self.parse_number(self.from_ep(self.safe_string(bidask, priceKey), market)),
             self.parse_number(amount),
@@ -1239,7 +1496,7 @@ class phemex(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorderbook
 
@@ -1253,18 +1510,20 @@ class phemex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'id': 123456789, // optional request id
         }
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
-        if (self.safe_bool(market, 'linear', False)) and isStableSettled:
+        if (market['linear']) and isStableSettled:
             response = await self.v2GetMdV2Orderbook(self.extend(request, params))
+            return self.parse_order_book_response(response, symbol, market)
+        elif (limit is not None) and (limit <= 30):
+            response = await self.v1GetMdOrderbook(self.extend(request, params))
+            return self.parse_order_book_response(response, symbol, market)
         else:
-            if (limit is not None) and (limit <= 30):
-                response = await self.v1GetMdOrderbook(self.extend(request, params))
-            else:
-                response = await self.v1GetMdFullbook(self.extend(request, params))
+            response = await self.v1GetMdFullbook(self.extend(request, params))
+            return self.parse_order_book_response(response, symbol, market)
+
+    def parse_order_book_response(self, response: dict, symbol: str, market: Market) -> OrderBook:
         #
         #     {
         #         "error": null,
@@ -1295,52 +1554,54 @@ class phemex(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_product(result, 'timestamp', 0.000001)
         orderbook = self.custom_parse_order_book(book, symbol, timestamp, 'bids', 'asks', 0, 1, market)
         nonce = self.safe_integer(result, 'sequence')
-        return self.extend(orderbook, {'nonce': nonce})
+        return self.extend(orderbook, {
+            'nonce': nonce,
+        })
 
-    def to_en(self, n: object, scale: Int) -> Num:
-        if (n is None) or (scale is None):
-            return None
+    def to_en(self, n: Str | Num, scale: Int) -> Num:
         stringN = self.number_to_string(n)
+        if (stringN is None) or (scale is None):
+            return None
         precise = Precise(stringN)
-        precise.decimals = self.sum(precise.decimals, scale * -1)
+        precise.decimals = (precise.decimals + self.parse_to_int(scale * -1))
         precise.reduce()
         preciseString = str(precise)
         return self.parse_to_numeric(preciseString)
 
-    def to_ev(self, amount: object, market: dict | None = None):
-        if (amount is None) or (market is None):
+    def to_ev(self, amount: Str | Num, market: Market = None) -> Str | Num:
+        if market is None:
             return amount
-        return self.to_en(amount, self.safe_integer(market, 'valueScale'))
+        return self.to_en(amount, self.safe_integer(self.safe_dict(market, 'info'), 'valueScale'))
 
-    def to_ep(self, price: object, market: Market = None):
-        if (price is None) or (market is None):
+    def to_ep(self, price: Str | Num, market: Market = None) -> Str | Num:
+        if market is None:
             return price
-        return self.to_en(price, self.safe_integer(market, 'priceScale'))
+        return self.to_en(price, self.safe_integer(self.safe_dict(market, 'info'), 'priceScale'))
 
     def from_en(self, en: Str, scale: Int) -> Str:
         if en is None or scale is None:
             return None
         precise = Precise(en)
-        precise.decimals = self.sum(precise.decimals, scale)
+        precise.decimals = (precise.decimals + self.parse_to_int(scale))
         precise.reduce()
         return str(precise)
 
-    def from_ep(self, ep: object, market: Market = None):
+    def from_ep(self, ep: Str, market: Market = None) -> Str:
         if (ep is None) or (market is None):
             return ep
-        return self.from_en(ep, self.safe_integer(market, 'priceScale'))
+        return self.from_en(ep, self.safe_integer(self.safe_dict(market, 'info'), 'priceScale'))
 
-    def from_ev(self, ev: object, market: Market = None):
+    def from_ev(self, ev: Str, market: Market = None) -> Str:
         if (ev is None) or (market is None):
             return ev
-        return self.from_en(ev, self.safe_integer(market, 'valueScale'))
+        return self.from_en(ev, self.safe_integer(self.safe_dict(market, 'info'), 'valueScale'))
 
-    def from_er(self, er: object, market: Market = None):
+    def from_er(self, er: Str, market: Market = None) -> Str:
         if (er is None) or (market is None):
             return er
-        return self.from_en(er, self.safe_integer(market, 'ratioScale'))
+        return self.from_en(er, self.safe_integer(self.safe_dict(market, 'info'), 'ratioScale'))
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1592467200, // timestamp
@@ -1355,7 +1616,7 @@ class phemex(Exchange, ImplicitAPI):
         #     ]
         #
         baseVolume = None
-        if (market is not None) and (self.safe_bool(market, 'spot', False)):
+        if (market is not None) and (market['spot']):
             baseVolume = self.parse_number(self.from_ev(self.safe_string(ohlcv, 7), market))
         else:
             baseVolume = self.safe_number(ohlcv, 7)
@@ -1402,12 +1663,11 @@ class phemex(Exchange, ImplicitAPI):
         limitResolved = maxLimit if (limit is None) else min(limit, maxLimit)
         request['limit'] = limitResolved
         sinceSeconds = None
-        response: dict
-        if (self.safe_bool(market, 'linear', False)) or isStableSettled:
+        if (market['linear']) or isStableSettled:
             if (until is not None) or (since is not None):
                 candleDuration = self.parse_timeframe(timeframe)
                 if since is not None:
-                    fromSeconds = int(round(since / 1000))
+                    fromSeconds = self.parse_to_int(int(round(since / 1000)))
                     sinceSeconds = fromSeconds
                     request['from'] = fromSeconds
                     if until is not None:
@@ -1419,15 +1679,20 @@ class phemex(Exchange, ImplicitAPI):
                         request['to'] = now if (to > now) else to
                 elif until is not None:
                     # when 'to' is defined since is mandatory
-                    untilSeconds = int(round(until / 1000))
+                    untilSeconds = self.parse_to_int(int(round(until / 1000)))
                     sinceSeconds = untilSeconds - (maxLimit * candleDuration)
                     request['from'] = sinceSeconds
                     request['to'] = untilSeconds
-                response = await self.publicGetMdV2KlineList(self.extend(request, paramsOmitted))
-            else:
-                response = await self.publicGetMdV2KlineLast(self.extend(request, paramsOmitted))
-        else:
-            response = await self.publicGetMdV2Kline(self.extend(request, paramsOmitted))
+                listResponse = await self.publicGetMdV2KlineList(self.extend(request, paramsOmitted))
+                listData = self.safe_dict(listResponse, 'data', {})
+                listRows = self.safe_list(listData, 'rows', [])
+                # the from/to endpoint works in seconds and the parser receives that value
+                return self.parse_ohlcvs(listRows, market, timeframe, sinceSeconds, userLimit)
+            lastResponse = await self.publicGetMdV2KlineLast(self.extend(request, paramsOmitted))
+            lastData = self.safe_dict(lastResponse, 'data', {})
+            lastRows = self.safe_list(lastData, 'rows', [])
+            return self.parse_ohlcvs(lastRows, market, timeframe, since, userLimit)
+        response = await self.publicGetMdV2Kline(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code":0,
@@ -1444,11 +1709,7 @@ class phemex(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'rows', [])
-        # the from/to endpoint works in seconds and the parser receives that value
-        sinceResolved = since
-        if usesSpecialFromToEndpoint:
-            sinceResolved = sinceSeconds
-        return self.parse_ohlcvs(rows, market, timeframe, sinceResolved, userLimit)
+        return self.parse_ohlcvs(rows, market, timeframe, since, userLimit)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1506,12 +1767,13 @@ class phemex(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
         last = self.from_ep(self.safe_string_2(ticker, 'lastEp', 'closeRp'), marketResolved)
         quoteVolume = self.from_er(self.safe_string_2(ticker, 'turnoverEv', 'turnoverRv'), marketResolved)
-        baseVolume = self.safe_string(ticker, 'volume')
-        if baseVolume is None:
+        volume = self.safe_string(ticker, 'volume')
+        baseVolume = volume
+        if volume is None:
             baseVolume = self.from_ev(self.safe_string_2(ticker, 'volumeEv', 'volumeRq'), marketResolved)
         open = self.from_ep(self.safe_string(ticker, 'openEp'), marketResolved)
         return self.safe_ticker({
@@ -1528,7 +1790,7 @@ class phemex(Exchange, ImplicitAPI):
             'open': open,
             'close': last,
             'last': last,
-            'previousClose': None,  # previous day close
+            'previousClose': None,
             'change': None,
             'percentage': None,
             'average': None,
@@ -1552,16 +1814,16 @@ class phemex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'id': 123456789, // optional request id
         }
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            if (self.safe_bool(market, 'inverse', False)) or market['settle'] == 'USD':
-                response = await self.v1GetMdTicker24hr(self.extend(request, params))
-            else:
-                response = await self.v2GetMdV2Ticker24hr(self.extend(request, params))
-        else:
-            response = await self.v1GetMdSpotTicker24hr(self.extend(request, params))
+        if market['swap']:
+            if (market['inverse']) or market['settle'] == 'USD':
+                v1Response = await self.v1GetMdTicker24hr(self.extend(request, params))
+                v1Result = self.safe_dict(v1Response, 'result', {})
+                return self.parse_ticker(v1Result, market)
+            v2Response = await self.v2GetMdV2Ticker24hr(self.extend(request, params))
+            v2Result = self.safe_dict(v2Response, 'result', {})
+            return self.parse_ticker(v2Result, market)
+        response = await self.v1GetMdSpotTicker24hr(self.extend(request, params))
         #
         # spot
         #
@@ -1613,9 +1875,9 @@ class phemex(Exchange, ImplicitAPI):
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
 
-        https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols-2     # spot
-        https://phemex-docs.github.io/#query-24-ticker-for-all-symbols             # linear
-        https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols       # inverse
+        https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols-2     // spot
+        https://phemex-docs.github.io/#query-24-ticker-for-all-symbols             // linear
+        https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols       // inverse
 
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1630,15 +1892,18 @@ class phemex(Exchange, ImplicitAPI):
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchTickers', market, paramsMarketType)
         query = self.omit(paramsSubType, 'type')
-        response: dict
         if type == 'spot':
             response = await self.v1GetMdSpotTicker24hrAll(query)
+            result = self.safe_list(response, 'result', [])
+            return self.parse_tickers(result, symbols)
         elif subType == 'inverse' or self.safe_string(market, 'settle') == 'USD':
             response = await self.v1GetMdTicker24hrAll(query)
+            result = self.safe_list(response, 'result', [])
+            return self.parse_tickers(result, symbols)
         else:
             response = await self.v2GetMdV2Ticker24hrAll(query)
-        result = self.safe_list(response, 'result', [])
-        return self.parse_tickers(result, symbols)
+            result = self.safe_list(response, 'result', [])
+            return self.parse_tickers(result, symbols)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1657,15 +1922,15 @@ class phemex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'id': 123456789, // optional request id
         }
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
-        if (self.safe_bool(market, 'linear', False)) and isStableSettled:
-            response = await self.v2GetMdV2Trade(self.extend(request, params))
-        else:
-            response = await self.v1GetMdTrade(self.extend(request, params))
+        if (market['linear']) and isStableSettled:
+            v2Response = await self.v2GetMdV2Trade(self.extend(request, params))
+            v2Result = self.safe_dict(v2Response, 'result', {})
+            v2Trades = self.safe_list_2(v2Result, 'trades', 'trades_p', [])
+            return self.parse_trades(v2Trades, market, since, limit)
+        response = await self.v1GetMdTrade(self.extend(request, params))
         #
         #     {
         #         "error": null,
@@ -1868,9 +2133,9 @@ class phemex(Exchange, ImplicitAPI):
         #     "ptFeeRv": "0.110012249248",
         #     "ptPriceRp": "0.876524893"
         #
-        priceString: Str
-        amountString: Str
-        timestamp: Int
+        priceString = None
+        amountString = None
+        timestamp = None
         id = None
         side = None
         costString = None
@@ -1881,21 +2146,26 @@ class phemex(Exchange, ImplicitAPI):
         feeCurrencyCode = None
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         orderId = None
         takerOrMaker = None
         if isinstance(trade, list):
-            tradeLength = len(trade)
+            tradeList = trade
+            tradeLength = len(tradeList)
             timestamp = self.safe_integer_product(trade, 0, 0.000001)
             if tradeLength > 4:
                 id = self.safe_string(trade, tradeLength - 4)
             side = self.safe_string_lower(trade, tradeLength - 3)
-            priceString = self.safe_string(trade, tradeLength - 2)
-            amountString = self.safe_string(trade, tradeLength - 1)
-            priceAmount = trade[tradeLength - 2]
-            if isinstance(priceAmount, numbers.Real):
-                priceString = self.from_ep(priceString, marketResolved)
-                amountString = self.from_ev(amountString, marketResolved)
+            priceIndex = tradeLength - 2
+            amountIndex = tradeLength - 1
+            priceString = self.safe_string(trade, priceIndex)
+            amountString = self.safe_string(trade, amountIndex)
+            # v1 rows (spot, inverse, USD-settled) carry scaled integers, v2 USDT/USDC rows carry plain strings
+            tradeSettle = self.safe_string(marketResolved, 'settle')
+            isStableSettled = (tradeSettle == 'USDT') or (tradeSettle == 'USDC')
+            if not isStableSettled:
+                priceString = self.from_ep(self.safe_string(trade, priceIndex), marketResolved)
+                amountString = self.from_ev(self.safe_string(trade, amountIndex), marketResolved)
         else:
             timestamp = self.safe_integer_product(trade, 'transactTimeNs', 0.000001)
             if timestamp is None:
@@ -1916,11 +2186,12 @@ class phemex(Exchange, ImplicitAPI):
                 priceString = self.safe_string(trade, 'execPriceRp')
                 amountString = self.safe_string(trade, 'execQtyRq')
                 costString = self.safe_string(trade, 'execValueRv')
-                feeCostString = self.omit_zero(self.safe_string(trade, 'execFeeRv'))
+                execFeeRv = self.omit_zero(self.safe_string(trade, 'execFeeRv'))
                 feeRateString = self.safe_string(trade, 'feeRateRr')
-                if feeCostString is not None:
+                if execFeeRv is not None:
                     currencyId = self.safe_string(trade, 'currency')
                     feeCurrencyCode = self.safe_currency_code(currencyId)
+                    feeCostString = execFeeRv
                 else:
                     ptFeeRv = self.omit_zero(self.safe_string(trade, 'ptFeeRv'))
                     if ptFeeRv is not None:
@@ -1936,10 +2207,10 @@ class phemex(Exchange, ImplicitAPI):
                 amountString = self.from_ev(self.safe_string(trade, 'execBaseQtyEv'), marketResolved)
                 amountString = self.safe_string(trade, 'execQty', amountString)
                 costString = self.from_er(self.safe_string_2(trade, 'execQuoteQtyEv', 'execValueEv'), marketResolved)
-                feeCostString = self.from_er(self.omit_zero(self.safe_string(trade, 'execFeeEv')), marketResolved)
+                feeCostString = self.omit_zero(self.from_er(self.safe_string(trade, 'execFeeEv'), marketResolved))
                 if feeCostString is not None:
                     feeRateString = self.from_er(self.safe_string(trade, 'feeRateEr'), marketResolved)
-                    if self.safe_bool(marketResolved, 'spot', False):
+                    if marketResolved['spot']:
                         feeCurrencyCode = self.safe_currency_code(self.safe_string(trade, 'feeCurrency'))
                     else:
                         info = self.safe_dict(marketResolved, 'info')
@@ -1947,9 +2218,10 @@ class phemex(Exchange, ImplicitAPI):
                             settlementCurrencyId = self.safe_string(info, 'settlementCurrency')
                             feeCurrencyCode = self.safe_currency_code(settlementCurrencyId)
                 else:
-                    feeCostString = self.safe_string(trade, 'ptFeeRv')
-                    if feeCostString is not None:
+                    ptFeeRvString = self.safe_string(trade, 'ptFeeRv')
+                    if ptFeeRvString is not None:
                         feeCurrencyCode = 'PT'
+                        feeCostString = ptFeeRvString
             fee = {
                 'cost': feeCostString,
                 'rate': feeRateString,
@@ -1997,7 +2269,9 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         timestamp = None
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
             balance = self.safe_dict(data, i)
@@ -2056,7 +2330,9 @@ class phemex(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_dict(response, 'data', {})
         balance = self.safe_dict(data, 'account', {})
         currencyId = self.safe_string(balance, 'currency')
@@ -2082,7 +2358,7 @@ class phemex(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: spot or swap
-        :param str [params.code]: *swap only* currency code of the balance to query(USD, USDT, etc), default is USDT
+        :param str [params.code]: *swap only* currency code of the balance to query (USD, USDT, etc), default is USDT
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
@@ -2090,7 +2366,6 @@ class phemex(Exchange, ImplicitAPI):
         type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         code = self.safe_string(paramsMarketType, 'code')
         paramsOmitted = self.omit(paramsMarketType, ['code'])
-        response: dict
         request = {}
         if (type != 'spot') and (type != 'swap'):
             raise BadRequest(self.id + ' does not support ' + type + ' markets, only spot and swap')
@@ -2102,19 +2377,19 @@ class phemex(Exchange, ImplicitAPI):
                     coin = code
                 else:
                     coin = settle
-                currency = self.currency(coin)
-                request['currency'] = currency['id']
-                if currency['id'] == 'USDT':
-                    response = await self.privateGetGAccountsAccountPositions(self.extend(request, paramsSettle))
-                else:
-                    response = await self.privateGetAccountsAccountPositions(self.extend(request, paramsSettle))
-            else:
-                currency = self.safe_string(paramsSettle, 'currency')
-                if currency is None:
-                    raise ArgumentsRequired(self.id + ' fetchBalance() requires a code parameter or a currency or settle parameter for ' + type + ' type')
-                response = await self.privateGetSpotWallets(self.extend(request, paramsSettle))
-        else:
-            response = await self.privateGetSpotWallets(self.extend(request, paramsOmitted))
+                swapCurrency = self.currency(coin)
+                request['currency'] = swapCurrency['id']
+                if swapCurrency['id'] == 'USDT':
+                    usdtResponse = await self.privateGetGAccountsAccountPositions(self.extend(request, paramsSettle))
+                    return self.parse_swap_balance(usdtResponse)
+                swapResponse = await self.privateGetAccountsAccountPositions(self.extend(request, paramsSettle))
+                return self.parse_swap_balance(swapResponse)
+            currency = self.safe_string(paramsSettle, 'currency')
+            if currency is None:
+                raise ArgumentsRequired(self.id + ' fetchBalance() requires a code parameter or a currency or settle parameter for ' + type + ' type')
+            walletResponse = await self.privateGetSpotWallets(self.extend(request, paramsSettle))
+            return self.parse_swap_balance(walletResponse)
+        response = await self.privateGetSpotWallets(self.extend(request, paramsOmitted))
         #
         # usdt
         #   {
@@ -2232,8 +2507,6 @@ class phemex(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        if type == 'swap':
-            return self.parse_swap_balance(response)
         return self.parse_spot_balance(response)
 
     def parse_order_status(self, status: Str) -> Str:
@@ -2274,7 +2547,7 @@ class phemex(Exchange, ImplicitAPI):
             'Limit': 'limit',
             'Market': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
@@ -2348,7 +2621,7 @@ class phemex(Exchange, ImplicitAPI):
             clientOrderId = None
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.from_ep(self.safe_string(order, 'priceEp'), marketResolved)
         amount = self.from_ev(self.safe_string(order, 'baseQtyEv'), marketResolved)
         remaining = self.omit_zero(self.from_ev(self.safe_string(order, 'leavesBaseQtyEv'), marketResolved))
@@ -2512,8 +2785,9 @@ class phemex(Exchange, ImplicitAPI):
         status = self.parse_order_status(self.safe_string(order, 'ordStatus'))
         side = self.parse_order_side(self.safe_string_lower(order, 'side'))
         type = self.parse_order_type(self.safe_string(order, 'orderType'))
-        price = self.safe_string(order, 'priceRp')
-        if price is None:
+        priceRp = self.safe_string(order, 'priceRp')
+        price = priceRp
+        if priceRp is None:
             price = self.from_ep(self.safe_string(order, 'priceEp'), marketResolved)
         amount = self.safe_number_2(order, 'orderQty', 'orderQtyRq')
         filled = self.safe_number_2(order, 'cumQty', 'cumQtyRq')
@@ -2598,9 +2872,9 @@ class phemex(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.trigger]: trigger price for conditional orders
-        :param dict [params.takeProfit]: *swap only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *swap only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param dict [params.stopLoss]: *swap only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *swap only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
         :param str [params.posSide]: *swap only* "Merged" for one way mode, "Long" for buy side of hedged mode, "Short" for sell side of hedged mode
         :param bool [params.hedged]: *swap only* True for hedged mode, False for one way mode, default is False
@@ -2614,30 +2888,8 @@ class phemex(Exchange, ImplicitAPI):
         request = {
             # common
             'symbol': market['id'],
-            'side': requestSide,  # Sell, Buy
-            'ordType': typeValue,  # Market, Limit, Stop, StopLimit, MarketIfTouched, LimitIfTouched (additionally for contract-markets: MarketAsLimit, StopAsLimit, MarketIfTouchedAsLimit)
-            # 'stopPxEp': this.toEp (stopPx, market), // for conditional orders
-            # 'priceEp': this.toEp (price, market), // required for limit orders
-            # 'timeInForce': 'GoodTillCancel', // GoodTillCancel, PostOnly, ImmediateOrCancel, FillOrKill
-            # ----------------------------------------------------------------
-            # spot
-            # 'qtyType': 'ByBase', // ByBase, ByQuote
-            # 'quoteQtyEv': this.toEp (cost, market),
-            # 'baseQtyEv': this.toEv (amount, market),
-            # 'trigger': 'ByLastPrice', // required for conditional orders
-            # ----------------------------------------------------------------
-            # swap
-            # 'clOrdID': this.uuid (), // max length 40
-            # 'orderQty': this.amountToPrecision (amount, symbol),
-            # 'reduceOnly': false,
-            # 'closeOnTrigger': false, // implicit reduceOnly and cancel other orders in the same direction
-            # 'takeProfitEp': this.toEp (takeProfit, market),
-            # 'stopLossEp': this.toEp (stopLossEp, market),
-            # 'triggerType': 'ByMarkPrice', // ByMarkPrice, ByLastPrice
-            # 'pegOffsetValueEp': integer, // Trailing offset from current price. Negative value when position is long, positive when position is short
-            # 'pegPriceType': 'TrailingStopPeg', // TrailingTakeProfitPeg
-            # 'text': 'comment',
-            # 'posSide': Position direction - "Merged" for oneway mode , "Long" / "Short" for hedge mode
+            'side': requestSide,
+            'ordType': typeValue,
         }
         clientOrderId = self.safe_string_2(params, 'clOrdID', 'clientOrderId')
         stopLoss = self.safe_dict(params, 'stopLoss')
@@ -2652,7 +2904,7 @@ class phemex(Exchange, ImplicitAPI):
                 request['clOrdID'] = brokerId + self.uuid16()
         else:
             request['clOrdID'] = clientOrderId
-        paramsOmitted = self.omit(params, ['clOrdID', 'clientOrderId']) if (clientOrderId is not None) else params
+        paramsOmitted = self.omit(params, ['clOrdID', 'clientOrderId'])
         triggerPrice = self.safe_string_n(paramsOmitted, ['stopPx', 'stopPrice', 'triggerPrice'])
         if triggerPrice is not None:
             if isStableSettled:
@@ -2660,7 +2912,7 @@ class phemex(Exchange, ImplicitAPI):
             else:
                 request['stopPxEp'] = self.to_ep(triggerPrice, market)
         orderParams = self.omit(paramsOmitted, ['stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice'])
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             qtyType = self.safe_string(orderParams, 'qtyType', 'ByBase')
             if (typeValue == 'Market') or (typeValue == 'Stop') or (typeValue == 'MarketIfTouched'):
                 if price is not None:
@@ -2673,7 +2925,10 @@ class phemex(Exchange, ImplicitAPI):
                 request['trigger'] = 'ByLastPrice'
             request['qtyType'] = qtyType
             if qtyType == 'ByQuote':
-                cost = self.safe_number(orderParams, 'cost')
+                costParam = self.safe_number(orderParams, 'cost')
+                cost = amount
+                if costParam is not None:
+                    cost = self.safe_number(orderParams, 'cost')
                 orderParams = self.omit(orderParams, 'cost')
                 if self.safe_bool(self.options, 'createOrderByQuoteRequiresPrice', False):
                     if price is not None:
@@ -2681,15 +2936,14 @@ class phemex(Exchange, ImplicitAPI):
                         priceString = self.number_to_string(price)
                         quoteAmount = Precise.string_mul(amountString, priceString)
                         cost = self.parse_number(quoteAmount)
-                    elif cost is None:
+                    elif costParam is None:
                         raise ArgumentsRequired(self.id + ' createOrder() ' + qtyType + ' requires a price argument or a cost parameter')
-                cost = amount if (cost is None) else cost
                 costString = self.cost_to_precision(symbol, cost)
                 request['quoteQtyEv'] = self.to_ev(costString, market)
             else:
                 amountString = self.amount_to_precision(symbol, amount)
                 request['baseQtyEv'] = self.to_ev(amountString, market)
-        elif self.safe_bool(market, 'swap', False):
+        elif market['swap']:
             hedged = self.safe_bool(orderParams, 'hedged', False)
             orderParams = self.omit(orderParams, 'hedged')
             posSide = self.safe_string_lower(orderParams, 'posSide')
@@ -2719,7 +2973,7 @@ class phemex(Exchange, ImplicitAPI):
                 triggerDirection, paramsTriggerDirection = self.handle_param_string(orderParams, 'triggerDirection')
                 orderParams = paramsTriggerDirection
                 if triggerDirection is None:
-                    raise ArgumentsRequired(self.id + " createOrder() also requires a 'triggerDirection' parameter with either 'ascending' or 'descending' value")
+                    raise ArgumentsRequired(self.id + ' createOrder() also requires a \'triggerDirection\' parameter with either \'ascending\' or \'descending\' value')
                 # the flow defined per https://phemex-docs.github.io/#more-order-type-examples
                 if triggerDirection == 'ascending' or triggerDirection == 'up':
                     if sideResolved == 'sell':
@@ -2780,13 +3034,15 @@ class phemex(Exchange, ImplicitAPI):
             else:
                 request['stopLossEp'] = self.to_ep(stopLossPrice, market)
             orderParams = self.omit(orderParams, 'stopLossPrice')
-        response: dict
         if isStableSettled:
-            response = await self.privatePostGOrders(self.extend(request, orderParams))
-        elif self.safe_bool(market, 'contract', False):
-            response = await self.privatePostOrders(self.extend(request, orderParams))
-        else:
-            response = await self.privatePostSpotOrders(self.extend(request, orderParams))
+            gResponse = await self.privatePostGOrders(self.extend(request, orderParams))
+            gData = self.safe_dict(gResponse, 'data', {})
+            return self.parse_order(self.extend({}, gData), market)
+        if market['contract']:
+            contractResponse = await self.privatePostOrders(self.extend(request, orderParams))
+            contractData = self.safe_dict(contractResponse, 'data', {})
+            return self.parse_order(self.extend({}, contractData), market)
+        response = await self.privatePostSpotOrders(self.extend(request, orderParams))
         #
         # spot
         #
@@ -2864,7 +3120,7 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2885,6 +3141,7 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = market['symbol']
         request = {
             'symbol': market['id'],
         }
@@ -2898,7 +3155,7 @@ class phemex(Exchange, ImplicitAPI):
             request['orderID'] = id
         if price is not None:
             if isStableSettled:
-                request['priceRp'] = self.price_to_precision(market['symbol'], price)
+                request['priceRp'] = self.price_to_precision(precisionSymbol, price)
             else:
                 request['priceEp'] = self.to_ep(price, market)
         # Note the uppercase 'V' in 'baseQtyEV' request. that is exchange's requirement at this moment. However, to avoid mistakes from user side, let's support lowercased 'baseQtyEv' too
@@ -2908,7 +3165,7 @@ class phemex(Exchange, ImplicitAPI):
             request['baseQtyEV'] = finalQty
         elif amount is not None:
             if isStableSettled:
-                request['orderQtyRq'] = self.amount_to_precision(market['symbol'], amount)
+                request['orderQtyRq'] = self.amount_to_precision(precisionSymbol, amount)
             else:
                 request['baseQtyEV'] = self.to_ev(amount, market)
         triggerPrice = self.safe_string_n(paramsOmitted2, ['triggerPrice', 'stopPx', 'stopPrice'])
@@ -2918,18 +3175,21 @@ class phemex(Exchange, ImplicitAPI):
             else:
                 request['stopPxEp'] = self.to_ep(triggerPrice, market)
         paramsOmitted3 = self.omit(paramsOmitted2, ['triggerPrice', 'stopPx', 'stopPrice'])
-        response: dict
         if isStableSettled:
             posSide = self.safe_string(paramsOmitted3, 'posSide')
             if posSide is None:
                 request['posSide'] = 'Merged'
             response = await self.privatePutGOrdersReplace(self.extend(request, paramsOmitted3))
-        elif self.safe_bool(market, 'swap', False):
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
+        elif market['swap']:
             response = await self.privatePutOrdersReplace(self.extend(request, paramsOmitted3))
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
         else:
             response = await self.privatePutSpotOrders(self.extend(request, paramsOmitted3))
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2957,19 +3217,22 @@ class phemex(Exchange, ImplicitAPI):
             request['clOrdID'] = clientOrderId
         else:
             request['orderID'] = id
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         if marketSettle == 'USDT' or marketSettle == 'USDC':
             posSide = self.safe_string(paramsOmitted, 'posSide')
             if posSide is None:
                 request['posSide'] = 'Merged'
             response = await self.privateDeleteGOrdersCancel(self.extend(request, paramsOmitted))
-        elif self.safe_bool(market, 'swap', False):
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
+        elif market['swap']:
             response = await self.privateDeleteOrdersCancel(self.extend(request, paramsOmitted))
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
         else:
             response = await self.privateDeleteSpotOrders(self.extend(request, paramsOmitted))
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2990,15 +3253,12 @@ class phemex(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         request = {
             'symbol': market['id'],
-            # 'untriggerred': false, // false to cancel non-conditional orders, true to cancel conditional orders
-            # 'text': 'up to 40 characters max',
         }
         if trigger:
             request['untriggerred'] = trigger
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         if marketSettle == 'USDT' or marketSettle == 'USDC':
-            response = await self.privateDeleteGOrdersAll(self.extend(request, paramsOmitted))
+            gResponse = await self.privateDeleteGOrdersAll(self.extend(request, paramsOmitted))
             #
             #    {
             #        code: '0',
@@ -3006,8 +3266,13 @@ class phemex(Exchange, ImplicitAPI):
             #        data: '1'
             #    }
             #
-        elif self.safe_bool(market, 'swap', False):
-            response = await self.privateDeleteOrdersAll(self.extend(request, paramsOmitted))
+            return [
+                self.safe_order({
+                    'info': gResponse,
+                }),
+            ]
+        if market['swap']:
+            swapResponse = await self.privateDeleteOrdersAll(self.extend(request, paramsOmitted))
             #
             #    {
             #        code: '0',
@@ -3015,17 +3280,21 @@ class phemex(Exchange, ImplicitAPI):
             #        data: '1'
             #    }
             #
-        else:
-            response = await self.privateDeleteSpotOrdersAll(self.extend(request, paramsOmitted))
-            #
-            #    {
-            #        code: '0',
-            #        msg: '',
-            #        data: {
-            #            total: '1'
-            #        }
-            #    }
-            #
+            return [
+                self.safe_order({
+                    'info': swapResponse,
+                }),
+            ]
+        response = await self.privateDeleteSpotOrdersAll(self.extend(request, paramsOmitted))
+        #
+        #    {
+        #        code: '0',
+        #        msg: '',
+        #        data: {
+        #            total: '1'
+        #        }
+        #    }
+        #
         return [
             self.safe_order({
                 'info': response,
@@ -3034,7 +3303,6 @@ class phemex(Exchange, ImplicitAPI):
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://phemex-docs.github.io/#query-orders-by-ids
 
         fetches information on an order made by the user
@@ -3057,26 +3325,31 @@ class phemex(Exchange, ImplicitAPI):
             request['clOrdID'] = clientOrderId
         else:
             request['orderID'] = id
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         if marketSettle == 'USDT' or marketSettle == 'USDC':
             response = await self.privateGetApiDataGFuturesOrdersByOrderId(self.extend(request, paramsOmitted))
-        elif self.safe_bool(market, 'spot', False):
+            return self.parse_fetch_order_response(response, market, symbol, id, clientOrderId)
+        elif market['spot']:
             response = await self.privateGetApiDataSpotsOrdersByOrderId(self.extend(request, paramsOmitted))
+            return self.parse_fetch_order_response(response, market, symbol, id, clientOrderId)
         else:
             response = await self.privateGetExchangeOrder(self.extend(request, paramsOmitted))
-        data = self.safe_value(response, 'data', {})
-        order = data
-        if isinstance(data, list):
-            numOrders = len(data)
+            return self.parse_fetch_order_response(response, market, symbol, id, clientOrderId)
+
+    def parse_fetch_order_response(self, response: dict, market: Market, symbol: str, id: str, clientOrderId: Str) -> Order:
+        dataList = self.safe_list(response, 'data')
+        if dataList is not None:
+            numOrders = len(dataList)
             if numOrders < 1:
                 if clientOrderId is not None:
                     raise OrderNotFound(self.id + ' fetchOrder() ' + symbol + ' order with clientOrderId ' + clientOrderId + ' not found')
                 else:
                     raise OrderNotFound(self.id + ' fetchOrder() ' + symbol + ' order with id ' + id + ' not found')
-            order = self.safe_dict(data, 0, {})
-        elif self.safe_bool(market, 'spot', False):
-            rows = self.safe_list(data, 'rows', [])
+            order = self.safe_dict(dataList, 0, {})
+            return self.parse_order(self.extend({}, order), market)
+        dataDict = self.safe_dict(response, 'data', {})
+        if self.safe_bool(market, 'spot', False):
+            rows = self.safe_list(dataDict, 'rows', [])
             numRows = len(rows)
             if numRows < 1:
                 if clientOrderId is not None:
@@ -3084,7 +3357,8 @@ class phemex(Exchange, ImplicitAPI):
                 else:
                     raise OrderNotFound(self.id + ' fetchOrder() ' + symbol + ' order with id ' + id + ' not found')
             order = self.safe_dict(rows, 0, {})
-        return self.parse_order(order, market)
+            return self.parse_order(self.extend({}, order), market)
+        return self.parse_order(self.extend({}, dataDict), market)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3110,17 +3384,24 @@ class phemex(Exchange, ImplicitAPI):
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         if marketSettle == 'USDT' or marketSettle == 'USDC':
             request['currency'] = marketSettle
             response = await self.privateGetExchangeOrderV2OrderList(self.extend(request, params))
-        elif self.safe_bool(market, 'swap', False):
+            return self.parse_orders_response(response, market, since, limit)
+        elif market['swap']:
             response = await self.privateGetExchangeOrderList(self.extend(request, params))
+            return self.parse_orders_response(response, market, since, limit)
         else:
             response = await self.privateGetApiDataSpotsOrders(self.extend(request, params))
-        data = self.safe_value(response, 'data', {})
-        rows = self.safe_list(data, 'rows', data)
+            return self.parse_orders_response(response, market, since, limit)
+
+    def parse_orders_response(self, response: dict, market: Market, since: Int, limit: Int) -> list[Order]:
+        dataList = self.safe_list(response, 'data')
+        if dataList is not None:
+            return self.parse_orders(dataList, market, since, limit)
+        dataDict = self.safe_dict(response, 'data')
+        rows = self.safe_list(dataDict, 'rows', [])
         return self.parse_orders(rows, market, since, limit)
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -3147,25 +3428,21 @@ class phemex(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         try:
             if marketSettle == 'USDT' or marketSettle == 'USDC':
                 response = await self.privateGetGOrdersActiveList(self.extend(request, params))
-            elif self.safe_bool(market, 'swap', False):
+                return self.parse_orders_response(response, market, since, limit)
+            elif market['swap']:
                 response = await self.privateGetOrdersActiveList(self.extend(request, params))
+                return self.parse_orders_response(response, market, since, limit)
             else:
                 response = await self.privateGetSpotOrders(self.extend(request, params))
+                return self.parse_orders_response(response, market, since, limit)
         except Exception as e:
             if isinstance(e, OrderNotFound):
                 return []
             raise e
-        data = self.safe_value(response, 'data', {})
-        if isinstance(data, list):
-            return self.parse_orders(data, market, since, limit)
-        else:
-            rows = self.safe_list(data, 'rows', [])
-            return self.parse_orders(rows, market, since, limit)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3188,22 +3465,21 @@ class phemex(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        request = {
-        }
+        request = {}
         if market is not None:
             request['symbol'] = market['id']
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        response: dict
         if (symbol is None) or (self.safe_string(market, 'settle') == 'USDT'):
             request['currency'] = self.safe_string(params, 'settle', 'USDT')
-            response = await self.privateGetExchangeOrderV2OrderList(self.extend(request, params))
-        elif market is not None and (self.safe_bool(market, 'swap', False)):
-            response = await self.privateGetExchangeOrderList(self.extend(request, params))
-        else:
-            response = await self.privateGetExchangeSpotOrder(self.extend(request, params))
+            v2Response = await self.privateGetExchangeOrderV2OrderList(self.extend(request, params))
+            return self.parse_orders_response(v2Response, market, since, limit)
+        if market is not None and (market['swap']):
+            swapResponse = await self.privateGetExchangeOrderList(self.extend(request, params))
+            return self.parse_orders_response(swapResponse, market, since, limit)
+        response = await self.privateGetExchangeSpotOrder(self.extend(request, params))
         #
         # spot
         #
@@ -3240,12 +3516,12 @@ class phemex(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data', {})
-        if isinstance(data, list):
-            return self.parse_orders(data, market, since, limit)
-        else:
-            rows = self.safe_list(data, 'rows', [])
-            return self.parse_orders(rows, market, since, limit)
+        dataList = self.safe_list(response, 'data')
+        if dataList is not None:
+            return self.parse_orders(dataList, market, since, limit)
+        dataDict = self.safe_dict(response, 'data')
+        rows = self.safe_list(dataDict, 'rows', [])
+        return self.parse_orders(rows, market, since, limit)
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -3281,14 +3557,16 @@ class phemex(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         if since is not None:
             request['start'] = since
-        response: dict
         if isUSDTSettled:
-            response = await self.privateGetExchangeOrderV2TradingList(self.extend(request, paramsMarketType))
-        elif type == 'swap':
+            usdtResponse = await self.privateGetExchangeOrderV2TradingList(self.extend(request, paramsMarketType))
+            usdtData = self.safe_list(usdtResponse, 'data', [])
+            return self.parse_trades(usdtData, market, since, limitResolved)
+        if type == 'swap':
             request['tradeType'] = 'Trade'
-            response = await self.privateGetExchangeOrderTrade(self.extend(request, paramsMarketType))
-        else:
-            response = await self.privateGetExchangeSpotOrderTrades(self.extend(request, paramsMarketType))
+            swapResponse = await self.privateGetExchangeOrderTrade(self.extend(request, paramsMarketType))
+            swapData = self.safe_list(self.safe_dict(swapResponse, 'data', {}), 'rows', [])
+            return self.parse_trades(swapData, market, since, limitResolved)
+        response = await self.privateGetExchangeSpotOrderTrades(self.extend(request, paramsMarketType))
         #
         # spot
         #
@@ -3393,16 +3671,12 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        data: List
-        if isUSDTSettled:
-            data = self.safe_list(response, 'data', [])
-        else:
-            data = self.safe_list(self.safe_dict(response, 'data', {}), 'rows', [])
+        data = self.safe_list(self.safe_dict(response, 'data', {}), 'rows', [])
         return self.parse_trades(data, market, since, limitResolved)
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.network]: the chain name to fetch the deposit address e.g. ETH, TRX, EOS, SOL, etc.
@@ -3414,9 +3688,9 @@ class phemex(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        defaultNetworks = self.safe_dict(self.options, 'defaultNetworks')
+        defaultNetworks = self.options['defaultNetworks']
         defaultNetwork = self.safe_string_upper(defaultNetworks, code)
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         network = self.safe_string_upper_2(params, 'network', 'chainName', defaultNetwork)
         paramsOmitted = self.omit(params, 'network')
         if network is not None:
@@ -3619,11 +3893,10 @@ class phemex(Exchange, ImplicitAPI):
         #
         id = self.safe_string(transaction, 'id')
         address = self.safe_string(transaction, 'address')
-        tag = None
         txid = self.safe_string(transaction, 'txHash')
         currencyId = self.safe_string(transaction, 'currency')
         currencyResolved = self.safe_currency(currencyId, currency)
-        code = currencyResolved['code']
+        code = self.safe_string(currencyResolved, 'code')
         networkId = self.safe_string(transaction, 'chainName')
         timestamp = self.safe_integer_n(transaction, ['createdAt', 'submitedAt', 'submittedAt'])
         type = self.safe_string_lower(transaction, 'type')
@@ -3651,8 +3924,8 @@ class phemex(Exchange, ImplicitAPI):
             'address': address,
             'addressTo': address,
             'addressFrom': None,
-            'tag': tag,
-            'tagTo': tag,
+            'tag': None,
+            'tagTo': None,
             'tagFrom': None,
             'type': type,
             'amount': amount,
@@ -3705,15 +3978,14 @@ class phemex(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        response: dict
         if isUSDTSettled:
             method, paramsMethod = self.handle_option_string_and_params(paramsSubType, 'fetchPositions', 'method', 'privateGetGAccountsAccountPositions')
             if method == 'privateGetGAccountsAccountPositions':
-                response = await self.privateGetGAccountsAccountPositions(self.extend(request, paramsMethod))
-            else:
-                response = await self.privateGetGAccountsPositions(self.extend(request, paramsMethod))
-        else:
-            response = await self.privateGetAccountsAccountPositions(self.extend(request, paramsSubType))
+                accountPositionsResponse = await self.privateGetGAccountsAccountPositions(self.extend(request, paramsMethod))
+                return self.parse_positions_response(accountPositionsResponse, symbolsNormalized)
+            positionsResponse = await self.privateGetGAccountsPositions(self.extend(request, paramsMethod))
+            return self.parse_positions_response(positionsResponse, symbolsNormalized)
+        response = await self.privateGetAccountsAccountPositions(self.extend(request, paramsSubType))
         #
         #     {
         #         "code":0,"msg":"",
@@ -3790,13 +4062,16 @@ class phemex(Exchange, ImplicitAPI):
         #         }
         #     }
         #
+        return self.parse_positions_response(response, symbolsNormalized)
+
+    def parse_positions_response(self, response: dict, symbols: Strings) -> list[Position]:
         data = self.safe_dict(response, 'data', {})
         positions = self.safe_list(data, 'positions', [])
         result = []
         for i in range(0, len(positions)):
             position = positions[i]
             result.append(self.parse_position(position))
-        return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
+        return self.filter_by_array_positions(result, 'symbol', symbols)
 
     async def fetch_position_history(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
@@ -3949,7 +4224,7 @@ class phemex(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         collateral = self.safe_string_2(position, 'positionMargin', 'positionMarginRv')
         notionalString = self.safe_string_2(position, 'value', 'valueRv')
         maintenanceMarginPercentageString = self.safe_string_2(position, 'maintMarginReq', 'maintMarginReqRr')
@@ -3973,7 +4248,7 @@ class phemex(Exchange, ImplicitAPI):
         # Linear long contract:  unRealizedPnl = (posSize * contractSize) * markPrice - (posSize * contractSize) * avgEntryPrice
         # Linear short contract:  unRealizedPnl = (posSize * contractSize) * avgEntryPrice - (posSize * contractSize) * markPrice
         priceDiff = None
-        if self.safe_bool(marketResolved, 'linear', False):
+        if marketResolved['linear']:
             if side == 'long':
                 priceDiff = Precise.string_sub(markPriceString, entryPriceString)
             else:
@@ -3989,6 +4264,7 @@ class phemex(Exchange, ImplicitAPI):
         apiUnrealizedPnl = self.safe_string(position, 'unRealisedPnlRv', unrealizedPnl)
         marginRatio = Precise.string_div(maintenanceMarginString, collateral)
         isCross = self.safe_bool(position, 'crossMargin', False)
+        marginMode = 'cross' if isCross else 'isolated'
         timestamp = self.safe_integer(position, 'openedTimeNs')
         lastUpdateTimestamp = self.safe_integer(position, 'updatedTimeNs', self.safe_integer_product(position, 'transactTimeNs', 0.000001))
         return self.safe_position({
@@ -4003,7 +4279,7 @@ class phemex(Exchange, ImplicitAPI):
             'liquidationPrice': liquidationPrice,
             'collateral': self.parse_number(collateral),
             'notional': self.parse_number(notionalString),
-            'markPrice': self.parse_number(markPriceString),  # markPrice lags a bit ¯\_(ツ)_/¯
+            'markPrice': self.parse_number(markPriceString),
             'lastPrice': None,
             'entryPrice': self.parse_number(entryPriceString),
             'exitPrice': self.safe_number(position, 'closePrice'),
@@ -4015,7 +4291,7 @@ class phemex(Exchange, ImplicitAPI):
             'marginRatio': self.parse_number(marginRatio),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'marginMode': 'cross' if isCross else 'isolated',
+            'marginMode': marginMode,
             'side': side,
             'hedged': self.safe_string(position, 'posMode') == 'Hedged',
             'percentage': None,
@@ -4025,7 +4301,7 @@ class phemex(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#futureDataFundingFeesHist
 
@@ -4042,20 +4318,17 @@ class phemex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'limit': 20, // Page size default 20, max 200
-            # 'offset': 0, // Page start default 0
         }
         if limit is not None:
             if limit > 200:
                 raise BadRequest(self.id + ' fetchFundingHistory() limit argument cannot exceed 200')
             request['limit'] = limit
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         isStableSettled = marketSettle == 'USDT' or marketSettle == 'USDC'
         if isStableSettled:
-            response = await self.privateGetApiDataGFuturesFundingFees(self.extend(request, params))
-        else:
-            response = await self.privateGetApiDataFuturesFundingFees(self.extend(request, params))
+            gResponse = await self.privateGetApiDataGFuturesFundingFees(self.extend(request, params))
+            return self.parse_funding_history_response(gResponse, market)
+        response = await self.privateGetApiDataFuturesFundingFees(self.extend(request, params))
         #
         #     {
         #         "code": 0,
@@ -4078,6 +4351,9 @@ class phemex(Exchange, ImplicitAPI):
         #         }
         #     }
         #
+        return self.parse_funding_history_response(response, market)
+
+    def parse_funding_history_response(self, response: dict, market: Market) -> list[FundingHistory]:
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'rows', [])
         result = []
@@ -4097,7 +4373,7 @@ class phemex(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_funding_fee_to_precision(self, value: object, market: Market = None, currencyCode: Str = None):
+    def parse_funding_fee_to_precision(self, value: Str, market: Market = None, currencyCode: Str = None) -> Str:
         if value is None or currencyCode is None or market is None:
             return value
         # it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'
@@ -4120,16 +4396,16 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'symbol': market['id'],
         }
-        response = {}
-        if not self.safe_bool(market, 'linear', False):
-            response = await self.v1GetMdTicker24hr(self.extend(request, params))
-        else:
-            response = await self.v2GetMdV2Ticker24hr(self.extend(request, params))
+        if not market['linear']:
+            v1Response = await self.v1GetMdTicker24hr(self.extend(request, params))
+            v1Result = self.safe_dict(v1Response, 'result', {})
+            return self.parse_funding_rate(v1Result, market)
+        response = await self.v2GetMdV2Ticker24hr(self.extend(request, params))
         #
         #     {
         #         "error": null,
@@ -4156,7 +4432,7 @@ class phemex(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_funding_rate(result, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "askEp": 2332500,
@@ -4204,16 +4480,16 @@ class phemex(Exchange, ImplicitAPI):
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': self.safe_number(contract, 'markPriceRp', markEp),
-            'indexPrice': self.safe_number(contract, 'indexPriceRp', indexEp),
+            'markPrice': self.safe_number(contract, 'markPriceRp', self.parse_number(markEp)),
+            'indexPrice': self.safe_number(contract, 'indexPriceRp', self.parse_number(indexEp)),
             'interestRate': None,
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'fundingRate': self.safe_number(contract, 'fundingRateRr', fundingRateEr),
+            'fundingRate': self.safe_number(contract, 'fundingRateRr', self.parse_number(fundingRateEr)),
             'fundingTimestamp': None,
             'fundingDatetime': None,
-            'nextFundingRate': self.safe_number(contract, 'predFundingRateRr', nextFundingRateEr),
+            'nextFundingRate': self.safe_number(contract, 'predFundingRateRr', self.parse_number(nextFundingRateEr)),
             'nextFundingTimestamp': None,
             'nextFundingDatetime': None,
             'previousFundingRate': None,
@@ -4282,7 +4558,7 @@ class phemex(Exchange, ImplicitAPI):
             'datetime': None,
         }
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -4298,7 +4574,7 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' setMarginMode() supports swap contracts only')
         marginModeValue = marginMode.lower()
         if marginModeValue != 'isolated' and marginModeValue != 'cross':
@@ -4307,7 +4583,7 @@ class phemex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         isCross = marginModeValue == 'cross'
-        if self.in_array(market['settle'], ['USDT', 'USDC']):
+        if (market['settle'] in ['USDT', 'USDC']):
             currentLeverage = self.safe_string(params, 'leverage')
             if currentLeverage is None:
                 raise ArgumentsRequired(self.id + ' setMarginMode() requires a "leverage" parameter for USDT markets')
@@ -4321,14 +4597,14 @@ class phemex(Exchange, ImplicitAPI):
         request['leverage'] = leverage
         return await self.privatePutPositionsLeverage(self.extend(request, params))
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#switch-position-mode-synchronously
 
         :param bool hedged: set to True to use dualSidePosition
-        :param str symbol: not used by setPositionMode()
+        :param str symbol: not used by setPositionMode ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
@@ -4444,11 +4720,11 @@ class phemex(Exchange, ImplicitAPI):
         riskLimits = self.safe_list(data, 'riskLimits')
         return self.parse_leverage_tiers(riskLimits, symbols, 'symbol')
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
-        """
-        :param dict info: Exchange market response for 1 market
-        :param dict market: CCXT market
-        """
+    def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
+        # *
+        # @param {object} info Exchange market response for 1 market
+        # @param {object} market CCXT market
+        #
         #
         #     {
         #         "symbol":"BTCUSD",
@@ -4466,11 +4742,11 @@ class phemex(Exchange, ImplicitAPI):
         tiers = []
         minNotional = 0
         for i in range(0, len(riskLimits)):
-            tier = self.safe_dict(riskLimits, i)
+            tier = self.safe_dict(riskLimits, i, {})
             maxNotional = self.safe_integer(tier, 'limit')
             minNotionalResponse = minNotional  # java req
             tiers.append({
-                'tier': self.sum(i, 1),
+                'tier': (i + 1),
                 'symbol': self.safe_symbol(marketId, marketResolved),
                 'currency': marketResolved['settle'],
                 'minNotional': minNotionalResponse,
@@ -4498,34 +4774,41 @@ class phemex(Exchange, ImplicitAPI):
             self.check_required_credentials()
             timestamp = self.seconds()
             xPhemexRequestExpiry = self.safe_integer(self.options, 'x-phemex-request-expiry', 60)
-            expiry = self.sum(timestamp, xPhemexRequestExpiry)
+            expiry = (timestamp + xPhemexRequestExpiry)
             expiryString = str(expiry)
             privateHeaders['x-phemex-access-token'] = self.apiKey
             privateHeaders['x-phemex-request-expiry'] = expiryString
             payload = ''
             if method == 'POST':
+                payload = self.json(params)
                 isOrderPlacement = (path == 'g-orders') or (path == 'spot/orders') or (path == 'orders')
                 if isOrderPlacement:
                     if self.safe_string(params, 'clOrdID') is None:
                         id = self.safe_string(self.options, 'brokerId', 'CCXT123456')
-                        params['clOrdID'] = id + self.uuid16()
-                payload = self.json(params)
+                        payload = self.json(self.extend(params, {
+                            'clOrdID': id + self.uuid16(),
+                        }))
                 requestBody = payload
                 privateHeaders['Content-Type'] = 'application/json'
             auth = requestPath + queryString + expiryString + payload
             privateHeaders['x-phemex-request-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_hostname(baseApiUrl) + url
         isPrivatePost = (apiName == 'private') and (method == 'POST')
         bodyResolved = None
         if isPrivatePost:
             bodyResolved = requestBody
         requestHeaders = privateHeaders if (apiName == 'private') else None
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': requestHeaders,
+        }
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -4534,7 +4817,7 @@ class phemex(Exchange, ImplicitAPI):
         :param float leverage: the rate of leverage, 100 > leverage > -100 excluding numbers between -1 to 1
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.hedged]: set to True if hedged position mode is enabled(by default long and short leverage are set to the same value)
+        :param bool [params.hedged]: set to True if hedged position mode is enabled (by default long and short leverage are set to the same value)
         :param float [params.longLeverageRr]: *hedged mode only* set the leverage for long positions
         :param float [params.shortLeverageRr]: *hedged mode only* set the leverage for short positions
         :returns dict: response from the exchange
@@ -4554,7 +4837,6 @@ class phemex(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
         marketSettle = self.safe_string(market, 'settle')
         if marketSettle == 'USDT' or marketSettle == 'USDC':
             if (not isHedged) and longLeverageRr is None and shortLeverageRr is None:
@@ -4564,11 +4846,9 @@ class phemex(Exchange, ImplicitAPI):
                 shortVar = shortLeverageRr if (shortLeverageRr is not None) else leverage
                 request['longLeverageRr'] = longVar
                 request['shortLeverageRr'] = shortVar
-            response = await self.privatePutGPositionsLeverage(self.extend(request, params))
-        else:
-            request['leverage'] = leverage
-            response = await self.privatePutPositionsLeverage(self.extend(request, params))
-        return response
+            return await self.privatePutGPositionsLeverage(self.extend(request, params))
+        request['leverage'] = leverage
+        return await self.privatePutPositionsLeverage(self.extend(request, params))
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -4588,10 +4868,10 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
-        scaledAmmount = self.to_ev(amount, currency)
+        scaledAmmount = self.to_en(amount, self.safe_integer(currency, 'valueScale'))
         direction = None
         transfer = None
         if fromId == 'spot' and toId == 'future':
@@ -4621,7 +4901,7 @@ class phemex(Exchange, ImplicitAPI):
             #
             data = self.safe_dict(response, 'data', {})
             transfer = self.parse_transfer(data, currency)
-        else:  # sub account transfer
+        else:
             request = {
                 'fromUserId': fromId,
                 'toUserId': toId,
@@ -4638,17 +4918,19 @@ class phemex(Exchange, ImplicitAPI):
             #     }
             #
             transfer = self.parse_transfer(response)
-        transferOptions = self.safe_dict(self.options, 'transfer', {})
+        transferOptions = self.options['transfer']
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
         if fillResponseFromRequest:
+            transferOverrides = {}
             if self.safe_string(transfer, 'fromAccount') is None:
-                transfer['fromAccount'] = fromAccount
+                transferOverrides['fromAccount'] = fromAccount
             if self.safe_string(transfer, 'toAccount') is None:
-                transfer['toAccount'] = toAccount
+                transferOverrides['toAccount'] = toAccount
             if self.safe_string(transfer, 'amount') is None:
-                transfer['amount'] = amount
+                transferOverrides['amount'] = amount
             if self.safe_string(transfer, 'currency') is None:
-                transfer['currency'] = code
+                transferOverrides['currency'] = code
+            return self.extend(transfer, transferOverrides)
         return transfer
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
@@ -4748,7 +5030,7 @@ class phemex(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'currency': code,
-            'amount': amountTransfered,
+            'amount': self.parse_number(amountTransfered),
             'fromAccount': fromId,
             'toAccount': toId,
             'status': self.parse_transfer_status(status),
@@ -4756,10 +5038,10 @@ class phemex(Exchange, ImplicitAPI):
 
     def parse_transfer_status(self, status: Str) -> Str:
         statuses = {
-            '3': 'rejected',  # 'Rejected',
-            '6': 'canceled',  # 'Got error and wait for recovery',
-            '10': 'ok',  # 'Success',
-            '11': 'failed',  # 'Failed',
+            '3': 'rejected',
+            '6': 'canceled',
+            '10': 'ok',
+            '11': 'failed',
         }
         return self.safe_string(statuses, status, status)
 
@@ -4773,7 +5055,7 @@ class phemex(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: timestamp in ms of the latest funding rate
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
@@ -4784,7 +5066,7 @@ class phemex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         marketSettle = self.safe_string(market, 'settle')
         isUsdtSettled = marketSettle == 'USDT' or marketSettle == 'USDC'
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
@@ -4802,11 +5084,10 @@ class phemex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
-        response: dict
         if isUsdtSettled:
-            response = await self.v2GetApiDataPublicDataFundingRateHistory(self.extend(requestUntil, paramsUntil))
-        else:
-            response = await self.v1GetApiDataPublicDataFundingRateHistory(self.extend(requestUntil, paramsUntil))
+            v2Response = await self.v2GetApiDataPublicDataFundingRateHistory(self.extend(requestUntil, paramsUntil))
+            return self.parse_funding_rate_history_response(v2Response, symbol, since, limit)
+        response = await self.v1GetApiDataPublicDataFundingRateHistory(self.extend(requestUntil, paramsUntil))
         #
         #    {
         #        "code":"0",
@@ -4823,6 +5104,9 @@ class phemex(Exchange, ImplicitAPI):
         #        }
         #    }
         #
+        return self.parse_funding_rate_history_response(response, symbol, since, limit)
+
+    def parse_funding_rate_history_response(self, response: dict, symbol: Str, since: Int, limit: Int) -> list[FundingRateHistory]:
         data = self.safe_dict(response, 'data', {})
         rates = self.safe_list(data, 'rows', [])
         result = []
@@ -4864,8 +5148,8 @@ class phemex(Exchange, ImplicitAPI):
             networkId = self.network_code_to_id(networkCode, code)
         stableCoins = self.safe_list(self.options, 'stableCoins', [])
         if networkId is None:
-            if not (self.in_array(code, stableCoins)):
-                networkId = currency['id']
+            if not ((code in stableCoins)):
+                networkId = self.safe_string(currency, 'id', currency['id'])
             else:
                 raise ArgumentsRequired(self.id + ' withdraw () requires an extra argument params["network"]')
         request = {
@@ -4915,12 +5199,12 @@ class phemex(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest is only supported for contract markets.')
         request = {
             'symbol': market['id'],
@@ -4977,7 +5261,7 @@ class phemex(Exchange, ImplicitAPI):
             'info': interest,
             'symbol': self.safe_symbol(id, market),
             'baseVolume': self.safe_string(interest, 'volumeRq'),
-            'quoteVolume': None,  # deprecated
+            'quoteVolume': None,
             'openInterestAmount': self.safe_string(interest, 'openInterestRv'),
             'openInterestValue': None,
             'timestamp': timestamp,
@@ -5240,13 +5524,12 @@ class phemex(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        response: dict
         if isUSDTSettled:
             method, paramsMethod = self.handle_option_string_and_params(paramsSubType, 'fetchPositionsADLRank', 'method', 'privateGetGAccountsAccountPositions')
             if method == 'privateGetGAccountsAccountPositions':
-                response = await self.privateGetGAccountsAccountPositions(self.extend(request, paramsMethod))
-            else:
-                response = await self.privateGetGAccountsPositions(self.extend(request, paramsMethod))
+                accountPositionsResponse = await self.privateGetGAccountsAccountPositions(self.extend(request, paramsMethod))
+                return self.parse_positions_adl_rank_response(accountPositionsResponse, symbolsNormalized)
+            gPositionsResponse = await self.privateGetGAccountsPositions(self.extend(request, paramsMethod))
             #
             #     {
             #         "code": 0,
@@ -5313,96 +5596,98 @@ class phemex(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        else:
-            response = await self.privateGetAccountsAccountPositions(self.extend(request, paramsSubType))
-            #
-            #     {
-            #         "code": 0,
-            #         "msg": "",
-            #         "data": {
-            #             "account": {
-            #                 "userID": 940666,
-            #                 "accountId": 9406660001,
-            #                 "currency": "BTC",
-            #                 "accountBalanceEv": 50050270,
-            #                 "totalUsedBalanceEv": 58,
-            #                 "bonusBalanceEv": 0
-            #             },
-            #             "positions": [
-            #                 {
-            #                     "userID": 940666,
-            #                     "accountID": 9406660001,
-            #                     "symbol": "BTCUSD",
-            #                     "currency": "BTC",
-            #                     "side": "Buy",
-            #                     "positionStatus": "Normal",
-            #                     "crossMargin": false,
-            #                     "leverageEr": -2000000000,
-            #                     "leverage": -20.00000000,
-            #                     "initMarginReqEr": 5000000,
-            #                     "initMarginReq": 0.05000000,
-            #                     "maintMarginReqEr": 500000,
-            #                     "maintMarginReq": 0.00500000,
-            #                     "riskLimitEv": 150000000000,
-            #                     "riskLimit": 1500.00000000,
-            #                     "size": 1,
-            #                     "value": 0.00001128,
-            #                     "valueEv": 1128,
-            #                     "avgEntryPriceEp": 886524823,
-            #                     "avgEntryPrice": 88652.48230000,
-            #                     "posCostEv": 58,
-            #                     "posCost": 5.8E-7,
-            #                     "assignedPosBalanceEv": 58,
-            #                     "assignedPosBalance": 5.8E-7,
-            #                     "bankruptCommEv": 1,
-            #                     "bankruptComm": 1E-8,
-            #                     "bankruptPriceEp": 100000,
-            #                     "bankruptPrice": 10.00000000,
-            #                     "positionMarginEv": 57,
-            #                     "positionMargin": 5.7E-7,
-            #                     "liquidationPriceEp": 100000,
-            #                     "liquidationPrice": 10.00000000,
-            #                     "deleveragePercentileEr": 0,
-            #                     "deleveragePercentile": 0E-8,
-            #                     "buyValueToCostEr": 5123000,
-            #                     "buyValueToCost": 0.05123000,
-            #                     "sellValueToCostEr": 5117000,
-            #                     "sellValueToCost": 0.05117000,
-            #                     "markPriceEp": 886028000,
-            #                     "markPrice": 88602.80000000,
-            #                     "estimatedOrdLossEv": 0,
-            #                     "estimatedOrdLoss": 0E-8,
-            #                     "usedBalanceEv": 58,
-            #                     "usedBalance": 5.8E-7,
-            #                     "cumClosedPnlEv": 127,
-            #                     "cumFundingFeeEv": -146,
-            #                     "cumTransactFeeEv": 3,
-            #                     "transactTimeNs": 1767177964554892106,
-            #                     "takerFeeRateEr": 60000,
-            #                     "makerFeeRateEr": 10000,
-            #                     "term": 2,
-            #                     "lastTermEndTimeNs": 1716225275381802994,
-            #                     "lastFundingTimeNs": 1767168000000000000,
-            #                     "curTermRealisedPnlEv": -1,
-            #                     "execSeq": 1104909332,
-            #                     "freeQty": -1,
-            #                     "freeCostEv": 0,
-            #                     "buyLeavesValueEv": 0,
-            #                     "sellLeavesValueEv": 0,
-            #                     "buyLeavesQty": 0,
-            #                     "sellLeavesQty": 0
-            #                 }
-            #             ]
-            #         }
-            #     }
-            #
+            return self.parse_positions_adl_rank_response(gPositionsResponse, symbolsNormalized)
+        response = await self.privateGetAccountsAccountPositions(self.extend(request, paramsSubType))
+        #
+        #     {
+        #         "code": 0,
+        #         "msg": "",
+        #         "data": {
+        #             "account": {
+        #                 "userID": 940666,
+        #                 "accountId": 9406660001,
+        #                 "currency": "BTC",
+        #                 "accountBalanceEv": 50050270,
+        #                 "totalUsedBalanceEv": 58,
+        #                 "bonusBalanceEv": 0
+        #             },
+        #             "positions": [
+        #                 {
+        #                     "userID": 940666,
+        #                     "accountID": 9406660001,
+        #                     "symbol": "BTCUSD",
+        #                     "currency": "BTC",
+        #                     "side": "Buy",
+        #                     "positionStatus": "Normal",
+        #                     "crossMargin": false,
+        #                     "leverageEr": -2000000000,
+        #                     "leverage": -20.00000000,
+        #                     "initMarginReqEr": 5000000,
+        #                     "initMarginReq": 0.05000000,
+        #                     "maintMarginReqEr": 500000,
+        #                     "maintMarginReq": 0.00500000,
+        #                     "riskLimitEv": 150000000000,
+        #                     "riskLimit": 1500.00000000,
+        #                     "size": 1,
+        #                     "value": 0.00001128,
+        #                     "valueEv": 1128,
+        #                     "avgEntryPriceEp": 886524823,
+        #                     "avgEntryPrice": 88652.48230000,
+        #                     "posCostEv": 58,
+        #                     "posCost": 5.8E-7,
+        #                     "assignedPosBalanceEv": 58,
+        #                     "assignedPosBalance": 5.8E-7,
+        #                     "bankruptCommEv": 1,
+        #                     "bankruptComm": 1E-8,
+        #                     "bankruptPriceEp": 100000,
+        #                     "bankruptPrice": 10.00000000,
+        #                     "positionMarginEv": 57,
+        #                     "positionMargin": 5.7E-7,
+        #                     "liquidationPriceEp": 100000,
+        #                     "liquidationPrice": 10.00000000,
+        #                     "deleveragePercentileEr": 0,
+        #                     "deleveragePercentile": 0E-8,
+        #                     "buyValueToCostEr": 5123000,
+        #                     "buyValueToCost": 0.05123000,
+        #                     "sellValueToCostEr": 5117000,
+        #                     "sellValueToCost": 0.05117000,
+        #                     "markPriceEp": 886028000,
+        #                     "markPrice": 88602.80000000,
+        #                     "estimatedOrdLossEv": 0,
+        #                     "estimatedOrdLoss": 0E-8,
+        #                     "usedBalanceEv": 58,
+        #                     "usedBalance": 5.8E-7,
+        #                     "cumClosedPnlEv": 127,
+        #                     "cumFundingFeeEv": -146,
+        #                     "cumTransactFeeEv": 3,
+        #                     "transactTimeNs": 1767177964554892106,
+        #                     "takerFeeRateEr": 60000,
+        #                     "makerFeeRateEr": 10000,
+        #                     "term": 2,
+        #                     "lastTermEndTimeNs": 1716225275381802994,
+        #                     "lastFundingTimeNs": 1767168000000000000,
+        #                     "curTermRealisedPnlEv": -1,
+        #                     "execSeq": 1104909332,
+        #                     "freeQty": -1,
+        #                     "freeCostEv": 0,
+        #                     "buyLeavesValueEv": 0,
+        #                     "sellLeavesValueEv": 0,
+        #                     "buyLeavesQty": 0,
+        #                     "sellLeavesQty": 0
+        #                 }
+        #             ]
+        #         }
+        #     }
+        #
+        return self.parse_positions_adl_rank_response(response, symbolsNormalized)
+
+    def parse_positions_adl_rank_response(self, response: dict, symbols: Strings) -> list[ADL]:
         data = self.safe_dict(response, 'data', {})
         ranks = self.safe_list(data, 'positions', [])
         result = []
         for i in range(0, len(ranks)):
-            rank = ranks[i]
-            result.append(self.parse_adl_rank(rank))
-        return self.filter_by_array_adl_ranks(result, 'symbol', symbolsNormalized, False)
+            result.append(self.parse_adl_rank(self.extend({}, ranks[i])))
+        return self.filter_by_array_adl_ranks(result, 'symbol', symbols)
 
     def parse_adl_rank(self, info: dict, market: Market = None) -> ADL:
         #
@@ -5532,8 +5817,8 @@ class phemex(Exchange, ImplicitAPI):
             'datetime': None,
         }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
-        if response is None:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
+        if (response is None) or (response is None) or isinstance(response, list):
             return None  # fallback to default error handler
         #
         #     {"code":30018,"msg":"phemex.data.size.uplimt","data":null}

@@ -3,479 +3,133 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use ccxt::pro::*;
 
 fn equals(a: Value, b: Value) -> Value {
     Value::Bool(crate::pro_test_helpers::ws_deep_equal(&a, &b))
 }
-// --------------------------------------------------------------------------------------------------------------------
 pub fn testWsOrderBook() {
-    let mut orderBookInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)]), Value::from(vec![Value::Float(4.5),
-                Value::Int(13)]), Value::from(vec![Value::Float(4.5), Value::Int(0)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(16.6), Value::Int(10)]), Value::from(vec![Value::Float(15.5), Value::Int(11)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(11.1), Value::Int(13)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut orderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(15.5), Value::Int(11)]), Value::from(vec![Value::Float(16.6), Value::Int(10)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut storeBid: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)]), Value::from(vec![Value::Int(3), Value::Int(4)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(15.5), Value::Int(11)]), Value::from(vec![Value::Float(16.6), Value::Int(10)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut limitedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(15.5), Value::Int(11)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut limitedDeletedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut indexedOrderBookInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
-                Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Str("1240".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Str("1241".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13),
-                Value::Str("1243".into())]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Str("1244".into())]), Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut indexedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
-                Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
-                Value::Str("1241".into())]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Str("1240".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut limitedIndexedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
-                Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
-                Value::Str("1241".into())]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Str("1240".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    // const incrementalIndexedOrderBookTarget = {
-    //     'bids': [ [ 10.0, 10, '1234' ], [ 9.1, 11, '1235' ], [ 8.2, 12, '1236' ], [ 7.3, 13, '1237' ], [ 6.4, 14, '1238' ], [ 4.5, 13, '1239' ] ],
-    //     'asks': [ [ 11.1, 27, '1244' ], [ 13.3, 13, '1243' ], [ 14.4, 12, '1242' ], [ 15.5, 11, '1241' ], [ 16.6, 10, '1240' ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const incrementalIndexedOrderBookDeletedTarget = {
-    //     'bids': [ [ 9.1, 11, '1235' ], [ 8.2, 12, '1236' ], [ 7.3, 13, '1237' ], [ 6.4, 14, '1238' ], [ 4.5, 13, '1239' ] ],
-    //     'asks': [ [ 11.1, 27, '1244' ], [ 13.3, 13, '1243' ], [ 14.4, 12, '1242' ], [ 15.5, 11, '1241' ], [ 16.6, 10, '1240' ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const limitedIncrementalIndexedOrderBookTarget = {
-    //     'bids': [ [ 10.0, 10, '1234' ], [ 9.1, 11, '1235' ], [ 8.2, 12, '1236' ], [ 7.3, 13, '1237' ], [ 6.4, 14, '1238' ] ],
-    //     'asks': [ [ 11.1, 27, '1244' ], [ 13.3, 13, '1243' ], [ 14.4, 12, '1242' ], [ 15.5, 11, '1241' ], [ 16.6, 10, '1240' ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const storedIncrementalIndexedOrderBookTarget = {
-    //     'bids': [ [ 10.0, 13, '1234' ], [ 9.1, 11, '1235' ], [ 8.2, 12, '1236' ], [ 7.3, 13, '1237' ], [ 6.4, 14, '1238' ], [ 4.5, 13, '1239' ] ],
-    //     'asks': [ [ 11.1, 27, '1244' ], [ 13.3, 13, '1243' ], [ 14.4, 12, '1242' ], [ 15.5, 11, '1241' ], [ 16.6, 10, '1240' ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const anotherStoredIncrementalIndexedOrderBookTarget = {
-    //     'bids': [ [ 10.2, 13, '1234' ], [ 9.1, 11, '1235' ], [ 8.2, 12, '1236' ], [ 7.3, 13, '1237' ], [ 6.4, 14, '1238' ], [ 4.5, 13, '1239' ] ],
-    //     'asks': [ [ 11.1, 27, '1244' ], [ 13.3, 13, '1243' ], [ 14.4, 12, '1242' ], [ 15.5, 11, '1241' ], [ 16.6, 10, '1240' ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    let mut overwrite1234: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Int(9), Value::Int(3), Value::Str("1231".into())]), Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("1232".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12),
-                Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13), Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())]), Value::from(vec![Value::Int(4), Value::Int(2), Value::Str("12399".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
-                Value::Str("1241".into())]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Str("1240".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut overwrite1244: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
-                Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(13.5), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
-                Value::Str("1241".into())]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Str("1240".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut countedOrderBookInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(7.3), Value::Int(13), Value::Int(1)]),
-                Value::from(vec![Value::Float(7.3), Value::Int(0), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Int(5)]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Int(1)]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Int(0)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]),
-                Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut countedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]),
-                Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Int(1)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut storedCountedOrderbookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)]), Value::from(vec![Value::Int(1), Value::Int(1), Value::Int(6)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]),
-                Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Int(1)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut limitedCountedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]),
-                Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    // const incrementalOrderBookInput = {
-    //     'bids': [ [ 10.0, 1 ], [ 10.0, 2 ], [ 9.1, 0 ], [ 8.2, 1 ], [ 7.3, 1 ], [ 6.4, 1 ] ],
-    //     'asks': [ [ 11.1, 5 ], [ 11.1, -6 ], [ 11.1, 2 ], [ 12.2, 10 ], [ 12.2, -9.875 ], [ 12.2, 0 ], [ 13.3, 3 ], [ 14.4, 4 ], [ 15.5, 1 ], [ 16.6, 3 ] ],
-    //     'timestamp': 1574827239000,
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const incremetalOrderBookTarget = {
-    //     'bids': [ [ 10.0, 3 ], [ 8.2, 1 ], [ 7.3, 1 ], [ 6.4, 1 ] ],
-    //     'asks': [ [ 11.1, 2 ], [ 12.2, 0.125 ], [ 13.3, 3 ], [ 14.4, 4 ], [ 15.5, 1 ], [ 16.6, 3 ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const limitedIncremetalOrderBookTarget = {
-    //     'bids': [ [ 10.0, 3 ], [ 8.2, 1 ], [ 7.3, 1 ], [ 6.4, 1 ] ],
-    //     'asks': [ [ 11.1, 2 ], [ 12.2, 0.125 ], [ 13.3, 3 ], [ 14.4, 4 ], [ 15.5, 1 ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const storedIncremetalOrderBookTarget = {
-    //     'bids': [ [ 10.0, 3 ], [ 8.2, 1 ], [ 7.3, 1 ], [ 6.4, 1 ], [ 3, 3 ] ],
-    //     'asks': [ [ 11.1, 2 ], [ 12.2, 0.125 ], [ 13.3, 3 ], [ 14.4, 4 ], [ 15.5, 1 ], [ 16.6, 3 ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const doubleStoredIncremetalOrderBookTarget = {
-    //     'bids': [ [ 10.0, 3 ], [ 8.2, 1 ], [ 7.3, 1 ], [ 6.4, 1 ], [ 3, 10 ] ],
-    //     'asks': [ [ 11.1, 2 ], [ 12.2, 0.125 ], [ 13.3, 3 ], [ 14.4, 4 ], [ 15.5, 1 ], [ 16.6, 3 ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // const negativeStoredIncremetalOrderBookTarget = {
-    //     'bids': [ [ 10.0, 3 ], [ 8.2, 1 ], [ 7.3, 1 ], [ 6.4, 1 ] ],
-    //     'asks': [ [ 11.1, 2 ], [ 12.2, 0.125 ], [ 13.3, 3 ], [ 14.4, 4 ], [ 16.6, 3 ] ],
-    //     'timestamp': 1574827239000,
-    //     'datetime': '2019-11-27T04:00:39.000Z',
-    //     'nonce': 69,
-    //     'symbol': undefined,
-    // }
-    // --------------------------------------------------------------------------------------------------------------------
-    let mut orderBook = OrderBook::new(orderBookInput.clone(), Value::Null);
-    let mut limited = OrderBook::new(orderBookInput.clone(), Value::Int(5));
+    let mut orderBookInput = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(4.5f64), Value::Int(0i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut orderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut storeBid = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)]), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut limitedOrderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut limitedDeletedOrderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut indexedOrderBookInput = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Str("1234".into())]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Str("1235".into())]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Str("1236".into())]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64), Value::Str("1237".into())]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Str("1238".into())]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Str("1239".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Str("1240".into())]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Str("1241".into())]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Str("1242".into())]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Str("1243".into())]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64), Value::Str("1244".into())]), Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Str("1244".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut indexedOrderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Str("1234".into())]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Str("1235".into())]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Str("1236".into())]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64), Value::Str("1237".into())]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Str("1238".into())]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Str("1239".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Str("1244".into())]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Str("1243".into())]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Str("1242".into())]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Str("1241".into())]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Str("1240".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut limitedIndexedOrderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Str("1234".into())]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Str("1235".into())]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Str("1236".into())]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64), Value::Str("1237".into())]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Str("1238".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Str("1244".into())]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Str("1243".into())]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Str("1242".into())]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Str("1241".into())]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Str("1240".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut overwrite1234 = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Str("1235".into())]), Value::Array(vec![Value::Int(9i64), Value::Int(3i64), Value::Str("1231".into())]), Value::Array(vec![Value::Int(9i64), Value::Int(1i64), Value::Str("1232".into())]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Str("1236".into())]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64), Value::Str("1237".into())]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Str("1238".into())]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Str("1239".into())]), Value::Array(vec![Value::Int(4i64), Value::Int(2i64), Value::Str("12399".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Str("1244".into())]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Str("1243".into())]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Str("1242".into())]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Str("1241".into())]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Str("1240".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut overwrite1244 = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Str("1234".into())]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Str("1235".into())]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Str("1236".into())]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64), Value::Str("1237".into())]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Str("1238".into())]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Str("1239".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Str("1243".into())]), Value::Array(vec![Value::Float(13.5f64), Value::Int(13i64), Value::Str("1244".into())]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Str("1242".into())]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Str("1241".into())]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Str("1240".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut countedOrderBookInput = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(13i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(7.3f64), Value::Int(0i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Int(5i64)]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Int(5i64)]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(4.5f64), Value::Int(13i64), Value::Int(0i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Int(12i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut countedOrderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Int(5i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Int(12i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Int(1i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut storedCountedOrderbookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Int(5i64)]), Value::Array(vec![Value::Int(1i64), Value::Int(1i64), Value::Int(6i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Int(12i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(16.6f64), Value::Int(10i64), Value::Int(1i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut limitedCountedOrderBookTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(9.1f64), Value::Int(11i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64), Value::Int(5i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(13i64), Value::Int(12i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64), Value::Int(3i64)]), Value::Array(vec![Value::Float(14.4f64), Value::Int(12i64), Value::Int(1i64)]), Value::Array(vec![Value::Float(15.5f64), Value::Int(11i64), Value::Int(1i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    let mut orderBook = ccxt::pro::order_book::Book::from_value(OrderBook::new(orderBookInput.clone(), Value::Null));
+    let mut limited = ccxt::pro::order_book::Book::from_value(OrderBook::new(orderBookInput.clone(), Value::Int(5i64)));
     orderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(orderBook.clone(), orderBookTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&orderBook), orderBookTarget.clone())));
     limited.limit();
-    assert!(ccxt::runtime::is_true(&(equals(limited.clone(), limitedOrderBookTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&limited), limitedOrderBookTarget.clone())));
     orderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(orderBook.clone(), orderBookTarget.clone()))));
-    orderBook.store_to_bids(Value::Int(1000), Value::Int(0));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&orderBook), orderBookTarget.clone())));
+    let mut bids = ccxt::pro::order_book::Side::of(orderBook.book_field("bids"));
+    bids.store(Value::Int(1000i64), Value::Int(0i64));
     orderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(orderBook.clone(), orderBookTarget.clone()))));
-    orderBook.store_to_bids(Value::Int(3), Value::Int(4));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&orderBook), orderBookTarget.clone())));
+    bids.store(Value::Int(3i64), Value::Int(4i64));
     orderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(orderBook.clone(), storeBid.clone()))));
-    orderBook.store_to_bids(Value::Int(3), Value::Int(0));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&orderBook), storeBid.clone())));
+    bids.store(Value::Int(3i64), Value::Int(0i64));
     orderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(orderBook.clone(), orderBookTarget.clone()))));
-    limited.store_to_asks(Value::Float(15.5), Value::Int(0));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&orderBook), orderBookTarget.clone())));
+    let mut asks = ccxt::pro::order_book::Side::of(limited.book_field("asks"));
+    asks.store(Value::Float(15.5f64), Value::Int(0i64));
     limited.limit();
-    assert!(ccxt::runtime::is_true(&(equals(limited.clone(), limitedDeletedOrderBookTarget.clone()))));
-    // --------------------------------------------------------------------------------------------------------------------
-    let mut indexedOrderBook = IndexedOrderBook::new(indexedOrderBookInput.clone(), Value::Null);
-    let mut limitedIndexedOrderBook = IndexedOrderBook::new(indexedOrderBookInput.clone(), Value::Int(5));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&limited), limitedDeletedOrderBookTarget.clone())));
+    let mut indexedOrderBook = ccxt::pro::order_book::Book::from_value(IndexedOrderBook::new(indexedOrderBookInput.clone(), Value::Null));
+    let mut limitedIndexedOrderBook = ccxt::pro::order_book::Book::from_value(IndexedOrderBook::new(indexedOrderBookInput.clone(), Value::Int(5i64)));
     indexedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(indexedOrderBook.clone(), indexedOrderBookTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&indexedOrderBook), indexedOrderBookTarget.clone())));
     limitedIndexedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(limitedIndexedOrderBook.clone(), limitedIndexedOrderBookTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&limitedIndexedOrderBook), limitedIndexedOrderBookTarget.clone())));
     indexedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(indexedOrderBook.clone(), indexedOrderBookTarget.clone()))));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(1000), Value::Int(0), Value::Str("12345".into())]));
-    assert!(ccxt::runtime::is_true(&(equals(indexedOrderBook.clone(), indexedOrderBookTarget.clone()))));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(10), Value::Int(0), Value::Str("1234".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(10), Value::Int(2), Value::Str("1231".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("1232".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(4), Value::Int(2), Value::Str("12399".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(9), Value::Int(2), Value::Str("1231".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(9), Value::Int(3), Value::Str("1231".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("1232".into())]));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&indexedOrderBook), indexedOrderBookTarget.clone())));
+    let mut indexedBids = ccxt::pro::order_book::Side::of(indexedOrderBook.book_field("bids"));
+    indexedBids.store_array(Value::Array(vec![Value::Int(1000i64), Value::Int(0i64), Value::Str("12345".into())]));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&indexedOrderBook), indexedOrderBookTarget.clone())));
+    indexedBids.store_array(Value::Array(vec![Value::Int(10i64), Value::Int(0i64), Value::Str("1234".into())]));
+    indexedBids.store_array(Value::Array(vec![Value::Int(10i64), Value::Int(2i64), Value::Str("1231".into())]));
+    indexedBids.store_array(Value::Array(vec![Value::Int(10i64), Value::Int(1i64), Value::Str("1232".into())]));
+    indexedBids.store_array(Value::Array(vec![Value::Int(4i64), Value::Int(2i64), Value::Str("12399".into())]));
+    indexedBids.store_array(Value::Array(vec![Value::Int(9i64), Value::Int(2i64), Value::Str("1231".into())]));
+    indexedBids.store_array(Value::Array(vec![Value::Int(9i64), Value::Int(3i64), Value::Str("1231".into())]));
+    indexedBids.store_array(Value::Array(vec![Value::Int(9i64), Value::Int(1i64), Value::Str("1232".into())]));
     indexedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(indexedOrderBook.clone(), overwrite1234.clone()))));
-    indexedOrderBook = IndexedOrderBook::new(indexedOrderBookInput.clone(), Value::Null);
-    indexedOrderBook.store_array_to_asks(Value::from(vec![Value::Float(13.5), Value::Int(13), Value::Str("1244".into())]));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&indexedOrderBook), overwrite1234.clone())));
+    indexedOrderBook = ccxt::pro::order_book::Book::from_value(IndexedOrderBook::new(indexedOrderBookInput.clone(), Value::Null));
+    let mut indexedAsks = ccxt::pro::order_book::Side::of(indexedOrderBook.book_field("asks"));
+    indexedAsks.store_array(Value::Array(vec![Value::Float(13.5f64), Value::Int(13i64), Value::Str("1244".into())]));
     indexedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(indexedOrderBook.clone(), overwrite1244.clone()))));
-    // --------------------------------------------------------------------------------------------------------------------
-    // a zero size delta for an id that is not in the book stores nothing, so the
-    // constructor must not advance the length on its account. it used to, which
-    // left the side with trailing holes and a length that overcounted the rows,
-    // and limit() then dereferenced one of those holes
-    let mut noopDeltas = IndexedOrderBook::new(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(100), Value::Int(1), Value::Str("a".into())]), Value::from(vec![Value::Int(101), Value::Int(0), Value::Str("ghost".into())]), Value::from(vec![Value::Int(102), Value::Int(1), Value::Str("c".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Int(200), Value::Int(0), Value::Str("ghost".into())]), Value::from(vec![Value::Int(201), Value::Int(1), Value::Str("d".into())])]));
-        m
-    }), Value::Int(2));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("bids".into()))).as_f64() == Some(2.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("asks".into()))).as_f64() == Some(1.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&noopDeltas, &Value::Str("bids".into())), &Value::Int(0)) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&noopDeltas, &Value::Str("bids".into())), &Value::Int(1)) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&noopDeltas, &Value::Str("asks".into())), &Value::Int(0)) != Value::Null))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&indexedOrderBook), overwrite1244.clone())));
+    let mut noopDeltas = ccxt::pro::order_book::Book::from_value(IndexedOrderBook::new(Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(100i64), Value::Int(1i64), Value::Str("a".into())]), Value::Array(vec![Value::Int(101i64), Value::Int(0i64), Value::Str("ghost".into())]), Value::Array(vec![Value::Int(102i64), Value::Int(1i64), Value::Str("c".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(200i64), Value::Int(0i64), Value::Str("ghost".into())]), Value::Array(vec![Value::Int(201i64), Value::Int(1i64), Value::Str("d".into())])]))])), Value::Int(2i64)));
+    assert!((Value::Int((noopDeltas.book_field("bids").len() as i64)) == Value::Int(2i64)));
+    assert!((Value::Int((noopDeltas.book_field("asks").len() as i64)) == Value::Int(1i64)));
+    assert!((noopDeltas.book_field("bids").read(&Value::Int(0i64)) != Value::Null));
+    assert!((noopDeltas.book_field("bids").read(&Value::Int(1i64)) != Value::Null));
+    assert!((noopDeltas.book_field("asks").read(&Value::Int(0i64)) != Value::Null));
     noopDeltas.limit();
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("bids".into()))).as_f64() == Some(2.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("asks".into()))).as_f64() == Some(1.0)))));
-    // --------------------------------------------------------------------------------------------------------------------
-    let mut countedOrderBook = CountedOrderBook::new(countedOrderBookInput.clone(), Value::Null);
-    let mut limitedCountedOrderBook = CountedOrderBook::new(countedOrderBookInput.clone(), Value::Int(5));
+    assert!((Value::Int((noopDeltas.book_field("bids").len() as i64)) == Value::Int(2i64)));
+    assert!((Value::Int((noopDeltas.book_field("asks").len() as i64)) == Value::Int(1i64)));
+    let mut countedOrderBook = ccxt::pro::order_book::Book::from_value(CountedOrderBook::new(countedOrderBookInput.clone(), Value::Null));
+    let mut limitedCountedOrderBook = ccxt::pro::order_book::Book::from_value(CountedOrderBook::new(countedOrderBookInput.clone(), Value::Int(5i64)));
     countedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(countedOrderBook.clone(), countedOrderBookTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&countedOrderBook), countedOrderBookTarget.clone())));
     limitedCountedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(limitedCountedOrderBook.clone(), limitedCountedOrderBookTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&limitedCountedOrderBook), limitedCountedOrderBookTarget.clone())));
     countedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(countedOrderBook.clone(), countedOrderBookTarget.clone()))));
-    countedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(5), Value::Int(0), Value::Int(6)]));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&countedOrderBook), countedOrderBookTarget.clone())));
+    let mut countedBids = ccxt::pro::order_book::Side::of(countedOrderBook.book_field("bids"));
+    countedBids.store_array(Value::Array(vec![Value::Int(5i64), Value::Int(0i64), Value::Int(6i64)]));
     countedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(countedOrderBook.clone(), countedOrderBookTarget.clone()))));
-    countedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(1), Value::Int(1), Value::Int(6)]));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&countedOrderBook), countedOrderBookTarget.clone())));
+    countedBids.store_array(Value::Array(vec![Value::Int(1i64), Value::Int(1i64), Value::Int(6i64)]));
     countedOrderBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(countedOrderBook.clone(), storedCountedOrderbookTarget.clone()))));
-    // --------------------------------------------------------------------------------------------------------------------
-    // let incrementalOrderBook = new IncrementalOrderBook (incrementalOrderBookInput);
-    // const limitedIncrementalOrderBook = new IncrementalOrderBook (incrementalOrderBookInput, 5);
-    // incrementalOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, incremetalOrderBookTarget))));
-    // incrementalOrderBook.limit (5);
-    // limitedIncrementalOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, limitedIncremetalOrderBookTarget))));
-    // assert!(ccxt::runtime::is_true(&(equals (limitedIncrementalOrderBook, limitedIncremetalOrderBookTarget))));
-    // incrementalOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, incremetalOrderBookTarget))));
-    // bids = incrementalOrderBook['bids'];
-    // bids.store (3, 3);
-    // incrementalOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, storedIncremetalOrderBookTarget))));
-    // bids.store (3, 7);
-    // incrementalOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, doubleStoredIncremetalOrderBookTarget))));
-    // bids.store (17, 0);
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, doubleStoredIncremetalOrderBookTarget))));
-    // incrementalOrderBook = new IncrementalOrderBook (incrementalOrderBookInput);
-    // asks = incrementalOrderBook['asks'];
-    // asks.store (15.5, -10);
-    // incrementalOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalOrderBook, negativeStoredIncremetalOrderBookTarget))));
-    // --------------------------------------------------------------------------------------------------------------------
-    // let incrementalIndexedOrderBook = new IncrementalIndexedOrderBook (indexedOrderBookInput);
-    // const limitedIncrementalIndexedOrderBook = new IncrementalIndexedOrderBook (indexedOrderBookInput, 5);
-    // incrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, incrementalIndexedOrderBookTarget))));
-    // incrementalIndexedOrderBook.limit (5);
-    // limitedIncrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, limitedIncrementalIndexedOrderBookTarget))));
-    // assert!(ccxt::runtime::is_true(&(equals (limitedIncrementalIndexedOrderBook, limitedIncrementalIndexedOrderBookTarget))));
-    // incrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, incrementalIndexedOrderBookTarget))));
-    // bids = incrementalIndexedOrderBook['bids'];
-    // bids.store (5, 0, 'xxyy');
-    // incrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, incrementalIndexedOrderBookTarget))));
-    // bids.store (10.0, 3, '1234');  // price does match merge size
-    // incrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, storedIncrementalIndexedOrderBookTarget))));
-    // bids.store (0, 0, '1234');
-    // incrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, incrementalIndexedOrderBookDeletedTarget))));
-    // incrementalIndexedOrderBook = new IncrementalIndexedOrderBook (indexedOrderBookInput);
-    // bids = incrementalIndexedOrderBook['bids'];
-    // bids.store (10.2, 3, '1234');  // price does not match merge size
-    // incrementalIndexedOrderBook.limit ();
-    // assert!(ccxt::runtime::is_true(&(equals (incrementalIndexedOrderBook, anotherStoredIncrementalIndexedOrderBookTarget))));
-    // --------------------------------------------------------------------------------------------------------------------
-    let mut resetBook = OrderBook::new(storeBid.clone(), Value::Null);
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&countedOrderBook), storedCountedOrderbookTarget.clone())));
+    let mut resetBook = ccxt::pro::order_book::Book::from_value(OrderBook::new(storeBid.clone(), Value::Null));
     resetBook.limit();
     resetBook.reset(orderBookInput.clone());
     resetBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(resetBook.clone(), orderBookTarget.clone()))));
-    // --------------------------------------------------------------------------------------------------------------------
-    // regression for the php phantom index desync under limit, the corruption
-    // sequence was a reset with a snapshot, a depth trim via limit, then
-    // deltas landing on and beyond the trimmed tail, which produced rows
-    // holding only an amount and stale levels in php before the fix, see
-    // https://github.com/ccxt/ccxt/pull/29603 and
-    // https://github.com/ccxt/ccxt/issues/26967
-    let mut desyncBook = OrderBook::new(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-        m
-    }), Value::Int(3));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&resetBook), orderBookTarget.clone())));
+    let mut desyncBook = ccxt::pro::order_book::Book::from_value(OrderBook::new(Value::Map(indexmap::IndexMap::new()), Value::Int(3i64)));
     desyncBook.reset(orderBookInput.clone());
     desyncBook.limit();
-    // a delta beyond the trimmed tail must reinsert cleanly
-    desyncBook.store_array_to_bids(Value::from(vec![Value::Float(6.4), Value::Int(14)]));
-    // a delta on a surviving level must update that level in place
-    desyncBook.store_array_to_asks(Value::from(vec![Value::Float(11.1), Value::Int(7)]));
-    // a delete on a surviving level must remove exactly that level
-    desyncBook.store_array_to_bids(Value::from(vec![Value::Float(9.1), Value::Int(0)]));
+    let mut desyncBids = ccxt::pro::order_book::Side::of(desyncBook.book_field("bids"));
+    let mut desyncAsks = ccxt::pro::order_book::Side::of(desyncBook.book_field("asks"));
+    desyncBids.store_array(Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)]));
+    desyncAsks.store_array(Value::Array(vec![Value::Float(11.1f64), Value::Int(7i64)]));
+    desyncBids.store_array(Value::Array(vec![Value::Float(9.1f64), Value::Int(0i64)]));
     desyncBook.limit();
-    let mut desyncTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(7)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(69));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    assert!(ccxt::runtime::is_true(&(equals(desyncBook.clone(), desyncTarget.clone()))));
-    // every row must be a well formed price and amount pair, the php
-    // corruption produced rows holding only an amount
-    let mut desyncSides: Value = Value::from(vec![get_value(&desyncBook, &Value::Str("bids".into())), get_value(&desyncBook, &Value::Str("asks".into()))]);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1548: bool = true;
-        while { if !__for_first_1548 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1548 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(desyncSides.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut side: Value = desyncSides.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        {
-                        let mut k: Value = Value::Int(0);
-            let mut __for_first_1547: bool = true;
-            while { if !__for_first_1547 { k = (match (&(k), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                } __for_first_1547 = false; k.as_f64().unwrap_or(f64::NAN) < get_array_length(&side).as_f64().unwrap_or(f64::NAN) } {
-            let mut row: Value = get_value(&side, &k);
-            assert!(ccxt::runtime::is_true(&(Value::Bool(get_array_length(&row).as_f64().unwrap_or(f64::NAN) >= Value::Int(2).as_f64().unwrap_or(f64::NAN)))));
-            assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&row, &Value::Int(0)) != Value::Null))));
-        }
+    let mut desyncTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(10i64)]), Value::Array(vec![Value::Float(8.2f64), Value::Int(12i64)]), Value::Array(vec![Value::Float(6.4f64), Value::Int(14i64)])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Float(11.1f64), Value::Int(7i64)]), Value::Array(vec![Value::Float(12.2f64), Value::Int(14i64)]), Value::Array(vec![Value::Float(13.3f64), Value::Int(13i64)])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(69i64)), ("symbol".to_string(), Value::Null)]));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&desyncBook), desyncTarget.clone())));
+    let mut desyncSides = vec![desyncBook.book_field("bids"), desyncBook.book_field("asks")];
+    for i in 0i64..(desyncSides.len() as i64) {
+        let mut side = ccxt::pro::order_book::Side::of(desyncSides.get(i as usize).cloned().unwrap_or(Value::Null));
+        for k in 0i64..side.length().as_f64().unwrap_or_default() as i64 {
+            let mut row = side.level(&Value::Int(k));
+            assert!(((row.len() as i64) >= 2i64));
+            assert!((row.read(&Value::Int(0i64)) != Value::Null));
         }
     }
-    }
-    // --------------------------------------------------------------------------------------------------------------------
-    // indexed sides must clean their hashmap when limit trims rows away: a
-    // delta arriving later for a trimmed id previously threw in js and looped
-    // in php while python handled it, an update of a trimmed id must reinsert
-    // cleanly and a delete of a trimmed id must be a no op
-    let mut trimIndexedInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("x".into())]), Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("y".into())]), Value::from(vec![Value::Int(8), Value::Int(1), Value::Str("z".into())]), Value::from(vec![Value::Int(7), Value::Int(1), Value::Str("w".into())]),
-                Value::from(vec![Value::Int(6), Value::Int(1), Value::Str("v".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Int(11), Value::Int(1), Value::Str("a".into())]), Value::from(vec![Value::Int(12), Value::Int(1), Value::Str("b".into())]), Value::from(vec![Value::Int(13), Value::Int(1), Value::Str("c".into())]), Value::from(vec![Value::Int(14), Value::Int(1), Value::Str("d".into())]),
-                Value::from(vec![Value::Int(15), Value::Int(1), Value::Str("e".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("nonce".to_string(), Value::Int(70));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut trimIndexedTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("x".into())]), Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("y".into())]), Value::from(vec![Value::Int(8), Value::Int(1), Value::Str("z".into())])]));
-            m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Int(11), Value::Int(1), Value::Str("a".into())]), Value::from(vec![Value::Int(12), Value::Int(1), Value::Str("b".into())]), Value::from(vec![Value::Int(13), Value::Int(1), Value::Str("c".into())])]));
-            m.insert("timestamp".to_string(), Value::Int(1574827239000));
-            m.insert("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into()));
-            m.insert("nonce".to_string(), Value::Int(70));
-            m.insert("symbol".to_string(), Value::Null);
-        m
-    });
-    let mut trimIndexedBook = IndexedOrderBook::new(trimIndexedInput.clone(), Value::Int(3));
+    let mut trimIndexedInput = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(1i64), Value::Str("x".into())]), Value::Array(vec![Value::Int(9i64), Value::Int(1i64), Value::Str("y".into())]), Value::Array(vec![Value::Int(8i64), Value::Int(1i64), Value::Str("z".into())]), Value::Array(vec![Value::Int(7i64), Value::Int(1i64), Value::Str("w".into())]), Value::Array(vec![Value::Int(6i64), Value::Int(1i64), Value::Str("v".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(11i64), Value::Int(1i64), Value::Str("a".into())]), Value::Array(vec![Value::Int(12i64), Value::Int(1i64), Value::Str("b".into())]), Value::Array(vec![Value::Int(13i64), Value::Int(1i64), Value::Str("c".into())]), Value::Array(vec![Value::Int(14i64), Value::Int(1i64), Value::Str("d".into())]), Value::Array(vec![Value::Int(15i64), Value::Int(1i64), Value::Str("e".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("nonce".to_string(), Value::Int(70i64)), ("symbol".to_string(), Value::Null)]));
+    let mut trimIndexedTarget = Value::Map(indexmap::IndexMap::from([("bids".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(10i64), Value::Int(1i64), Value::Str("x".into())]), Value::Array(vec![Value::Int(9i64), Value::Int(1i64), Value::Str("y".into())]), Value::Array(vec![Value::Int(8i64), Value::Int(1i64), Value::Str("z".into())])])), ("asks".to_string(), Value::Array(vec![Value::Array(vec![Value::Int(11i64), Value::Int(1i64), Value::Str("a".into())]), Value::Array(vec![Value::Int(12i64), Value::Int(1i64), Value::Str("b".into())]), Value::Array(vec![Value::Int(13i64), Value::Int(1i64), Value::Str("c".into())])])), ("timestamp".to_string(), Value::Int(1574827239000i64)), ("datetime".to_string(), Value::Str("2019-11-27T04:00:39.000Z".into())), ("nonce".to_string(), Value::Int(70i64)), ("symbol".to_string(), Value::Null)]));
+    let mut trimIndexedBook = ccxt::pro::order_book::Book::from_value(IndexedOrderBook::new(trimIndexedInput.clone(), Value::Int(3i64)));
     trimIndexedBook.limit();
-    // update of a trimmed id reinserts cleanly
-    trimIndexedBook.store_array_to_asks(Value::from(vec![Value::Int(15), Value::Int(2), Value::Str("e".into())]));
-    trimIndexedBook.store_array_to_bids(Value::from(vec![Value::Int(7), Value::Int(2), Value::Str("w".into())]));
-    // delete of a trimmed id is a no op, on both sides via ids that were
-    // trimmed and never reinserted (d on asks, v on bids); the final limit
-    // below also re-trims the reinserted w, exercising the cleanup twice
-    trimIndexedBook.store_array_to_asks(Value::from(vec![Value::Int(14), Value::Int(0), Value::Str("d".into())]));
-    trimIndexedBook.store_array_to_bids(Value::from(vec![Value::Int(6), Value::Int(0), Value::Str("v".into())]));
+    let mut trimAsks = ccxt::pro::order_book::Side::of(trimIndexedBook.book_field("asks"));
+    let mut trimBids = ccxt::pro::order_book::Side::of(trimIndexedBook.book_field("bids"));
+    trimAsks.store_array(Value::Array(vec![Value::Int(15i64), Value::Int(2i64), Value::Str("e".into())]));
+    trimBids.store_array(Value::Array(vec![Value::Int(7i64), Value::Int(2i64), Value::Str("w".into())]));
+    trimAsks.store_array(Value::Array(vec![Value::Int(14i64), Value::Int(0i64), Value::Str("d".into())]));
+    trimBids.store_array(Value::Array(vec![Value::Int(6i64), Value::Int(0i64), Value::Str("v".into())]));
     trimIndexedBook.limit();
-    assert!(ccxt::runtime::is_true(&(equals(trimIndexedBook.clone(), trimIndexedTarget.clone()))));
+    assert!(crate::test_helpers::Truthy::truthy(&equals(Value::from(&trimIndexedBook), trimIndexedTarget.clone())));
 }

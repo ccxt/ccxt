@@ -1,6 +1,7 @@
 import apexRest from '../apex.js';
-import type { Bool, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Dict, Dictionary, Int, List, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class apex extends apexRest {
     describe(): Dict;
     /**
@@ -51,12 +52,12 @@ export default class apex extends apexRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
-    watchTopics(url: string, messageHashes: string[], topics: string[], params?: Dict): Promise<any>;
+    watchTopics(url: string, messageHashes: string[], topics: string[], params?: Dict): Promise<unknown>;
     getWsPublicUrl(): string;
     getWsPrivateUrl(): string;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name apex#watchTicker
@@ -102,9 +103,9 @@ export default class apex extends apexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name apex#watchMyTrades
@@ -142,18 +143,15 @@ export default class apex extends apexRest {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
-    handleMyTrades(client: Client, lists: any[]): void;
-    handleOrder(client: Client, lists: any[]): void;
+    handleMyTrades(client: Client, lists: Dict[]): void;
+    handleOrder(client: Client, lists: Dict[]): void;
     setPositionsCache(client: Client, symbols?: Strings): void;
     loadPositionsSnapshot(client: Client, messageHash: string): Promise<void>;
-    handlePositions(client: Client, lists: any[]): void;
-    authenticate(url: string, params?: Dict): Promise<any>;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handlePositions(client: Client, lists: Dict[]): void;
+    authenticate(url: string, params?: Dict): Promise<boolean>;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
-    ping(client: Client): {
-        args: string[];
-        op: string;
-    };
+    ping(client: Client): Dict;
     pong(client: Client, message: Dict): Promise<void>;
     handlePong(client: Client, message: Dict): Dict;
     handlePing(client: Client, message: Dict): void;

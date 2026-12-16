@@ -1,5 +1,5 @@
 import Exchange from './abstract/binance.js';
-import type { TransferEntry, Int, OrderSide, Balances, OrderType, Trade, OHLCV, Order, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, Str, Transaction, Ticker, OrderBook, Tickers, Market, Greeks, Strings, Currency, MarketInterface, MarginMode, MarginModes, Leverage, Leverages, Num, Option, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRates, IsolatedBorrowRate, Dict, LeverageTier, LeverageTiers, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, Position, ADL, List, NullableDict, CurrencyInterface, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, AllGreeks, LastPrice, FundingHistory, LastPrices } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, Balances, OrderType, Trade, OHLCV, Order, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, Str, Transaction, Ticker, OrderBook, Tickers, Market, Greeks, Strings, Currency, MarketInterface, MarginMode, MarginModes, Leverage, Leverages, Num, Option, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRates, IsolatedBorrowRate, Dict, LeverageTier, LeverageTiers, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, Position, ADL, Bool, List, NullableDict, NullableList, SubType, CurrencyInterface, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, AllGreeks, LastPrice, FundingHistory, LastPrices } from './base/types.js';
 /**
  * @class binance
  * @augments Exchange
@@ -26,7 +26,7 @@ export default class binance extends Exchange {
      * @param {int} [params.recvWindow] cannot be greater than 60000
      * @returns {object} the response from the exchange
      */
-    mintTokenizedAsset(underlyingAsset: string, underlyingAssetAmount: string, params?: Dict): any;
+    mintTokenizedAsset(underlyingAsset: string, underlyingAssetAmount: string, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#redeemTokenizedAsset
@@ -40,7 +40,7 @@ export default class binance extends Exchange {
      * @param {int} [params.recvWindow] cannot be greater than 60000
      * @returns {object} the response from the exchange
      */
-    redeemTokenizedAsset(tokenizedAsset: string, tokenizedAssetAmount: string, params?: Dict): any;
+    redeemTokenizedAsset(tokenizedAsset: string, tokenizedAssetAmount: string, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#tokenizedConvertStatus
@@ -53,7 +53,7 @@ export default class binance extends Exchange {
      * @param {int} [params.recvWindow] cannot be greater than 60000
      * @returns {object} the response from the exchange
      */
-    tokenizedConvertStatus(issuerRequestId: string, convertType: string, params?: Dict): any;
+    tokenizedConvertStatus(issuerRequestId: string, convertType: string, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#tokenizedConvertHistory
@@ -68,7 +68,7 @@ export default class binance extends Exchange {
      * @param {int} [params.lastTradeTokenId] last record id from the previous page
      * @returns {object} the response from the exchange
      */
-    tokenizedConvertHistory(since?: Int, limit?: Int, params?: Dict): any;
+    tokenizedConvertHistory(since?: Int, limit?: Int, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#enableDemoTrading
@@ -119,7 +119,8 @@ export default class binance extends Exchange {
     fetchMarkets(params?: Dict): Promise<Market[]>;
     parseMarket(market: Dict): Market;
     parseBalanceHelper(entry: Dict): Dict;
-    parseBalanceCustom(response: any, type?: Str, marginMode?: Str, isPortfolioMargin?: boolean): Balances;
+    parseBalanceCustom(response: Dict, type?: Str, marginMode?: Str): Balances;
+    parseBalanceList(response: Dict[], type?: Str, marginMode?: Str, isPortfolioMargin?: boolean, info?: NullableDict): Balances;
     /**
      * @method
      * @name binance#fetchBalance
@@ -157,6 +158,7 @@ export default class binance extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    requestDepth(market: Market, request: Dict, params?: Dict): Promise<Dict>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -183,6 +185,7 @@ export default class binance extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    parseTickerResponse(response: NullableDict | List, market: Market): Ticker;
     checkNoStockSymbols(symbols: string[], methodName: string): void;
     /**
      * @method
@@ -198,6 +201,7 @@ export default class binance extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure} tokenized stock symbols are not supported here, use fetchTicker() per symbol instead
      */
     fetchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    getBookTickerRows(response: Dict | List): List;
     /**
      * @method
      * @name binance#fetchLastPrices
@@ -227,7 +231,7 @@ export default class binance extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure} tokenized stock symbols are not supported here, use fetchTicker() per symbol instead
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    parseTickersForRolling(response: any, symbols: Strings): Tickers;
+    parseTickersForRolling(response: List, symbols: Strings): Tickers;
     /**
      * @method
      * @name binance#fetchMarkPrice
@@ -254,7 +258,7 @@ export default class binance extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchMarkPrices(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict | List, market?: Market): OHLCV;
     /**
      * @method
      * @name binance#fetchOHLCV
@@ -280,6 +284,7 @@ export default class binance extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    requestKlines(market: Market, price: Str, request: Dict): Promise<List>;
     parseTrade(trade: Dict, market?: Market): Trade;
     /**
      * @method
@@ -310,6 +315,7 @@ export default class binance extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    requestTradesByMethod(method: string, request: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name binance#editSpotOrder
@@ -348,6 +354,8 @@ export default class binance extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     editContractOrder(id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Promise<Order>;
+    parseOrderResponse(response: NullableDict, market: Market): Order;
+    requestContractOrderEdit(market: Market, request: Dict, isPortfolioMargin: boolean): Promise<NullableDict>;
     /**
      * @method
      * @name binance#editOrder
@@ -435,6 +443,7 @@ export default class binance extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitOrder(market: Market, symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @ignore
@@ -537,6 +546,7 @@ export default class binance extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    requestOrderDetails(id: string, market: Market, request: Dict, params: Dict, stock: boolean): Promise<NullableDict>;
     /**
      * @method
      * @name binance#fetchOrders
@@ -610,6 +620,7 @@ export default class binance extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOpenOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    requestOpenOrder(id: string, market: Market, request: Dict, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name binance#fetchClosedOrders
@@ -710,6 +721,7 @@ export default class binance extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    requestOrderCancellation(id: string, market: Market, request: Dict, params: Dict, stock: boolean): Promise<NullableDict>;
     /**
      * @method
      * @name binance#cancelAllOrders
@@ -735,6 +747,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelAllOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
+    parseCancelAllOrdersStatus(response: Dict | List, market: Market): Order[];
     /**
      * @method
      * @name binance#cancelOrders
@@ -838,6 +851,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     fetchWithdrawals(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
+    transactionsByType(response: NullableList, type: string): List;
     parseTransactionStatusByType(status: Str, type?: Str): Str;
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
     parseTransferStatus(status: Str): Str;
@@ -896,11 +910,7 @@ export default class binance extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    fetchTransactionFees(codes?: Strings, params?: Dict): Promise<{
-        withdraw: Dict;
-        deposit: {};
-        info: List;
-    }>;
+    fetchTransactionFees(codes?: Strings, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#fetchDepositWithdrawFees
@@ -911,7 +921,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
-    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): Dict;
     /**
      * @method
      * @name binance#withdraw
@@ -942,6 +952,7 @@ export default class binance extends Exchange {
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchTradingFee(symbol: string, params?: Dict): Promise<TradingFeeInterface>;
+    parseTradingFeeResponse(response: NullableDict | List, market: Market): TradingFeeInterface;
     /**
      * @method
      * @name binance#fetchTradingFees
@@ -994,7 +1005,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
-    parseFundingRateHistory(contract: any, market?: Market): FundingRateHistory;
+    parseFundingRateHistory(contract: Dict, market?: Market): FundingRateHistory;
     /**
      * @method
      * @name binance#fetchFundingRates
@@ -1007,10 +1018,11 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
     fetchFundingRates(symbols?: Strings, params?: Dict): Promise<FundingRates>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     parseAccountPositions(account: Dict, filterClosed?: boolean): Position[];
     parseAccountPosition(position: Dict, market?: Market): Position;
     parsePositionRisk(position: Dict, market?: Market): Position;
+    requestLeverageBrackets(type: string, subType: SubType, request: Dict, method: string, isPortfolioMargin: boolean): Promise<NullableList>;
     loadLeverageBrackets(reload?: boolean, params?: Dict): Promise<Dict>;
     /**
      * @method
@@ -1027,7 +1039,7 @@ export default class binance extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: Dict, market?: Market): LeverageTier[];
     /**
      * @method
      * @name binance#fetchPosition
@@ -1085,6 +1097,7 @@ export default class binance extends Exchange {
      * @returns {object} data on account positions
      */
     fetchAccountPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
+    requestPositionAccount(type: string, subType: SubType, paramsPapi: Dict, isPortfolioMargin: boolean): Promise<Dict>;
     /**
      * @method
      * @name binance#fetchPositionsRisk
@@ -1103,6 +1116,7 @@ export default class binance extends Exchange {
      * @returns {object} data on the positions risk
      */
     fetchPositionsRisk(symbols?: Strings, params?: Dict): Promise<Position[]>;
+    requestPositionRisk(params?: Dict): Promise<NullableList>;
     /**
      * @method
      * @name binance#fetchFundingHistory
@@ -1243,9 +1257,9 @@ export default class binance extends Exchange {
     getBaseDomainFromUrl(url: Str): Str;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     getExceptionsByUrl(url: string, exactOrBroad: string): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
-    calculateRateLimiterCost(api: any, method: string, path: string, params: any, config?: Dict): any;
-    request(path: string, api?: string[], method?: any, params?: Dict, config?: Dict): Promise<any>;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
+    request<T extends Dict | List>(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<Awaited<T>>;
     modifyMarginHelper(symbol: string, amount: number, addOrReduce: number, params?: Dict): Promise<MarginModification>;
     parseMarginModification(data: Dict, market?: Market): MarginModification;
     /**
@@ -1320,14 +1334,7 @@ export default class binance extends Exchange {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     fetchBorrowRateHistory(code: string, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
-    parseBorrowRate(info: any, currency?: Currency): {
-        currency: Str;
-        rate: Num;
-        period: number;
-        timestamp: Int;
-        datetime: string | undefined;
-        info: any;
-    };
+    parseBorrowRate(info: Dict | List, currency?: Currency): CrossBorrowRate;
     parseIsolatedBorrowRate(info: Dict, market?: Market): IsolatedBorrowRate;
     /**
      * @method
@@ -1481,7 +1488,7 @@ export default class binance extends Exchange {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     fetchMyLiquidations(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
-    parseLiquidation(liquidation: any, market?: Market): Liquidation;
+    parseLiquidation(liquidation: Dict | List, market?: Market): Liquidation;
     /**
      * @method
      * @name binance#fetchGreeks
@@ -1516,6 +1523,7 @@ export default class binance extends Exchange {
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
     fetchPositionMode(symbol?: Str, params?: Dict): Promise<PositionModeInfo>;
+    requestPositionSideDual(subType: SubType, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#fetchMarginModes
@@ -1566,7 +1574,8 @@ export default class binance extends Exchange {
      * @param {int} [params.until] timestamp in ms of the latest change to fetch
      * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    fetchMarginAdjustmentHistory(symbol?: Str, type?: Str, since?: Num, limit?: Num, params?: Dict): Promise<MarginModification[]>;
+    fetchMarginAdjustmentHistory(symbol?: Str, type?: Str, since?: Int, limit?: Int, params?: Dict): Promise<MarginModification[]>;
+    requestPositionMarginHistory(market: Market, request: Dict): Promise<List>;
     /**
      * @method
      * @name binance#fetchConvertCurrencies
@@ -1613,6 +1622,7 @@ export default class binance extends Exchange {
      * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
     fetchConvertTrade(id: string, code?: Str, params?: Dict): Promise<Conversion>;
+    requestConvertTrade(id: string, code?: Str, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name binance#fetchConvertTradeHistory
@@ -1679,5 +1689,6 @@ export default class binance extends Exchange {
      * @returns {object[]} an array of [auto de leverage structure]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
      */
     fetchPositionsADLRank(symbols?: Strings, params?: Dict): Promise<ADL[]>;
+    requestADLQuantiles(subType: SubType, request: Dict, isPortfolioMargin: boolean): Promise<NullableList>;
     parseADLRank(info: Dict, market?: Market): ADL;
 }

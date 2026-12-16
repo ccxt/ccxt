@@ -13,7 +13,7 @@ class bit2c extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bit2c',
             'name' => 'Bit2C',
-            'countries' => array( 'IL' ), // Israel
+            'countries' => array('IL'),
             'rateLimit' => 3000,
             'pro' => false,
             'has' => array(
@@ -116,54 +116,139 @@ class bit2c extends Exchange {
                 ),
                 'www' => 'https://www.bit2c.co.il',
                 'referral' => 'https://bit2c.co.il/Aff/63bfed10-e359-420c-ab5a-ad368dab0baf',
-                'doc' => array(
-                    'https://www.bit2c.co.il/home/api',
-                    'https://github.com/OferE/bit2c',
-                ),
+                'doc' => array('https://www.bit2c.co.il/home/api', 'https://github.com/OferE/bit2c'),
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'Exchanges/{pair}/Ticker' => array( 'cost' => 1 ),
-                        'Exchanges/{pair}/orderbook' => array( 'cost' => 1 ),
-                        'Exchanges/{pair}/orderbook-top' => array( 'cost' => 1 ),
-                        'Exchanges/{pair}/trades' => array( 'cost' => 1 ),
-                        'Exchanges/{pair}/lasttrades' => array( 'cost' => 1 ),
+                        'Exchanges/{pair}/Ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'Exchanges/{pair}/orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'Exchanges/{pair}/orderbook-top' => array(
+                            'cost' => 1,
+                        ),
+                        'Exchanges/{pair}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'Exchanges/{pair}/lasttrades' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'Merchant/CreateCheckout' => array( 'cost' => 1 ),
-                        'Funds/AddCoinFundsRequest' => array( 'cost' => 1 ),
-                        'Funds/WithdrawCoin' => array( 'cost' => 1 ),
-                        'Order/AddFund' => array( 'cost' => 1 ),
-                        'Order/AddOrder' => array( 'cost' => 1 ),
-                        'Order/GetById' => array( 'cost' => 1 ),
-                        'Order/AddOrderMarketPriceBuy' => array( 'cost' => 1 ),
-                        'Order/AddOrderMarketPriceSell' => array( 'cost' => 1 ),
-                        'Order/CancelOrder' => array( 'cost' => 1 ),
-                        'Order/AddCoinFundsRequest' => array( 'cost' => 1 ),
-                        'Order/AddStopOrder' => array( 'cost' => 1 ),
-                        'Payment/GetMyId' => array( 'cost' => 1 ),
-                        'Payment/Send' => array( 'cost' => 1 ),
-                        'Payment/Pay' => array( 'cost' => 1 ),
+                        'Merchant/CreateCheckout' => array(
+                            'cost' => 1,
+                        ),
+                        'Funds/AddCoinFundsRequest' => array(
+                            'cost' => 1,
+                        ),
+                        'Funds/WithdrawCoin' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AddFund' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AddOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/GetById' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AddOrderMarketPriceBuy' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AddOrderMarketPriceSell' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/CancelOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AddCoinFundsRequest' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AddStopOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'Payment/GetMyId' => array(
+                            'cost' => 1,
+                        ),
+                        'Payment/Send' => array(
+                            'cost' => 1,
+                        ),
+                        'Payment/Pay' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'get' => array(
-                        'Account/Balance' => array( 'cost' => 1 ),
-                        'Account/Balance/v2' => array( 'cost' => 1 ),
-                        'Order/MyOrders' => array( 'cost' => 1 ),
-                        'Order/GetById' => array( 'cost' => 1 ),
-                        'Order/AccountHistory' => array( 'cost' => 1 ),
-                        'Order/OrderHistory' => array( 'cost' => 1 ),
-                        'Order/HistoryByOrderId' => array( 'cost' => 1 ),
+                        'Account/Balance' => array(
+                            'cost' => 1,
+                        ),
+                        'Account/Balance/v2' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/MyOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/GetById' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/AccountHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/OrderHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'Order/HistoryByOrderId' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
             'markets' => array(
-                'BTC/NIS' => $this->safe_market_structure(array( 'id' => 'BtcNis', 'symbol' => 'BTC/NIS', 'base' => 'BTC', 'quote' => 'NIS', 'baseId' => 'Btc', 'quoteId' => 'Nis', 'type' => 'spot', 'spot' => true )),
-                'ETH/NIS' => $this->safe_market_structure(array( 'id' => 'EthNis', 'symbol' => 'ETH/NIS', 'base' => 'ETH', 'quote' => 'NIS', 'baseId' => 'Eth', 'quoteId' => 'Nis', 'type' => 'spot', 'spot' => true )),
-                'LTC/NIS' => $this->safe_market_structure(array( 'id' => 'LtcNis', 'symbol' => 'LTC/NIS', 'base' => 'LTC', 'quote' => 'NIS', 'baseId' => 'Ltc', 'quoteId' => 'Nis', 'type' => 'spot', 'spot' => true )),
-                'USDC/NIS' => $this->safe_market_structure(array( 'id' => 'UsdcNis', 'symbol' => 'USDC/NIS', 'base' => 'USDC', 'quote' => 'NIS', 'baseId' => 'Usdc', 'quoteId' => 'Nis', 'type' => 'spot', 'spot' => true )),
+                'BTC/NIS' => $this->safe_market_structure(array(
+                    'id' => 'BtcNis',
+                    'symbol' => 'BTC/NIS',
+                    'base' => 'BTC',
+                    'quote' => 'NIS',
+                    'baseId' => 'Btc',
+                    'quoteId' => 'Nis',
+                    'type' => 'spot',
+                    'spot' => true,
+                )),
+                'ETH/NIS' => $this->safe_market_structure(array(
+                    'id' => 'EthNis',
+                    'symbol' => 'ETH/NIS',
+                    'base' => 'ETH',
+                    'quote' => 'NIS',
+                    'baseId' => 'Eth',
+                    'quoteId' => 'Nis',
+                    'type' => 'spot',
+                    'spot' => true,
+                )),
+                'LTC/NIS' => $this->safe_market_structure(array(
+                    'id' => 'LtcNis',
+                    'symbol' => 'LTC/NIS',
+                    'base' => 'LTC',
+                    'quote' => 'NIS',
+                    'baseId' => 'Ltc',
+                    'quoteId' => 'Nis',
+                    'type' => 'spot',
+                    'spot' => true,
+                )),
+                'USDC/NIS' => $this->safe_market_structure(array(
+                    'id' => 'UsdcNis',
+                    'symbol' => 'USDC/NIS',
+                    'base' => 'USDC',
+                    'quote' => 'NIS',
+                    'baseId' => 'Usdc',
+                    'quoteId' => 'Nis',
+                    'type' => 'spot',
+                    'spot' => true,
+                )),
             ),
             'fees' => array(
                 'trading' => array(
@@ -173,32 +258,32 @@ class bit2c extends Exchange {
                     'taker' => $this->parse_number('0.03'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.03') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.0275') ),
-                            array( $this->parse_number('50000'), $this->parse_number('0.025') ),
-                            array( $this->parse_number('75000'), $this->parse_number('0.0225') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.02') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.015') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0125') ),
-                            array( $this->parse_number('750000'), $this->parse_number('0.01') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.008') ),
-                            array( $this->parse_number('2000000'), $this->parse_number('0.006') ),
-                            array( $this->parse_number('3000000'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('4000000'), $this->parse_number('0.002') ),
+                            array($this->parse_number('0'), $this->parse_number('0.03')),
+                            array($this->parse_number('20000'), $this->parse_number('0.0275')),
+                            array($this->parse_number('50000'), $this->parse_number('0.025')),
+                            array($this->parse_number('75000'), $this->parse_number('0.0225')),
+                            array($this->parse_number('100000'), $this->parse_number('0.02')),
+                            array($this->parse_number('250000'), $this->parse_number('0.015')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0125')),
+                            array($this->parse_number('750000'), $this->parse_number('0.01')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.008')),
+                            array($this->parse_number('2000000'), $this->parse_number('0.006')),
+                            array($this->parse_number('3000000'), $this->parse_number('0.004')),
+                            array($this->parse_number('4000000'), $this->parse_number('0.002')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.025') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.0225') ),
-                            array( $this->parse_number('50000'), $this->parse_number('0.02') ),
-                            array( $this->parse_number('75000'), $this->parse_number('0.0175') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.015') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.01') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0075') ),
-                            array( $this->parse_number('750000'), $this->parse_number('0.005') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('2000000'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('3000000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('4000000'), $this->parse_number('0.001') ),
+                            array($this->parse_number('0'), $this->parse_number('0.025')),
+                            array($this->parse_number('20000'), $this->parse_number('0.0225')),
+                            array($this->parse_number('50000'), $this->parse_number('0.02')),
+                            array($this->parse_number('75000'), $this->parse_number('0.0175')),
+                            array($this->parse_number('100000'), $this->parse_number('0.015')),
+                            array($this->parse_number('250000'), $this->parse_number('0.01')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0075')),
+                            array($this->parse_number('750000'), $this->parse_number('0.005')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.004')),
+                            array($this->parse_number('2000000'), $this->parse_number('0.003')),
+                            array($this->parse_number('3000000'), $this->parse_number('0.002')),
+                            array($this->parse_number('4000000'), $this->parse_number('0.001')),
                         ),
                     ),
                 ),
@@ -255,7 +340,7 @@ class bit2c extends Exchange {
                         'symbolRequired' => true,
                     ),
                     'fetchOrders' => null,
-                    'fetchClosedOrders' => null, // todo implement
+                    'fetchClosedOrders' => null,
                     'fetchOHLCV' => null,
                 ),
                 'swap' => array(
@@ -270,14 +355,14 @@ class bit2c extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    'Please provide valid APIkey' => '\\ccxt\\AuthenticationError', // { "error" : "Please provide valid APIkey" }
-                    'No order found.' => '\\ccxt\\OrderNotFound', // { "Error" : "No order found." }
+                    'Please provide valid APIkey' => '\\ccxt\\AuthenticationError',
+                    'No order found.' => '\\ccxt\\OrderNotFound',
                 ),
                 'broad' => array(
                     // { "error": "Please provide valid nonce in Request Nonce (1598218490) is not bigger than last nonce (1598218490)."}
                     // { "error": "Please provide valid nonce in Request UInt64.TryParse failed for nonce :" }
                     'Please provide valid nonce' => '\\ccxt\\InvalidNonce',
-                    'please approve new terms of use on site' => '\\ccxt\\PermissionDenied', // { "error" : "please approve new terms of use on site." }
+                    'please approve new terms of use on site' => '\\ccxt\\PermissionDenied',
                 ),
             ),
         ));
@@ -289,7 +374,7 @@ class bit2c extends Exchange {
             'timestamp' => null,
             'datetime' => null,
         );
-        $codes = is_array($this->currencies) ? array_keys($this->currencies) : array();
+        $codes = (is_array($this->currencies) ? array_keys($this->currencies) : array());
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
             $account = $this->account();
@@ -312,7 +397,7 @@ class bit2c extends Exchange {
          * @see https://bit2c.co.il/home/api#balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -369,10 +454,10 @@ class bit2c extends Exchange {
          *
          * @see https://bit2c.co.il/home/api#orderb
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -407,7 +492,10 @@ class bit2c extends Exchange {
                 $asks[] = $askRow;
             }
         }
-        $filtered = array( 'bids' => $bids, 'asks' => $asks );
+        $filtered = array(
+            'bids' => $bids,
+            'asks' => $asks,
+        );
         return $this->parse_order_book($filtered, $symbol);
     }
 
@@ -442,13 +530,13 @@ class bit2c extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://bit2c.co.il/home/api#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -463,16 +551,16 @@ class bit2c extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://bit2c.co.il/home/api#transactions
          * @see https://bit2c.co.il/home/api#trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -489,7 +577,6 @@ class bit2c extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // max 100000
         }
-        $responseList = array();
         if (($method === 'publicGetExchangesPairTrades') || ($method === 'public_get_exchanges_pair_trades')) {
             $response = $this->publicGetExchangesPairTrades($this->extend($request, $params));
             //
@@ -499,28 +586,33 @@ class bit2c extends Exchange {
             //         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
             //     ]
             //
-            if (gettype($response) === 'string') {
-                throw new ExchangeError($response);
-            }
-            $responseList = $this->to_array($response);
+            return $this->parse_trades($this->parse_trade_rows($response), $market, $since, $limit);
         } else {
             $response = $this->publicGetExchangesPairLasttrades($this->extend($request, $params));
-            if (gettype($response) === 'string') {
-                throw new ExchangeError($response);
-            }
-            $responseList = $this->to_array($response);
+            return $this->parse_trades($this->parse_trade_rows($response), $market, $since, $limit);
         }
-        return $this->parse_trades($responseList, $market, $since, $limit);
+    }
+
+    public function parse_trade_rows(mixed $response): array {
+        if (is_string($response)) {
+            throw new ExchangeError($response);
+        }
+        if (gettype($response) === 'array' && array_is_list($response)) {
+            $responseList = $response;
+            return $responseList;
+        }
+        $trades = $response;
+        return $this->to_array($trades);
     }
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
          * @see https://bit2c.co.il/home/api#balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -543,7 +635,7 @@ class bit2c extends Exchange {
         //     }
         //
         $fees = $this->safe_dict($response, 'Fees', array());
-        $keys = is_array($fees) ? array_keys($fees) : array();
+        $keys = (is_array($fees) ? array_keys($fees) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
@@ -571,13 +663,13 @@ class bit2c extends Exchange {
          *
          * @see https://bit2c.co.il/home/api#addo
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -587,13 +679,10 @@ class bit2c extends Exchange {
             'Amount' => $amount,
             'Pair' => $market['id'],
         );
-        $response = null;
         if ($type === 'market') {
-            if ($side === 'buy') {
-                $response = $this->privatePostOrderAddOrderMarketPriceBuy($this->extend($request, $params));
-            } else {
-                $response = $this->privatePostOrderAddOrderMarketPriceSell($this->extend($request, $params));
-            }
+            $requestParams = $this->extend($request, $params);
+            $response = ($side === 'buy') ? $this->privatePostOrderAddOrderMarketPriceBuy($requestParams) : $this->privatePostOrderAddOrderMarketPriceSell($requestParams);
+            return $this->parse_order($response, $market);
         } else {
             $request['Price'] = $price;
             $amountString = $this->number_to_string($amount);
@@ -601,8 +690,8 @@ class bit2c extends Exchange {
             $request['Total'] = $this->parse_to_numeric(Precise::string_mul($amountString, $priceString));
             $request['IsBid'] = ($side === 'buy');
             $response = $this->privatePostOrderAddOrder($this->extend($request, $params));
+            return $this->parse_order($response, $market);
         }
-        return $this->parse_order($response, $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -611,10 +700,10 @@ class bit2c extends Exchange {
          *
          * @see https://bit2c.co.il/home/api#cancelo
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol Not used by bit2c cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'id' => $id,
@@ -625,15 +714,15 @@ class bit2c extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
          * @see https://bit2c.co.il/home/api#geto
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
@@ -649,7 +738,7 @@ class bit2c extends Exchange {
         $orders = $this->safe_dict($response, $market['id'], array());
         $asks = $this->safe_list($orders, 'ask', array());
         $bids = $this->safe_list($orders, 'bid', array());
-        return $this->parse_orders($this->array_concat($asks, $bids), $market, $since, $limit);
+        return $this->parse_orders(array_merge($asks, $bids), $market, $since, $limit);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -658,10 +747,10 @@ class bit2c extends Exchange {
          *
          * @see https://bit2c.co.il/home/api#getoid
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id the order id
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -721,7 +810,7 @@ class bit2c extends Exchange {
         //
         $orderUnified = null;
         $isNewOrder = false;
-        $newOrder = $this->safe_value($order, 'NewOrder');
+        $newOrder = $this->safe_dict($order, 'NewOrder');
         if ($newOrder !== null) {
             $orderUnified = $newOrder;
             $isNewOrder = true;
@@ -772,7 +861,7 @@ class bit2c extends Exchange {
         $amount = null;
         $remaining = null;
         if ($isNewOrder) {
-            $amount = $this->safe_string($orderUnified, 'amount');  // NOTE:'initialAmount' is currently not set on new order
+            $amount = $this->safe_string($orderUnified, 'amount'); // NOTE:'initialAmount' is currently not set on new order
             $remaining = $this->safe_string($orderUnified, 'amount');
         } else {
             $amount = $this->safe_string($orderUnified, 'initialAmount');
@@ -809,11 +898,11 @@ class bit2c extends Exchange {
          *
          * @see https://bit2c.co.il/home/api#orderh
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -825,7 +914,8 @@ class bit2c extends Exchange {
         }
         $request['take'] = $limit;
         if ($since !== null) {
-            $request['toTime'] = $this->yyyymmdd($this->milliseconds(), '.');
+            $toMs = $this->milliseconds();
+            $request['toTime'] = $this->yyyymmdd($toMs, '.');
             $request['fromTime'] = $this->yyyymmdd($since, '.');
         }
         if ($symbol !== null) {
@@ -917,10 +1007,13 @@ class bit2c extends Exchange {
         //         "isMaker": True,
         //     }
         //
+        $timestamp = null;
+        $id = null;
         $price = null;
         $amount = null;
         $orderId = null;
         $fee = null;
+        $side = null;
         $makerOrTaker = null;
         $tradeMarket = null;
         $reference = $this->safe_string($trade, 'reference');
@@ -938,7 +1031,10 @@ class bit2c extends Exchange {
             $tradeMarket = $this->safe_market($reference_parts[0], $marketByPair);
             $isMaker = $this->safe_bool($trade, 'isMaker', false);
             $makerOrTaker = $isMaker ? 'maker' : 'taker';
-            $orderId = $isMaker ? $reference_parts[2] : $reference_parts[1];
+            $orderId = $this->safe_string($reference_parts, 1);
+            if ($isMaker) {
+                $orderId = $this->safe_string($reference_parts, 2);
+            }
             $action = $this->safe_integer($trade, 'action');
             if ($action === 0) {
                 $side = 'buy';
@@ -958,9 +1054,9 @@ class bit2c extends Exchange {
             $price = $this->safe_string($trade, 'price');
             $amount = $this->safe_string($trade, 'amount');
             $tradeMarket = $this->safe_market(null, $market);
-            $side = $this->safe_value($trade, 'isBid');
-            if ($side !== null) {
-                // safeValue already drops an empty string, so a present isBid is a buy here
+            $isBid = $this->safe_bool($trade, 'isBid');
+            if ($isBid !== null) {
+                // A present isBid flag, even false, denotes a buy here.
                 $side = 'buy';
             }
         }
@@ -988,13 +1084,13 @@ class bit2c extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://bit2c.co.il/home/api#addc
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1040,7 +1136,7 @@ class bit2c extends Exchange {
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -1073,10 +1169,15 @@ class bit2c extends Exchange {
         }
         $bodyResult = $requestBody;
         $headersResult = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

@@ -10,10 +10,10 @@
                 "lowercaseId": null,
                 "market": "2026_WORLD_CUP_CHAMPION_ALGERIA_172",
                 "base": "2026_WORLD_CUP_CHAMPION_ALGERIA_172",
-                "quote": "USDH",
+                "quote": "USDC",
                 "settle": null,
                 "baseId": "172",
-                "quoteId": "USDH",
+                "quoteId": "USDC",
                 "settleId": null,
                 "type": "prediction",
                 "spot": false,
@@ -36,7 +36,7 @@
                 "optionType": null,
                 "precision": {
                     "amount": 0.0001,
-                    "price": 0.0001
+                    "price": 0.00001
                 },
                 "limits": {
                     "leverage": {
@@ -48,8 +48,8 @@
                         "max": null
                     },
                     "price": {
-                        "min": 0.0001,
-                        "max": 0.9999
+                        "min": 0.00001,
+                        "max": 0.99999
                     },
                     "cost": {
                         "min": 1,
@@ -94,7 +94,7 @@
                         "active": true,
                         "precision": {
                             "amount": 0.0001,
-                            "price": 0.0001
+                            "price": 0.00001
                         },
                         "info": {
                             "encoding": 1720,
@@ -117,7 +117,7 @@
                         "active": true,
                         "precision": {
                             "amount": 0.0001,
-                            "price": 0.0001
+                            "price": 0.00001
                         },
                         "info": {
                             "encoding": 1721,
@@ -156,10 +156,10 @@
                     "lowercaseId": null,
                     "market": "2026_WORLD_CUP_CHAMPION_ALGERIA_172",
                     "base": "2026_WORLD_CUP_CHAMPION_ALGERIA_172",
-                    "quote": "USDH",
+                    "quote": "USDC",
                     "settle": null,
                     "baseId": "172",
-                    "quoteId": "USDH",
+                    "quoteId": "USDC",
                     "settleId": null,
                     "type": "prediction",
                     "spot": false,
@@ -182,7 +182,7 @@
                     "optionType": null,
                     "precision": {
                         "amount": 0.0001,
-                        "price": 0.0001
+                        "price": 0.00001
                     },
                     "limits": {
                         "leverage": {
@@ -194,8 +194,8 @@
                             "max": null
                         },
                         "price": {
-                            "min": 0.0001,
-                            "max": 0.9999
+                            "min": 0.00001,
+                            "max": 0.99999
                         },
                         "cost": {
                             "min": 1,
@@ -240,7 +240,7 @@
                             "active": true,
                             "precision": {
                                 "amount": 0.0001,
-                                "price": 0.0001
+                                "price": 0.00001
                             },
                             "info": {
                                 "encoding": 1720,
@@ -263,7 +263,7 @@
                             "active": true,
                             "precision": {
                                 "amount": 0.0001,
-                                "price": 0.0001
+                                "price": 0.00001
                             },
                             "info": {
                                 "encoding": 1721,

@@ -11,6 +11,7 @@ package ccxt
 // dependency is present in go.mod (go get if needed).
 
 import (
+	"crypto/tls"
 	"net/http"
 	"net/url"
 	"strings"
@@ -46,7 +47,7 @@ type WSClient struct {
 }
 
 // NewWSClient dials the given URL and starts the read-loop.
-func NewWSClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client any, err any), onCloseCallback func(client any, err any), onConnectedCallback func(client any, err any), proxyUrl string, config ...map[string]any) *WSClient {
+func NewWSClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client ClientInterface, err any), onCloseCallback func(client ClientInterface, err any), onConnectedCallback func(client ClientInterface, err any), proxyUrl string, config ...map[string]any) *WSClient {
 	// Call NewClient to do exactly the same initialization
 	client := NewClient(url, onMessageCallback, onErrorCallback, onCloseCallback, onConnectedCallback, config...)
 
@@ -71,6 +72,23 @@ func NewWSClient(url string, onMessageCallback func(client any, err any), onErro
 	return wsClient
 }
 
+// validatesServerSsl reads ValidateServerSsl from the client options, Exchange.Client
+// nests it under "Options" while NewWSClient keeps the whole config map
+func (this *WSClient) validatesServerSsl() bool {
+	if this.Options == nil {
+		return true
+	}
+	if validate, ok := this.Options["ValidateServerSsl"].(bool); ok {
+		return validate
+	}
+	if nested, ok := this.Options["Options"].(map[string]any); ok {
+		if validate, ok := nested["ValidateServerSsl"].(bool); ok {
+			return validate
+		}
+	}
+	return true
+}
+
 func (this *WSClient) CreateConnection() error {
 	if this.Verbose {
 		this.Log(time.Now(), "connecting to", this.Url)
@@ -88,6 +106,9 @@ func (this *WSClient) CreateConnection() error {
 	// Create WebSocket dialer (dual-stack: NetDialContext dials network "tcp"
 	// via Happy Eyeballs, so IPv4 and IPv6 are both attempted)
 	dialer := newWSDialer(proxy)
+	if !this.validatesServerSsl() {
+		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opt-in via ValidateServerSsl = false
+	}
 
 	// Set up headers for protocols
 	headers := http.Header{}
@@ -169,31 +190,9 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	}
 }
 
-func (this *WSClient) Connect(backoffDelay ...int) (*Future, error) {
-	delay := 0
-	if len(backoffDelay) > 0 {
-		delay = backoffDelay[0]
-	}
-	if err := this.connectOnce(func() int { return delay }); err != nil {
-		return nil, err
-	}
-	return this.Connected.(*Future), nil
-}
-
-// ConnectWithBackoff is Connect for callers that must compute the first-dial
-// backoff themselves; estimate runs on the dial owner, only when this call is the
-// one that starts the socket, so counting real dials needs no lock.
+// ConnectWithBackoff performs the once-only dial decision on the client's dial owner;
+// estimate runs only when this call starts the socket, so counting real dials needs no lock.
 func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
-	if err := this.connectOnce(estimate); err != nil {
-		return nil, err
-	}
-	return this.Connected.(*Future), nil
-}
-
-// connectOnce performs the once-only dial decision on the client's dial owner; a
-// backoff dial is started from its own goroutine afterwards so the caller is not
-// held, and the dial itself still runs on the owner.
-func (this *WSClient) connectOnce(estimate func() int) error {
 	var dialErr error
 	delay := 0
 	this.Client.dialTable().run(func() {
@@ -214,12 +213,15 @@ func (this *WSClient) connectOnce(estimate func() int) error {
 			this.Client.dialTable().run(func() { _ = this.CreateConnection() })
 		}()
 	}
-	return dialErr
+	if dialErr != nil {
+		return nil, dialErr
+	}
+	return this.Connected.(*Future), nil
 }
 
 func (this *WSClient) SetPingInterval() {
-	if derefScalar(this.KeepAlive).(int64) > 0 {
-		ticker := time.NewTicker(time.Duration(derefScalar(this.KeepAlive).(int64)) * time.Millisecond)
+	if this.KeepAlive > 0 {
+		ticker := time.NewTicker(time.Duration(this.KeepAlive) * time.Millisecond)
 		this.PingInterval = ticker
 		go func() {
 			defer ticker.Stop() // Ensure ticker is stopped when goroutine exits
@@ -236,22 +238,24 @@ func (this *WSClient) SetPingInterval() {
 }
 
 func (this *WSClient) OnPingInterval() {
-	if derefScalar(this.KeepAlive).(int64) > 0 {
-		if derefScalar(this.IsConnected).(bool) == true {
+	if this.KeepAlive > 0 {
+		if this.IsConnected {
 			now := time.Now().UnixNano() / int64(time.Millisecond)
 			lastPong := this.GetLastPong()
+			var lastPongVal int64
 			if lastPong == nil {
-				lastPong = now
-				this.SetLastPong(lastPong)
+				lastPongVal = now
+				this.SetLastPong(now)
+			} else {
+				lastPongVal = *lastPong
 			}
-			lastPongVal := derefScalar(lastPong).(int64)
 			maxPingPongMisses := float64(2.0)
 			if this.MaxPingPongMisses != nil {
 				if misses, ok := this.MaxPingPongMisses.(float64); ok {
 					maxPingPongMisses = misses
 				}
 			}
-			if (lastPongVal + derefScalar(this.KeepAlive).(int64)*int64(maxPingPongMisses)) < now {
+			if (lastPongVal + this.KeepAlive*int64(maxPingPongMisses)) < now {
 				err := RequestTimeout("Connection to " + this.Url + " timed out due to a ping-pong keepalive missing on time")
 				this.OnError(err)
 			} else {
@@ -261,6 +265,9 @@ func (this *WSClient) OnPingInterval() {
 						message = pingFunc(this)
 					}
 					if pingFunc, ok := this.Ping.(func(any) any); ok { // todo: type Ping() function properly inside derived files
+						message = pingFunc(this)
+					}
+					if pingFunc, ok := this.Ping.(func(ClientInterface) any); ok {
 						message = pingFunc(this)
 					}
 				}
@@ -324,7 +331,7 @@ func (this *WSClient) Resolve(data any, subHash any) any {
 	return this.Client.Resolve(data, subHash)
 }
 
-func (this *WSClient) Future(messageHash any) <-chan AsyncResult[any] {
+func (this *WSClient) Future(messageHash string) <-chan AsyncResult[any] {
 	return this.Client.Future(messageHash)
 }
 
@@ -356,16 +363,16 @@ func (this *WSClient) GetUrl() string {
 	return this.Client.GetUrl()
 }
 
-func (this *WSClient) GetLastPong() any {
+func (this *WSClient) GetLastPong() *int64 {
 	return this.Client.GetLastPong()
 }
 func (this *WSClient) SetLastPong(lastPong any) {
 	this.Client.SetLastPong(lastPong)
 }
-func (this *WSClient) GetKeepAlive() any {
+func (this *WSClient) GetKeepAlive() int64 {
 	return this.Client.GetKeepAlive()
 }
-func (this *WSClient) SetKeepAlive(keepAlive any) {
+func (this *WSClient) SetKeepAlive(keepAlive *int64) {
 	this.Client.SetKeepAlive(keepAlive)
 }
 func (this *WSClient) GetFutures() map[string]*Future {

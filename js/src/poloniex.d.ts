@@ -1,12 +1,12 @@
 import Exchange from './abstract/poloniex.js';
-import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, DepositWithdrawFees, PositionModeInfo } from './base/types.js';
+import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, List, DepositWithdrawFees, PositionModeInfo, Bool, FundingRate, OpenInterest, Dictionary } from './base/types.js';
 /**
  * @class poloniex
  * @augments Exchange
  */
 export default class poloniex extends Exchange {
     describe(): Dict;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name poloniex#fetchOHLCV
@@ -23,7 +23,7 @@ export default class poloniex extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    loadMarkets(reload?: boolean, params?: Dict): Promise<import("./base/types.js").Dictionary<Market>>;
+    loadMarkets(reload?: true | false, params?: Dict): Promise<Dictionary<Market>>;
     /**
      * @method
      * @name poloniex#fetchMarkets
@@ -172,7 +172,8 @@ export default class poloniex extends Exchange {
      * @param {string} [params.posSide] *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    createOrders(orders: OrderRequest[], params?: {}): Promise<Order[]>;
+    createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
+    submitBatchOrders(ordersRequests: List, isContract: boolean): Promise<List>;
     orderRequest(symbol: string, type: OrderType, side: OrderSide, amount: Num, request: Dict, price?: Num, params?: Dict): [Dict, Dict];
     /**
      * @method
@@ -205,7 +206,7 @@ export default class poloniex extends Exchange {
      * @param {string[]} [params.clientOrderIds] alternative to ids, cancel by client order ids
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    cancelOrders(ids: string[], symbol?: Str, params?: {}): Promise<Order[]>;
+    cancelOrders(ids: string[], symbol?: Str, params?: Dict): Promise<Order[]>;
     /**
      * @method
      * @name poloniex#cancelAllOrders
@@ -246,7 +247,7 @@ export default class poloniex extends Exchange {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchOrderTrades(id: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    parseBalanceList(response: any): Balances;
+    parseBalanceList(response: Dict | List): Balances;
     /**
      * @method
      * @name poloniex#fetchBalance
@@ -280,6 +281,29 @@ export default class poloniex extends Exchange {
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     /**
      * @method
+     * @name poloniex#fetchFundingRate
+     * @description fetch the current funding rate
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
+    fetchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
+    parseFundingInterval(interval: Str): Str;
+    /**
+     * @method
+     * @name poloniex#fetchOpenInterest
+     * @description retrieves the open interest of a contract trading pair
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    fetchOpenInterest(symbol: string, params?: Dict): Promise<OpenInterest>;
+    parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
+    /**
+     * @method
      * @name poloniex#createDepositAddress
      * @description create a currency deposit address
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
@@ -298,8 +322,8 @@ export default class poloniex extends Exchange {
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
     fetchDepositAddress(code: string, params?: Dict): Promise<DepositAddress>;
-    prepareRequestForDepositAddress(code: string, params?: Dict): any;
-    parseDepositAddressSpecial(response: Dict, currency: Currency, networkEntry: Dict): DepositAddress;
+    prepareRequestForDepositAddress(code: string, params?: Dict): Dict;
+    parseDepositAddressSpecial(response: Dict, currency: Currency, networkEntry: NullableDict): DepositAddress;
     /**
      * @method
      * @name poloniex#transfer
@@ -387,8 +411,9 @@ export default class poloniex extends Exchange {
      * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
-    parseDepositWithdrawFees(response: any, codes?: Strings, currencyIdKey?: Str): any;
-    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
+    parseCurrencyFeeEntries(response: Dict | List, codes: Strings): DepositWithdrawFees;
+    parseDepositWithdrawFees(response: Dict, codes?: Strings, currencyIdKey?: Str): Dict;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): Dict;
     /**
      * @method
      * @name poloniex#fetchDeposits
@@ -483,5 +508,5 @@ export default class poloniex extends Exchange {
     addMargin(symbol: string, amount: number, params?: Dict): Promise<MarginModification>;
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

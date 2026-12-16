@@ -6,31 +6,31 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.hashkey import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LastPrice, LastPrices, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountNotEnabled
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, FundingRate, FundingRateHistory, FundingRates, Int, LastPrice, LastPrices, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import OperationRejected
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import OrderImmediatelyFillable
-from ccxt.base.errors import OrderNotFillable
 from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import ContractUnavailable
+from ccxt.base.errors import OrderNotFillable
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import AccountNotEnabled
+from ccxt.base.errors import ContractUnavailable
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import RequestTimeout
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -41,7 +41,7 @@ class hashkey(Exchange, ImplicitAPI):
         return self.deep_extend(super(hashkey, self).describe(), {
             'id': 'hashkey',
             'name': 'HashKey Global',
-            'countries': ['BM'],  # Bermuda
+            'countries': ['BM'],
             'rateLimit': 100,
             'version': 'v1',
             'certified': True,
@@ -163,8 +163,8 @@ class hashkey(Exchange, ImplicitAPI):
                 'fetchTickers': True,
                 'fetchTime': True,
                 'fetchTrades': True,
-                'fetchTradingFee': True,  # emulated for spot markets
-                'fetchTradingFees': True,  # for spot markets only
+                'fetchTradingFee': True,
+                'fetchTradingFees': True,
                 'fetchTransactions': False,
                 'fetchTransfers': False,
                 'fetchUnderlyingAssets': False,
@@ -215,86 +215,226 @@ class hashkey(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'api/v1/exchangeInfo': {'cost': 5},
-                        'quote/v1/depth': {'cost': 1},
-                        'quote/v1/trades': {'cost': 1},
-                        'quote/v1/klines': {'cost': 1},
-                        'quote/v1/ticker/24hr': {'cost': 1},
-                        'quote/v1/ticker/price': {'cost': 1},
-                        'quote/v1/ticker/bookTicker': {'cost': 1},  # not unified
-                        'quote/v1/depth/merged': {'cost': 1},
-                        'quote/v1/markPrice': {'cost': 1},
-                        'quote/v1/index': {'cost': 1},
-                        'api/v1/futures/fundingRate': {'cost': 1},
-                        'api/v1/futures/historyFundingRate': {'cost': 1},
-                        'api/v1/ping': {'cost': 1},
-                        'api/v1/time': {'cost': 1},
+                        'api/v1/exchangeInfo': {
+                            'cost': 5,
+                        },
+                        'quote/v1/depth': {
+                            'cost': 1,
+                        },
+                        'quote/v1/trades': {
+                            'cost': 1,
+                        },
+                        'quote/v1/klines': {
+                            'cost': 1,
+                        },
+                        'quote/v1/ticker/24hr': {
+                            'cost': 1,
+                        },
+                        'quote/v1/ticker/price': {
+                            'cost': 1,
+                        },
+                        'quote/v1/ticker/bookTicker': {
+                            'cost': 1,
+                        },
+                        'quote/v1/depth/merged': {
+                            'cost': 1,
+                        },
+                        'quote/v1/markPrice': {
+                            'cost': 1,
+                        },
+                        'quote/v1/index': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/fundingRate': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/historyFundingRate': {
+                            'cost': 1,
+                        },
+                        'api/v1/ping': {
+                            'cost': 1,
+                        },
+                        'api/v1/time': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'api/v1/spot/order': {'cost': 1},
-                        'api/v1/spot/openOrders': {'cost': 1},
-                        'api/v1/spot/tradeOrders': {'cost': 5},
-                        'api/v1/futures/leverage': {'cost': 1},
-                        'api/v1/futures/order': {'cost': 1},
-                        'api/v1/futures/openOrders': {'cost': 1},
-                        'api/v1/futures/userTrades': {'cost': 1},
-                        'api/v1/futures/positions': {'cost': 1},
-                        'api/v1/futures/historyOrders': {'cost': 1},
-                        'api/v1/futures/balance': {'cost': 1},
-                        'api/v1/futures/liquidationAssignStatus': {'cost': 1},
-                        'api/v1/futures/riskLimit': {'cost': 1},
-                        'api/v1/futures/commissionRate': {'cost': 1},
-                        'api/v1/futures/getBestOrder': {'cost': 1},
-                        'api/v1/coinInfo': {'cost': 1},
-                        'api/v1/account/vipInfo': {'cost': 1},
-                        'api/v1/account': {'cost': 1},
-                        'api/v1/account/trades': {'cost': 5},
-                        'api/v1/account/type': {'cost': 5},
-                        'api/v1/account/chainType': {'cost': 1},
-                        'api/v1/account/checkApiKey': {'cost': 1},
-                        'api/v1/account/balanceFlow': {'cost': 5},
-                        'api/v1/spot/subAccount/openOrders': {'cost': 1},
-                        'api/v1/spot/subAccount/tradeOrders': {'cost': 1},
-                        'api/v1/subAccount/trades': {'cost': 1},
-                        'api/v1/futures/subAccount/openOrders': {'cost': 1},
-                        'api/v1/futures/subAccount/historyOrders': {'cost': 1},
-                        'api/v1/futures/subAccount/userTrades': {'cost': 1},
-                        'api/v1/account/deposit/address': {'cost': 1},
-                        'api/v1/account/depositOrders': {'cost': 1},
-                        'api/v1/account/withdrawOrders': {'cost': 1},
-                        'api/v1/affiliate/inviteeInfo': {'cost': 1},
+                        'api/v1/spot/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/openOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/tradeOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/leverage': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/openOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/userTrades': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/positions': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/historyOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/balance': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/liquidationAssignStatus': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/riskLimit': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/commissionRate': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/getBestOrder': {
+                            'cost': 1,
+                        },
+                        'api/v1/coinInfo': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/vipInfo': {
+                            'cost': 1,
+                        },
+                        'api/v1/account': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/trades': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/type': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/chainType': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/checkApiKey': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/balanceFlow': {
+                            'cost': 5,
+                        },
+                        'api/v1/spot/subAccount/openOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/subAccount/tradeOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/subAccount/trades': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/subAccount/openOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/subAccount/historyOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/subAccount/userTrades': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/deposit/address': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/depositOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/withdrawOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/affiliate/inviteeInfo': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'api/v1/userDataStream': {'cost': 1},
-                        'api/v1/spot/orderTest': {'cost': 1},
-                        'api/v1/spot/order': {'cost': 1},
-                        'api/v1.1/spot/order': {'cost': 1},
-                        'api/v1/spot/batchOrders': {'cost': 5},
-                        'api/v1/futures/leverage': {'cost': 1},
-                        'api/v1/futures/order': {'cost': 1},
-                        'api/v1/futures/marginType': {'cost': 1},
-                        'api/v1/futures/positionMargin': {'cost': 1},
-                        'api/v1/futures/position/trading-stop': {'cost': 3},
-                        'api/v1/futures/batchOrders': {'cost': 5},
-                        'api/v1/account/assetTransfer': {'cost': 1},
-                        'api/v1/account/authAddress': {'cost': 1},
-                        'api/v1/account/withdraw': {'cost': 1},
+                        'api/v1/userDataStream': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/orderTest': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/order': {
+                            'cost': 1,
+                        },
+                        'api/v1.1/spot/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/batchOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/leverage': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/marginType': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/positionMargin': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/position/trading-stop': {
+                            'cost': 3,
+                        },
+                        'api/v1/futures/batchOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/assetTransfer': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/authAddress': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/withdraw': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'api/v1/userDataStream': {'cost': 1},
+                        'api/v1/userDataStream': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'api/v1/spot/order': {'cost': 1},
-                        'api/v1/spot/openOrders': {'cost': 5},
-                        'api/v1/spot/cancelOrderByIds': {'cost': 5},
-                        'api/v1/spot/cancelAllOpenOrders': {'cost': 5},
-                        'api/v1/futures/order': {'cost': 1},
-                        'api/v1/futures/batchOrders': {'cost': 1},
-                        'api/v1/futures/cancelOrderByIds': {'cost': 1},
-                        'api/v1/futures/cancelAllOpenOrders': {'cost': 1},
-                        'api/v1/userDataStream': {'cost': 1},
+                        'api/v1/spot/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/openOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/spot/cancelOrderByIds': {
+                            'cost': 5,
+                        },
+                        'api/v1/spot/cancelAllOpenOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/batchOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/cancelOrderByIds': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/cancelAllOpenOrders': {
+                            'cost': 1,
+                        },
+                        'api/v1/userDataStream': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -429,8 +569,8 @@ class hashkey(Exchange, ImplicitAPI):
                         'trailing': False,
                         'leverage': False,
                         'marketBuyByCost': True,
-                        'marketBuyRequiresPrice': True,  # todo fix
-                        'selfTradePrevention': True,  # todo implement
+                        'marketBuyRequiresPrice': True,
+                        'selfTradePrevention': True,
                         'iceberg': False,
                     },
                     'createOrders': {
@@ -457,7 +597,7 @@ class hashkey(Exchange, ImplicitAPI):
                         'symbolRequired': False,
                     },
                     'fetchOrders': None,
-                    'fetchClosedOrders': None,  # todo
+                    'fetchClosedOrders': None,
                     'fetchOHLCV': {
                         'limit': 1000,
                     },
@@ -490,170 +630,170 @@ class hashkey(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
-                    '0001': BadRequest,  # Required field '%s' missing or invalid.
-                    '0002': AuthenticationError,  # Incorrect signature
-                    '0003': RateLimitExceeded,  # Rate limit exceeded
-                    '0102': AuthenticationError,  # Invalid APIKey
-                    '0103': AuthenticationError,  # APIKey expired
-                    '0104': PermissionDenied,  # The accountId defined is not permissible
-                    '0201': ExchangeError,  # Instrument not found
-                    '0202': PermissionDenied,  # Invalid IP
-                    '0206': BadRequest,  # Unsupported order type
-                    '0207': BadRequest,  # Invalid price
-                    '0209': BadRequest,  # Invalid price precision
-                    '0210': BadRequest,  # Price outside of allowed range
-                    '0211': OrderNotFound,  # Order not found
-                    '0401': InsufficientFunds,  # Insufficient asset
-                    '0402': BadRequest,  # Invalid asset
-                    '-1000': ExchangeError,  # An unknown error occurred while processing the request
-                    '-1001': ExchangeError,  # Internal error
-                    '-100010': BadSymbol,  # Invalid Symbols!
-                    '-100012': BadSymbol,  # Parameter symbol [String] missing!
-                    '-1002': AuthenticationError,  # Unauthorized operation
-                    '-1004': BadRequest,  # Bad request
-                    '-1005': PermissionDenied,  # No permission
-                    '-1006': ExchangeError,  # Execution status unknown
-                    '-1007': RequestTimeout,  # Timeout waiting for response from server
-                    '-1014': InvalidOrder,  # Unsupported order combination
-                    '-1015': InvalidOrder,  # Too many new orders
-                    '-1020': OperationRejected,  # Unsupported operation
-                    '-1021': InvalidNonce,  # Timestamp for this request is outside of the recvWindow
-                    '-1024': BadRequest,  # Duplicate request
-                    '-1101': ExchangeNotAvailable,  # Feature has been offline
-                    '-1115': InvalidOrder,  # Invalid timeInForce
-                    '-1117': InvalidOrder,  # Invalid order side
-                    '-1123': InvalidOrder,  # Invalid client order id
-                    '-1124': InvalidOrder,  # Invalid price
-                    '-1126': InvalidOrder,  # Invalid quantity
-                    '-1129': BadRequest,  # Invalid parameters, quantity and amount are not allowed to be sent at the same time.
-                    '-1130': BadRequest,  # Illegal parameter '%s'
-                    '-1132': BadRequest,  # Order price greater than the maximum
-                    '-1133': BadRequest,  # Order price lower than the minimum
-                    '-1135': BadRequest,  # Order quantity greater than the maximum
-                    '-1136': BadRequest,  # Order quantity lower than the minimum
-                    '-1138': InvalidOrder,  # Order has been partially cancelled
-                    '-1137': InvalidOrder,  # Order quantity precision too large
-                    '-1139': OrderImmediatelyFillable,  # Order has been filled
-                    '-1140': InvalidOrder,  # Order amount lower than the minimum
-                    '-1141': DuplicateOrderId,  # Duplicate order
-                    '-1142': OrderNotFillable,  # Order has been cancelled
-                    '-1143': OrderNotFound,  # Order not found on order book
-                    '-1144': OperationRejected,  # Order has been locked
-                    '-1145': NotSupported,  # Cancellation on this order type not supported
-                    '-1146': RequestTimeout,  # Order creation timeout
-                    '-1147': RequestTimeout,  # Order cancellation timeout
-                    '-1148': InvalidOrder,  # Order amount precision too large
-                    '-1149': OperationRejected,  # Order creation failed
-                    '-1150': OperationFailed,  # Order cancellation failed
-                    '-1151': OperationRejected,  # The trading pair is not open yet
-                    '-1152': AccountNotEnabled,  # User does not exist
-                    '-1153': InvalidOrder,  # Invalid price type
-                    '-1154': InvalidOrder,  # Invalid position side
-                    '-1155': OperationRejected,  # The trading pair is not available for api trading
-                    '-1156': OperationFailed,  # Limit maker order creation failed
-                    '-1157': OperationFailed,  # Modify futures margin failed
-                    '-1158': OperationFailed,  # Reduce margin is forbidden
-                    '-1159': AccountNotEnabled,  # Finance account already exists
-                    '-1160': AccountNotEnabled,  # Account does not exist
-                    '-1161': OperationFailed,  # Balance transfer failed
-                    '-1162': ContractUnavailable,  # Unsupport contract address
-                    '-1163': InvalidAddress,  # Illegal withdrawal address
-                    '-1164': OperationFailed,  # Withdraw failed
-                    '-1165': ArgumentsRequired,  # Withdrawal amount cannot be null
-                    '-1166': OperationRejected,  # Withdrawal amount exceeds the daily limit
-                    '-1167': BadRequest,  # Withdrawal amount less than the minimum
-                    '-1168': BadRequest,  # Illegal withdrawal amount
-                    '-1169': PermissionDenied,  # Withdraw not allowed
-                    '-1170': PermissionDenied,  # Deposit not allowed
-                    '-1171': PermissionDenied,  # Withdrawal address not in whitelist
-                    '-1172': BadRequest,  # Invalid from account id
-                    '-1173': BadRequest,  # Invalid to account i
-                    '-1174': PermissionDenied,  # Transfer not allowed between the same account
-                    '-1175': BadRequest,  # Invalid fiat deposit status
-                    '-1176': BadRequest,  # Invalid fiat withdrawal status
-                    '-1177': InvalidOrder,  # Invalid fiat order type
-                    '-1178': AccountNotEnabled,  # Brokerage account does not exist
-                    '-1179': AccountSuspended,  # Address owner is not true
-                    '-1181': ExchangeError,  # System error
-                    '-1193': OperationRejected,  # Order creation count exceeds the limit
-                    '-1194': OperationRejected,  # Market order creation forbidden
-                    '-1195': BadRequest,  # Market order long position cannot exceed %s above the market price
-                    '-1196': BadRequest,  # Market order short position cannot be below %s of the market price
-                    '-1200': BadRequest,  # Order buy quantity too small
-                    '-1201': BadRequest,  # Order buy quantity too large
-                    '-1202': BadRequest,  # Order sell quantity too small
-                    '-1203': BadRequest,  # Order sell quantity too large
-                    '-1204': BadRequest,  # From account must be a main account
-                    '-1205': AccountNotEnabled,  # Account not authorized
-                    '-1206': BadRequest,  # Order amount greater than the maximum
-                    '-1207': BadRequest,  # The status of deposit is invalid
-                    '-1208': BadRequest,  # The orderType of fiat is invalid
-                    '-1209': BadRequest,  # The status of withdraw is invalid
-                    '-2001': ExchangeNotAvailable,  # Platform is yet to open trading
-                    '-2002': OperationFailed,  # The number of open orders exceeds the limit 300
-                    '-2003': OperationFailed,  # Position size cannot meet target leverage
-                    '-2004': OperationFailed,  # Adjust leverage fail
-                    '-2005': RequestTimeout,  # Adjust leverage timeout
-                    '-2010': OperationRejected,  # New order rejected
-                    '-2011': OperationRejected,  # Order cancellation rejected
-                    '-2016': OperationRejected,  # API key creation exceeds the limit
-                    '-2017': OperationRejected,  # Open orders exceeds the limit of the trading pair
-                    '-2018': OperationRejected,  # Trade user creation exceeds the limit
-                    '-2019': PermissionDenied,  # Trader and omnibus user not allowed to login app
-                    '-2020': PermissionDenied,  # Not allowed to trade this trading pair
-                    '-2021': PermissionDenied,  # Not allowed to trade this trading pair
-                    '-2022': OperationRejected,  # Order batch size exceeds the limit
-                    '-2023': AuthenticationError,  # Need to pass KYC verification
-                    '-2024': AccountNotEnabled,  # Fiat account does not exist
-                    '-2025': AccountNotEnabled,  # Custody account not exist
-                    '-2026': BadRequest,  # Invalid type
-                    '-2027': OperationRejected,  # Exceed maximum time range of 30 days
-                    '-2028': OperationRejected,  # The search is limited to data within the last one month
-                    '-2029': OperationRejected,  # The search is limited to data within the last three months
-                    '-2030': InsufficientFunds,  # Insufficient margin
-                    '-2031': NotSupported,  # Leverage reduction is not supported in Isolated Margin Mode with open positions
-                    '-2032': OperationRejected,  # After the transaction, your %s position will account for %s of the total position, which poses concentration risk. Do you want to continue with the transaction?
-                    '-2033': OperationFailed,  # Order creation failed. Please verify if the order parameters comply with the trading rules
-                    '-2034': InsufficientFunds,  # Trade account holding limit is zero
-                    '-2035': OperationRejected,  # The sub account has been frozen and cannot transfer
-                    '-2036': NotSupported,  # We do not support queries for records exceeding 30 days
-                    '-2037': ExchangeError,  # Position and order data error
-                    '-2038': InsufficientFunds,  # Insufficient margin
-                    '-2039': NotSupported,  # Leverage reduction is not supported in Isolated Margin Mode with open positions
-                    '-2040': ExchangeNotAvailable,  # There is a request being processed. Please try again later
-                    '-2041': BadRequest,  # Token does not exist
-                    '-2042': OperationRejected,  # You have passed the trade limit, please pay attention to the risks
-                    '-2043': OperationRejected,  # Maximum allowed leverage reached, please lower your leverage
-                    '-2044': BadRequest,  # This order price is unreasonable to exceed (or be lower than) the liquidation price
-                    '-2045': BadRequest,  # Price too low, please order again!
-                    '-2046': BadRequest,  # Price too high, please order again!
-                    '-2048': BadRequest,  # Exceed the maximum number of conditional orders of %s
-                    '-2049': BadRequest,  # Create stop order buy price too big
-                    '-2050': BadRequest,  # Create stop order sell price too small
-                    '-2051': OperationRejected,  # Create order rejected
-                    '-2052': OperationRejected,  # Create stop profit-loss plan order reject
-                    '-2053': OperationRejected,  # Position not enough
-                    '-2054': BadRequest,  # Invalid long stop profit price
-                    '-2055': BadRequest,  # Invalid long stop loss price
-                    '-2056': BadRequest,  # Invalid short stop profit price
-                    '-2057': BadRequest,  # Invalid short stop loss price
-                    '-3117': PermissionDenied,  # Invalid permission
-                    '-3143': PermissionDenied,  # According to KYC and risk assessment, your trading account has exceeded the limit.
-                    '-3144': PermissionDenied,  # Currently, your trading account has exceeded its limit and is temporarily unable to perform transfers
-                    '-3145': DDoSProtection,  # Please DO NOT submit request too frequently
-                    '-4001': BadRequest,  # Invalid asset
-                    '-4002': BadRequest,  # Withdrawal amount less than Minimum Withdrawal Amount
-                    '-4003': InsufficientFunds,  # Insufficient Balance
-                    '-4004': BadRequest,  # Invalid bank account number
-                    '-4005': BadRequest,  # Assets are not listed
-                    '-4006': AccountNotEnabled,  # KYC is not certified
-                    '-4007': NotSupported,  # Withdrawal channels are not supported
-                    '-4008': AccountNotEnabled,  # This currency does not support this customer type
-                    '-4009': PermissionDenied,  # No withdrawal permission
-                    '-4010': PermissionDenied,  # Withdrawals on the same day exceed the maximum limit for a single day
-                    '-4011': ExchangeError,  # System error
-                    '-4012': ExchangeError,  # Parameter error
-                    '-4013': OperationFailed,  # Withdraw repeatly
+                    '0001': BadRequest,
+                    '0002': AuthenticationError,
+                    '0003': RateLimitExceeded,
+                    '0102': AuthenticationError,
+                    '0103': AuthenticationError,
+                    '0104': PermissionDenied,
+                    '0201': ExchangeError,
+                    '0202': PermissionDenied,
+                    '0206': BadRequest,
+                    '0207': BadRequest,
+                    '0209': BadRequest,
+                    '0210': BadRequest,
+                    '0211': OrderNotFound,
+                    '0401': InsufficientFunds,
+                    '0402': BadRequest,
+                    '-1000': ExchangeError,
+                    '-1001': ExchangeError,
+                    '-100010': BadSymbol,
+                    '-100012': BadSymbol,
+                    '-1002': AuthenticationError,
+                    '-1004': BadRequest,
+                    '-1005': PermissionDenied,
+                    '-1006': ExchangeError,
+                    '-1007': RequestTimeout,
+                    '-1014': InvalidOrder,
+                    '-1015': InvalidOrder,
+                    '-1020': OperationRejected,
+                    '-1021': InvalidNonce,
+                    '-1024': BadRequest,
+                    '-1101': ExchangeNotAvailable,
+                    '-1115': InvalidOrder,
+                    '-1117': InvalidOrder,
+                    '-1123': InvalidOrder,
+                    '-1124': InvalidOrder,
+                    '-1126': InvalidOrder,
+                    '-1129': BadRequest,
+                    '-1130': BadRequest,
+                    '-1132': BadRequest,
+                    '-1133': BadRequest,
+                    '-1135': BadRequest,
+                    '-1136': BadRequest,
+                    '-1138': InvalidOrder,
+                    '-1137': InvalidOrder,
+                    '-1139': OrderImmediatelyFillable,
+                    '-1140': InvalidOrder,
+                    '-1141': DuplicateOrderId,
+                    '-1142': OrderNotFillable,
+                    '-1143': OrderNotFound,
+                    '-1144': OperationRejected,
+                    '-1145': NotSupported,
+                    '-1146': RequestTimeout,
+                    '-1147': RequestTimeout,
+                    '-1148': InvalidOrder,
+                    '-1149': OperationRejected,
+                    '-1150': OperationFailed,
+                    '-1151': OperationRejected,
+                    '-1152': AccountNotEnabled,
+                    '-1153': InvalidOrder,
+                    '-1154': InvalidOrder,
+                    '-1155': OperationRejected,
+                    '-1156': OperationFailed,
+                    '-1157': OperationFailed,
+                    '-1158': OperationFailed,
+                    '-1159': AccountNotEnabled,
+                    '-1160': AccountNotEnabled,
+                    '-1161': OperationFailed,
+                    '-1162': ContractUnavailable,
+                    '-1163': InvalidAddress,
+                    '-1164': OperationFailed,
+                    '-1165': ArgumentsRequired,
+                    '-1166': OperationRejected,
+                    '-1167': BadRequest,
+                    '-1168': BadRequest,
+                    '-1169': PermissionDenied,
+                    '-1170': PermissionDenied,
+                    '-1171': PermissionDenied,
+                    '-1172': BadRequest,
+                    '-1173': BadRequest,
+                    '-1174': PermissionDenied,
+                    '-1175': BadRequest,
+                    '-1176': BadRequest,
+                    '-1177': InvalidOrder,
+                    '-1178': AccountNotEnabled,
+                    '-1179': AccountSuspended,
+                    '-1181': ExchangeError,
+                    '-1193': OperationRejected,
+                    '-1194': OperationRejected,
+                    '-1195': BadRequest,
+                    '-1196': BadRequest,
+                    '-1200': BadRequest,
+                    '-1201': BadRequest,
+                    '-1202': BadRequest,
+                    '-1203': BadRequest,
+                    '-1204': BadRequest,
+                    '-1205': AccountNotEnabled,
+                    '-1206': BadRequest,
+                    '-1207': BadRequest,
+                    '-1208': BadRequest,
+                    '-1209': BadRequest,
+                    '-2001': ExchangeNotAvailable,
+                    '-2002': OperationFailed,
+                    '-2003': OperationFailed,
+                    '-2004': OperationFailed,
+                    '-2005': RequestTimeout,
+                    '-2010': OperationRejected,
+                    '-2011': OperationRejected,
+                    '-2016': OperationRejected,
+                    '-2017': OperationRejected,
+                    '-2018': OperationRejected,
+                    '-2019': PermissionDenied,
+                    '-2020': PermissionDenied,
+                    '-2021': PermissionDenied,
+                    '-2022': OperationRejected,
+                    '-2023': AuthenticationError,
+                    '-2024': AccountNotEnabled,
+                    '-2025': AccountNotEnabled,
+                    '-2026': BadRequest,
+                    '-2027': OperationRejected,
+                    '-2028': OperationRejected,
+                    '-2029': OperationRejected,
+                    '-2030': InsufficientFunds,
+                    '-2031': NotSupported,
+                    '-2032': OperationRejected,
+                    '-2033': OperationFailed,
+                    '-2034': InsufficientFunds,
+                    '-2035': OperationRejected,
+                    '-2036': NotSupported,
+                    '-2037': ExchangeError,
+                    '-2038': InsufficientFunds,
+                    '-2039': NotSupported,
+                    '-2040': ExchangeNotAvailable,
+                    '-2041': BadRequest,
+                    '-2042': OperationRejected,
+                    '-2043': OperationRejected,
+                    '-2044': BadRequest,
+                    '-2045': BadRequest,
+                    '-2046': BadRequest,
+                    '-2048': BadRequest,
+                    '-2049': BadRequest,
+                    '-2050': BadRequest,
+                    '-2051': OperationRejected,
+                    '-2052': OperationRejected,
+                    '-2053': OperationRejected,
+                    '-2054': BadRequest,
+                    '-2055': BadRequest,
+                    '-2056': BadRequest,
+                    '-2057': BadRequest,
+                    '-3117': PermissionDenied,
+                    '-3143': PermissionDenied,
+                    '-3144': PermissionDenied,
+                    '-3145': DDoSProtection,
+                    '-4001': BadRequest,
+                    '-4002': BadRequest,
+                    '-4003': InsufficientFunds,
+                    '-4004': BadRequest,
+                    '-4005': BadRequest,
+                    '-4006': AccountNotEnabled,
+                    '-4007': NotSupported,
+                    '-4008': AccountNotEnabled,
+                    '-4009': PermissionDenied,
+                    '-4010': PermissionDenied,
+                    '-4011': ExchangeError,
+                    '-4012': ExchangeError,
+                    '-4013': OperationFailed,
                 },
                 'broad': {},
             },
@@ -887,7 +1027,7 @@ class hashkey(Exchange, ImplicitAPI):
         #
         spotMarkets = self.safe_list(response, 'symbols', [])
         swapMarkets = self.safe_list(response, 'contracts', [])
-        markets = self.array_concat(spotMarkets, swapMarkets)
+        markets = (spotMarkets + swapMarkets)
         if self.is_empty(markets):
             markets = [response]  # if user provides params.symbol the exchange returns a single object instead of list of objects
         return self.parse_markets(markets)
@@ -1048,7 +1188,7 @@ class hashkey(Exchange, ImplicitAPI):
         isSpot = True
         isSwap = False
         suffix = ''
-        parts = marketId.split('-')
+        parts = (marketId).split('-')
         secondPart = self.safe_string(parts, 1)
         if secondPart == 'PERPETUAL':
             marketType = 'swap'
@@ -1101,12 +1241,11 @@ class hashkey(Exchange, ImplicitAPI):
                     maxInitialMargin = initialMarginsSwapped
                 minLeverage = self.parse_to_int(Precise.string_div('1', maxInitialMargin))
                 maxLeverage = self.parse_to_int(Precise.string_div('1', minInitialMargin))
-        tradingFees = self.safe_dict(self.fees, 'trading')
-        fees = None
+        tradingFees = self.fees['trading']
+        feeKey = 'swap'
         if isSpot:
-            fees = self.safe_dict(tradingFees, 'spot')
-        else:
-            fees = self.safe_dict(tradingFees, 'swap')
+            feeKey = 'spot'
+        fees = self.safe_dict(tradingFees, feeKey)
         return self.safe_market_structure({
             'id': marketId,
             'symbol': symbol,
@@ -1173,7 +1312,7 @@ class hashkey(Exchange, ImplicitAPI):
         :returns dict: an associative dictionary of currencies
         """
         response = self.publicGetApiV1ExchangeInfo(params)
-        coins = self.safe_list(response, 'coins')
+        coins = self.safe_list(response, 'coins', [])
         #
         #     {
         #         ...
@@ -1263,12 +1402,12 @@ class hashkey(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://hashkeyglobal-apidoc.readme.io/reference/get-order-book
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(maximum value is 200)
+        :param int [limit]: the maximum amount of order book entries to return (maximum value is 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -1307,7 +1446,7 @@ class hashkey(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(maximum value is 100)
+        :param int [limit]: the maximum amount of trades to fetch (maximum value is 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
@@ -1343,9 +1482,9 @@ class hashkey(Exchange, ImplicitAPI):
 
         :param str symbol: *is mandatory for swap markets* unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
-        :param int [limit]: the maximum amount of trades to fetch(default 200, max 500)
+        :param int [limit]: the maximum amount of trades to fetch (default 200, max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch trades for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch trades for (default 'spot')
         :param int [params.until]: the latest time in ms to fetch trades for, only supports the last 30 days timeframe
         :param str [params.fromId]: srarting trade id
         :param str [params.toId]: ending trade id
@@ -1369,7 +1508,6 @@ class hashkey(Exchange, ImplicitAPI):
         if until is not None:
             request['endTime'] = until
         accountId, paramsAccountId = self.handle_option_string_and_params(paramsUntil, methodName, 'accountId')
-        response = None
         if marketType == 'spot':
             if market is not None:
                 request['symbol'] = market['id']
@@ -1405,6 +1543,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         ...
             #     ]
             #
+            return self.parse_trades(response, market, since, limit)
         elif marketType == 'swap':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a symbol argument for swap markets')
@@ -1412,6 +1551,7 @@ class hashkey(Exchange, ImplicitAPI):
             if accountId is not None:
                 request['subAccountId'] = accountId
                 response = self.privateGetApiV1FuturesSubAccountUserTrades(self.extend(request, paramsAccountId))
+                return self.parse_trades(response, market, since, limit)
             else:
                 response = self.privateGetApiV1FuturesUserTrades(self.extend(request, paramsAccountId))
                 #
@@ -1433,9 +1573,9 @@ class hashkey(Exchange, ImplicitAPI):
                 #         }
                 #     ]
                 #
+                return self.parse_trades(response, market, since, limit)
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets')
-        return self.parse_trades(response, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1539,7 +1679,6 @@ class hashkey(Exchange, ImplicitAPI):
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://hashkeyglobal-apidoc.readme.io/reference/get-kline
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -1549,7 +1688,7 @@ class hashkey(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         methodName = 'fetchOHLCV'
@@ -1591,7 +1730,7 @@ class hashkey(Exchange, ImplicitAPI):
         ohlcvs = self.to_array(response)
         return self.parse_ohlcvs(ohlcvs, market, timeframeValue, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1721684280000,
@@ -1684,11 +1823,11 @@ class hashkey(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(ticker, 't')
         marketId = self.safe_string(ticker, 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'c')
         baseVolume = self.safe_string(ticker, 'v')
         contractSizeValue = self.safe_string(marketResolved, 'contractSize')
-        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSizeValue is not None):
+        if (marketResolved['contract']) and (contractSizeValue is not None):
             # 'v' counts contracts, and a ticker reports base volume
             baseVolume = Precise.string_mul(baseVolume, self.number_to_string(contractSizeValue))
         return self.safe_ticker({
@@ -1763,7 +1902,7 @@ class hashkey(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.accountId]: account ID, for Master Key only
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch balance for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch balance for (default 'spot')
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
@@ -1833,8 +1972,7 @@ class hashkey(Exchange, ImplicitAPI):
         balances = self.safe_list(balance, 'balances', [])
         for i in range(0, len(balances)):
             balanceEntry = self.safe_dict(balances, i)
-            currencyId = self.safe_string(balanceEntry, 'asset')
-            code = self.safe_currency_code(currencyId)
+            code = self.safe_currency_code(self.safe_string(balanceEntry, 'asset'))
             account = self.account()
             account['total'] = self.safe_string(balanceEntry, 'total')
             account['free'] = self.safe_string(balanceEntry, 'free')
@@ -1870,13 +2008,13 @@ class hashkey(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://hashkeyglobal-apidoc.readme.io/reference/get-deposit-address
 
-        :param str code: unified currency code(default is 'USDT')
+        :param str code: unified currency code (default is 'USDT')
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.network]: network for fetch deposit address(default is 'ERC20')
+        :param str [params.network]: network for fetch deposit address (default is 'ERC20')
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         if self.markets is None:
@@ -1886,7 +2024,9 @@ class hashkey(Exchange, ImplicitAPI):
             'coin': currency['id'],
         }
         networkCodeInParams, paramsNetworkCode = self.handle_network_code_and_params(params)
-        networkCode = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), code, self.safe_string(self.options, 'defaultNetwork')) if (networkCodeInParams is None) else networkCodeInParams
+        networkCode = networkCodeInParams
+        if networkCode is None:
+            networkCode = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), code, self.safe_string(self.options, 'defaultNetwork'))
         request['chainType'] = self.network_code_to_id(networkCode, code)
         response = self.privateGetApiV1AccountDepositAddress(self.extend(request, paramsNetworkCode))
         #
@@ -1938,11 +2078,11 @@ class hashkey(Exchange, ImplicitAPI):
         https://hashkeyglobal-apidoc.readme.io/reference/get-deposit-history
 
         :param str code: unified currency code of the currency transferred
-        :param int [since]: the earliest time in ms to fetch transfers for(default 24 hours ago)
-        :param int [limit]: the maximum number of transfer structures to retrieve(default 50, max 200)
+        :param int [since]: the earliest time in ms to fetch transfers for (default 24 hours ago)
+        :param int [limit]: the maximum number of transfer structures to retrieve (default 50, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms to fetch transfers for(default time now)
-        :param int [params.fromId]: starting ID(To be released)
+        :param int [params.until]: the latest time in ms to fetch transfers for (default time now)
+        :param int [params.fromId]: starting ID (To be released)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         methodName = 'fetchDeposits'
@@ -1975,7 +2115,9 @@ class hashkey(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_transactions(response, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(response, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1984,10 +2126,10 @@ class hashkey(Exchange, ImplicitAPI):
         https://hashkeyglobal-apidoc.readme.io/reference/withdrawal-records
 
         :param str code: unified currency code of the currency transferred
-        :param int [since]: the earliest time in ms to fetch transfers for(default 24 hours ago)
-        :param int [limit]: the maximum number of transfer structures to retrieve(default 50, max 200)
+        :param int [since]: the earliest time in ms to fetch transfers for (default 24 hours ago)
+        :param int [limit]: the maximum number of transfer structures to retrieve (default 50, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms to fetch transfers for(default time now)
+        :param int [params.until]: the latest time in ms to fetch transfers for (default time now)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         methodName = 'fetchWithdrawals'
@@ -2027,7 +2169,9 @@ class hashkey(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_transactions(response, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(response, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
@@ -2042,7 +2186,7 @@ class hashkey(Exchange, ImplicitAPI):
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param str [params.network]: network for withdraw
         :param str [params.clientOrderId]: client order id
-        :param str [params.platform]: the platform to withdraw to(hashkey, HashKey HK)
+        :param str [params.platform]: the platform to withdraw to (hashkey, HashKey HK)
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
@@ -2059,7 +2203,7 @@ class hashkey(Exchange, ImplicitAPI):
             request['addressExt'] = tagWithdrawTag
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
-            request['chainType'] = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            request['chainType'] = self.network_code_to_id(networkCode, currency['code'])
         response = self.privatePostApiV1AccountWithdraw(self.extend(request, paramsNetworkCode))
         #
         #     {
@@ -2262,7 +2406,7 @@ class hashkey(Exchange, ImplicitAPI):
         elif accountLabel == 'Sub Main Trading Account' or accountLabel == 'Sub Main Future Account':
             label = 'sub'
         accountType = self.parse_account_type(self.safe_string(account, 'accountType'))
-        type = label + ' ' + accountType
+        type = (label + ' ' + accountType) if (accountType is not None) else label
         return {
             'id': self.safe_string(account, 'accountId'),
             'type': type,
@@ -2277,17 +2421,20 @@ class hashkey(Exchange, ImplicitAPI):
             '5': 'custody account',
             '6': 'fiat account',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
-    def encode_account_type(self, type: object):
+    def encode_account_type(self, type: str) -> int | str:
         types = {
             'spot': '1',
             'swap': '3',
             'custody': '5',
         }
-        return self.safe_integer(types, type, type)
+        accountType = self.safe_integer(types, type)
+        if accountType is None:
+            return type
+        return accountType
 
-    def encode_flow_type(self, type: object):
+    def encode_flow_type(self, type: str) -> int | str:
         types = {
             'trade': '1',
             'fee': '3',
@@ -2295,7 +2442,10 @@ class hashkey(Exchange, ImplicitAPI):
             'deposit': '900',
             'withdraw': '904',
         }
-        return self.safe_integer(types, type, type)
+        flowType = self.safe_integer(types, type)
+        if flowType is None:
+            return type
+        return flowType
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -2303,7 +2453,7 @@ class hashkey(Exchange, ImplicitAPI):
 
         https://hashkeyglobal-apidoc.readme.io/reference/get-account-transaction-list
 
-        :param str [code]: unified currency code, default is None(not used)
+        :param str [code]: unified currency code, default is None (not used)
         :param int [since]: timestamp in ms of the earliest ledger entry, default is None
         :param int [limit]: max number of ledger entries to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2355,13 +2505,13 @@ class hashkey(Exchange, ImplicitAPI):
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            '1': 'trade',  # transfer
-            '2': 'fee',  # trade
+            '1': 'trade',
+            '2': 'fee',
             '51': 'transfer',
             '900': 'deposit',
             '904': 'withdraw',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -2389,7 +2539,7 @@ class hashkey(Exchange, ImplicitAPI):
         amountString = self.safe_string(item, 'change')
         amount = self.parse_number(amountString)
         direction = 'in'
-        if amountString.find('-') >= 0:
+        if (amountString).find('-') >= 0:
             direction = 'out'
         afterString = self.safe_string(item, 'total')
         after = self.parse_number(afterString)
@@ -2438,12 +2588,12 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             return self.create_spot_order(symbol, type, side, amount, price, params)
-        elif self.safe_bool(market, 'swap', False):
+        elif market['swap']:
             return self.create_swap_order(symbol, type, side, amount, price, params)
         else:
-            marketTypeValue = self.safe_string(market, 'type', '')
+            marketTypeValue = market['type']
             raise NotSupported(self.id + ' createOrder() is not supported for ' + marketTypeValue + ' type of markets')
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -2457,7 +2607,7 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() is supported for spot markets only')
         req = {
             'cost': cost,
@@ -2495,10 +2645,10 @@ class hashkey(Exchange, ImplicitAPI):
         if (not isMarketBuy) and (cost is not None):
             raise NotSupported(self.id + ' createOrder() supports cost parameter for spot market buy orders only')
         request = self.create_spot_order_request(symbol, type, side, amount, price, params)
-        response = {}
         test = self.safe_bool(params, 'test', False)
         if test:
             response = self.privatePostApiV1SpotOrderTest(request)
+            return self.parse_order(response, market)
         elif isMarketBuy and (cost is None):
             response = self.privatePostApiV11SpotOrder(request)  # the endpoint for market buy orders by amount
             #
@@ -2520,6 +2670,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         "concentration": ""
             #     }
             #
+            return self.parse_order(response, market)
         else:
             response = self.privatePostApiV1SpotOrder(request)  # the endpoint for market buy orders by cost and other orders
             #
@@ -2580,7 +2731,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         "concentration": ""
             #     }
             #
-        return self.parse_order(response, market)
+            return self.parse_order(response, market)
 
     def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -2588,12 +2739,12 @@ class hashkey(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             return self.create_spot_order_request(symbol, type, side, amount, price, params)
-        elif self.safe_bool(market, 'swap', False):
+        elif market['swap']:
             return self.create_swap_order_request(symbol, type, side, amount, price, params)
         else:
-            marketTypeValue = self.safe_string(market, 'type', '')
+            marketTypeValue = market['type']
             raise NotSupported(self.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets')
 
     def create_spot_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
@@ -2601,26 +2752,28 @@ class hashkey(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        helper function to build request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit' or 'LIMIT_MAKER'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much of you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param float [params.cost]: *market buy only* the quote quantity that can be used as an alternative for the amount
-        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately
-        :param str [params.timeInForce]: "GTC", "IOC", or "PO"
-        :param str [params.clientOrderId]: a unique id for the order
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name hashkey#createSpotOrderRequest
+        # @description helper function to build request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit' or 'LIMIT_MAKER'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much of you want to trade in units of the base currency
+        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @param {float} [params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
+        # @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+        # @param {string} [params.timeInForce] "GTC", "IOC", or "PO"
+        # @param {string} [params.clientOrderId] a unique id for the order
+        # @returns {object} request to be sent to the exchange
+        #
         market = self.market(symbol)
         typeValue = type.upper()
         request = {
             'symbol': market['id'],
-            'side': side.upper(),
+            'side': (side).upper(),
             'type': typeValue,
         }
         if amount is not None:
@@ -2642,22 +2795,24 @@ class hashkey(Exchange, ImplicitAPI):
         return self.extend(request, paramsClientOrderId)
 
     def create_swap_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        """
- @ignore
-        helper function to build request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit' or 'STOP'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much of you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately
-        :param bool [params.reduceOnly]: True or False whether the order is reduce only
-        :param float [params.triggerPrice]: The price at which a trigger order is triggered at
-        :param str [params.timeInForce]: 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
-        :param str [params.clientOrderId]: a unique id for the order
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name hashkey#createSwapOrderRequest
+        # @description helper function to build request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit' or 'STOP'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much of you want to trade in units of the base currency
+        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+        # @param {bool} [params.reduceOnly] true or false whether the order is reduce only
+        # @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
+        # @param {string} [params.timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
+        # @param {string} [params.clientOrderId] a unique id for the order
+        # @returns {object} request to be sent to the exchange
+        #
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -2674,7 +2829,7 @@ class hashkey(Exchange, ImplicitAPI):
         suffix = '_OPEN'
         if reduceOnly is True:
             suffix = '_CLOSE'
-        request['side'] = side.upper() + suffix
+        request['side'] = (side).upper() + suffix
         timeInForceParam, paramsTimeInForce = self.handle_param_string(paramsReduceOnly, 'timeInForce')
         postOnly, paramsPostOnly = self.handle_post_only(isMarketOrder, timeInForceParam == 'LIMIT_MAKER', paramsTimeInForce)
         timeInForce = timeInForceParam
@@ -2741,7 +2896,7 @@ class hashkey(Exchange, ImplicitAPI):
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
-        create a list of trade orders(all orders should be of the same symbol)
+        create a list of trade orders (all orders should be of the same symbol)
 
         https://hashkeyglobal-apidoc.readme.io/reference/create-multiple-orders
         https://hashkeyglobal-apidoc.readme.io/reference/batch-create-new-futures-order
@@ -2767,13 +2922,11 @@ class hashkey(Exchange, ImplicitAPI):
                 orderRequest['clientOrderId'] = self.uuid()  # both spot and swap endpoints require clientOrderId
             ordersRequests.append(orderRequest)
         firstOrder = self.safe_dict(ordersRequests, 0)
-        firstSymbol = self.safe_string(firstOrder, 'symbol')
-        market = self.market(firstSymbol)
+        market = self.market(self.safe_string(firstOrder, 'symbol'))
         request = {
             'orders': ordersRequests,
         }
-        response = None
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             response = self.privatePostApiV1SpotBatchOrders(self.extend(request, params))
             #
             #     {
@@ -2802,7 +2955,8 @@ class hashkey(Exchange, ImplicitAPI):
             #         "concentration": ""
             #     }
             #
-        elif self.safe_bool(market, 'swap', False):
+            return self.parse_batch_orders(response)
+        elif market['swap']:
             response = self.privatePostApiV1FuturesBatchOrders(self.extend(request, params))
             #
             #     {
@@ -2839,9 +2993,12 @@ class hashkey(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            return self.parse_batch_orders(response)
         else:
-            marketTypeValue = self.safe_string(market, 'type', '')
+            marketTypeValue = market['type']
             raise NotSupported(self.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets')
+
+    def parse_batch_orders(self, response: dict) -> list[Order]:
         result = self.safe_list(response, 'result', [])
         responseOrders = []
         for i in range(0, len(result)):
@@ -2860,9 +3017,9 @@ class hashkey(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entry for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
         :param str [params.clientOrderId]: a unique id for the order that can be used as an alternative for the id
-        :param bool [params.trigger]: *swap markets only* True for canceling a trigger order(default False)
+        :param bool [params.trigger]: *swap markets only* True for canceling a trigger order (default False)
         :param bool [params.stop]: *swap markets only* an alternative for trigger param
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2878,7 +3035,6 @@ class hashkey(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params(methodName, market, params, 'spot')
-        response = None
         if marketType == 'spot':
             response = self.privateDeleteApiV1SpotOrder(self.extend(request, paramsMarketType))
             #
@@ -2897,6 +3053,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         "side": "SELL"
             #     }
             #
+            return self.parse_order(self.extend({}, response))
         elif marketType == 'swap':
             isTrigger, paramsTrigger = self.handle_option_bool_and_params_2(paramsMarketType, methodName, 'stop', 'trigger', False)
             if isTrigger:
@@ -2929,9 +3086,9 @@ class hashkey(Exchange, ImplicitAPI):
             #         "liquidationType": ""
             #     }
             #
+            return self.parse_order(self.extend({}, response))
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets')
-        return self.parse_order(response)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2940,7 +3097,7 @@ class hashkey(Exchange, ImplicitAPI):
         https://hashkeyglobal-apidoc.readme.io/reference/cancel-all-open-orders
         https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-order
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.side]: 'buy' or 'sell'
         :returns dict: response from exchange
@@ -2958,20 +3115,23 @@ class hashkey(Exchange, ImplicitAPI):
         side = self.safe_string(params, 'side')
         if side is not None:
             request['side'] = side
-        response: dict
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             response = self.privateDeleteApiV1SpotOpenOrders(self.extend(request, params))
             #
             #     { "success": true }
             #
-        elif self.safe_bool(market, 'swap', False):
+            return self.parse_canceled_batch(response)
+        elif market['swap']:
             response = self.privateDeleteApiV1FuturesBatchOrders(self.extend(request, params))
             #
             #     { "message": "success", "timestamp": "1723127222198", "code": "0000" }
             #
+            return self.parse_canceled_batch(response)
         else:
-            marketTypeValue = self.safe_string(market, 'type', '')
+            marketTypeValue = market['type']
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets')
+
+    def parse_canceled_batch(self, response: dict) -> list[Order]:
         order = self.safe_order(response)
         order['info'] = response
         return [order]
@@ -2984,9 +3144,9 @@ class hashkey(Exchange, ImplicitAPI):
         https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-order-by-order-id
 
         :param str[] ids: order ids
-        :param str [symbol]: unified market symbol(not used by hashkey)
+        :param str [symbol]: unified market symbol (not used by hashkey)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entry for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         methodName = 'cancelOrders'
@@ -3000,7 +3160,6 @@ class hashkey(Exchange, ImplicitAPI):
             market = self.market(symbol)
         marketType = 'spot'
         marketTypeOption = self.handle_market_type_and_params(methodName, market, params, marketType)[0]
-        response: dict
         if marketTypeOption == 'spot':
             response = self.privateDeleteApiV1SpotCancelOrderByIds(request)
             #
@@ -3009,13 +3168,12 @@ class hashkey(Exchange, ImplicitAPI):
             #         "result": []
             #     }
             #
+            return self.parse_canceled_batch(response)
         elif marketTypeOption == 'swap':
             response = self.privateDeleteApiV1FuturesCancelOrderByIds(request)
+            return self.parse_canceled_batch(response)
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketTypeOption + ' type of markets')
-        order = self.safe_order(response)
-        order['info'] = response
-        return [order]
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -3027,10 +3185,10 @@ class hashkey(Exchange, ImplicitAPI):
         :param str id: the order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entry for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
         :param str [params.clientOrderId]: a unique id for the order that can be used as an alternative for the id
         :param str [params.accountId]: *spot markets only* account id to fetch the order from
-        :param bool [params.trigger]: *swap markets only* True for fetching a trigger order(default False)
+        :param bool [params.trigger]: *swap markets only* True for fetching a trigger order (default False)
         :param bool [params.stop]: *swap markets only* an alternative for trigger param
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -3046,7 +3204,6 @@ class hashkey(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params(methodName, market, paramsClientOrderId, 'spot')
-        response = None
         if marketType == 'spot':
             if clientOrderId is not None:
                 request['origClientOrderId'] = clientOrderId
@@ -3080,6 +3237,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         "sumFeeAmount": "0"
             #     }
             #
+            return self.parse_order(self.extend({}, response))
         elif marketType == 'swap':
             isTrigger, paramsTrigger = self.handle_option_bool_and_params_2(paramsMarketType, methodName, 'stop', 'trigger', False)
             if isTrigger:
@@ -3108,9 +3266,9 @@ class hashkey(Exchange, ImplicitAPI):
             #         "liquidationType": ""
             #     }
             #
+            return self.parse_order(self.extend({}, response))
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets')
-        return self.parse_order(response)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3125,11 +3283,11 @@ class hashkey(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve - default 500, maximum 1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entries for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entries for (default 'spot')
         :param str [params.orderId]: *spot markets only* the id of the order to fetch
         :param str [params.side]: *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
         :param str [params.fromOrderId]: *swap markets only* the id of the order to start from
-        :param bool [params.trigger]: *swap markets only* True for fetching trigger orders(default False)
+        :param bool [params.trigger]: *swap markets only* True for fetching trigger orders (default False)
         :param bool [params.stop]: *swap markets only* an alternative for trigger param
         :param str [params.accountId]: account id to fetch the orders from
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -3143,7 +3301,9 @@ class hashkey(Exchange, ImplicitAPI):
             market = self.market(symbol)
         marketType = 'spot'
         marketTypeOption, paramsMarketType = self.handle_market_type_and_params(methodName, market, params, marketType)
-        paramsExtended = self.extend({'methodName': methodName}, paramsMarketType)
+        paramsExtended = self.extend({
+            'methodName': methodName,
+        }, paramsMarketType)
         if marketTypeOption == 'spot':
             return self.fetch_open_spot_orders(symbol, since, limit, paramsExtended)
         elif marketTypeOption == 'swap':
@@ -3153,7 +3313,7 @@ class hashkey(Exchange, ImplicitAPI):
 
     def fetch_open_spot_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
- @ignore
+        @ignore
         fetch all unfilled currently open orders for spot markets
 
         https://hashkeyglobal-apidoc.readme.io/reference/get-current-open-orders
@@ -3175,11 +3335,11 @@ class hashkey(Exchange, ImplicitAPI):
         paramsMethodName = self.omit(params, 'methodName')
         market = None
         request = {}
-        response = None
         accountId, paramsAccountId = self.handle_option_string_and_params(paramsMethodName, methodNameOption, 'accountId')
         if accountId is not None:
             request['subAccountId'] = accountId
             response = self.privateGetApiV1SpotSubAccountOpenOrders(self.extend(request, paramsAccountId))
+            return self.parse_orders(response, market, since, limit)
         else:
             if symbol is not None:
                 market = self.market(symbol)
@@ -3215,11 +3375,11 @@ class hashkey(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-        return self.parse_orders(response, market, since, limit)
+            return self.parse_orders(response, market, since, limit)
 
     def fetch_open_swap_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
- @ignore
+        @ignore
         fetch all unfilled currently open orders for swap markets
 
         https://hashkeyglobal-apidoc.readme.io/reference/query-open-futures-orders
@@ -3230,7 +3390,7 @@ class hashkey(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve - maximum 500
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.fromOrderId]: the id of the order to start from
-        :param bool [params.trigger]: True for fetching trigger orders(default False)
+        :param bool [params.trigger]: True for fetching trigger orders (default False)
         :param bool [params.stop]: an alternative for trigger param
         :param str [params.accountId]: account id to fetch the orders from
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -3252,11 +3412,11 @@ class hashkey(Exchange, ImplicitAPI):
             request['type'] = 'LIMIT'
         if limit is not None:
             request['limit'] = limit
-        response = None
         accountId, paramsAccountId = self.handle_option_string_and_params(paramsTrigger, methodNameOption, 'accountId')
         if accountId is not None:
             request['subAccountId'] = accountId
             response = self.privateGetApiV1FuturesSubAccountOpenOrders(self.extend(request, paramsAccountId))
+            return self.parse_orders(response, market, since, limit)
         else:
             response = self.privateGetApiV1FuturesOpenOrders(self.extend(request, paramsAccountId))
             # 'LIMIT'
@@ -3302,7 +3462,7 @@ class hashkey(Exchange, ImplicitAPI):
             #             "stopPrice": "3600"
             #         }
             #     ]
-        return self.parse_orders(response, market, since, limit)
+            return self.parse_orders(response, market, since, limit)
 
     def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3317,11 +3477,11 @@ class hashkey(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve - default 500, maximum 1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for - only supports the last 90 days timeframe
-        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entries for(default 'spot')
+        :param str [params.type]: 'spot' or 'swap' - the type of the market to fetch entries for (default 'spot')
         :param str [params.orderId]: *spot markets only* the id of the order to fetch
         :param str [params.side]: *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
         :param str [params.fromOrderId]: *swap markets only* the id of the order to start from
-        :param bool [params.trigger]: *swap markets only* the id of the order to start from True for fetching trigger orders(default False)
+        :param bool [params.trigger]: *swap markets only* the id of the order to start from True for fetching trigger orders (default False)
         :param bool [params.stop]: *swap markets only* the id of the order to start from an alternative for trigger param
         :param str [params.accountId]: account id to fetch the orders from
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -3343,7 +3503,6 @@ class hashkey(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params(methodName, market, paramsAccountId, 'spot')
-        response = None
         if marketType == 'spot':
             if market is not None:
                 request['symbol'] = market['id']
@@ -3379,6 +3538,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         ...
             #     ]
             #
+            return self.parse_orders(response, market, since, limit)
         elif marketType == 'swap':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a symbol argument for swap markets')
@@ -3391,6 +3551,7 @@ class hashkey(Exchange, ImplicitAPI):
             if accountId is not None:
                 request['subAccountId'] = accountId
                 response = self.privateGetApiV1FuturesSubAccountHistoryOrders(self.extend(request, paramsTrigger))
+                return self.parse_orders(response, market, since, limit)
             else:
                 response = self.privateGetApiV1FuturesHistoryOrders(self.extend(request, paramsTrigger))
                 #
@@ -3418,9 +3579,9 @@ class hashkey(Exchange, ImplicitAPI):
                 #         }
                 #     ]
                 #
+                return self.parse_orders(response, market, since, limit)
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets')
-        return self.parse_orders(response, market, since, limit)
 
     def check_type_param(self, methodName: str, params: dict):
         # some hashkey endpoints have a type param for swap markets that defines the type of an order
@@ -3428,11 +3589,10 @@ class hashkey(Exchange, ImplicitAPI):
         # current method warns user if he provides the exchange specific value in type parameter
         paramsType = self.safe_string(params, 'type')
         if (paramsType is not None) and (paramsType != 'spot') and (paramsType != 'swap'):
-            raise BadRequest(self.id + ' ' + methodName + ' () type parameter can not be "' + paramsType + '". It should define the type of the market ("spot" or "swap"). To define the type of an order use the trigger parameter (True for trigger orders)')
+            raise BadRequest(self.id + ' ' + methodName + ' () type parameter can not be "' + paramsType + '". It should define the type of the market ("spot" or "swap"). To define the type of an order use the trigger parameter (true for trigger orders)')
 
     def handle_trigger_option_and_params(self, params: object, methodName: str, defaultValue: Bool = None) -> list:
-        isTrigger = defaultValue
-        isTriggerStop, paramsStop = self.handle_option_bool_and_params_2(params, methodName, 'stop', 'trigger', isTrigger)
+        isTriggerStop, paramsStop = self.handle_option_bool_and_params_2(params, methodName, 'stop', 'trigger', defaultValue)
         return [isTriggerStop, paramsStop]
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
@@ -3559,15 +3719,14 @@ class hashkey(Exchange, ImplicitAPI):
                 type = 'market'
             else:
                 type = 'limit'
-        timeInForce = self.safe_string(order, 'timeInForce')
-        postOnly = None
-        type, timeInForce, postOnly = self.parse_order_type_time_in_force_and_post_only(type, timeInForce)
+        rawTimeInForce = self.safe_string(order, 'timeInForce')
+        timeInForce = self.parse_order_time_in_force_value(type, rawTimeInForce)
+        typeParsed = self.parse_order_type(type)
         average = self.omit_zero(self.safe_string(order, 'avgPrice'))
         if price is None:
             price = average
-        side = self.safe_string_lower(order, 'side')
-        reduceOnly = None
-        side, reduceOnly = self.parse_order_side_and_reduce_only(side)
+        rawSide = self.safe_string_lower(order, 'side')
+        side = self.parse_order_side_value(rawSide)
         feeCurrncyId = self.safe_string(order, 'feeCoin')
         if feeCurrncyId == '':
             feeCurrncyId = None
@@ -3580,7 +3739,7 @@ class hashkey(Exchange, ImplicitAPI):
             'lastUpdateTimestamp': self.safe_integer(order, 'updateTime'),
             'status': self.parse_order_status(status),
             'symbol': marketResolved['symbol'],
-            'type': type,
+            'type': typeParsed,
             'timeInForce': timeInForce,
             'side': side,
             'price': price,
@@ -3597,20 +3756,25 @@ class hashkey(Exchange, ImplicitAPI):
                 'currency': self.safe_currency_code(feeCurrncyId),
                 'cost': self.omit_zero(self.safe_string(order, 'feeAmount')),
             },
-            'reduceOnly': reduceOnly,
-            'postOnly': postOnly,
+            'reduceOnly': self.parse_order_reduce_only_value(rawSide),
+            'postOnly': self.parse_order_post_only_value(type, rawTimeInForce),
             'info': order,
         }, marketResolved)
 
-    def parse_order_side_and_reduce_only(self, unparsed: object):
-        parts = unparsed.split('_')
-        side = parts[0]
-        secondPart = self.safe_string(parts, 1)
+    def parse_order_side_value(self, unparsed: Str) -> Str:
+        if unparsed is None:
+            return None
+        return self.safe_string(unparsed.split('_'), 0)
+
+    def parse_order_reduce_only_value(self, unparsed: Str) -> Bool:
+        if unparsed is None:
+            return None
+        secondPart = self.safe_string(unparsed.split('_'), 1)
         if secondPart == 'open':
-            return [side, False]
+            return False
         if secondPart == 'close':
-            return [side, True]
-        return [side, None]
+            return True
+        return None
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
@@ -3626,15 +3790,17 @@ class hashkey(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type_time_in_force_and_post_only(self, type: Str, timeInForce: Str) -> list:
+    def parse_order_time_in_force_value(self, type: Str, timeInForce: Str) -> Str:
         isMakerTimeInForce = (timeInForce == 'LIMIT_MAKER') or (timeInForce == 'MAKER')
-        timeInForceParsed = timeInForce
         if (type != 'LIMIT_MAKER') and isMakerTimeInForce:
-            timeInForceParsed = 'PO'
-        typeValue = self.parse_order_type(type)
+            return 'PO'
+        return timeInForce
+
+    def parse_order_post_only_value(self, type: Str, timeInForce: Str) -> Bool:
+        isMakerTimeInForce = (timeInForce == 'LIMIT_MAKER') or (timeInForce == 'MAKER')
         if (type == 'LIMIT_MAKER') or isMakerTimeInForce:
-            return [typeValue, timeInForceParsed, True]
-        return [typeValue, timeInForceParsed, None]
+            return True
+        return None
 
     def parse_order_type(self, type: Str) -> Str:
         types = {
@@ -3643,7 +3809,7 @@ class hashkey(Exchange, ImplicitAPI):
             'LIMIT_MAKER': 'limit',
             'MARKET_OF_BASE': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -3696,7 +3862,7 @@ class hashkey(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rates(response, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "ETHUSDT-PERPETUAL",
@@ -3789,7 +3955,7 @@ class hashkey(Exchange, ImplicitAPI):
         fetch all open positions
         :param str[]|None symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.side]: 'LONG' or 'SHORT' - the direction of the position(if not provided, positions for both sides will be returned)
+        :param str [params.side]: 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         methodName = 'fetchPositions'
@@ -3801,7 +3967,10 @@ class hashkey(Exchange, ImplicitAPI):
                 raise NotSupported(self.id + ' ' + methodName + '() is supported for a symbol argument with one single market symbol only')
         if self.markets is None:
             self.load_markets()
-        return self.fetch_positions_for_symbol(symbols[0], self.extend({'methodName': 'fetchPositions'}, params))
+        firstSymbol = self.safe_string(symbols, 0, '')
+        return self.fetch_positions_for_symbol(firstSymbol, self.extend({
+            'methodName': 'fetchPositions',
+        }, params))
 
     def fetch_positions_for_symbol(self, symbol: str, params: dict = {}) -> list[Position]:
         """
@@ -3812,7 +3981,7 @@ class hashkey(Exchange, ImplicitAPI):
         fetch all open positions for specific symbol
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.side]: 'LONG' or 'SHORT' - the direction of the position(if not provided, positions for both sides will be returned)
+        :param str [params.side]: 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -3821,7 +3990,7 @@ class hashkey(Exchange, ImplicitAPI):
         methodName = 'fetchPosition'
         methodNameOption = self.safe_string(params, 'methodName', methodName)
         paramsMethodName = self.omit(params, 'methodName')
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' ' + methodNameOption + '() supports swap markets only')
         request = {
             'symbol': market['id'],
@@ -3853,7 +4022,7 @@ class hashkey(Exchange, ImplicitAPI):
     def parse_position(self, position: dict, market: Market = None) -> Position:
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_position({
             'symbol': symbol,
             'id': None,
@@ -3975,7 +4144,7 @@ class hashkey(Exchange, ImplicitAPI):
         if (marginModeValue != 'CROSS') and (marginModeValue != 'ISOLATED'):
             raise ArgumentsRequired(self.id + ' setMarginMode() marginMode must be either cross or isolated')
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' setMarginMode() supports swap markets only')
         request = {
             'symbol': market['id'],
@@ -4015,7 +4184,7 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' modifyMarginHelper() supports swap markets only')
         sideParam = self.safe_string(params, 'side')
         paramsSide = self.omit(params, 'side')
@@ -4052,6 +4221,7 @@ class hashkey(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(data, 'timestamp')
         errorCode = self.safe_string(data, 'code')
         success = errorCode == '0000'
+        status = 'ok' if (success) else 'failed'
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
@@ -4060,7 +4230,7 @@ class hashkey(Exchange, ImplicitAPI):
             'amount': None,
             'total': self.safe_number(data, 'margin'),
             'code': marketResolved['settle'],
-            'status': 'ok' if (success) else 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
@@ -4083,7 +4253,7 @@ class hashkey(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols)
         return self.parse_leverage_tiers(data, symbolsNormalized, 'symbol')
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
         #
         #     {
         #         "filters": [
@@ -4169,7 +4339,7 @@ class hashkey(Exchange, ImplicitAPI):
             tier = riskLimits[i]
             initialMarginRate = self.safe_string(tier, 'initialMargin')
             tiers.append({
-                'tier': self.sum(i, 1),
+                'tier': (i + 1),
                 'symbol': self.safe_symbol(marketId, marketResolved),
                 'currency': marketResolved['settle'],
                 'minNotional': None,
@@ -4184,8 +4354,8 @@ class hashkey(Exchange, ImplicitAPI):
         """
         fetch the trading fees for a market
 
-        https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information  # spot
-        https://hashkeyglobal-apidoc.readme.io/reference/get-futures-commission-rate-request-weight  # swap
+        https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information // spot
+        https://hashkeyglobal-apidoc.readme.io/reference/get-futures-commission-rate-request-weight // swap
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -4195,24 +4365,17 @@ class hashkey(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         methodName = 'fetchTradingFee'
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            response = self.fetch_trading_fees(params)
-            fee = self.safe_dict(response, symbol)
+        if market['spot']:
+            fees = self.fetch_trading_fees(params)
+            fee = self.safe_dict(fees, symbol)
             return fee
-        elif self.safe_bool(market, 'swap', False):
-            response = self.privateGetApiV1FuturesCommissionRate(self.extend({'symbol': market['id']}, params))
-            return self.parse_trading_fee(response, market)
-            #
-            #     {
-            #         "openMakerFee": "0.00025",
-            #         "openTakerFee": "0.0006",
-            #         "closeMakerFee": "0.00025",
-            #         "closeTakerFee": "0.0006"
-            #     }
-            #
+        elif market['swap']:
+            swapResponse = self.privateGetApiV1FuturesCommissionRate(self.extend({
+                'symbol': market['id'],
+            }, params))
+            return self.parse_trading_fee(swapResponse, market)
         else:
-            marketTypeValue = self.safe_string(market, 'type', '')
+            marketTypeValue = market['type']
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets')
 
     def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
@@ -4254,7 +4417,8 @@ class hashkey(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             fee = self.safe_dict(data, i, {})
             parsedFee = self.parse_trading_fee(fee)
-            result[parsedFee['symbol']] = parsedFee
+            feeSymbol = self.safe_string(parsedFee, 'symbol', '')
+            result[feeSymbol] = parsedFee
         return result
 
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
@@ -4294,7 +4458,7 @@ class hashkey(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + path
         query = None
         if apiName == 'private':
@@ -4316,7 +4480,9 @@ class hashkey(Exchange, ImplicitAPI):
                 headersSigned['Content-Type'] = 'application/json'
                 bodySigned = self.json(self.safe_list(params, 'orders'))
                 signature = self.hmac(self.encode(self.custom_urlencode(additionalParams)), self.encode(self.secret), hashlib.sha256)
-                query = self.custom_urlencode(self.extend(additionalParams, {'signature': signature}))
+                query = self.custom_urlencode(self.extend(additionalParams, {
+                    'signature': signature,
+                }))
                 url = apiUrl + '/' + path + '?' + query
             else:
                 totalParams = self.extend(additionalParams, params)
@@ -4330,19 +4496,29 @@ class hashkey(Exchange, ImplicitAPI):
             headersSigned['INPUT-SOURCE'] = self.safe_string(self.options, 'broker', '10000700011')
             headersSigned['broker_sign'] = signature
             bodyResolved = None if (method == 'GET') else bodySigned
-            return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersSigned}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodyResolved,
+                'headers': headersSigned,
+            }
         else:
             query = self.urlencode(params)
             if len(query) != 0:
                 url = apiUrl + '/' + path + '?' + query
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def custom_urlencode(self, params: dict = {}) -> Str:
+    def custom_urlencode(self, params: dict = {}) -> str:
         result = self.urlencode(params)
         result = result.replace('%2C', ',')
         return result
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         errorInArray = False

@@ -13,7 +13,7 @@ class coinmate extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinmate',
             'name' => 'CoinMate',
-            'countries' => array( 'GB', 'CZ', 'EU' ), // UK, Czech Republic
+            'countries' => array('GB', 'CZ', 'EU'),
             'rateLimit' => 600,
             'has' => array(
                 'CORS' => true,
@@ -115,10 +115,7 @@ class coinmate extends Exchange {
                 ),
                 'www' => 'https://coinmate.io',
                 'fees' => 'https://coinmate.io/fees',
-                'doc' => array(
-                    'https://coinmate.docs.apiary.io',
-                    'https://coinmate.io/developers',
-                ),
+                'doc' => array('https://coinmate.docs.apiary.io', 'https://coinmate.io/developers'),
                 'referral' => 'https://coinmate.io?referral=YTFkM1RsOWFObVpmY1ZjMGREQmpTRnBsWjJJNVp3PT0',
             ),
             'requiredCredentials' => array(
@@ -129,76 +126,208 @@ class coinmate extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'orderBook' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'tickerAll' => array( 'cost' => 1 ),
-                        'products' => array( 'cost' => 1 ),
-                        'transactions' => array( 'cost' => 1 ),
-                        'tradingPairs' => array( 'cost' => 1 ),
-                        'system/time' => array( 'cost' => 1 ),
+                        'orderBook' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'tickerAll' => array(
+                            'cost' => 1,
+                        ),
+                        'products' => array(
+                            'cost' => 1,
+                        ),
+                        'transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'tradingPairs' => array(
+                            'cost' => 1,
+                        ),
+                        'system/time' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'currencies' => array( 'cost' => 1 ),
-                        'balances' => array( 'cost' => 1 ),
-                        'bitcoinCashWithdrawal' => array( 'cost' => 1 ),
-                        'bitcoinCashDepositAddresses' => array( 'cost' => 1 ),
-                        'bitcoinDepositAddresses' => array( 'cost' => 1 ),
-                        'bitcoinWithdrawal' => array( 'cost' => 1 ),
-                        'bitcoinWithdrawalFees' => array( 'cost' => 1 ),
-                        'buyInstant' => array( 'cost' => 1 ),
-                        'buyLimit' => array( 'cost' => 1 ),
-                        'cancelOrder' => array( 'cost' => 1 ),
-                        'cancelOrderWithInfo' => array( 'cost' => 1 ),
-                        'createVoucher' => array( 'cost' => 1 ),
-                        'dashDepositAddresses' => array( 'cost' => 1 ),
-                        'dashWithdrawal' => array( 'cost' => 1 ),
-                        'ethereumWithdrawal' => array( 'cost' => 1 ),
-                        'ethereumDepositAddresses' => array( 'cost' => 1 ),
-                        'litecoinWithdrawal' => array( 'cost' => 1 ),
-                        'litecoinDepositAddresses' => array( 'cost' => 1 ),
-                        'openOrders' => array( 'cost' => 1 ),
-                        'order' => array( 'cost' => 1 ),
-                        'orderHistory' => array( 'cost' => 1 ),
-                        'orderById' => array( 'cost' => 1 ),
-                        'pusherAuth' => array( 'cost' => 1 ),
-                        'redeemVoucher' => array( 'cost' => 1 ),
-                        'replaceByBuyLimit' => array( 'cost' => 1 ),
-                        'replaceByBuyInstant' => array( 'cost' => 1 ),
-                        'replaceBySellLimit' => array( 'cost' => 1 ),
-                        'replaceBySellInstant' => array( 'cost' => 1 ),
-                        'rippleDepositAddresses' => array( 'cost' => 1 ),
-                        'rippleWithdrawal' => array( 'cost' => 1 ),
-                        'sellInstant' => array( 'cost' => 1 ),
-                        'sellLimit' => array( 'cost' => 1 ),
-                        'transactionHistory' => array( 'cost' => 1 ),
-                        'traderFees' => array( 'cost' => 1 ),
-                        'tradeHistory' => array( 'cost' => 1 ),
-                        'transfer' => array( 'cost' => 1 ),
-                        'transferHistory' => array( 'cost' => 1 ),
-                        'unconfirmedBitcoinDeposits' => array( 'cost' => 1 ),
-                        'unconfirmedBitcoinCashDeposits' => array( 'cost' => 1 ),
-                        'unconfirmedDashDeposits' => array( 'cost' => 1 ),
-                        'unconfirmedEthereumDeposits' => array( 'cost' => 1 ),
-                        'unconfirmedLitecoinDeposits' => array( 'cost' => 1 ),
-                        'unconfirmedRippleDeposits' => array( 'cost' => 1 ),
-                        'cancelAllOpenOrders' => array( 'cost' => 1 ),
-                        'withdrawVirtualCurrency' => array( 'cost' => 1 ),
-                        'virtualCurrencyDepositAddresses' => array( 'cost' => 1 ),
-                        'unconfirmedVirtualCurrencyDeposits' => array( 'cost' => 1 ),
-                        'adaWithdrawal' => array( 'cost' => 1 ),
-                        'adaDepositAddresses' => array( 'cost' => 1 ),
-                        'unconfirmedAdaDeposits' => array( 'cost' => 1 ),
-                        'daiWithdrawal' => array( 'cost' => 1 ),
-                        'daiDepositAddresses' => array( 'cost' => 1 ),
-                        'unconfirmedDaiDeposits' => array( 'cost' => 1 ),
-                        'solWithdrawal' => array( 'cost' => 1 ),
-                        'solDepositAddresses' => array( 'cost' => 1 ),
-                        'unconfirmedSolDeposits' => array( 'cost' => 1 ),
-                        'bankWireWithdrawal' => array( 'cost' => 1 ),
-                        'lightningDeposit' => array( 'cost' => 1 ),
-                        'lightningWithdraw' => array( 'cost' => 1 ),
+                        'currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'balances' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoinCashWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoinCashDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoinDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoinWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'bitcoinWithdrawalFees' => array(
+                            'cost' => 1,
+                        ),
+                        'buyInstant' => array(
+                            'cost' => 1,
+                        ),
+                        'buyLimit' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelOrderWithInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'createVoucher' => array(
+                            'cost' => 1,
+                        ),
+                        'dashDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'dashWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'ethereumWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'ethereumDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'litecoinWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'litecoinDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'orderHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'orderById' => array(
+                            'cost' => 1,
+                        ),
+                        'pusherAuth' => array(
+                            'cost' => 1,
+                        ),
+                        'redeemVoucher' => array(
+                            'cost' => 1,
+                        ),
+                        'replaceByBuyLimit' => array(
+                            'cost' => 1,
+                        ),
+                        'replaceByBuyInstant' => array(
+                            'cost' => 1,
+                        ),
+                        'replaceBySellLimit' => array(
+                            'cost' => 1,
+                        ),
+                        'replaceBySellInstant' => array(
+                            'cost' => 1,
+                        ),
+                        'rippleDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'rippleWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'sellInstant' => array(
+                            'cost' => 1,
+                        ),
+                        'sellLimit' => array(
+                            'cost' => 1,
+                        ),
+                        'transactionHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'traderFees' => array(
+                            'cost' => 1,
+                        ),
+                        'tradeHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'transferHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedBitcoinDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedBitcoinCashDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedDashDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedEthereumDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedLitecoinDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedRippleDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelAllOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawVirtualCurrency' => array(
+                            'cost' => 1,
+                        ),
+                        'virtualCurrencyDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedVirtualCurrencyDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'adaWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'adaDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedAdaDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'daiWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'daiDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedDaiDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'solWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'solDepositAddresses' => array(
+                            'cost' => 1,
+                        ),
+                        'unconfirmedSolDeposits' => array(
+                            'cost' => 1,
+                        ),
+                        'bankWireWithdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'lightningDeposit' => array(
+                            'cost' => 1,
+                        ),
+                        'lightningWithdraw' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -210,24 +339,24 @@ class coinmate extends Exchange {
                     'maker' => $this->parse_number('0.004'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.006') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0023') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.0021') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('3000000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('15000000'), $this->parse_number('0.001') ),
+                            array($this->parse_number('0'), $this->parse_number('0.006')),
+                            array($this->parse_number('10000'), $this->parse_number('0.003')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0023')),
+                            array($this->parse_number('250000'), $this->parse_number('0.0021')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('3000000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('15000000'), $this->parse_number('0.001')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.0009') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0003') ),
-                            array( $this->parse_number('3000000'), $this->parse_number('0.0002') ),
-                            array( $this->parse_number('15000000'), $this->parse_number('-0.0004') ),
+                            array($this->parse_number('0'), $this->parse_number('0.004')),
+                            array($this->parse_number('10000'), $this->parse_number('0.002')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('250000'), $this->parse_number('0.0009')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0003')),
+                            array($this->parse_number('3000000'), $this->parse_number('0.0002')),
+                            array($this->parse_number('15000000'), $this->parse_number('-0.0004')),
                         ),
                     ),
                 ),
@@ -253,11 +382,11 @@ class coinmate extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo implement
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -266,19 +395,19 @@ class coinmate extends Exchange {
                             'GTD' => false,
                         ),
                         'hedged' => false,
-                        'trailing' => true, // todo implement
+                        'trailing' => true,
                         'leverage' => false,
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
-                        'iceberg' => true, // todo
+                        'iceberg' => true,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 1000,
                         'daysBack' => 100000,
-                        'untilDays' => 100000, // todo implement
+                        'untilDays' => 100000,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -323,9 +452,9 @@ class coinmate extends Exchange {
                     'Not enough account balance available' => '\\ccxt\\InsufficientFunds',
                     'Incorrect order ID' => '\\ccxt\\InvalidOrder',
                     'Minimum Order Size ' => '\\ccxt\\InvalidOrder',
-                    'max allowed precision' => '\\ccxt\\InvalidOrder', // {"error":true,"errorMessage":"USDT_EUR - max allowed precision is 4 decimal places","data":null}
+                    'max allowed precision' => '\\ccxt\\InvalidOrder',
                     'TOO MANY REQUESTS' => '\\ccxt\\RateLimitExceeded',
-                    'Access denied.' => '\\ccxt\\AuthenticationError', // {"error":true,"errorMessage":"Access denied.","data":null}
+                    'Access denied.' => '\\ccxt\\AuthenticationError',
                 ),
             ),
             'precisionMode' => TICK_SIZE,
@@ -352,12 +481,12 @@ class coinmate extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all markets for coinmate
+         * retrieves data on all markets for coinmate
          *
          * @see https://coinmate.docs.apiary.io/#reference/trading-pairs/get-trading-pairs/get
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetTradingPairs($params);
         //
@@ -447,12 +576,14 @@ class coinmate extends Exchange {
 
     public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'data', array());
-        $result = array( 'info' => $response );
-        $currencyIds = is_array($balances) ? array_keys($balances) : array();
+        $result = array(
+            'info' => $response,
+        );
+        $currencyIds = (is_array($balances) ? array_keys($balances) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
-            $balance = $this->safe_dict($balances, $currencyId);
+            $balance = $this->safe_dict($balances, $currencyId, array());
             $account = $this->account();
             $account['free'] = $this->safe_string($balance, 'available');
             $account['used'] = $this->safe_string($balance, 'reserved');
@@ -469,7 +600,7 @@ class coinmate extends Exchange {
          * @see https://coinmate.docs.apiary.io/#reference/balance/get-balances/post
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -484,10 +615,10 @@ class coinmate extends Exchange {
          *
          * @see https://coinmate.docs.apiary.io/#reference/order-book/get-order-book/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -505,13 +636,13 @@ class coinmate extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://coinmate.docs.apiary.io/#reference/ticker/get-ticker/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -538,19 +669,19 @@ class coinmate extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_ticker($data, $market);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://coinmate.docs.apiary.io/#reference/ticker/get-$ticker-all/get
+         * @see https://coinmate.docs.apiary.io/#reference/ticker/get-ticker-all/get
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -577,12 +708,15 @@ class coinmate extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        $keys = is_array($data) ? array_keys($data) : array();
+        $keys = (is_array($data) ? array_keys($data) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $market = $this->market($keys[$i]);
-            $ticker = $this->parse_ticker($this->safe_value($data, $keys[$i]), $market);
-            $result[$market['symbol']] = $ticker;
+            $ticker = $this->parse_ticker($this->safe_dict($data, $keys[$i], array()), $market);
+            $symbol = $market['symbol'];
+            if ($symbol !== null) {
+                $result[$symbol] = $ticker;
+            }
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -633,11 +767,11 @@ class coinmate extends Exchange {
          *
          * @see https://coinmate.docs.apiary.io/#reference/transfers/get-transfer-history/post
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -756,12 +890,12 @@ class coinmate extends Exchange {
          * @see https://coinmate.docs.apiary.io/#reference/cardano-withdrawal-and-deposit/withdraw-cardano/post
          * @see https://coinmate.docs.apiary.io/#reference/solana-withdrawal-and-deposit/withdraw-solana/post
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transaction-structure $transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -769,12 +903,12 @@ class coinmate extends Exchange {
             $this->load_markets();
         }
         $currency = $this->currency($code);
-        $withdrawOptions = $this->safe_dict($this->options, 'withdraw', array());
+        $withdrawOptions = $this->options['withdraw'];
         $methods = $this->safe_dict($withdrawOptions, 'methods', array());
         $method = $this->safe_string($methods, $code);
         if ($method === null) {
-            $allowedCurrencies = is_array($methods) ? array_keys($methods) : array();
-            throw new ExchangeError($this->id . ' withdraw() only allows withdrawing the following currencies => ' . implode(', ', $allowedCurrencies));
+            $allowedCurrencies = (is_array($methods) ? array_keys($methods) : array());
+            throw new ExchangeError($this->id . ' withdraw() only allows withdrawing the following currencies: ' . implode(', ', $allowedCurrencies));
         }
         $request = array(
             'amount' => $this->currency_to_precision($code, $amount),
@@ -783,29 +917,7 @@ class coinmate extends Exchange {
         if ($tagWithdrawTag !== null) {
             $request['destinationTag'] = $tagWithdrawTag;
         }
-        $requestParams = $this->extend($request, $paramsWithdrawTag);
-        $response = null;
-        if ($method === 'privatePostBitcoinWithdrawal') {
-            $response = $this->privatePostBitcoinWithdrawal($requestParams);
-        } elseif ($method === 'privatePostLitecoinWithdrawal') {
-            $response = $this->privatePostLitecoinWithdrawal($requestParams);
-        } elseif ($method === 'privatePostBitcoinCashWithdrawal') {
-            $response = $this->privatePostBitcoinCashWithdrawal($requestParams);
-        } elseif ($method === 'privatePostEthereumWithdrawal') {
-            $response = $this->privatePostEthereumWithdrawal($requestParams);
-        } elseif ($method === 'privatePostRippleWithdrawal') {
-            $response = $this->privatePostRippleWithdrawal($requestParams);
-        } elseif ($method === 'privatePostDashWithdrawal') {
-            $response = $this->privatePostDashWithdrawal($requestParams);
-        } elseif ($method === 'privatePostDaiWithdrawal') {
-            $response = $this->privatePostDaiWithdrawal($requestParams);
-        } elseif ($method === 'privatePostAdaWithdrawal') {
-            $response = $this->privatePostAdaWithdrawal($requestParams);
-        } elseif ($method === 'privatePostSolWithdrawal') {
-            $response = $this->privatePostSolWithdrawal($requestParams);
-        } else {
-            throw new ExchangeError($this->id . ' withdraw() does not support the ' . $method . ' method');
-        }
+        $response = $this->withdraw_by_method($method, $this->extend($request, $paramsWithdrawTag));
         //
         //     {
         //         "error": false,
@@ -829,17 +941,40 @@ class coinmate extends Exchange {
         return $transaction;
     }
 
+    public function withdraw_by_method(string $method, array $request): array {
+        if ($method === 'privatePostBitcoinWithdrawal') {
+            return $this->privatePostBitcoinWithdrawal($request);
+        } elseif ($method === 'privatePostLitecoinWithdrawal') {
+            return $this->privatePostLitecoinWithdrawal($request);
+        } elseif ($method === 'privatePostBitcoinCashWithdrawal') {
+            return $this->privatePostBitcoinCashWithdrawal($request);
+        } elseif ($method === 'privatePostEthereumWithdrawal') {
+            return $this->privatePostEthereumWithdrawal($request);
+        } elseif ($method === 'privatePostRippleWithdrawal') {
+            return $this->privatePostRippleWithdrawal($request);
+        } elseif ($method === 'privatePostDashWithdrawal') {
+            return $this->privatePostDashWithdrawal($request);
+        } elseif ($method === 'privatePostDaiWithdrawal') {
+            return $this->privatePostDaiWithdrawal($request);
+        } elseif ($method === 'privatePostAdaWithdrawal') {
+            return $this->privatePostAdaWithdrawal($request);
+        } elseif ($method === 'privatePostSolWithdrawal') {
+            return $this->privatePostSolWithdrawal($request);
+        }
+        throw new ExchangeError($this->id . ' withdraw() does not support the ' . $method . ' method');
+    }
+
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all trades made by the user
          *
          * @see https://coinmate.docs.apiary.io/#reference/trade-history/get-trade-history/post
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -926,15 +1061,15 @@ class coinmate extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://coinmate.docs.apiary.io/#reference/transactions/transactions/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -967,13 +1102,13 @@ class coinmate extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://coinmate.docs.apiary.io/#reference/trader-fees/get-trading-fees/post
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1011,14 +1146,16 @@ class coinmate extends Exchange {
          *
          * @see https://coinmate.docs.apiary.io/#reference/order/get-open-orders/post
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $response = $this->privatePostOpenOrders($this->extend(array(), $params));
-        $extension = array( 'status' => 'open' );
+        $extension = array(
+            'status' => 'open',
+        );
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_orders($data, null, $since, $limit, $extension);
     }
@@ -1029,11 +1166,11 @@ class coinmate extends Exchange {
          *
          * @see https://coinmate.docs.apiary.io/#reference/order/order-history/post
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -1168,13 +1305,13 @@ class coinmate extends Exchange {
          * @see https://coinmate.docs.apiary.io/#reference/order/buy-instant-order/post
          * @see https://coinmate.docs.apiary.io/#reference/order/sell-instant-order/post
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1196,24 +1333,25 @@ class coinmate extends Exchange {
             $request['price'] = $this->price_to_precision($symbol, $price);
             $method .= $this->capitalize($type);
         }
-        $requestParams = $this->extend($request, $params);
-        $response = null;
-        if ($method === 'privatePostBuyInstant') {
-            $response = $this->privatePostBuyInstant($requestParams);
-        } elseif ($method === 'privatePostSellInstant') {
-            $response = $this->privatePostSellInstant($requestParams);
-        } elseif ($method === 'privatePostBuyLimit') {
-            $response = $this->privatePostBuyLimit($requestParams);
-        } elseif ($method === 'privatePostSellLimit') {
-            $response = $this->privatePostSellLimit($requestParams);
-        } else {
-            throw new InvalidOrder($this->id . ' createOrder() does not support order type ' . $type);
-        }
+        $response = $this->create_order_by_method($method, $type, $this->extend($request, $params));
         $id = $this->safe_string($response, 'data');
         return $this->safe_order(array(
             'info' => $response,
             'id' => $id,
         ), $market);
+    }
+
+    public function create_order_by_method(string $method, string $type, array $request): array {
+        if ($method === 'privatePostBuyInstant') {
+            return $this->privatePostBuyInstant($request);
+        } elseif ($method === 'privatePostSellInstant') {
+            return $this->privatePostSellInstant($request);
+        } elseif ($method === 'privatePostBuyLimit') {
+            return $this->privatePostBuyLimit($request);
+        } elseif ($method === 'privatePostSellLimit') {
+            return $this->privatePostSellLimit($request);
+        }
+        throw new InvalidOrder($this->id . ' createOrder() does not support order type ' . $type);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1223,10 +1361,10 @@ class coinmate extends Exchange {
          * @see https://coinmate.docs.apiary.io/#reference/order/get-order-by-orderid/post
          * @see https://coinmate.docs.apiary.io/#reference/order/get-order-by-clientorderid/post
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1239,7 +1377,7 @@ class coinmate extends Exchange {
             $market = $this->market($symbol);
         }
         $response = $this->privatePostOrderById($this->extend($request, $params));
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_order($data, $market);
     }
 
@@ -1249,13 +1387,15 @@ class coinmate extends Exchange {
          *
          * @see https://coinmate.docs.apiary.io/#reference/order/cancel-order/post
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         //   {"error":false,"errorMessage":null,"data":{"success":true,"remainingAmount":0.01}}
-        $request = array( 'orderId' => $id );
+        $request = array(
+            'orderId' => $id,
+        );
         $response = $this->privatePostCancelOrderWithInfo($this->extend($request, $params));
         //
         //    {
@@ -1267,7 +1407,7 @@ class coinmate extends Exchange {
         //        }
         //    }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_order($data);
     }
 
@@ -1279,7 +1419,7 @@ class coinmate extends Exchange {
         $apiName = $api[0];
         $bodySigned = null;
         $headersSigned = null;
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -1292,7 +1432,7 @@ class coinmate extends Exchange {
         } else {
             $this->check_required_credentials();
             // coinmate requires each nonce to be greater than the previous one for the key
-            $nonce = (string) $this->incrementing_nonce();
+            $nonce = ((string) $this->incrementing_nonce());
             $auth = $nonce . $this->uid . $this->apiKey;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             $bodySigned = $this->urlencode($this->extend(array(
@@ -1307,10 +1447,15 @@ class coinmate extends Exchange {
         }
         $headersResolved = $headersSigned;
         $bodyResolved = $bodySigned;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

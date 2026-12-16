@@ -7,8 +7,8 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\btcmarkets as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -20,8 +20,8 @@ class btcmarkets extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'btcmarkets',
             'name' => 'BTC Markets',
-            'countries' => array( 'AU' ), // Australia
-            'rateLimit' => 1000, // market data cached for 1 second (trades cached for 2 seconds)
+            'countries' => array('AU'),
+            'rateLimit' => 1000,
             'version' => 'v3',
             'has' => array(
                 'CORS' => null,
@@ -130,59 +130,126 @@ class btcmarkets extends Exchange {
                     'private' => 'https://api.btcmarkets.net',
                 ),
                 'www' => 'https://btcmarkets.net',
-                'doc' => array(
-                    'https://api.btcmarkets.net/doc/v3',
-                    'https://github.com/BTCMarkets/API',
-                ),
+                'doc' => array('https://api.btcmarkets.net/doc/v3', 'https://github.com/BTCMarkets/API'),
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'markets' => array( 'cost' => 1 ),
-                        'markets/{marketId}/ticker' => array( 'cost' => 1 ),
-                        'markets/{marketId}/trades' => array( 'cost' => 1 ),
-                        'markets/{marketId}/orderbook' => array( 'cost' => 1 ),
-                        'markets/{marketId}/candles' => array( 'cost' => 1 ),
-                        'markets/tickers' => array( 'cost' => 1 ),
-                        'markets/orderbooks' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
+                        'markets' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{marketId}/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{marketId}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{marketId}/orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/{marketId}/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/orderbooks' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'batchorders/{ids}' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'trades/{id}' => array( 'cost' => 1 ),
-                        'withdrawals' => array( 'cost' => 1 ),
-                        'withdrawals/{id}' => array( 'cost' => 1 ),
-                        'deposits' => array( 'cost' => 1 ),
-                        'deposits/{id}' => array( 'cost' => 1 ),
-                        'transfers' => array( 'cost' => 1 ),
-                        'transfers/{id}' => array( 'cost' => 1 ),
-                        'addresses' => array( 'cost' => 1 ),
-                        'withdrawal-fees' => array( 'cost' => 1 ),
-                        'assets' => array( 'cost' => 1 ),
-                        'accounts/me/trading-fees' => array( 'cost' => 1 ),
-                        'accounts/me/withdrawal-limits' => array( 'cost' => 1 ),
-                        'accounts/me/balances' => array( 'cost' => 1 ),
-                        'accounts/me/transactions' => array( 'cost' => 1 ),
-                        'reports/{id}' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'batchorders/{ids}' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers' => array(
+                            'cost' => 1,
+                        ),
+                        'transfers/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'addresses' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawal-fees' => array(
+                            'cost' => 1,
+                        ),
+                        'assets' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/me/trading-fees' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/me/withdrawal-limits' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/me/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/me/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'reports/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'batchorders' => array( 'cost' => 1 ),
-                        'withdrawals' => array( 'cost' => 1 ),
-                        'reports' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'batchorders' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'reports' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{id}' => array( 'cost' => 1 ),
-                        'batchorders/{ids}' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'batchorders/{ids}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'orders/{id}' => array( 'cost' => 1 ),
+                        'orders/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -196,7 +263,7 @@ class btcmarkets extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo: check
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
                         'stopLossPrice' => false,
@@ -212,7 +279,7 @@ class btcmarkets extends Exchange {
                         'leverage' => false,
                         'marketBuyRequiresPrice' => false,
                         'marketBuyByCost' => false,
-                        'selfTradePrevention' => true, // todo: check
+                        'selfTradePrevention' => true,
                         'trailing' => false,
                         'iceberg' => false,
                     ),
@@ -281,8 +348,7 @@ class btcmarkets extends Exchange {
                     'OrderStatusIsFinal' => '\\ccxt\\InvalidOrder',
                     'InvalidPaginationParameter' => '\\ccxt\\BadRequest',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
             'fees' => array(
                 'percentage' => true,
@@ -320,15 +386,22 @@ class btcmarkets extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $response = null;
-        if ($method === 'privateGetTransfers') {
-            $response = Async\await($this->privateGetTransfers($this->extend($request, $params)));
-        } elseif ($method === 'privateGetDeposits') {
-            $response = Async\await($this->privateGetDeposits($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->privateGetWithdrawals($this->extend($request, $params)));
-        }
+        $response = Async\await($this->fetch_transfer_history($method, $this->extend($request, $params)));
         return $this->parse_transactions($response, $currency, $since, $limit);
+    }
+
+    public function fetch_transfer_history(string $method, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_transfer_history(...))($method, $request);
+    }
+
+    private function do_fetch_transfer_history(string $method, array $request) {
+        if ($method === 'privateGetTransfers') {
+            return Async\await($this->privateGetTransfers($request));
+        } elseif ($method === 'privateGetDeposits') {
+            return Async\await($this->privateGetDeposits($request));
+        } else {
+            return Async\await($this->privateGetWithdrawals($request));
+        }
     }
 
     public function fetch_deposits_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -339,13 +412,13 @@ class btcmarkets extends Exchange {
         /**
          * fetch history of deposits and withdrawals
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/{1v3}1transfers/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/~1v3~1transfers/get
          *
-         * @param {string} [$code] unified currency $code for the currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         return Async\await($this->fetch_transactions_with_method('privateGetTransfers', $code, $since, $limit, $params));
     }
@@ -358,13 +431,13 @@ class btcmarkets extends Exchange {
         /**
          * fetch all deposits made to an account
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/{1v3}1deposits/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/~1v3~1deposits/get
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         return Async\await($this->fetch_transactions_with_method('privateGetDeposits', $code, $since, $limit, $params));
     }
@@ -377,13 +450,13 @@ class btcmarkets extends Exchange {
         /**
          * fetch all withdrawals made from an account
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/{1v3}1withdrawals/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/~1v3~1withdrawals/get
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         return Async\await($this->fetch_transactions_with_method('privateGetWithdrawals', $code, $since, $limit, $params));
     }
@@ -404,7 +477,7 @@ class btcmarkets extends Exchange {
             'Withdraw' => 'withdrawal',
             'Deposit' => 'deposit',
         );
-        return $this->safe_string($statuses, $type, $type);
+        return $this->safe_string($statuses, ($type), $type);
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -518,7 +591,7 @@ class btcmarkets extends Exchange {
         /**
          * retrieves data on all markets for btcmarkets
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/{1v3}1markets/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/~1v3~1markets/get
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
@@ -551,7 +624,7 @@ class btcmarkets extends Exchange {
             return null;
         }
         $symbol = $base . '/' . $quote;
-        $fees = $this->safe_dict($this->safe_dict($this->options, 'fees', array()), $quote, $this->fees);
+        $fees = $this->safe_dict($this->options['fees'], $quote, $this->fees);
         $pricePrecision = $this->parse_number($this->parse_precision($this->safe_string($market, 'priceDecimals')));
         $minAmount = $this->safe_number($market, 'minOrderAmount');
         $maxAmount = $this->safe_number($market, 'maxOrderAmount');
@@ -621,7 +694,7 @@ class btcmarkets extends Exchange {
         /**
          * fetches the current integer timestamp in milliseconds from the exchange server
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Misc-APIs/paths/{1v3}1time/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Misc-APIs/paths/~1v3~1time/get
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int} the current integer timestamp in milliseconds from the exchange server
@@ -636,7 +709,9 @@ class btcmarkets extends Exchange {
     }
 
     public function parse_balance_list(array $response): array {
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($response); $i++) {
             $balance = $this->safe_dict($response, $i);
             $currencyId = $this->safe_string($balance, 'assetName');
@@ -659,10 +734,10 @@ class btcmarkets extends Exchange {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Account-APIs/paths/{1v3}1accounts{1me}1balances/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Account-APIs/paths/~1v3~1accounts~1me~1balances/get
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -684,11 +759,11 @@ class btcmarkets extends Exchange {
         //
         return array(
             $this->parse8601($this->safe_string($ohlcv, 0)),
-            $this->safe_number($ohlcv, 1), // open
-            $this->safe_number($ohlcv, 2), // high
-            $this->safe_number($ohlcv, 3), // low
-            $this->safe_number($ohlcv, 4), // close
-            $this->safe_number($ohlcv, 5), // volume
+            $this->safe_number($ohlcv, 1),
+            $this->safe_number($ohlcv, 2),
+            $this->safe_number($ohlcv, 3),
+            $this->safe_number($ohlcv, 4),
+            $this->safe_number($ohlcv, 5),
         );
     }
 
@@ -698,11 +773,11 @@ class btcmarkets extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/{1v3}1markets{1}marketId~~1candles/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/~1v3~1markets~1{marketId}~1candles/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -716,11 +791,6 @@ class btcmarkets extends Exchange {
         $request = array(
             'marketId' => $market['id'],
             'timeWindow' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
-            // 'from': this.iso8601 (since),
-            // 'to': this.iso8601 (this.milliseconds ()),
-            // 'before': 1234567890123,
-            // 'after': 1234567890123,
-            // 'limit': limit, // default 10, max 200
         );
         if ($since !== null) {
             $request['from'] = $this->iso8601($since);
@@ -747,12 +817,12 @@ class btcmarkets extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/{1v3}1markets{1}marketId~~1orderbook/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/~1v3~1markets~1{marketId}~1orderbook/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -840,13 +910,13 @@ class btcmarkets extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/{1v3}1markets{1}marketId~~1ticker/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/~1v3~1markets~1{marketId}~1ticker/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -922,9 +992,9 @@ class btcmarkets extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market, '-');
         $feeCurrencyCode = null;
         if ($marketResolved['quote'] === 'AUD') {
-            $feeCurrencyCode = $marketResolved['quote'];
+            $feeCurrencyCode = $this->safe_string($marketResolved, 'quote');
         } else {
-            $feeCurrencyCode = $marketResolved['base'];
+            $feeCurrencyCode = $this->safe_string($marketResolved, 'base');
         }
         $side = $this->safe_string($trade, 'side');
         if ($side === 'Bid') {
@@ -968,15 +1038,15 @@ class btcmarkets extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/{1v3}1markets{1}marketId~~1trades/get
+         * @see https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/~1v3~1markets~1{marketId}~1trades/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1005,33 +1075,28 @@ class btcmarkets extends Exchange {
         /**
          * create a trade order
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Order-Placement-APIs/paths/{1v3}1orders/post
+         * @see https://docs.btcmarkets.net/v3/#tag/Order-Placement-APIs/paths/~1v3~1orders/post
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $sideValue = ($side === 'buy') ? 'Bid' : 'Ask';
         $request = array(
             'marketId' => $market['id'],
             // 'price': this.priceToPrecision (symbol, price),
             'amount' => $this->amount_to_precision($symbol, $amount),
             // 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side' => ($side === 'buy') ? 'Bid' : 'Ask',
-            // 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
-            // 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
-            // 'timeInForce': 'GTC', // GTC, FOK, IOC
-            // 'postOnly': false, // boolean if this is a post-only order
-            // 'selfTrade': 'A', // A = allow, P = prevent
-            // 'clientOrderId': this.uuid (),
+            'side' => $sideValue,
         );
         $lowercaseType = strtolower($type);
         $orderTypes = $this->safe_dict($this->options, 'orderTypes', array(
@@ -1046,9 +1111,6 @@ class btcmarkets extends Exchange {
         $triggerPriceIsRequired = false;
         if ($lowercaseType === 'limit') {
             $priceIsRequired = true;
-        // } else if (lowercaseType === 'market') {
-        //     ...
-        // }
         } elseif ($lowercaseType === 'stop limit') {
             $triggerPriceIsRequired = true;
             $priceIsRequired = true;
@@ -1078,7 +1140,7 @@ class btcmarkets extends Exchange {
         }
         $paramsTriggerPrice = $params;
         if ($triggerPriceIsRequired) {
-            $paramsTriggerPrice = $this->omit($params, 'triggerPrice');
+            $paramsTriggerPrice = $this->omit($paramsTriggerPrice, 'triggerPrice');
         }
         $paramsOmitted = $this->omit($paramsTriggerPrice, 'clientOrderId');
         $response = Async\await($this->privatePostOrders($this->extend($request, $paramsOmitted)));
@@ -1110,14 +1172,14 @@ class btcmarkets extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Batch-Order-APIs/paths/{1v3}1batchorders{1}$ids~/delete
+         * @see https://docs.btcmarkets.net/v3/#tag/Batch-Order-APIs/paths/~1v3~1batchorders~1{ids}/delete
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol not used by $cancelOrders ()
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol not used by cancelOrders ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1151,7 +1213,7 @@ class btcmarkets extends Exchange {
         //
         $cancelOrders = $this->safe_list($response, 'cancelOrders', array());
         $unprocessedRequests = $this->safe_list($response, 'unprocessedRequests', array());
-        $orders = $this->array_concat($cancelOrders, $unprocessedRequests);
+        $orders = array_merge($cancelOrders, $unprocessedRequests);
         return $this->parse_orders($orders);
     }
 
@@ -1165,10 +1227,10 @@ class btcmarkets extends Exchange {
          *
          * @see https://docs.btcmarkets.net/v3/#operation/cancelOrder
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1186,29 +1248,31 @@ class btcmarkets extends Exchange {
         return $this->parse_order($response);
     }
 
-    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, mixed $takerOrMaker = 'taker', $params = array()) {
+    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, mixed $takerOrMaker = 'taker', $params = array()): array {
         /**
-         * calculates the presumptive fee that would be charged for an order
-         * @param {string} $symbol unified $market $symbol
-         * @param {string} $type not used by btcmarkets.calculateFee
-         * @param {string} $side not used by btcmarkets.calculateFee
-         * @param {float} $amount how much you want to trade, in units of the base $currency on most exchanges, or number of contracts
-         * @param {float} $price the $price for the order to be filled at, in units of the quote $currency
-         * @param {string} $takerOrMaker 'taker' or 'maker'
-         * @param {array} $params
-         * @return {array} contains the $rate, the percentage multiplied to the order $amount to obtain the fee $amount, and $cost, the total value of the fee in units of the quote $currency, for the order
+         * @method
+         * @name btcmarkets#calculateFee
+         * @description calculates the presumptive fee that would be charged for an order
+         * @param {string} symbol unified market symbol
+         * @param {string} type not used by btcmarkets.calculateFee
+         * @param {string} side not used by btcmarkets.calculateFee
+         * @param {float} amount how much you want to trade, in units of the base currency on most exchanges, or number of contracts
+         * @param {float} price the price for the order to be filled at, in units of the quote currency
+         * @param {string} takerOrMaker 'taker' or 'maker'
+         * @param {object} params
+         * @returns {object} contains the rate, the percentage multiplied to the order amount to obtain the fee amount, and cost, the total value of the fee in units of the quote currency, for the order
          */
         $market = $this->market($symbol);
         $currency = null;
         $cost = null;
         if ($market['quote'] === 'AUD') {
-            $currency = $this->safe_string($market, 'quote');
+            $currency = $market['quote'];
             $cost = $this->cost_to_precision($symbol, Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price)));
         } else {
-            $currency = $this->safe_string($market, 'base');
+            $currency = $market['base'];
             $cost = $this->amount_to_precision($symbol, $amount);
         }
-        $rate = $this->safe_value($market, $takerOrMaker);
+        $rate = $this->safe_number($market, $takerOrMaker);
         $rateCost = Precise::string_mul($this->number_to_string($rate), $cost);
         $feeCost = $this->fee_to_precision($symbol, $rateCost);
         if ($feeCost === null) {
@@ -1310,10 +1374,10 @@ class btcmarkets extends Exchange {
          *
          * @see https://docs.btcmarkets.net/v3/#operation/getOrderById
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} $symbol not used by btcmarkets fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1335,11 +1399,11 @@ class btcmarkets extends Exchange {
          *
          * @see https://docs.btcmarkets.net/v3/#operation/listOrders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1372,13 +1436,15 @@ class btcmarkets extends Exchange {
          *
          * @see https://docs.btcmarkets.net/v3/#operation/listOrders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $request = array( 'status' => 'open' );
+        $request = array(
+            'status' => 'open',
+        );
         return Async\await($this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params)));
     }
 
@@ -1388,15 +1454,15 @@ class btcmarkets extends Exchange {
 
     private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
          * @see https://docs.btcmarkets.net/v3/#operation/listOrders
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $orders = Async\await($this->fetch_orders($symbol, $since, $limit, $params));
         return $this->filter_by($orders, 'status', 'closed');
@@ -1412,11 +1478,11 @@ class btcmarkets extends Exchange {
          *
          * @see https://docs.btcmarkets.net/v3/#operation/getTrades
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1472,14 +1538,14 @@ class btcmarkets extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/{1v3}1withdrawals/post
+         * @see https://docs.btcmarkets.net/v3/#tag/Fund-Management-APIs/paths/~1v3~1withdrawals/post
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $tagWithdrawTag = $this->safe_string($params, 'tag');
         $paramsWithdrawTag = $this->omit($params, 'tag');
@@ -1530,7 +1596,7 @@ class btcmarkets extends Exchange {
         $query = $this->keysort($this->omit($params, $this->extract_params($path)));
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            $nonce = ((string) $this->nonce());
             $secret = base64_decode($this->secret);
             $auth = $method . $request . $nonce;
             if (($method === 'GET') || ($method === 'DELETE')) {
@@ -1563,10 +1629,15 @@ class btcmarkets extends Exchange {
         $url = $apiUrl . $request;
         $headersResult = $requestHeaders;
         $bodyResult = $requestBody;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

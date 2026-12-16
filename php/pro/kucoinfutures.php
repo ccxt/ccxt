@@ -31,7 +31,7 @@ class kucoinfutures extends \ccxt\pro\kucoin {
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array( 'swap', 'future', 'contract' ),
+                    'types' => array('swap', 'future', 'contract'),
                     'fetchTickersFees' => false,
                 ),
                 'defaultType' => 'swap',
@@ -47,9 +47,9 @@ class kucoinfutures extends \ccxt\pro\kucoin {
     private function do_fetch_bids_asks(?array $symbols = null, $params = array()) {
         /**
          * fetches the bid and ask price and volume for multiple markets
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         $request = array(
             'method' => 'futuresPublicGetAllTickers',
@@ -63,13 +63,13 @@ class kucoinfutures extends \ccxt\pro\kucoin {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
-         * @param {string} $code unified $currency $code
+         * transfer currency internally between wallets on the same account
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -81,7 +81,7 @@ class kucoinfutures extends \ccxt\pro\kucoin {
             'amount' => $amountToPrecision,
         );
         $toAccountString = $this->parse_transfer_type($toAccount);
-        $response = null;
+        $data = null;
         if ($toAccountString === 'TRADE' || $toAccountString === 'MAIN') {
             $request['recAccountType'] = $toAccountString;
             $response = Async\await($this->futuresPrivatePostTransferOut($this->extend($request, $params)));
@@ -109,6 +109,7 @@ class kucoinfutures extends \ccxt\pro\kucoin {
             //         }
             //     }
             //
+            $data = $this->safe_dict($response, 'data', array());
         } elseif ($toAccount === 'future' || $toAccount === 'swap' || $toAccount === 'contract') {
             $request['payAccountType'] = $this->parse_transfer_type($fromAccount);
             $response = Async\await($this->futuresPrivatePostTransferIn($this->extend($request, $params)));
@@ -120,10 +121,10 @@ class kucoinfutures extends \ccxt\pro\kucoin {
             //        }
             //    }
             //
+            $data = $this->safe_dict($response, 'data', array());
         } else {
             throw new BadRequest($this->id . ' transfer() only supports transfers between future/swap, spot and funding accounts');
         }
-        $data = $this->safe_dict($response, 'data', array());
         return $this->extend($this->parse_transfer($data, $currency), array(
             'amount' => $this->parse_number($amountToPrecision),
             'fromAccount' => $fromAccount,

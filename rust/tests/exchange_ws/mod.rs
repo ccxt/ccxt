@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 // The watch* tests validate results with the REST base validators —
 // re-export them so the sibling modules resolve them via `use super::*`.
 pub use crate::exchange_transpiled::{
@@ -66,21 +65,21 @@ pub fn available_tests() -> Value {
 /// Dispatch a WS method test by name.
 pub async fn call_test(name: &str, exchange: Value, skipped: Value, args: Value) {
     match name {
-        "watchBalance" => { testWatchBalance(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchBidsAsks" => { testWatchBidsAsks(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchLiquidationsForSymbols" => { testWatchLiquidationsForSymbols(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchMyTrades" => { testWatchMyTrades(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchOHLCV" => { testWatchOHLCV(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchOHLCVForSymbols" => { testWatchOHLCVForSymbols(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchOrderBook" => { testWatchOrderBook(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchOrderBookForSymbols" => { testWatchOrderBookForSymbols(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchOrders" => { testWatchOrders(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchPosition" => { testWatchPosition(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchPositions" => { testWatchPositions(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchTicker" => { testWatchTicker(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchTickers" => { testWatchTickers(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchTrades" => { testWatchTrades(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "watchTradesForSymbols" => { testWatchTradesForSymbols(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "watchBalance" => { testWatchBalance(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchBidsAsks" => { testWatchBidsAsks(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchLiquidationsForSymbols" => { testWatchLiquidationsForSymbols(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchMyTrades" => { testWatchMyTrades(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchOHLCV" => { testWatchOHLCV(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchOHLCVForSymbols" => { testWatchOHLCVForSymbols(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchOrderBook" => { testWatchOrderBook(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchOrderBookForSymbols" => { testWatchOrderBookForSymbols(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchOrders" => { testWatchOrders(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchPosition" => { testWatchPosition(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchPositions" => { testWatchPositions(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchTicker" => { testWatchTicker(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchTickers" => { testWatchTickers(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchTrades" => { testWatchTrades(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "watchTradesForSymbols" => { testWatchTradesForSymbols(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         _ => {}
     }
 }

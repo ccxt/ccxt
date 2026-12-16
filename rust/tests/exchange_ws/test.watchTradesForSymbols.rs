@@ -3,63 +3,55 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbols: Value) -> Value {
-    let mut method: Value = Value::Str("watchTradesForSymbols".into());
-    let mut logText: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), Value::Str(" ".into())).into()), method).into()), Value::Str(" [symbols: ".into())).into()), exchange.json(symbols.clone())).into()), Value::Str("] ".into())).into());
-    let mut now: Value = exchange.milliseconds();
-    let mut ends: Value = (match (&(now), &(Value::Int(30000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-    let mut symbolsLength: Value = Value::Int(symbols.len() as i64);
-    let mut returnedSymbols: Value = Value::from(vec![]);
-    let mut allReceived: Value = Value::Bool(false);
-    while (now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN)) && !(allReceived.as_bool() == Some(true)) {
-        let mut response: Value = Value::Null;
-        let mut success: Value = Value::Bool(true);
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    let mut method = Value::Str("watchTradesForSymbols".into());
+    let mut logText = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" ".into()))), method)), Value::Str(" [symbols: ".into()))), exchange.json(symbols.clone()))), Value::Str("] ".into()));
+    let mut now = Value::Int(exchange.milliseconds());
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (30000i64 as f64));
+    let mut symbolsLength = (symbols.len() as i64);
+    let mut returnedSymbols = Vec::<Value>::new();
+    let mut allReceived = Value::Bool(false);
+    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&allReceived.clone()))) {
+        let mut response = Value::Null;
+        let mut success = Value::Bool(true);
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", e);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                panic!("{}", Value::from(e.clone()));
             }
             success = Value::Bool(false);
         }
-        now = exchange.milliseconds();
-        if (success).as_bool() == Some(true) && (response != Value::Null) {
-            assert!(ccxt::runtime::is_true(&((matches!(&response, Value::Arr(_))))));
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_1613: bool = true;
-                while { if !__for_first_1613 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                    } __for_first_1613 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                let mut trade: Value = response.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-                let mut symbol: Value = trade.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-                assert!(ccxt::runtime::is_true(&((symbol != Value::Null))));
+        now = Value::Int(exchange.milliseconds());
+        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
+            assert!(matches!(&response, Value::Arr(_)));
+            for i in 0i64..(response.len() as i64) {
+                let mut trade = exchange.safe_dict(&response, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
+                let mut symbol = trade.key_read("symbol");
+                assert!((symbol != Value::Null));
                 testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trade.clone(), symbol.clone(), now.clone(), Value::Bool(true));
-                crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trade.clone(), Value::Str("symbol".into()).clone(), symbols.clone()]);
-                if !is_true(&exchange.in_array(symbol.clone(), returnedSymbols.clone())) {
-                    append_to_array(&mut returnedSymbols, symbol.clone());
+                crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), trade.clone(), Value::Str("symbol".into()), symbols.clone()]);
+                if !(exchange.in_array(symbol.clone(), Value::Array(returnedSymbols.clone()))) {
+                    returnedSymbols.push(symbol.clone());
                 }
             }
-            }
-            let mut returnedLength: Value = Value::Int(returnedSymbols.len() as i64);
-            if (returnedLength.as_f64() == symbolsLength.as_f64()) {
+            let mut returnedLength = (returnedSymbols.len() as i64);
+            if (Value::Int(returnedLength) == Value::Int(symbolsLength)) {
                 allReceived = Value::Bool(true);
             }
         }
     }
-    let mut receivedLength: Value = Value::Int(returnedSymbols.len() as i64);
-    assert!(ccxt::runtime::is_true(&((receivedLength.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    if !(allReceived.as_bool() == Some(true)) {
-        // an illiquid symbol may not trade inside the window, that is the market and not a bug
-        println_val(&Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, Value::Str("warning: only received part of symbols before the deadline: ".into())).into()), exchange.json(returnedSymbols.clone())).into()));
+    let mut receivedLength = (returnedSymbols.len() as i64);
+    assert!((receivedLength > 0i64));
+    if !(crate::test_helpers::Truthy::truthy(&allReceived.clone())) {
+        println!("{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(logText.clone()), Value::Str("warning: only received part of symbols before the deadline: ".into()))), exchange.json(Value::Array(returnedSymbols.clone())))));
     }
     return Value::Bool(true);
-
-    Value::Null
 }

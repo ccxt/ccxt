@@ -14,14 +14,14 @@ class blockchaincom extends Exchange {
             'id' => 'blockchaincom',
             'secret' => null,
             'name' => 'Blockchain.com',
-            'countries' => array( 'LX' ),
-            'rateLimit' => 500, // prev 1000
+            'countries' => array('LX'),
+            'rateLimit' => 500,
             'version' => 'v3',
             'pro' => true,
             'has' => array(
                 'CORS' => false,
                 'spot' => true,
-                'margin' => null, // on exchange but not implemented in CCXT
+                'margin' => null,
                 'swap' => false,
                 'future' => false,
                 'option' => false,
@@ -68,7 +68,7 @@ class blockchaincom extends Exchange {
                 'fetchTransfers' => false,
                 'fetchWithdrawal' => true,
                 'fetchWithdrawals' => true,
-                'fetchWithdrawalWhitelist' => true, // fetches exchange specific beneficiary-ids needed for withdrawals
+                'fetchWithdrawalWhitelist' => true,
                 'transfer' => false,
                 'withdraw' => true,
             ),
@@ -84,47 +84,95 @@ class blockchaincom extends Exchange {
                     'private' => 'https://api.blockchain.com/v3/exchange',
                 ),
                 'www' => 'https://blockchain.com',
-                'doc' => array(
-                    'https://api.blockchain.com/v3',
-                ),
+                'doc' => array('https://api.blockchain.com/v3'),
                 'fees' => 'https://exchange.blockchain.com/fees',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'tickers' => array( 'cost' => 1 ), // fetchTickers
-                        'tickers/{symbol}' => array( 'cost' => 1 ), // fetchTicker
-                        'symbols' => array( 'cost' => 1 ), // fetchMarkets
-                        'symbols/{symbol}' => array( 'cost' => 1 ), // fetchMarket
-                        'l2/{symbol}' => array( 'cost' => 1 ), // fetchL2OrderBook
-                        'l3/{symbol}' => array( 'cost' => 1 ), // fetchL3OrderBook
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'symbols' => array(
+                            'cost' => 1,
+                        ),
+                        'symbols/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'l2/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'l3/{symbol}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'fees' => array( 'cost' => 1 ), // fetchFees
-                        'internal/orders' => array( 'cost' => 1 ), // getOrdersInternal
-                        'orders' => array( 'cost' => 1 ), // fetchOpenOrders, fetchClosedOrders
-                        'orders/{orderId}' => array( 'cost' => 1 ), // fetchOrder(id)
-                        'trades' => array( 'cost' => 1 ),
-                        'fills' => array( 'cost' => 1 ), // fetchMyTrades
-                        'deposits' => array( 'cost' => 1 ), // fetchDeposits
-                        'deposits/{depositId}' => array( 'cost' => 1 ), // fetchDeposit
-                        'accounts' => array( 'cost' => 1 ), // fetchBalance
-                        'accounts/{account}/{currency}' => array( 'cost' => 1 ),
-                        'whitelist' => array( 'cost' => 1 ), // fetchWithdrawalWhitelist
-                        'whitelist/{currency}' => array( 'cost' => 1 ), // fetchWithdrawalWhitelistByCurrency
-                        'withdrawals' => array( 'cost' => 1 ), // fetchWithdrawalWhitelist
-                        'withdrawals/{withdrawalId}' => array( 'cost' => 1 ), // fetchWithdrawalById
+                        'fees' => array(
+                            'cost' => 1,
+                        ),
+                        'internal/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'fills' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits/{depositId}' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{account}/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'whitelist' => array(
+                            'cost' => 1,
+                        ),
+                        'whitelist/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/{withdrawalId}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'orders' => array( 'cost' => 1 ), // createOrder
-                        'deposits/{currency}' => array( 'cost' => 1 ), // fetchDepositAddress by currency (only crypto supported)
-                        'withdrawals' => array( 'cost' => 1 ), // withdraw
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'deposits/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'orders' => array( 'cost' => 1 ), // cancelOrders
-                        'orders/{orderId}' => array( 'cost' => 1 ), // cancelOrder
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{orderId}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -135,32 +183,32 @@ class blockchaincom extends Exchange {
                     'percentage' => true,
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0045') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.0035') ),
-                            array( $this->parse_number('50000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0016') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0.0014') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0011') ),
-                            array( $this->parse_number('500000000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('1000000000'), $this->parse_number('0.0006') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0045')),
+                            array($this->parse_number('10000'), $this->parse_number('0.0035')),
+                            array($this->parse_number('50000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0016')),
+                            array($this->parse_number('25000000'), $this->parse_number('0.0014')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0011')),
+                            array($this->parse_number('500000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('1000000000'), $this->parse_number('0.0006')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.0017') ),
-                            array( $this->parse_number('50000'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0007') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0.0003') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0002') ),
-                            array( $this->parse_number('500000000'), $this->parse_number('0.0001') ),
-                            array( $this->parse_number('1000000000'), $this->parse_number('0') ),
+                            array($this->parse_number('0'), $this->parse_number('0.004')),
+                            array($this->parse_number('10000'), $this->parse_number('0.0017')),
+                            array($this->parse_number('50000'), $this->parse_number('0.0015')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0007')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0004')),
+                            array($this->parse_number('25000000'), $this->parse_number('0.0003')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0002')),
+                            array($this->parse_number('500000000'), $this->parse_number('0.0001')),
+                            array($this->parse_number('1000000000'), $this->parse_number('0')),
                         ),
                     ),
                 ),
@@ -205,11 +253,6 @@ class blockchaincom extends Exchange {
                     'XTZ' => 'XTZ',
                     'ZEC' => 'ZEC',
                     'ZIL' => 'ZIL',
-                    // 'THETA': 'THETA', // todo: possible TFUEL THETA FUEL is also same, but API might have a mistake
-                    // todo: uncomment below after consensus
-                    // 'MOBILECOIN': 'MOB',
-                    // 'KIN': 'KIN',
-                    // 'DIGITALGOLD': 'DGLD',
                 ),
             ),
             'features' => array(
@@ -220,14 +263,14 @@ class blockchaincom extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
                             'FOK' => true,
                             'PO' => false,
-                            'GTD' => true, // todo implementation
+                            'GTD' => true,
                         ),
                         'hedged' => false,
                         'leverage' => false,
@@ -241,8 +284,8 @@ class blockchaincom extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo implementation
-                        'untilDays' => 100000, // todo implementation
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -258,7 +301,7 @@ class blockchaincom extends Exchange {
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
-                    'fetchOrders' => null, // todo implement
+                    'fetchOrders' => null,
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 1000,
@@ -269,7 +312,7 @@ class blockchaincom extends Exchange {
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
-                    'fetchOHLCV' => null, // todo webapi
+                    'fetchOHLCV' => null,
                 ),
                 'swap' => array(
                     'linear' => null,
@@ -293,12 +336,12 @@ class blockchaincom extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for blockchaincom
+         * retrieves data on all markets for blockchaincom
          *
          * @see https://api.blockchain.com/v3/#getsymbols
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         //
         //     "USDC-GBP": {
@@ -323,7 +366,7 @@ class blockchaincom extends Exchange {
         //     }
         //
         $markets = $this->publicGetSymbols($params);
-        $marketIds = is_array($markets) ? array_keys($markets) : array();
+        $marketIds = (is_array($markets) ? array_keys($markets) : array());
         $result = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
@@ -428,10 +471,10 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getl3orderbook
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         return $this->fetch_l2_order_book($symbol, $limit, $params);
     }
@@ -442,10 +485,10 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getl3orderbook
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$limit] max number of orders to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -516,13 +559,13 @@ class blockchaincom extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://api.blockchain.com/v3/#gettickerbysymbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -537,13 +580,13 @@ class blockchaincom extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://api.blockchain.com/v3/#gettickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -627,13 +670,13 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#createorder
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -642,7 +685,7 @@ class blockchaincom extends Exchange {
         $orderType = $this->safe_string($params, 'ordType', $type);
         $uppercaseOrderType = strtoupper($orderType);
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clOrdId', $this->uuid16());
-        $paramsOmitted = $this->omit($params, array( 'ordType', 'clientOrderId', 'clOrdId' ));
+        $paramsOmitted = $this->omit($params, array('ordType', 'clientOrderId', 'clOrdId'));
         $this->check_required_argument('createOrder', $side, 'side');
         $request = array(
             // 'stopPx' : limit price
@@ -655,8 +698,8 @@ class blockchaincom extends Exchange {
             'orderQty' => $this->amount_to_precision($symbol, $amount),
             'clOrdId' => $clientOrderId,
         );
-        $triggerPrice = $this->safe_value_n($paramsOmitted, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
+        $triggerPrice = $this->safe_string_n($paramsOmitted, array('triggerPrice', 'stopPx', 'stopPrice'));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('triggerPrice', 'stopPx', 'stopPrice'));
         if ($uppercaseOrderType === 'STOP' || $uppercaseOrderType === 'STOPLIMIT') {
             if ($triggerPrice === null) {
                 throw new ArgumentsRequired($this->id . ' createOrder() requires a stopPx or triggerPrice param for a ' . $uppercaseOrderType . ' order');
@@ -694,10 +737,10 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#deleteorder
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'orderId' => $id,
@@ -715,18 +758,16 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#deleteallorders
          *
-         * @param {string} [$symbol] unified market $symbol of the market to cancel orders in, all markets are used if null, default is null
+         * @param {string} [$symbol] unified market symbol of the market to cancel orders in, all markets are used if undefined, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         // cancels all open orders if no symbol specified
         // cancels all open orders of specified symbol, if symbol is specified
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'symbol': marketId,
-        );
+        $request = array();
         if ($symbol !== null) {
             $marketId = $this->market_id($symbol);
             $request['symbol'] = $marketId;
@@ -749,7 +790,7 @@ class blockchaincom extends Exchange {
          * @see https://api.blockchain.com/v3/#getfees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -784,11 +825,11 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getorders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
-         * @param {int} [$since] timestamp in ms of the earliest order, default is null
-         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] timestamp in ms of the earliest order, default is undefined
+         * @param {int} [$limit] max number of orders to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $state = 'CANCELED';
         return $this->fetch_orders_by_state($state, $symbol, $since, $limit, $params);
@@ -800,11 +841,11 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getorders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $state = 'FILLED';
         return $this->fetch_orders_by_state($state, $symbol, $since, $limit, $params);
@@ -816,11 +857,11 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getorders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $state = 'OPEN';
         return $this->fetch_orders_by_state($state, $symbol, $since, $limit, $params);
@@ -873,7 +914,10 @@ class blockchaincom extends Exchange {
         $feeCostString = $this->safe_string($trade, 'fee');
         if ($feeCostString !== null) {
             $feeCurrency = $this->safe_string($marketResolved, 'quote', '');
-            $fee = array( 'cost' => $feeCostString, 'currency' => $feeCurrency );
+            $fee = array(
+                'cost' => $feeCostString,
+                'currency' => $feeCurrency,
+            );
         }
         return $this->safe_trade(array(
             'id' => $tradeId,
@@ -894,15 +938,15 @@ class blockchaincom extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://api.blockchain.com/v3/#getfills
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -922,13 +966,13 @@ class blockchaincom extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://api.blockchain.com/v3/#getdepositaddress
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -958,7 +1002,7 @@ class blockchaincom extends Exchange {
 
     public function parse_transaction_state(?string $state): ?string {
         $states = array(
-            'COMPLETED' => 'ok', //
+            'COMPLETED' => 'ok',
             'REJECTED' => 'failed',
             'PENDING' => 'pending',
             'FAILED' => 'failed',
@@ -1012,7 +1056,10 @@ class blockchaincom extends Exchange {
         $feeCost = ($type === 'withdrawal') ? $this->safe_number($transaction, 'fee') : null;
         $fee = null;
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         $address = $this->safe_string($transaction, 'address');
         $txid = $this->safe_string($transaction, 'txhash');
@@ -1032,7 +1079,7 @@ class blockchaincom extends Exchange {
             'type' => $type,
             'amount' => $amount,
             'currency' => $code,
-            'status' => $this->parse_transaction_state($state), // 'status':   'pending',   // 'ok', 'failed', 'canceled', string
+            'status' => $this->parse_transaction_state($state),
             'updated' => null,
             'comment' => null,
             'internal' => null,
@@ -1046,12 +1093,12 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#createwithdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1084,19 +1131,16 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getwithdrawals
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'from' : integer timestamp in ms
-            // 'to' : integer timestamp in ms
-        );
+        $request = array();
         if ($since !== null) {
             $request['from'] = $since;
         }
@@ -1110,14 +1154,14 @@ class blockchaincom extends Exchange {
 
     public function fetch_withdrawal(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch data on a currency withdrawal via the withdrawal $id
+         * fetch data on a currency withdrawal via the withdrawal id
          *
          * @see https://api.blockchain.com/v3/#getwithdrawalbyid
          *
-         * @param {string} $id withdrawal $id
+         * @param {string} $id withdrawal id
          * @param {string} $code not used by blockchaincom.fetchWithdrawal
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1135,19 +1179,16 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getdeposits
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'from' : integer timestamp in ms
-            // 'to' : integer timestap in ms
-        );
+        $request = array();
         if ($since !== null) {
             $request['from'] = $since;
         }
@@ -1161,14 +1202,14 @@ class blockchaincom extends Exchange {
 
     public function fetch_deposit(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch information on a $deposit
+         * fetch information on a deposit
          *
          * @see https://api.blockchain.com/v3/#getdepositbyid
          *
-         * @param {string} $id $deposit $id
+         * @param {string} $id deposit id
          * @param {string} $code not used by fetchDeposit ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1188,7 +1229,7 @@ class blockchaincom extends Exchange {
          * @see https://api.blockchain.com/v3/#getaccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1218,7 +1259,9 @@ class blockchaincom extends Exchange {
         if ($balances === null) {
             throw new ExchangeError($this->id . ' fetchBalance() could not find the "' . $accountName . '" account');
         }
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($balances); $i++) {
             $entry = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($entry, 'currency');
@@ -1237,10 +1280,10 @@ class blockchaincom extends Exchange {
          *
          * @see https://api.blockchain.com/v3/#getorderbyid
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} $symbol not used by blockchaincom fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         // note: only works with exchange-order-id
         // does not work with clientOrderId
@@ -1282,14 +1325,17 @@ class blockchaincom extends Exchange {
         $url = $apiUrl . $requestPath;
         $query = $this->omit($params, $this->extract_params($path));
         $isPrivate = ($apiName === 'private');
+        $isPrivatePost = $isPrivate && ($method !== 'GET');
         $privateHeaders = array(
             'X-API-Token' => $this->secret,
         );
+        if ($isPrivatePost) {
+            $privateHeaders['Content-Type'] = 'application/json';
+        }
         $requestHeaders = null;
         if ($isPrivate) {
             $requestHeaders = $privateHeaders;
         }
-        $isPrivatePost = $isPrivate && ($method !== 'GET');
         $requestBody = null;
         if ($isPrivatePost) {
             $requestBody = $this->json($query);
@@ -1300,24 +1346,27 @@ class blockchaincom extends Exchange {
             }
         } elseif ($isPrivate) {
             $this->check_required_credentials();
-            if (($method === 'GET')) {
+            if ($method === 'GET') {
                 if (count($query) > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
-            } else {
-                $privateHeaders['Content-Type'] = 'application/json';
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"
         if ($response === null) {
             return null;
         }
         $text = $this->safe_string($response, 'text');
-        if ($text !== null) { // if trade currency account is empty returns 200 with rejected order
+        if ($text !== null) {
             if ($text === 'Insufficient Balance') {
                 throw new InsufficientFunds($this->id . ' ' . $body);
             }

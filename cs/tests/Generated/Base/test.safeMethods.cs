@@ -7,517 +7,529 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public object helperDefaultInputDict()
-        {
-            return new Dictionary<string, object>() {
-                { "i", 1 },
-                { "f", 0.123 },
-                { "bool", true },
-                { "list", new List<object>() {1, 2, 3} },
-                { "dict", new Dictionary<string, object>() {
-                    { "a", 1 },
-                } },
-                { "listOfDicts", new List<object>() {new Dictionary<string, object>() {
-            { "a", 1 },
-        }} },
-                { "str", "heLlo" },
-                { "strNumber", "3" },
-                { "zeroNumeric", 0 },
-                { "zeroString", "0" },
-                { "undefined", null },
-                { "emptyString", "" },
-                { "randomList", new List<object>() {"Hi", 4} },
-                { "floatNumeric", 0.123 },
-                { "floatString", "0.123" },
-                { "longInt", 123456789012345 },
-                { "tiny", 0.5 },
-                { "largeInt", 1000000000000000 },
-            };
-        }
-        public void testSafeString()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            // safeString
-            Assert(isEqual(exchange.safeString(inputDict, "i"), "1"), "safeString failed for integer");
-            Assert(isEqual(exchange.safeString(inputDict, "f"), "0.123"), "safeString failed for float");
-            Assert(isEqual(exchange.safeString(inputDict, "bool"), null), "safeString failed for boolean");
-            Assert(isEqual(exchange.safeString(inputDict, "list"), null), "safeString failed for list");
-            Assert(isEqual(exchange.safeString(inputDict, "dict"), null), "safeString failed for dict");
-            Assert(isEqual(exchange.safeString(inputDict, "str"), "heLlo"), "safeString failed for string");
-            Assert(isEqual(exchange.safeString(inputDict, "strNumber"), "3"), "safeString failed for string number");
-            Assert(isEqual(exchange.safeString(inputDict, "zeroNumeric"), "0"), "safeString failed for zero numeric");
-            Assert(isEqual(exchange.safeString(inputDict, "zeroString"), "0"), "safeString failed for zero string");
-            Assert(isEqual(exchange.safeString(inputDict, "undefined"), null), "safeString failed for undefined");
-            Assert(isEqual(exchange.safeString(inputDict, "emptyString"), null), "safeString failed for empty string");
-            Assert(isEqual(exchange.safeString(inputList, 0), "Hi"), "safeString failed for list element");
-            Assert(isEqual(exchange.safeString(inputDict, "floatNumeric"), "0.123"), "safeString failed for float numeric");
-            Assert(isEqual(exchange.safeString(inputDict, "floatString"), "0.123"), "safeString failed for float string");
-            Assert(isEqual(exchange.safeString(inputDict, "longInt"), "123456789012345"), "safeString failed for long integer");
-            // With defaults
-            Assert(isEqual(exchange.safeString(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case"), "safeString failed for nonexistent key with default");
-            // the below fails in other langs
-            // // @ts-expect-error
-            // Assert (exchange.safeString (inputDict, 'nonexistent', 1) === 1, 'safeString failed for nonexistent key with default integer');
-            // // @ts-expect-error
-            // Assert (exchange.safeString (inputDict, 'nonexistent', true) === true, 'safeString failed for nonexistent key with default bool');
-            // // @ts-expect-error
-            // Assert (exchange.safeString (inputDict, 'nonexistent', 0.2) === 0.2 , 'safeString failed for nonexistent key with default float');
-            // safeString2
-            Assert(isEqual(exchange.safeString2(inputDict, "a", "i"), "1"));
-            Assert(isEqual(exchange.safeString2(inputDict, "a", "f"), "0.123"));
-            Assert(isEqual(exchange.safeString2(inputDict, "a", "str"), "heLlo"));
-            Assert(isEqual(exchange.safeString2(inputDict, "a", "strNumber"), "3"));
-            Assert(isEqual(exchange.safeString2(inputList, 2, 0), "Hi"));
-            Assert(isEqual(exchange.safeString2(inputList, 2, "emptyString"), null));
-            // safeStringN
-            Assert(isEqual(exchange.safeStringN(inputDict, new List<object>() {"a", "b", "i"}), "1"));
-            Assert(isEqual(exchange.safeStringN(inputDict, new List<object>() {"a", "b", "f"}), "0.123"));
-            Assert(isEqual(exchange.safeStringN(inputDict, new List<object>() {"a", "b", "str"}), "heLlo"));
-            Assert(isEqual(exchange.safeStringN(inputDict, new List<object>() {"a", "b", "strNumber"}), "3"));
-            Assert(isEqual(exchange.safeStringN(inputDict, new List<object>() {"a", "b", "emptyString"}), null));
-            Assert(isEqual(exchange.safeStringN(inputList, new List<object>() {3, 2, 0}), "Hi"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringN(inputDict, new List<object>() {"a", "b", "nonexistent"}, "MiXed_Case"), "MiXed_Case"));
-            // safeStringLower
-            Assert(isEqual(exchange.safeStringLower(inputDict, "i"), "1"));
-            Assert(isEqual(exchange.safeStringLower(inputDict, "f"), "0.123"));
-            Assert(isEqual(exchange.safeStringLower(inputDict, "str"), "hello"));
-            Assert(isEqual(exchange.safeStringLower(inputDict, "strNumber"), "3"));
-            Assert(isEqual(exchange.safeStringLower(inputDict, "emptyString"), null));
-            Assert(isEqual(exchange.safeStringLower(inputList, 0), "hi"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringLower(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case"));
-            // safeStringLower2testSafeString
-            Assert(isEqual(exchange.safeStringLower2(inputDict, "a", "i"), "1"));
-            Assert(isEqual(exchange.safeStringLower2(inputDict, "a", "f"), "0.123"));
-            Assert(isEqual(exchange.safeStringLower2(inputDict, "a", "str"), "hello"));
-            Assert(isEqual(exchange.safeStringLower2(inputDict, "a", "strNumber"), "3"));
-            Assert(isEqual(exchange.safeStringLower2(inputDict, "a", "emptyString"), null));
-            Assert(isEqual(exchange.safeStringLower2(inputList, 2, 0), "hi"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringLower2(inputDict, "a", "nonexistent", "MiXed_Case"), "MiXed_Case"));
-            // safeStringLowerN
-            Assert(isEqual(exchange.safeStringLowerN(inputDict, new List<object>() {"a", "b", "i"}), "1"));
-            Assert(isEqual(exchange.safeStringLowerN(inputDict, new List<object>() {"a", "b", "f"}), "0.123"));
-            Assert(isEqual(exchange.safeStringLowerN(inputDict, new List<object>() {"a", "b", "str"}), "hello"));
-            Assert(isEqual(exchange.safeStringLowerN(inputDict, new List<object>() {"a", "b", "emptyString"}), null));
-            Assert(isEqual(exchange.safeStringLowerN(inputDict, new List<object>() {"a", "b", "strNumber"}), "3"));
-            Assert(isEqual(exchange.safeStringLowerN(inputList, new List<object>() {3, 2, 0}), "hi"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringLowerN(inputDict, new List<object>() {"a", "b", "nonexistent"}, "MiXed_Case"), "MiXed_Case"));
-            // safeStringUpper
-            Assert(isEqual(exchange.safeStringUpper(inputDict, "i"), "1"));
-            Assert(isEqual(exchange.safeStringUpper(inputDict, "f"), "0.123"));
-            Assert(isEqual(exchange.safeStringUpper(inputDict, "str"), "HELLO"));
-            Assert(isEqual(exchange.safeStringUpper(inputDict, "strNumber"), "3"));
-            Assert(isEqual(exchange.safeStringUpper(inputDict, "emptyString"), null));
-            Assert(isEqual(exchange.safeStringUpper(inputList, 0), "HI"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringUpper(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case"));
-            // safeStringUpper2
-            Assert(isEqual(exchange.safeStringUpper2(inputDict, "a", "i"), "1"));
-            Assert(isEqual(exchange.safeStringUpper2(inputDict, "a", "f"), "0.123"));
-            Assert(isEqual(exchange.safeStringUpper2(inputDict, "a", "str"), "HELLO"));
-            Assert(isEqual(exchange.safeStringUpper2(inputDict, "a", "emptyString"), null));
-            Assert(isEqual(exchange.safeStringUpper2(inputDict, "a", "strNumber"), "3"));
-            Assert(isEqual(exchange.safeStringUpper2(inputList, 2, 0), "HI"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringUpper2(inputDict, "a", "nonexistent", "MiXed_Case"), "MiXed_Case"));
-            // safeStringUpperN
-            Assert(isEqual(exchange.safeStringUpperN(inputDict, new List<object>() {"a", "b", "i"}), "1"));
-            Assert(isEqual(exchange.safeStringUpperN(inputDict, new List<object>() {"a", "b", "f"}), "0.123"));
-            Assert(isEqual(exchange.safeStringUpperN(inputDict, new List<object>() {"a", "b", "str"}), "HELLO"));
-            Assert(isEqual(exchange.safeStringUpperN(inputDict, new List<object>() {"a", "b", "emptyString"}), null));
-            Assert(isEqual(exchange.safeStringUpperN(inputDict, new List<object>() {"a", "b", "strNumber"}), "3"));
-            Assert(isEqual(exchange.safeStringUpperN(inputList, new List<object>() {3, 2, 0}), "HI"));
-            // With defaults
-            Assert(isEqual(exchange.safeStringUpperN(inputDict, new List<object>() {"a", "b", "nonexistent"}, "MiXed_Case"), "MiXed_Case"));
-        }
-        public void testSafeValue()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            Dictionary<string, object> compareDict = new Dictionary<string, object>() {
-                { "a", 1 },
-            };
-            List<object> compareList = new List<object>() {1, 2, 3};
-            // safeValue
-            Assert(isEqual(exchange.safeValue(inputDict, "i"), 1));
-            Assert(isEqual(exchange.safeValue(inputDict, "f"), 0.123));
-            Assert(isEqual(exchange.safeValue(inputDict, "bool"), true));
-            Assert(equals(exchange.safeValue(inputDict, "list"), compareList));
-            object dictObject = exchange.safeValue(inputDict, "dict");
-            Assert(equals(dictObject, compareDict));
-            Assert(isEqual(exchange.safeValue(inputDict, "str"), "heLlo"));
-            Assert(isEqual(exchange.safeValue(inputDict, "strNumber"), "3"));
-            Assert(isEqual(exchange.safeValue(inputList, 0), "Hi"));
-            // safeValue2
-            Assert(isEqual(exchange.safeValue2(inputDict, "a", "i"), 1));
-            Assert(isEqual(exchange.safeValue2(inputDict, "a", "f"), 0.123));
-            Assert(isEqual(exchange.safeValue2(inputDict, "a", "bool"), true));
-            Assert(equals(exchange.safeValue2(inputDict, "a", "list"), compareList));
-            dictObject = exchange.safeValue2(inputDict, "a", "dict");
-            Assert(equals(dictObject, compareDict));
-            Assert(isEqual(exchange.safeValue2(inputDict, "a", "str"), "heLlo"));
-            Assert(isEqual(exchange.safeValue2(inputDict, "a", "strNumber"), "3"));
-            Assert(isEqual(exchange.safeValue2(inputList, 2, 0), "Hi"));
-            // safeValueN
-            Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "i"}), 1));
-            Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "f"}), 0.123));
-            Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "bool"}), true));
-            Assert(equals(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "list"}), compareList));
-            dictObject = exchange.safeValueN(inputDict, new List<object>() {"a", "b", "dict"});
-            Assert(equals(dictObject, compareDict));
-            Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "str"}), "heLlo"));
-            Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "strNumber"}), "3"));
-            Assert(isEqual(exchange.safeValueN(inputList, new List<object>() {3, 2, 0}), "Hi"));
-        }
-        public void testSafeDict()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            Dictionary<string, object> compareDict = new Dictionary<string, object>() {
-                { "a", 1 },
-            };
-            // safeDict
-            IDictionary<string, object> dictObject = exchange.safeDict(inputDict, "dict");
-            Assert(equals(dictObject, compareDict));
-            IDictionary<string, object> listObject = exchange.safeDict(inputDict, "list");
-            Assert((listObject == null));
-            Assert(isEqual(exchange.safeDict(inputList, 1), null));
-            // safeDict2
-            dictObject = exchange.safeDict2(inputDict, "a", "dict");
-            Assert(equals(dictObject, compareDict));
-            listObject = exchange.safeDict2(inputDict, "a", "list");
-            Assert((listObject == null));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeDict2(inputList, 2, 1), null));
-            // safeDictN
-            dictObject = exchange.safeDictN(inputDict, new List<object>() {"a", "b", "dict"});
-            Assert(equals(dictObject, compareDict));
-            listObject = exchange.safeDictN(inputDict, new List<object>() {"a", "b", "list"});
-            Assert((listObject == null));
-            Assert(isEqual(exchange.safeDictN(inputList, new List<object>() {3, 2, 1}), null));
-        }
-        public void testSafeList()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            // safeList
-            Assert(isEqual(exchange.safeList(inputDict, "dict"), null));
-            Assert(isEqual(exchange.safeList(inputList, 1), null));
-            List<object> arrayOfDicts = exchange.safeList(inputDict, "listOfDicts");
-            Assert(equals(getValue((IList<object>)(arrayOfDicts), 0), new Dictionary<string, object>() {
-                { "a", 1 },
-            }));
-            // safeList2
-            Assert(isEqual(exchange.safeList2(inputDict, "a", "dict"), null));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeList2(inputList, 2, 1), null));
-            // safeListN
-            Assert(isEqual(exchange.safeListN(inputDict, new List<object>() {"a", "b", "dict"}), null));
-            Assert(isEqual(exchange.safeListN(inputList, new List<object>() {3, 2, 1}), null));
-        }
-        public void testSafeInteger()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            // safeInteger
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            int factor = 10;
-            Assert(isEqual(exchange.safeInteger(inputDict, "i"), 1));
-            Assert(isEqual(exchange.safeInteger(inputDict, "f"), 0));
-            Assert(isEqual(exchange.safeInteger(inputDict, "strNumber"), 3));
-            Assert(isEqual(exchange.safeInteger(inputList, 1), 2));
-            // safeInteger2
-            Assert(isEqual(exchange.safeInteger2(inputDict, "a", "i"), 1));
-            Assert(isEqual(exchange.safeInteger2(inputDict, "a", "f"), 0));
-            Assert(isEqual(exchange.safeInteger2(inputDict, "a", "strNumber"), 3));
-            Assert(isEqual(exchange.safeInteger2(inputList, 2, 1), 2));
-            // safeIntegerN
-            Assert(isEqual(exchange.safeIntegerN(inputDict, new List<object>() {"a", "b", "i"}), 1));
-            Assert(isEqual(exchange.safeIntegerN(inputDict, new List<object>() {"a", "b", "f"}), 0));
-            Assert(isEqual(exchange.safeIntegerN(inputDict, new List<object>() {"a", "b", "strNumber"}), 3));
-            Assert(isEqual(exchange.safeIntegerN(inputList, new List<object>() {3, 2, 1}), 2));
-            // safeIntegerOmitZero
-            Assert(isEqual(exchange.safeIntegerOmitZero(inputDict, "i"), 1));
-            Assert(isEqual(exchange.safeIntegerOmitZero(inputDict, "f"), null));
-            Assert(isEqual(exchange.safeIntegerOmitZero(inputDict, "strNumber"), 3));
-            Assert(isEqual(exchange.safeIntegerOmitZero(inputList, 1), 2));
-            // safeIntegerProduct
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "i", factor), 10));
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "f", factor), 1)); // NB the result is 1
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "strNumber", factor), 30));
-            Assert(isEqual(exchange.safeIntegerProduct(inputList, 1, factor), 20));
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "longInt", 0.000001), 123456789));
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "inexistent", 0.000001, 123456789), 123456789));
-            // regression: 0.5 * 0.000001 is 5e-7, the product is rendered in exponential notation and the old parseInt-based truncation returned 5 instead of 0
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "tiny", 0.000001), 0));
-            // a product of 1e18 stays within fixed notation (no exponential form) and fits signed int64 range in non-JS target languages
-            Assert(isEqual(exchange.safeIntegerProduct(inputDict, "largeInt", 1000), 1000000000000000000));
-            // safeIntegerProduct2
-            Assert(isEqual(exchange.safeIntegerProduct2(inputDict, "a", "i", factor), 10));
-            Assert(isEqual(exchange.safeIntegerProduct2(inputDict, "a", "f", factor), 1)); // NB the result is 1
-            Assert(isEqual(exchange.safeIntegerProduct2(inputDict, "a", "strNumber", factor), 30));
-            Assert(isEqual(exchange.safeIntegerProduct2(inputList, 2, 1, factor), 20));
-            Assert(isEqual(exchange.safeIntegerProduct2(inputDict, "a", "tiny", 0.000001), 0));
-            Assert(isEqual(exchange.safeIntegerProduct2(inputDict, "a", "largeInt", 1000), 1000000000000000000));
-            // safeIntegerProductN
-            Assert(isEqual(exchange.safeIntegerProductN(inputDict, new List<object>() {"a", "b", "i"}, factor), 10));
-            Assert(isEqual(exchange.safeIntegerProductN(inputDict, new List<object>() {"a", "b", "f"}, factor), 1)); // NB the result is 1
-            Assert(isEqual(exchange.safeIntegerProductN(inputDict, new List<object>() {"a", "b", "strNumber"}, factor), 30));
-            Assert(isEqual(exchange.safeIntegerProductN(inputList, new List<object>() {3, 2, 1}, factor), 20));
-            Assert(isEqual(exchange.safeIntegerProductN(inputDict, new List<object>() {"a", "b", "tiny"}, 0.000001), 0));
-            Assert(isEqual(exchange.safeIntegerProductN(inputDict, new List<object>() {"a", "b", "largeInt"}, 1000), 1000000000000000000));
-        }
-        public void testSafeTimestamp()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            // safeTimestamp
-            Assert(isEqual(exchange.safeTimestamp(inputDict, "i"), 1000));
-            Assert(isEqual(exchange.safeTimestamp(inputDict, "f"), 123));
-            Assert(isEqual(exchange.safeTimestamp(inputDict, "strNumber"), 3000));
-            Assert(isEqual(exchange.safeTimestamp(inputList, 1), 2000));
-            // 1e15 seconds multiplied by 1000 is 1e18 ms, the largest timestamp product every language represents exactly
-            Assert(isEqual(exchange.safeTimestamp(inputDict, "largeInt"), 1000000000000000000));
-            // safeTimestamp2
-            Assert(isEqual(exchange.safeTimestamp2(inputDict, "a", "i"), 1000));
-            Assert(isEqual(exchange.safeTimestamp2(inputDict, "a", "f"), 123));
-            Assert(isEqual(exchange.safeTimestamp2(inputDict, "a", "strNumber"), 3000));
-            Assert(isEqual(exchange.safeTimestamp2(inputList, 2, 1), 2000));
-            Assert(isEqual(exchange.safeTimestamp2(inputDict, "a", "largeInt"), 1000000000000000000));
-            // safeTimestampN
-            Assert(isEqual(exchange.safeTimestampN(inputDict, new List<object>() {"a", "b", "i"}), 1000));
-            Assert(isEqual(exchange.safeTimestampN(inputDict, new List<object>() {"a", "b", "f"}), 123));
-            Assert(isEqual(exchange.safeTimestampN(inputDict, new List<object>() {"a", "b", "strNumber"}), 3000));
-            Assert(isEqual(exchange.safeTimestampN(inputList, new List<object>() {3, 2, 1}), 2000));
-            Assert(isEqual(exchange.safeTimestampN(inputDict, new List<object>() {"a", "b", "largeInt"}), 1000000000000000000));
-        }
-        public void testSafeFloat()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            // safeFloat
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloat(inputDict, "i"), 1.0));
-            Assert(isEqual(exchange.safeFloat(inputDict, "f"), 0.123));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloat(inputDict, "strNumber"), 3.0));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloat(inputList, 1), 2.0));
-            // safeFloat2
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloat2(inputDict, "a", "i"), 1.0));
-            Assert(isEqual(exchange.safeFloat2(inputDict, "a", "f"), 0.123));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloat2(inputDict, "a", "strNumber"), 3.0));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloat2(inputList, 2, 1), 2.0));
-            // safeFloatN
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "i"}), 1.0));
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "f"}), 0.123));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "strNumber"}), 3.0));
-            // @ts-expect-error
-            Assert(isEqual(exchange.safeFloatN(inputList, new List<object>() {3, 2, 1}), 2.0));
-            // safeFloat - negative paths (missing key, empty string, non-numeric string, undefined container)
-            Assert(isEqual(exchange.safeFloat(inputDict, "nonexistent"), null), "safeFloat failed for missing key");
-            Assert(isEqual(exchange.safeFloat(inputDict, "nonexistent", 5), 5), "safeFloat failed for missing key with default");
-            Assert(isEqual(exchange.safeFloat(inputDict, "emptyString"), null), "safeFloat failed for empty string");
-            Assert(isEqual(exchange.safeFloat(inputDict, "str"), null), "safeFloat failed for non-numeric string");
-            Assert(isEqual(exchange.safeFloat(inputDict, "undefined"), null), "safeFloat failed for None value");
-            Assert(isEqual(exchange.safeFloat(null, "i"), null), "safeFloat failed for undefined container");
-            Assert(isEqual(exchange.safeFloat(null, "i", 7), 7), "safeFloat failed for undefined container with default");
-            Assert(isEqual(exchange.safeFloat(inputList, 5), null), "safeFloat failed for out-of-range list index");
-            // safeFloat2 - negative paths
-            Assert(isEqual(exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2"), null), "safeFloat2 failed for missing keys");
-            Assert(isEqual(exchange.safeFloat2(inputDict, "nonexistent", "str"), null), "safeFloat2 failed for missing then non-numeric");
-            Assert(isEqual(exchange.safeFloat2(inputDict, "nonexistent", "emptyString"), null), "safeFloat2 failed for missing then empty string");
-            Assert(isEqual(exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2", 9), 9), "safeFloat2 failed for missing keys with default");
-            Assert(isEqual(exchange.safeFloat2(null, "i", "f"), null), "safeFloat2 failed for undefined container");
-            // safeFloatN - negative paths
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "nonexistent"}), null), "safeFloatN failed for missing keys");
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "emptyString"}), null), "safeFloatN failed for empty string");
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "str"}), null), "safeFloatN failed for non-numeric string");
-            Assert(isEqual(exchange.safeFloatN(inputDict, new List<object>() {"a", "b", "nonexistent"}, 11), 11), "safeFloatN failed for missing keys with default");
-            Assert(isEqual(exchange.safeFloatN(null, new List<object>() {"a", "b", "i"}), null), "safeFloatN failed for undefined container");
-            Assert(isEqual(exchange.safeFloatN(inputList, new List<object>() {5, 6}), null), "safeFloatN failed for out-of-range list indices");
-        }
-        public void testSafeNumber()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            // safeNumber
-            Assert(isEqual(exchange.safeNumber(inputDict, "i"), exchange.parseNumber(1)));
-            Assert(isEqual(exchange.safeNumber(inputDict, "f"), exchange.parseNumber(0.123)));
-            Assert(isEqual(exchange.safeNumber(inputDict, "strNumber"), exchange.parseNumber(3)));
-            Assert(isEqual(exchange.safeNumber(inputList, 1), exchange.parseNumber(2)));
-            Assert(isEqual(exchange.safeNumber(inputList, "bool"), null));
-            Assert(isEqual(exchange.safeNumber(inputList, "list"), null));
-            Assert(isEqual(exchange.safeNumber(inputList, "dict"), null));
-            Assert(isEqual(exchange.safeNumber(inputList, "str"), null));
-            // safeNumber2
-            Assert(isEqual(exchange.safeNumber2(inputDict, "a", "i"), exchange.parseNumber(1)));
-            Assert(isEqual(exchange.safeNumber2(inputDict, "a", "f"), exchange.parseNumber(0.123)));
-            Assert(isEqual(exchange.safeNumber2(inputDict, "a", "strNumber"), exchange.parseNumber(3)));
-            Assert(isEqual(exchange.safeNumber2(inputList, 2, 1), exchange.parseNumber(2)));
-            // safeNumberN
-            Assert(isEqual(exchange.safeNumberN(inputDict, new List<object>() {"a", "b", "i"}), exchange.parseNumber(1)));
-            Assert(isEqual(exchange.safeNumberN(inputDict, new List<object>() {"a", "b", "f"}), exchange.parseNumber(0.123)));
-            Assert(isEqual(exchange.safeNumberN(inputDict, new List<object>() {"a", "b", "strNumber"}), exchange.parseNumber(3)));
-            Assert(isEqual(exchange.safeNumberN(inputList, new List<object>() {3, 2, 1}), exchange.parseNumber(2)));
-            // safeNumberOmitZero
-            Assert(isEqual(exchange.safeNumberOmitZero(inputDict, "zeroNumeric"), null));
-            Assert(isEqual(exchange.safeNumberOmitZero(inputDict, "zeroString"), null));
-            Assert(isEqual(exchange.safeNumberOmitZero(inputDict, "undefined"), null));
-            Assert(isEqual(exchange.safeNumberOmitZero(inputDict, "emptyString"), null));
-            Assert(!isEqual(exchange.safeNumberOmitZero(inputDict, "floatNumeric"), null));
-            Assert(!isEqual(exchange.safeNumberOmitZero(inputDict, "floatString"), null));
-        }
-        public void testSafeBool()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            object inputDict = helperDefaultInputDict();
-            List<object> inputList = new List<object>() {"Hi", 2};
-            // safeBool
-            Assert(isEqual(exchange.safeBool(inputDict, "bool"), true));
-            Assert(isEqual(exchange.safeBool(inputList, 1), null));
-            // safeBool2
-            Assert(isEqual(exchange.safeBool2(inputDict, "a", "bool"), true));
-            Assert(isEqual(exchange.safeBool2(inputList, 2, 1), null));
-            // safeBoolN
-            Assert(isEqual(exchange.safeBoolN(inputDict, new List<object>() {"a", "b", "bool"}), true));
-            Assert(isEqual(exchange.safeBoolN(inputList, new List<object>() {3, 2, 1}), null));
-        }
-        public void testCacheSafeCalls()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            // init array cache tests
-            // Test cache types - ArrayCache
-            var arrayCache = new ArrayCache(100);
-            arrayCache.append(new Dictionary<string, object>() {
-                { "symbol", "BTC/USDT" },
-                { "id", "order1" },
-                { "price", 50000 },
-            });
-            Assert(getArrayLength(arrayCache) > 0);
-            // Test cache types - ArrayCacheByTimestamp
-            var arrayCacheByTimestamp = new ArrayCacheByTimestamp(100);
-            arrayCacheByTimestamp.append(new List<object>() {1000, 50000, 1, 2, 3});
-            object arrayCacheByTimestampData = exchange.safeValue(arrayCacheByTimestamp, "Data");
-            object cacheByTimestampData = (arrayCacheByTimestampData != null) ? arrayCacheByTimestampData : arrayCacheByTimestamp;
-            Assert(getArrayLength(cacheByTimestampData) > 0);
-            // Test cache types - ArrayCacheBySymbolById
-            var arrayCacheBySymbolById = new ArrayCacheBySymbolById(100);
-            arrayCacheBySymbolById.append(new Dictionary<string, object>() {
-                { "symbol", "ETH/USDT" },
-                { "id", "order2" },
-                { "price", 3000 },
-            });
-            // Use direct property access for object attributes
-            object arrayCacheBySymbolByIdHashmap = arrayCacheBySymbolById.hashmap;
-            Assert(!isEqual(getValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), null));
-            Assert(!isEqual(getValue(getValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), "order2"), null));
-            object arrayCacheBySymbolByIdData = exchange.safeValue(arrayCacheBySymbolById, "Data");
-            object cacheBySymbolByIdData = (arrayCacheBySymbolByIdData != null) ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById;
-            Assert(getArrayLength(cacheBySymbolByIdData) > 0);
-            // Test cache types - ArrayCacheBySymbolBySide
-            var arrayCacheBySymbolBySide = new ArrayCacheBySymbolBySide();
-            arrayCacheBySymbolBySide.append(new Dictionary<string, object>() {
-                { "symbol", "BNB/USDT" },
-                { "side", "buy" },
-                { "price", 400 },
-            });
-            // Use direct property access for object attributes
-            object arrayCacheBySymbolBySideHashmap = arrayCacheBySymbolBySide.hashmap;
-            Assert(!isEqual(getValue(arrayCacheBySymbolBySideHashmap, "BNB/USDT"), null));
-            object arrayCacheBySymbolBySideData = exchange.safeValue(arrayCacheBySymbolBySide, "Data");
-            object cacheBySymbolBySideData = (arrayCacheBySymbolBySideData != null) ? arrayCacheBySymbolBySideData : arrayCacheBySymbolBySide;
-            Assert(getArrayLength(cacheBySymbolBySideData) > 0);
-            // Test map[string]map[string]interface{} (ArrayCache.hashmap)
-            // Use direct property access for object attributes
-            object arrayCacheHashmapDirect = arrayCache.hashmap;
-            object nestedMap = arrayCacheHashmapDirect;
-            Assert(isEqual(exchange.safeValue(nestedMap, "NONEXISTENT"), null));
-            // Test map[string]*ArrayCache (Trades structure)
-            Dictionary<string, object> tradesMap = new Dictionary<string, object>() {
-                { "BTC/USDT", arrayCache },
-                { "ETH/USDT", arrayCacheBySymbolById },
-            };
-            object stored = exchange.safeValue(tradesMap, "BTC/USDT");
-            Assert((stored != null));
-            // Use direct property access for hashmap (object attribute)
-            object retrievedArrayCacheHashmap = ((stored as ArrayCache).hashmap);
-            Assert((retrievedArrayCacheHashmap != null));
-            object retrievedArrayCacheBySymbolById = exchange.safeValue(tradesMap, "ETH/USDT");
-            Assert((retrievedArrayCacheBySymbolById != null));
-            // Use direct property access for hashmap (object attribute)
-            object retrievedArrayCacheBySymbolByIdHashmap = ((retrievedArrayCacheBySymbolById as ArrayCacheBySymbolById).hashmap);
-            Assert((retrievedArrayCacheBySymbolByIdHashmap != null));
-            Assert(isEqual(exchange.safeValue(tradesMap, "NONEXISTENT"), null));
-            // Test map[string]*ArrayCacheByTimestamp (Ohlcvs inner structure)
-            Dictionary<string, object> ohlcvInnerMap = new Dictionary<string, object>() {
-                { "1m", arrayCacheByTimestamp },
-                { "5m", new ArrayCacheByTimestamp(100) },
-            };
-            object retrievedArrayCacheByTimestamp = exchange.safeValue(ohlcvInnerMap, "1m");
-            Assert((retrievedArrayCacheByTimestamp != null));
-            // Use direct property access for object attributes
-            object retrievedArrayCacheByTimestampHashmap = ((retrievedArrayCacheByTimestamp as ArrayCacheByTimestamp).hashmap);
-            Assert((retrievedArrayCacheByTimestampHashmap != null));
-            Assert(!isEqual(exchange.safeValue(ohlcvInnerMap, "5m"), null));
-            Assert(isEqual(exchange.safeValue(ohlcvInnerMap, "NONEXISTENT"), null));
-            // Test map[string]*ArrayCacheBySymbolBySide
-            Dictionary<string, object> cacheBySideMap = new Dictionary<string, object>() {
-                { "BTC/USDT", arrayCacheBySymbolBySide },
-            };
-            object retrievedArrayCacheBySymbolBySide = exchange.safeValue(cacheBySideMap, "BTC/USDT");
-            Assert((retrievedArrayCacheBySymbolBySide != null));
-            object retrievedArrayCacheBySymbolBySideHashmap = ((retrievedArrayCacheBySymbolBySide as ArrayCacheBySymbolBySide).hashmap);
-            Assert((retrievedArrayCacheBySymbolBySideHashmap != null));
-            Assert(isEqual(exchange.safeValue(cacheBySideMap, "NONEXISTENT"), null));
-        }
-        public void testSafeMethods()
-        {
-            testSafeString();
-            testSafeValue();
-            testSafeDict();
-            testSafeList();
-            testSafeInteger();
-            testSafeTimestamp();
-            testSafeFloat();
-            testSafeNumber();
-            testSafeBool();
-            testCacheSafeCalls();
-        }
+    public Dictionary<string, object> helperDefaultInputDict()
+    {
+        return new Dictionary<string, object> {
+            ["i"] = 1,
+            ["f"] = 0.123,
+            ["bool"] = true,
+            ["list"] = new List<object> {1, 2, 3},
+            ["dict"] = new Dictionary<string, object> {
+                ["a"] = 1,
+            },
+            ["listOfDicts"] = new List<object> {new Dictionary<string, object> {
+                ["a"] = 1,
+            }},
+            ["str"] = "heLlo",
+            ["strNumber"] = "3",
+            ["zeroNumeric"] = 0,
+            ["zeroString"] = "0",
+            ["undefined"] = null,
+            ["emptyString"] = "",
+            ["randomList"] = new List<object> {"Hi", 4},
+            ["floatNumeric"] = 0.123,
+            ["floatString"] = "0.123",
+            ["longInt"] = 123456789012345,
+            ["tiny"] = 0.5,
+            ["largeInt"] = 1000000000000000,
+        };
+    }
+
+    public void testSafeString()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        // safeString
+        Assert((exchange.safeString(inputDict, "i") == "1"), "safeString failed for integer");
+        Assert((exchange.safeString(inputDict, "f") == "0.123"), "safeString failed for float");
+        Assert((exchange.safeString(inputDict, "bool") == null), "safeString failed for boolean");
+        Assert((exchange.safeString(inputDict, "list") == null), "safeString failed for list");
+        Assert((exchange.safeString(inputDict, "dict") == null), "safeString failed for dict");
+        Assert((exchange.safeString(inputDict, "str") == "heLlo"), "safeString failed for string");
+        Assert((exchange.safeString(inputDict, "strNumber") == "3"), "safeString failed for string number");
+        Assert((exchange.safeString(inputDict, "zeroNumeric") == "0"), "safeString failed for zero numeric");
+        Assert((exchange.safeString(inputDict, "zeroString") == "0"), "safeString failed for zero string");
+        Assert((exchange.safeString(inputDict, "undefined") == null), "safeString failed for undefined");
+        Assert((exchange.safeString(inputDict, "emptyString") == null), "safeString failed for empty string");
+        Assert((exchange.safeString(inputList, 0) == "Hi"), "safeString failed for list element");
+        Assert((exchange.safeString(inputDict, "floatNumeric") == "0.123"), "safeString failed for float numeric");
+        Assert((exchange.safeString(inputDict, "floatString") == "0.123"), "safeString failed for float string");
+        Assert((exchange.safeString(inputDict, "longInt") == "123456789012345"), "safeString failed for long integer");
+        // With defaults
+        Assert((exchange.safeString(inputDict, "nonexistent", "MiXed_Case") == "MiXed_Case"), "safeString failed for nonexistent key with default");
+        // the below fails in other langs
+        // // @ts-expect-error
+        // assert (exchange.safeString (inputDict, 'nonexistent', 1) === 1, 'safeString failed for nonexistent key with default integer');
+        // // @ts-expect-error
+        // assert (exchange.safeString (inputDict, 'nonexistent', true) === true, 'safeString failed for nonexistent key with default bool');
+        // // @ts-expect-error
+        // assert (exchange.safeString (inputDict, 'nonexistent', 0.2) === 0.2 , 'safeString failed for nonexistent key with default float');
+        // safeString2
+        Assert((exchange.safeString2(inputDict, "a", "i") == "1"));
+        Assert((exchange.safeString2(inputDict, "a", "f") == "0.123"));
+        Assert((exchange.safeString2(inputDict, "a", "str") == "heLlo"));
+        Assert((exchange.safeString2(inputDict, "a", "strNumber") == "3"));
+        Assert((exchange.safeString2(inputList, 2, 0) == "Hi"));
+        Assert((exchange.safeString2(inputList, 2, "emptyString") == null));
+        // safeStringN
+        Assert((exchange.safeStringN(inputDict, new List<object> {"a", "b", "i"}) == "1"));
+        Assert((exchange.safeStringN(inputDict, new List<object> {"a", "b", "f"}) == "0.123"));
+        Assert((exchange.safeStringN(inputDict, new List<object> {"a", "b", "str"}) == "heLlo"));
+        Assert((exchange.safeStringN(inputDict, new List<object> {"a", "b", "strNumber"}) == "3"));
+        Assert((exchange.safeStringN(inputDict, new List<object> {"a", "b", "emptyString"}) == null));
+        Assert((exchange.safeStringN(inputList, new List<object> {3, 2, 0}) == "Hi"));
+        // With defaults
+        Assert((exchange.safeStringN(inputDict, new List<object> {"a", "b", "nonexistent"}, "MiXed_Case") == "MiXed_Case"));
+        // safeStringLower
+        Assert((exchange.safeStringLower(inputDict, "i") == "1"));
+        Assert((exchange.safeStringLower(inputDict, "f") == "0.123"));
+        Assert((exchange.safeStringLower(inputDict, "str") == "hello"));
+        Assert((exchange.safeStringLower(inputDict, "strNumber") == "3"));
+        Assert((exchange.safeStringLower(inputDict, "emptyString") == null));
+        Assert((exchange.safeStringLower(inputList, 0) == "hi"));
+        // With defaults
+        Assert((exchange.safeStringLower(inputDict, "nonexistent", "MiXed_Case") == "MiXed_Case"));
+        // safeStringLower2testSafeString
+        Assert((exchange.safeStringLower2(inputDict, "a", "i") == "1"));
+        Assert((exchange.safeStringLower2(inputDict, "a", "f") == "0.123"));
+        Assert((exchange.safeStringLower2(inputDict, "a", "str") == "hello"));
+        Assert((exchange.safeStringLower2(inputDict, "a", "strNumber") == "3"));
+        Assert((exchange.safeStringLower2(inputDict, "a", "emptyString") == null));
+        Assert((exchange.safeStringLower2(inputList, 2, 0) == "hi"));
+        // With defaults
+        Assert((exchange.safeStringLower2(inputDict, "a", "nonexistent", "MiXed_Case") == "MiXed_Case"));
+        // safeStringLowerN
+        Assert((exchange.safeStringLowerN(inputDict, new List<object> {"a", "b", "i"}) == "1"));
+        Assert((exchange.safeStringLowerN(inputDict, new List<object> {"a", "b", "f"}) == "0.123"));
+        Assert((exchange.safeStringLowerN(inputDict, new List<object> {"a", "b", "str"}) == "hello"));
+        Assert((exchange.safeStringLowerN(inputDict, new List<object> {"a", "b", "emptyString"}) == null));
+        Assert((exchange.safeStringLowerN(inputDict, new List<object> {"a", "b", "strNumber"}) == "3"));
+        Assert((exchange.safeStringLowerN(inputList, new List<object> {3, 2, 0}) == "hi"));
+        // With defaults
+        Assert((exchange.safeStringLowerN(inputDict, new List<object> {"a", "b", "nonexistent"}, "MiXed_Case") == "MiXed_Case"));
+        // safeStringUpper
+        Assert((exchange.safeStringUpper(inputDict, "i") == "1"));
+        Assert((exchange.safeStringUpper(inputDict, "f") == "0.123"));
+        Assert((exchange.safeStringUpper(inputDict, "str") == "HELLO"));
+        Assert((exchange.safeStringUpper(inputDict, "strNumber") == "3"));
+        Assert((exchange.safeStringUpper(inputDict, "emptyString") == null));
+        Assert((exchange.safeStringUpper(inputList, 0) == "HI"));
+        // With defaults
+        Assert((exchange.safeStringUpper(inputDict, "nonexistent", "MiXed_Case") == "MiXed_Case"));
+        // safeStringUpper2
+        Assert((exchange.safeStringUpper2(inputDict, "a", "i") == "1"));
+        Assert((exchange.safeStringUpper2(inputDict, "a", "f") == "0.123"));
+        Assert((exchange.safeStringUpper2(inputDict, "a", "str") == "HELLO"));
+        Assert((exchange.safeStringUpper2(inputDict, "a", "emptyString") == null));
+        Assert((exchange.safeStringUpper2(inputDict, "a", "strNumber") == "3"));
+        Assert((exchange.safeStringUpper2(inputList, 2, 0) == "HI"));
+        // With defaults
+        Assert((exchange.safeStringUpper2(inputDict, "a", "nonexistent", "MiXed_Case") == "MiXed_Case"));
+        // safeStringUpperN
+        Assert((exchange.safeStringUpperN(inputDict, new List<object> {"a", "b", "i"}) == "1"));
+        Assert((exchange.safeStringUpperN(inputDict, new List<object> {"a", "b", "f"}) == "0.123"));
+        Assert((exchange.safeStringUpperN(inputDict, new List<object> {"a", "b", "str"}) == "HELLO"));
+        Assert((exchange.safeStringUpperN(inputDict, new List<object> {"a", "b", "emptyString"}) == null));
+        Assert((exchange.safeStringUpperN(inputDict, new List<object> {"a", "b", "strNumber"}) == "3"));
+        Assert((exchange.safeStringUpperN(inputList, new List<object> {3, 2, 0}) == "HI"));
+        // With defaults
+        Assert((exchange.safeStringUpperN(inputDict, new List<object> {"a", "b", "nonexistent"}, "MiXed_Case") == "MiXed_Case"));
+    }
+
+    public void testSafeValue()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        Dictionary<string, object> compareDict = new Dictionary<string, object> {
+            ["a"] = 1,
+        };
+        List<object> compareList = new List<object> {1, 2, 3};
+        // safeValue
+        Assert((exchange.safeValue(inputDict, "i") is 1 or 1L or 1.0 or 1m));
+        Assert((exchange.safeValue(inputDict, "f") is 0.123 or 0.123m));
+        Assert((exchange.safeValue(inputDict, "bool") is true));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(exchange.safeValue(inputDict, "list")), System.Text.Json.JsonSerializer.SerializeToNode(compareList)));
+        object dictObject = exchange.safeValue(inputDict, "dict");
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
+        Assert((exchange.safeValue(inputDict, "str") is "heLlo"));
+        Assert((exchange.safeValue(inputDict, "strNumber") is "3"));
+        Assert((exchange.safeValue(inputList, 0) is "Hi"));
+        // safeValue2
+        Assert((exchange.safeValue2(inputDict, "a", "i") is 1 or 1L or 1.0 or 1m));
+        Assert((exchange.safeValue2(inputDict, "a", "f") is 0.123 or 0.123m));
+        Assert((exchange.safeValue2(inputDict, "a", "bool") is true));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(exchange.safeValue2(inputDict, "a", "list")), System.Text.Json.JsonSerializer.SerializeToNode(compareList)));
+        dictObject = exchange.safeValue2(inputDict, "a", "dict");
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
+        Assert((exchange.safeValue2(inputDict, "a", "str") is "heLlo"));
+        Assert((exchange.safeValue2(inputDict, "a", "strNumber") is "3"));
+        Assert((exchange.safeValue2(inputList, 2, 0) is "Hi"));
+        // safeValueN
+        Assert((exchange.safeValueN(inputDict, new List<object> {"a", "b", "i"}) is 1 or 1L or 1.0 or 1m));
+        Assert((exchange.safeValueN(inputDict, new List<object> {"a", "b", "f"}) is 0.123 or 0.123m));
+        Assert((exchange.safeValueN(inputDict, new List<object> {"a", "b", "bool"}) is true));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(exchange.safeValueN(inputDict, new List<object> {"a", "b", "list"})), System.Text.Json.JsonSerializer.SerializeToNode(compareList)));
+        dictObject = exchange.safeValueN(inputDict, new List<object> {"a", "b", "dict"});
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
+        Assert((exchange.safeValueN(inputDict, new List<object> {"a", "b", "str"}) is "heLlo"));
+        Assert((exchange.safeValueN(inputDict, new List<object> {"a", "b", "strNumber"}) is "3"));
+        Assert((exchange.safeValueN(inputList, new List<object> {3, 2, 0}) is "Hi"));
+    }
+
+    public void testSafeDict()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        Dictionary<string, object> compareDict = new Dictionary<string, object> {
+            ["a"] = 1,
+        };
+        // safeDict
+        IDictionary<string, object> dictObject = exchange.safeDict(inputDict, "dict");
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
+        IDictionary<string, object> listObject = exchange.safeDict(inputDict, "list");
+        Assert((listObject == null));
+        Assert((exchange.safeDict(inputList, 1) == null));
+        // safeDict2
+        dictObject = exchange.safeDict2(inputDict, "a", "dict");
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
+        listObject = exchange.safeDict2(inputDict, "a", "list");
+        Assert((listObject == null));
+        // @ts-expect-error
+        Assert((exchange.safeDict2(inputList, 2, 1) == null));
+        // safeDictN
+        dictObject = exchange.safeDictN(inputDict, new List<object> {"a", "b", "dict"});
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
+        listObject = exchange.safeDictN(inputDict, new List<object> {"a", "b", "list"});
+        Assert((listObject == null));
+        Assert((exchange.safeDictN(inputList, new List<object> {3, 2, 1}) == null));
+    }
+
+    public void testSafeList()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        // safeList
+        Assert((exchange.safeList(inputDict, "dict") == null));
+        Assert((exchange.safeList(inputList, 1) == null));
+        List<object> arrayOfDicts = exchange.safeList(inputDict, "listOfDicts");
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(arrayOfDicts?.ElementAtOrDefault(0)), System.Text.Json.JsonSerializer.SerializeToNode(new Dictionary<string, object> {
+            ["a"] = 1,
+        })));
+        // safeList2
+        Assert((exchange.safeList2(inputDict, "a", "dict") == null));
+        // @ts-expect-error
+        Assert((exchange.safeList2(inputList, 2, 1) == null));
+        // safeListN
+        Assert((exchange.safeListN(inputDict, new List<object> {"a", "b", "dict"}) == null));
+        Assert((exchange.safeListN(inputList, new List<object> {3, 2, 1}) == null));
+    }
+
+    public void testSafeInteger()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        // safeInteger
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        int factor = 10;
+        Assert((exchange.safeInteger(inputDict, "i") == 1));
+        Assert((exchange.safeInteger(inputDict, "f") == 0));
+        Assert((exchange.safeInteger(inputDict, "strNumber") == 3));
+        Assert((exchange.safeInteger(inputList, 1) == 2));
+        // safeInteger2
+        Assert((exchange.safeInteger2(inputDict, "a", "i") == 1));
+        Assert((exchange.safeInteger2(inputDict, "a", "f") == 0));
+        Assert((exchange.safeInteger2(inputDict, "a", "strNumber") == 3));
+        Assert((exchange.safeInteger2(inputList, 2, 1) == 2));
+        // safeIntegerN
+        Assert((exchange.safeIntegerN(inputDict, new List<object> {"a", "b", "i"}) == 1));
+        Assert((exchange.safeIntegerN(inputDict, new List<object> {"a", "b", "f"}) == 0));
+        Assert((exchange.safeIntegerN(inputDict, new List<object> {"a", "b", "strNumber"}) == 3));
+        Assert((exchange.safeIntegerN(inputList, new List<object> {3, 2, 1}) == 2));
+        // safeIntegerOmitZero
+        Assert((exchange.safeIntegerOmitZero(inputDict, "i") == 1));
+        Assert((exchange.safeIntegerOmitZero(inputDict, "f") == null));
+        Assert((exchange.safeIntegerOmitZero(inputDict, "strNumber") == 3));
+        Assert((exchange.safeIntegerOmitZero(inputList, 1) == 2));
+        // safeIntegerProduct
+        Assert((exchange.safeIntegerProduct(inputDict, "i", factor) == 10));
+        Assert((exchange.safeIntegerProduct(inputDict, "f", factor) == 1));
+        Assert((exchange.safeIntegerProduct(inputDict, "strNumber", factor) == 30));
+        Assert((exchange.safeIntegerProduct(inputList, 1, factor) == 20));
+        Assert((exchange.safeIntegerProduct(inputDict, "longInt", 0.000001) == 123456789));
+        Assert((exchange.safeIntegerProduct(inputDict, "inexistent", 0.000001, 123456789) == 123456789));
+        // regression: 0.5 * 0.000001 is 5e-7, the product is rendered in exponential notation and the old parseInt-based truncation returned 5 instead of 0
+        Assert((exchange.safeIntegerProduct(inputDict, "tiny", 0.000001) == 0));
+        // a product of 1e18 stays within fixed notation (no exponential form) and fits signed int64 range in non-JS target languages
+        Assert((exchange.safeIntegerProduct(inputDict, "largeInt", 1000) == 1000000000000000000));
+        // safeIntegerProduct2
+        Assert((exchange.safeIntegerProduct2(inputDict, "a", "i", factor) == 10));
+        Assert((exchange.safeIntegerProduct2(inputDict, "a", "f", factor) == 1));
+        Assert((exchange.safeIntegerProduct2(inputDict, "a", "strNumber", factor) == 30));
+        Assert((exchange.safeIntegerProduct2(inputList, 2, 1, factor) == 20));
+        Assert((exchange.safeIntegerProduct2(inputDict, "a", "tiny", 0.000001) == 0));
+        Assert((exchange.safeIntegerProduct2(inputDict, "a", "largeInt", 1000) == 1000000000000000000));
+        // safeIntegerProductN
+        Assert((exchange.safeIntegerProductN(inputDict, new List<object> {"a", "b", "i"}, factor) == 10));
+        Assert((exchange.safeIntegerProductN(inputDict, new List<object> {"a", "b", "f"}, factor) == 1));
+        Assert((exchange.safeIntegerProductN(inputDict, new List<object> {"a", "b", "strNumber"}, factor) == 30));
+        Assert((exchange.safeIntegerProductN(inputList, new List<object> {3, 2, 1}, factor) == 20));
+        Assert((exchange.safeIntegerProductN(inputDict, new List<object> {"a", "b", "tiny"}, 0.000001) == 0));
+        Assert((exchange.safeIntegerProductN(inputDict, new List<object> {"a", "b", "largeInt"}, 1000) == 1000000000000000000));
+    }
+
+    public void testSafeTimestamp()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        // safeTimestamp
+        Assert((exchange.safeTimestamp(inputDict, "i") == 1000));
+        Assert((exchange.safeTimestamp(inputDict, "f") == 123));
+        Assert((exchange.safeTimestamp(inputDict, "strNumber") == 3000));
+        Assert((exchange.safeTimestamp(inputList, 1) == 2000));
+        // 1e15 seconds multiplied by 1000 is 1e18 ms, the largest timestamp product every language represents exactly
+        Assert((exchange.safeTimestamp(inputDict, "largeInt") == 1000000000000000000));
+        // safeTimestamp2
+        Assert((exchange.safeTimestamp2(inputDict, "a", "i") == 1000));
+        Assert((exchange.safeTimestamp2(inputDict, "a", "f") == 123));
+        Assert((exchange.safeTimestamp2(inputDict, "a", "strNumber") == 3000));
+        Assert((exchange.safeTimestamp2(inputList, 2, 1) == 2000));
+        Assert((exchange.safeTimestamp2(inputDict, "a", "largeInt") == 1000000000000000000));
+        // safeTimestampN
+        Assert((exchange.safeTimestampN(inputDict, new List<object> {"a", "b", "i"}) == 1000));
+        Assert((exchange.safeTimestampN(inputDict, new List<object> {"a", "b", "f"}) == 123));
+        Assert((exchange.safeTimestampN(inputDict, new List<object> {"a", "b", "strNumber"}) == 3000));
+        Assert((exchange.safeTimestampN(inputList, new List<object> {3, 2, 1}) == 2000));
+        Assert((exchange.safeTimestampN(inputDict, new List<object> {"a", "b", "largeInt"}) == 1000000000000000000));
+    }
+
+    public void testSafeFloat()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        // safeFloat
+        // @ts-expect-error
+        Assert((exchange.safeFloat(inputDict, "i") == 1.0));
+        Assert((exchange.safeFloat(inputDict, "f") == 0.123));
+        // @ts-expect-error
+        Assert((exchange.safeFloat(inputDict, "strNumber") == 3.0));
+        // @ts-expect-error
+        Assert((exchange.safeFloat(inputList, 1) == 2.0));
+        // safeFloat2
+        // @ts-expect-error
+        Assert((exchange.safeFloat2(inputDict, "a", "i") == 1.0));
+        Assert((exchange.safeFloat2(inputDict, "a", "f") == 0.123));
+        // @ts-expect-error
+        Assert((exchange.safeFloat2(inputDict, "a", "strNumber") == 3.0));
+        // @ts-expect-error
+        Assert((exchange.safeFloat2(inputList, 2, 1) == 2.0));
+        // safeFloatN
+        // @ts-expect-error
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "i"}) == 1.0));
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "f"}) == 0.123));
+        // @ts-expect-error
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "strNumber"}) == 3.0));
+        // @ts-expect-error
+        Assert((exchange.safeFloatN(inputList, new List<object> {3, 2, 1}) == 2.0));
+        // safeFloat - negative paths (missing key, empty string, non-numeric string, undefined container)
+        Assert((exchange.safeFloat(inputDict, "nonexistent") == null), "safeFloat failed for missing key");
+        Assert((exchange.safeFloat(inputDict, "nonexistent", 5) == 5), "safeFloat failed for missing key with default");
+        Assert((exchange.safeFloat(inputDict, "emptyString") == null), "safeFloat failed for empty string");
+        Assert((exchange.safeFloat(inputDict, "str") == null), "safeFloat failed for non-numeric string");
+        Assert((exchange.safeFloat(inputDict, "undefined") == null), "safeFloat failed for None value");
+        Assert((exchange.safeFloat(null, "i") == null), "safeFloat failed for undefined container");
+        Assert((exchange.safeFloat(null, "i", 7) == 7), "safeFloat failed for undefined container with default");
+        Assert((exchange.safeFloat(inputList, 5) == null), "safeFloat failed for out-of-range list index");
+        // safeFloat2 - negative paths
+        Assert((exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2") == null), "safeFloat2 failed for missing keys");
+        Assert((exchange.safeFloat2(inputDict, "nonexistent", "str") == null), "safeFloat2 failed for missing then non-numeric");
+        Assert((exchange.safeFloat2(inputDict, "nonexistent", "emptyString") == null), "safeFloat2 failed for missing then empty string");
+        Assert((exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2", 9) == 9), "safeFloat2 failed for missing keys with default");
+        Assert((exchange.safeFloat2(null, "i", "f") == null), "safeFloat2 failed for undefined container");
+        // safeFloatN - negative paths
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "nonexistent"}) == null), "safeFloatN failed for missing keys");
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "emptyString"}) == null), "safeFloatN failed for empty string");
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "str"}) == null), "safeFloatN failed for non-numeric string");
+        Assert((exchange.safeFloatN(inputDict, new List<object> {"a", "b", "nonexistent"}, 11) == 11), "safeFloatN failed for missing keys with default");
+        Assert((exchange.safeFloatN(null, new List<object> {"a", "b", "i"}) == null), "safeFloatN failed for undefined container");
+        Assert((exchange.safeFloatN(inputList, new List<object> {5, 6}) == null), "safeFloatN failed for out-of-range list indices");
+    }
+
+    public void testSafeNumber()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        // safeNumber
+        Assert((exchange.safeNumber(inputDict, "i") == exchange.parseNumber(1)));
+        Assert((exchange.safeNumber(inputDict, "f") == exchange.parseNumber(0.123)));
+        Assert((exchange.safeNumber(inputDict, "strNumber") == exchange.parseNumber(3)));
+        Assert((exchange.safeNumber(inputList, 1) == exchange.parseNumber(2)));
+        Assert((exchange.safeNumber(inputList, "bool") == null));
+        Assert((exchange.safeNumber(inputList, "list") == null));
+        Assert((exchange.safeNumber(inputList, "dict") == null));
+        Assert((exchange.safeNumber(inputList, "str") == null));
+        // safeNumber2
+        Assert((exchange.safeNumber2(inputDict, "a", "i") == exchange.parseNumber(1)));
+        Assert((exchange.safeNumber2(inputDict, "a", "f") == exchange.parseNumber(0.123)));
+        Assert((exchange.safeNumber2(inputDict, "a", "strNumber") == exchange.parseNumber(3)));
+        Assert((exchange.safeNumber2(inputList, 2, 1) == exchange.parseNumber(2)));
+        // safeNumberN
+        Assert((exchange.safeNumberN(inputDict, new List<object> {"a", "b", "i"}) == exchange.parseNumber(1)));
+        Assert((exchange.safeNumberN(inputDict, new List<object> {"a", "b", "f"}) == exchange.parseNumber(0.123)));
+        Assert((exchange.safeNumberN(inputDict, new List<object> {"a", "b", "strNumber"}) == exchange.parseNumber(3)));
+        Assert((exchange.safeNumberN(inputList, new List<object> {3, 2, 1}) == exchange.parseNumber(2)));
+        // safeNumberOmitZero
+        Assert((exchange.safeNumberOmitZero(inputDict, "zeroNumeric") == null));
+        Assert((exchange.safeNumberOmitZero(inputDict, "zeroString") == null));
+        Assert((exchange.safeNumberOmitZero(inputDict, "undefined") == null));
+        Assert((exchange.safeNumberOmitZero(inputDict, "emptyString") == null));
+        Assert((exchange.safeNumberOmitZero(inputDict, "floatNumeric") != null));
+        Assert((exchange.safeNumberOmitZero(inputDict, "floatString") != null));
+    }
+
+    public void testSafeBool()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        Dictionary<string, object> inputDict = helperDefaultInputDict();
+        List<object> inputList = new List<object> {"Hi", 2};
+        // safeBool
+        Assert((exchange.safeBool(inputDict, "bool") == true));
+        Assert((exchange.safeBool(inputList, 1) == null));
+        // safeBool2
+        Assert((exchange.safeBool2(inputDict, "a", "bool") == true));
+        Assert((exchange.safeBool2(inputList, 2, 1) == null));
+        // safeBoolN
+        Assert((exchange.safeBoolN(inputDict, new List<object> {"a", "b", "bool"}) == true));
+        Assert((exchange.safeBoolN(inputList, new List<object> {3, 2, 1}) == null));
+    }
+
+    public void testCacheSafeCalls()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        // init array cache tests
+        // Test cache types - ArrayCache
+        ArrayCache arrayCache = new ArrayCache(100);
+        arrayCache.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "order1",
+            ["price"] = 50000,
+        });
+        Assert(((arrayCache?.Count ?? 0) > 0));
+        // Test cache types - ArrayCacheByTimestamp
+        ArrayCacheByTimestamp arrayCacheByTimestamp = new ArrayCacheByTimestamp(100);
+        arrayCacheByTimestamp.append(new List<object> {1000, 50000, 1, 2, 3});
+        List<object> arrayCacheByTimestampData = exchange.safeList(arrayCacheByTimestamp, "Data");
+        IList<object> cacheByTimestampData = ((arrayCacheByTimestampData != null) ? arrayCacheByTimestampData : arrayCacheByTimestamp);
+        Assert(((cacheByTimestampData?.Count ?? 0) > 0));
+        // Test cache types - ArrayCacheBySymbolById
+        ArrayCacheBySymbolById arrayCacheBySymbolById = new ArrayCacheBySymbolById(100);
+        arrayCacheBySymbolById.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "order2",
+            ["price"] = 3000,
+        });
+        // Use direct property access for object attributes
+        Dictionary<string, object> arrayCacheBySymbolByIdHashmap = arrayCacheBySymbolById.hashmap;
+        IDictionary<string, object> ethOrderBucket = exchange.safeDict(arrayCacheBySymbolByIdHashmap, "ETH/USDT");
+        Assert((ethOrderBucket != null));
+        Assert(((ethOrderBucket?.TryGetValue("order2", out var item1) == true ? item1 : null) != null));
+        List<object> arrayCacheBySymbolByIdData = exchange.safeList(arrayCacheBySymbolById, "Data");
+        IList<object> cacheBySymbolByIdData = ((arrayCacheBySymbolByIdData != null) ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById);
+        Assert(((cacheBySymbolByIdData?.Count ?? 0) > 0));
+        // Test cache types - ArrayCacheBySymbolBySide
+        ArrayCacheBySymbolBySide arrayCacheBySymbolBySide = new ArrayCacheBySymbolBySide();
+        arrayCacheBySymbolBySide.append(new Dictionary<string, object> {
+            ["symbol"] = "BNB/USDT",
+            ["side"] = "buy",
+            ["price"] = 400,
+        });
+        // Use direct property access for object attributes
+        Dictionary<string, object> arrayCacheBySymbolBySideHashmap = arrayCacheBySymbolBySide.hashmap;
+        Assert(((arrayCacheBySymbolBySideHashmap?.TryGetValue("BNB/USDT", out var item2) == true ? item2 : null) != null));
+        List<object> arrayCacheBySymbolBySideData = exchange.safeList(arrayCacheBySymbolBySide, "Data");
+        IList<object> cacheBySymbolBySideData = ((arrayCacheBySymbolBySideData != null) ? arrayCacheBySymbolBySideData : arrayCacheBySymbolBySide);
+        Assert(((cacheBySymbolBySideData?.Count ?? 0) > 0));
+        // Test map[string]map[string]interface{} (ArrayCache.hashmap)
+        // Use direct property access for object attributes
+        Dictionary<string, object> arrayCacheHashmapDirect = arrayCache.hashmap;
+        Dictionary<string, object> nestedMap = arrayCacheHashmapDirect;
+        Assert((exchange.safeValue(nestedMap, "NONEXISTENT") == null));
+        // Test map[string]*ArrayCache (Trades structure)
+        Dictionary<string, object> tradesMap = new Dictionary<string, object> {
+            ["BTC/USDT"] = arrayCache,
+            ["ETH/USDT"] = arrayCacheBySymbolById,
+        };
+        object stored = exchange.safeValue(tradesMap, "BTC/USDT");
+        Assert((stored != null));
+        // Use direct property access for hashmap (object attribute)
+        Dictionary<string, object> retrievedArrayCacheHashmap = ((ArrayCache)stored).hashmap;
+        Assert((retrievedArrayCacheHashmap != null));
+        object retrievedArrayCacheBySymbolById = exchange.safeValue(tradesMap, "ETH/USDT");
+        Assert((retrievedArrayCacheBySymbolById != null));
+        // Use direct property access for hashmap (object attribute)
+        Dictionary<string, object> retrievedArrayCacheBySymbolByIdHashmap = ((ArrayCache)retrievedArrayCacheBySymbolById).hashmap;
+        Assert((retrievedArrayCacheBySymbolByIdHashmap != null));
+        Assert((exchange.safeValue(tradesMap, "NONEXISTENT") == null));
+        // Test map[string]*ArrayCacheByTimestamp (Ohlcvs inner structure)
+        Dictionary<string, object> ohlcvInnerMap = new Dictionary<string, object> {
+            ["1m"] = arrayCacheByTimestamp,
+            ["5m"] = new ArrayCacheByTimestamp(100),
+        };
+        object retrievedArrayCacheByTimestamp = exchange.safeValue(ohlcvInnerMap, "1m");
+        Assert((retrievedArrayCacheByTimestamp != null));
+        // Use direct property access for object attributes
+        Dictionary<string, object> retrievedArrayCacheByTimestampHashmap = ((ArrayCacheByTimestamp)retrievedArrayCacheByTimestamp).hashmap;
+        Assert((retrievedArrayCacheByTimestampHashmap != null));
+        Assert((exchange.safeValue(ohlcvInnerMap, "5m") != null));
+        Assert((exchange.safeValue(ohlcvInnerMap, "NONEXISTENT") == null));
+        // Test map[string]*ArrayCacheBySymbolBySide
+        Dictionary<string, object> cacheBySideMap = new Dictionary<string, object> {
+            ["BTC/USDT"] = arrayCacheBySymbolBySide,
+        };
+        object retrievedArrayCacheBySymbolBySide = exchange.safeValue(cacheBySideMap, "BTC/USDT");
+        Assert((retrievedArrayCacheBySymbolBySide != null));
+        Dictionary<string, object> retrievedArrayCacheBySymbolBySideHashmap = ((ArrayCache)retrievedArrayCacheBySymbolBySide).hashmap;
+        Assert((retrievedArrayCacheBySymbolBySideHashmap != null));
+        Assert((exchange.safeValue(cacheBySideMap, "NONEXISTENT") == null));
+    }
+
+    public void testSafeMethods()
+    {
+        testSafeString();
+        testSafeValue();
+        testSafeDict();
+        testSafeList();
+        testSafeInteger();
+        testSafeTimestamp();
+        testSafeFloat();
+        testSafeNumber();
+        testSafeBool();
+        testCacheSafeCalls();
+    }
 }

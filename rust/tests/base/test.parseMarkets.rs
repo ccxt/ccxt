@@ -3,44 +3,15 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testParseMarkets() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    // we don't check empty base or quote inside parseMarkets
-    let mut markets: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("BTC_USD".into()));
-        m.insert("base".to_string(), Value::Str("BTC".into()));
-        m.insert("quote".to_string(), Value::Str("USD".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Null);
-        m.insert("base".to_string(), Value::Str("ETH".into()));
-        m.insert("quote".to_string(), Value::Str("USD".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("ETH_USD".into()));
-        m.insert("base".to_string(), Value::Null);
-        m.insert("quote".to_string(), Value::Str("USD".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("ETH_USD".into()));
-        m.insert("base".to_string(), Value::Str("ETH".into()));
-        m.insert("quote".to_string(), Value::Null);
-    m
-})]);
-    let mut parsedMarkets: Value = exchange.parse_markets(markets.clone());
-    assert!(ccxt::runtime::is_true(&((Value::Int(parsedMarkets.len() as i64).as_f64() == Some(2.0)))));
-    assert!(ccxt::runtime::is_true(&(((parsedMarkets.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null) != Value::Null) && (parsedMarkets.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("base")).cloned().unwrap_or(Value::Null).as_str() == Some("BTC"))))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut markets = vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("BTC_USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Null), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Null)]))];
+    let mut parsedMarkets = Value::Arr(exchange.parse_markets(Value::Array(markets.clone())));
+    assert!((Value::Int((parsedMarkets.len() as i64)) == Value::Int(2i64)));
+    let mut firstMarket = exchange.safe_dict(&parsedMarkets, Value::Int(0i64), &[]);
+    assert!(((firstMarket != Value::Null) && (firstMarket.key_read("base") == Value::Str("BTC".into()))));
 }

@@ -1376,6 +1376,17 @@ public class PolymarketApi extends PredictionExchange
     }
 
     /**
+     * Calls the dataPublicGetV2Positions endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  dataPublicGetV2Positions (Object... optionalArgs)
+    {
+        return this.callAsync ("dataPublicGetV2Positions", optionalArgs);
+    }
+
+    /**
      * Calls the dataPublicGetValue endpoint.
      *
      * @param optionalArgs the request parameters
@@ -1384,6 +1395,72 @@ public class PolymarketApi extends PredictionExchange
     public CompletableFuture<List<Object>>  dataPublicGetValue (Object... optionalArgs)
     {
         return this.callAsync ("dataPublicGetValue", optionalArgs);
+    }
+
+    /**
+     * Calls the perpsPublicPostAccountInternalTransfer endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  perpsPublicPostAccountInternalTransfer (Object... optionalArgs)
+    {
+        return this.callAsync ("perpsPublicPostAccountInternalTransfer", optionalArgs);
+    }
+
+    /**
+     * Calls the rpcPublicPostCall endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  rpcPublicPostCall (Object... optionalArgs)
+    {
+        return this.callAsync ("rpcPublicPostCall", optionalArgs);
+    }
+
+    /**
+     * Calls the relayerPublicGetDeployed endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  relayerPublicGetDeployed (Object... optionalArgs)
+    {
+        return this.callAsync ("relayerPublicGetDeployed", optionalArgs);
+    }
+
+    /**
+     * Calls the relayerPublicGetV1AccountTransactionsParams endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  relayerPublicGetV1AccountTransactionsParams (Object... optionalArgs)
+    {
+        return this.callAsync ("relayerPublicGetV1AccountTransactionsParams", optionalArgs);
+    }
+
+    /**
+     * Calls the relayerPrivateGetV1AccountTransactionsId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  relayerPrivateGetV1AccountTransactionsId (Object... optionalArgs)
+    {
+        return this.callAsync ("relayerPrivateGetV1AccountTransactionsId", optionalArgs);
+    }
+
+    /**
+     * Calls the relayerPrivatePostSubmit endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  relayerPrivatePostSubmit (Object... optionalArgs)
+    {
+        return this.callAsync ("relayerPrivatePostSubmit", optionalArgs);
     }
 
     /**

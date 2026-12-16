@@ -222,17 +222,23 @@ export default class myriad extends Exchange {
         const queries = this.parseSearchQueries(params);
         const rest = this.omit(params, ['query', 'queries']);
         const queriesLength = queries.length;
-        let rawMarkets = [];
+        const rawMarkets = [];
         if (queriesLength > 0) {
-            rawMarkets = await this.fetchRawMarketsBySearch(queries, rest);
+            const matches = await this.fetchRawMarketsBySearch(queries, rest);
+            for (let i = 0; i < matches.length; i++) {
+                rawMarkets.push(matches[i]);
+            }
         }
         else {
-            rawMarkets = await this.fetchRawMarketsList(rest);
+            const listed = await this.fetchRawMarketsList(rest);
+            for (let i = 0; i < listed.length; i++) {
+                rawMarkets.push(listed[i]);
+            }
         }
         const flatMarkets = [];
         const eventsDict = {};
         for (let i = 0; i < rawMarkets.length; i++) {
-            const raw = rawMarkets[i];
+            const raw = this.safeDict(rawMarkets, i, {});
             const m = this.parseMyriadMarket(raw);
             flatMarkets.push(m);
             const ev = this.parseMarketToEvent(raw, m);
@@ -269,8 +275,7 @@ export default class myriad extends Exchange {
                 'state': state,
                 'limit': limit,
             }, rest));
-            const responseIsArray = Array.isArray(response);
-            const found = (responseIsArray) ? response : this.safeList(response, 'data', []);
+            const found = this.safeList(response, 'data', []);
             for (let j = 0; j < found.length; j++) {
                 const raw = found[j];
                 const networkId = this.safeString(raw, 'networkId', '');
@@ -315,8 +320,7 @@ export default class myriad extends Exchange {
                 'page': page,
                 'trading_model': tradingModel,
             }, rest));
-            const responseIsArray = Array.isArray(response);
-            const rawMarkets = (responseIsArray) ? response : this.safeList(response, 'data', []);
+            const rawMarkets = this.safeList(response, 'data', []);
             const rawMarketsLength = rawMarkets.length;
             if (rawMarketsLength === 0) {
                 break;
@@ -346,7 +350,7 @@ export default class myriad extends Exchange {
     async fetchEvent(id, params = {}) {
         if (id.indexOf(':') < 0) {
             const rawQuestion = await this.fetchRawQuestionById(id, params);
-            const orderBookEvent = this.parseEvent(rawQuestion);
+            const orderBookEvent = this.parseEvent(this.extend({}, rawQuestion));
             this.indexEventOutcomes(orderBookEvent);
             return orderBookEvent;
         }
@@ -392,9 +396,8 @@ export default class myriad extends Exchange {
         const request = {
             'id': id,
         };
-        let result = undefined;
         try {
-            result = await this.myriadPublicGetQuestionsId(this.extend(request, params));
+            return await this.myriadPublicGetQuestionsId(this.extend(request, params));
         }
         catch (e) {
             if ((e instanceof RateLimitExceeded) || (e instanceof AuthenticationError)) {
@@ -420,7 +423,6 @@ export default class myriad extends Exchange {
             }
             throw e;
         }
-        return result;
     }
     /**
      * @ignore
@@ -442,8 +444,7 @@ export default class myriad extends Exchange {
                 'keyword': q,
                 'limit': limit,
             }, rest));
-            const responseIsArray = Array.isArray(response);
-            const found = (responseIsArray) ? response : this.safeList(response, 'data', []);
+            const found = this.safeList(response, 'data', []);
             for (let j = 0; j < found.length; j++) {
                 const raw = found[j];
                 const questionId = this.safeString(raw, 'id');
@@ -482,8 +483,7 @@ export default class myriad extends Exchange {
                 request['state'] = state;
             }
             const response = await this.myriadPublicGetQuestions(this.extend(request, rest));
-            const responseIsArray = Array.isArray(response);
-            const rawQuestions = (responseIsArray) ? response : this.safeList(response, 'data', []);
+            const rawQuestions = this.safeList(response, 'data', []);
             const rawQuestionsLength = rawQuestions.length;
             if (rawQuestionsLength === 0) {
                 break;
@@ -574,7 +574,7 @@ export default class myriad extends Exchange {
         const data = this.safeList(response, 'data', []);
         const result = [];
         for (let i = 0; i < data.length; i++) {
-            const position = this.parsePredictionPosition(data[i]);
+            const position = this.parsePredictionPosition(this.safeDict(data, i, {}));
             if ((outcomes === undefined) || this.inArray(position['outcome'], outcomes)) {
                 result.push(position);
             }
@@ -737,22 +737,16 @@ export default class myriad extends Exchange {
         const payload = '02' + this.rlpEncodeList(fields);
         const hashHex = this.hash(this.base16ToBinary(payload), keccak, 'hex');
         const signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1, undefined);
-        let rHex = this.safeString(signature, 'r');
-        let sHex = this.safeString(signature, 's');
-        if (rHex === undefined) {
+        const rHexRaw = this.safeString(signature, 'r', '');
+        if (rHexRaw === '') {
             throw new ExchangeError(this.id + ' signEvmTransaction() missing rHex');
         }
-        const rHexLength = rHex.length;
-        if ((rHexLength % 2) !== 0) {
-            rHex = '0' + rHex;
-        }
-        if (sHex === undefined) {
+        const sHexRaw = this.safeString(signature, 's', '');
+        if (sHexRaw === '') {
             throw new ExchangeError(this.id + ' signEvmTransaction() missing sHex');
         }
-        const sHexLength = sHex.length;
-        if ((sHexLength % 2) !== 0) {
-            sHex = '0' + sHex;
-        }
+        const rHex = this.padHexToEven(rHexRaw);
+        const sHex = this.padHexToEven(sHexRaw);
         const yParity = this.safeInteger(signature, 'v');
         const signedFields = [];
         for (let i = 0; i < fields.length; i++) {
@@ -767,19 +761,27 @@ export default class myriad extends Exchange {
         const payload = { 'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': rpcParams };
         const headers = { 'Content-Type': 'application/json' };
         const response = await this.fetch(rpcUrl, 'POST', headers, this.json(payload));
-        const rpcError = this.safeValue(response, 'error');
+        const rpcError = this.safeDict(response, 'error');
         if (rpcError !== undefined) {
             throw new ExchangeError(this.id + ' rpc ' + method + ' error: ' + this.json(rpcError));
         }
-        // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        // safeString would coerce a receipt object to "[object Object]"
-        return this.safeValue(response, 'result');
+        // A transaction receipt is an object; the other calls return hex strings.
+        const receipt = this.safeDict(response, 'result');
+        if (receipt !== undefined) {
+            return receipt;
+        }
+        const hex = this.safeString(response, 'result');
+        if (hex !== undefined) {
+            return hex;
+        }
+        return undefined;
     }
     async ensureErc20Allowance(rpcUrl, networkId, token, owner, spender) {
         // allowance(owner, spender)
         const allowanceData = '0xdd62ed3e' + this.padHexAddress(owner) + this.padHexAddress(spender);
         const current = await this.ethRpc(rpcUrl, 'eth_call', [{ 'to': token, 'data': allowanceData }, 'latest']);
-        const trimmed = this.hexToRlpBytes(current);
+        const currentHex = this.safeString([current], 0);
+        const trimmed = this.hexToRlpBytes(currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if (trimmed.length >= 50) {
             return undefined;
@@ -880,7 +882,7 @@ export default class myriad extends Exchange {
         if ((this.safeNumber(parsed, 'price') === undefined) && (price !== undefined)) {
             parsed['price'] = price;
         }
-        if ((this.safeNumber(parsed, 'amount') === undefined) && (amount !== undefined)) {
+        if (this.safeNumber(parsed, 'amount') === undefined) {
             parsed['amount'] = amount;
         }
         if (this.safeString(parsed, 'status') === undefined) {
@@ -1045,10 +1047,11 @@ export default class myriad extends Exchange {
         const outcomeObj = this.outcome(outcome);
         const info = this.safeDict(outcomeObj, 'info', {});
         const networkId = this.safeString(info, 'networkId');
-        const chains = this.safeDict(this.options, 'chains', {});
+        const chains = this.options['chains'];
         const chainConfig = this.safeDict(chains, networkId);
         if (chainConfig === undefined) {
-            throw new NotSupported(this.id + ' createOrder() has no on-chain config for network ' + networkId);
+            const networkIdStr = this.safeString(info, 'networkId', '');
+            throw new NotSupported(this.id + ' createOrder() has no on-chain config for network ' + networkIdStr);
         }
         const rpcUrl = this.safeString2(params, 'rpcUrl', 'rpc', this.safeString(chainConfig, 'rpcUrl'));
         const predictionMarket = this.safeString(chainConfig, 'predictionMarket');
@@ -1072,14 +1075,17 @@ export default class myriad extends Exchange {
             await this.ensureErc20Allowance(rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket);
         }
         const skipWaitForReceipt = this.safeBool(params, 'skipWaitForReceipt', hasPreBroadcastTxHash);
-        let txHash = txHashParam;
-        if (txHash === undefined) {
-            txHash = await this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit);
+        if (txHashParam !== undefined) {
+            if (!skipWaitForReceipt) {
+                await this.waitForTransactionReceipt(rpcUrl, txHashParam);
+            }
+            return this.parseTradeTx(txHashParam, quote, outcomeObj, sideStr);
         }
+        const sentHash = await this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit);
         if (!skipWaitForReceipt) {
-            await this.waitForTransactionReceipt(rpcUrl, txHash);
+            await this.waitForTransactionReceipt(rpcUrl, sentHash);
         }
-        return this.parseTradeTx(txHash, quote, outcomeObj, sideStr);
+        return this.parseTradeTx(sentHash, quote, outcomeObj, sideStr);
     }
     /**
      * @method
@@ -1105,7 +1111,7 @@ export default class myriad extends Exchange {
      * @returns {string} the hex signature
      */
     signOrderbookTypedData(types, message, networkId) {
-        const chains = this.safeDict(this.options, 'chains', {});
+        const chains = this.options['chains'];
         const chainConfig = this.safeDict(chains, networkId, {});
         const exchangeAddress = this.safeString(chainConfig, 'obExchangeAddress');
         if (exchangeAddress === undefined) {
@@ -1122,8 +1128,8 @@ export default class myriad extends Exchange {
         const encoded = this.ethEncodeStructuredData(domain, types, message);
         const digest = this.hash(encoded, keccak, 'hex');
         const signature = ecdsa(digest, this.remove0xPrefix(this.privateKey), secp256k1, undefined);
-        const rRaw = signature['r'];
-        const sRaw = signature['s'];
+        const rRaw = this.safeString(signature, 'r', '');
+        const sRaw = this.safeString(signature, 's', '');
         const r = rRaw.padStart(64, '0');
         const s = sRaw.padStart(64, '0');
         const v = this.sum(27, signature['v']);
@@ -1309,6 +1315,7 @@ export default class myriad extends Exchange {
             outcomeObj = this.safeOutcome(composite, market);
             outcome = this.safeString(outcomeObj, 'outcome');
         }
+        const orderType = isMarketTif ? 'market' : 'limit';
         return this.safePredictionOrder({
             'id': orderHash,
             'clientOrderId': undefined,
@@ -1320,7 +1327,7 @@ export default class myriad extends Exchange {
             'outcomeId': this.safeString2(outcomeObj, 'outcomeId', 'id'),
             'label': this.safeString(outcomeObj, 'label'),
             'market': this.safeString(outcomeObj, 'market'),
-            'type': isMarketTif ? 'market' : 'limit',
+            'type': orderType,
             'timeInForce': tif,
             'postOnly': (tif === 'PO'),
             'side': side,
@@ -1417,8 +1424,7 @@ export default class myriad extends Exchange {
         if ((requestedStatus === 'open') || (requestedStatus === 'cancelled') || (requestedStatus === 'canceled') || (requestedStatus === 'expired')) {
             return [];
         }
-        const traderParam = this.safeString2(params, 'trader', 'address');
-        const trader = (traderParam !== undefined) ? traderParam : this.walletAddressOrUndefined();
+        const trader = this.safeString2(params, 'trader', 'address', this.walletAddressOrUndefined());
         if (trader === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchOrders() for AMM history requires a trader address or wallet/privateKey');
         }
@@ -1429,7 +1435,8 @@ export default class myriad extends Exchange {
         let outcomeSymbol = undefined;
         let rowOutcomeId = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome(outcome);
+            await this.loadOutcome(outcome);
+            outcomeObj = this.outcome(outcome);
             outcomeSymbol = this.safeString(outcomeObj, 'outcome', outcome);
             const info = this.safeDict(outcomeObj, 'info', {});
             request['market_id'] = this.safeString(info, 'marketId');
@@ -1550,11 +1557,11 @@ export default class myriad extends Exchange {
         //
         const status = this.safeString(response, 'status', 'canceled');
         const wrapper = this.extend(fetched, { 'status': status, 'networkId': networkId });
-        let market = undefined;
         if (outcome !== undefined) {
-            market = await this.loadOutcome(outcome);
+            const market = await this.loadOutcome(outcome);
+            return this.parsePredictionOrder(wrapper, market);
         }
-        return this.parsePredictionOrder(wrapper, market);
+        return this.parsePredictionOrder(wrapper, undefined);
     }
     /**
      * @method
@@ -1709,11 +1716,11 @@ export default class myriad extends Exchange {
         //         "cancelledAt": "2026-07-23T08:22:23.987Z"
         //     }
         //
-        let market = undefined;
         if (outcome !== undefined) {
-            market = await this.loadOutcome(outcome);
+            const market = await this.loadOutcome(outcome);
+            return this.parsePredictionOrder(response, market);
         }
-        return this.parsePredictionOrder(response, market);
+        return this.parsePredictionOrder(response, undefined);
     }
     /**
      * @method
@@ -1741,10 +1748,9 @@ export default class myriad extends Exchange {
         }
         let requestedTradingModel = this.safeStringLower2(params, 'tradingModel', 'trading_model');
         const paramsOmitted = this.omit(params, ['tradingModel', 'trading_model']);
-        let outcomeObj = undefined;
         let outcomeSymbol = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome(outcome);
+            const outcomeObj = await this.loadOutcome(outcome);
             outcomeSymbol = this.safeString(outcomeObj, 'outcome', outcome);
             if (requestedTradingModel === undefined) {
                 const info = this.safeDict(outcomeObj, 'info', {});
@@ -1916,7 +1922,7 @@ export default class myriad extends Exchange {
      */
     async fetchBalance(params = {}) {
         const networkId = this.safeString2(params, 'network_id', 'network', this.safeString(this.options, 'defaultNetworkId', '56'));
-        const chains = this.safeDict(this.options, 'chains', {});
+        const chains = this.options['chains'];
         const chainConfig = this.safeDict(chains, networkId, {});
         const rpcUrl = this.safeString2(params, 'rpcUrl', 'rpc', this.safeString(chainConfig, 'rpcUrl'));
         const token = this.safeString2(params, 'token', 'tokenAddress', this.safeString(chainConfig, 'collateralToken'));
@@ -1930,7 +1936,11 @@ export default class myriad extends Exchange {
         const callData = '0x70a08231' + this.padHexAddress(owner);
         const callParams = [{ 'to': token, 'data': callData }, 'latest'];
         const raw = await this.ethRpc(rpcUrl, 'eth_call', callParams);
-        const balanceString = this.fromWeiWithDecimals(raw, decimals);
+        const balanceHex = this.safeString([raw], 0);
+        if (balanceHex === undefined) {
+            throw new ExchangeError(this.id + ' fetchBalance() expected a hex string from eth_call');
+        }
+        const balanceString = this.fromWeiWithDecimals(balanceHex, decimals);
         const result = {
             'info': { 'balanceHex': raw, 'token': token, 'networkId': networkId },
         };
@@ -2006,24 +2016,36 @@ export default class myriad extends Exchange {
         const slug = this.safeString(raw, 'slug', this.safeString(raw, 'id'));
         const state = this.safeString(raw, 'state', 'open');
         const endDate = this.safeString(raw, 'expiresAt');
+        const eventId = this.safeString(market, 'id', '');
+        const eventSlug = this.safeString(market, 'market', '');
+        const title = this.safeString2(raw, 'title', 'shortName');
+        const description = this.safeString(raw, 'description');
+        const volume = this.safeNumber2(raw, 'volumeNotional24h', 'volume24h');
+        const liquidity = this.safeNumber(raw, 'liquidity');
+        const image = this.safeString(raw, 'imageUrl');
+        const tags = this.safeList(raw, 'topics');
+        const created = this.parse8601(this.safeString(raw, 'publishedAt'));
+        const createdDatetime = this.safeString(raw, 'publishedAt');
+        const endTimestamp = (endDate !== undefined) ? this.parse8601(endDate) : undefined;
+        const markets = [market];
         return {
-            'id': market['id'],
+            'id': eventId,
             'slug': slug,
-            'event': market['market'],
-            'title': this.safeString2(raw, 'title', 'shortName'),
-            'description': this.safeString(raw, 'description'),
-            'markets': [market],
-            'volume': this.safeNumber2(raw, 'volumeNotional24h', 'volume24h'),
-            'liquidity': this.safeNumber(raw, 'liquidity'),
+            'event': eventSlug,
+            'title': title,
+            'description': description,
+            'markets': markets,
+            'volume': volume,
+            'liquidity': liquidity,
             'url': undefined,
-            'image': this.safeString(raw, 'imageUrl'),
+            'image': image,
             'active': (state === 'open'),
             'resolved': (state === 'resolved'),
             'category': undefined,
-            'tags': this.safeList(raw, 'topics'),
-            'created': this.parse8601(this.safeString(raw, 'publishedAt')),
-            'createdDatetime': this.safeString(raw, 'publishedAt'),
-            'end': (endDate !== undefined) ? this.parse8601(endDate) : undefined,
+            'tags': tags,
+            'created': created,
+            'createdDatetime': createdDatetime,
+            'end': endTimestamp,
             'endDatetime': endDate,
             'lastUpdatedAt': undefined,
             'resolutionSource': this.safeString(raw, 'resolutionSource'),
@@ -2070,13 +2092,15 @@ export default class myriad extends Exchange {
         const takerFee = this.safeNumber(buyFees, 'fee', 0.01);
         const makerFee = this.safeNumber(sellFees, 'fee', 0);
         const outcomes = [];
+        const networkIdStr = this.safeString(raw, 'networkId', '');
+        const marketIdStr = this.safeString(raw, 'id', '');
         for (let i = 0; i < rawOutcomes.length; i++) {
             const outcome = this.safeDict(rawOutcomes, i, {});
             const outcomeId = this.safeString(outcome, 'outcomeId', this.safeString(outcome, 'id', i.toString()));
             const outcomeLabel = this.safeString(outcome, 'label', this.safeString(outcome, 'title', outcomeId));
             const price = this.safeNumber(outcome, 'price');
             const outcomeHandle = this.slugToOutcomeSymbol(eventSlug, slug, outcomeLabel);
-            const outcomeCompositeId = networkId + ':' + marketId + '/' + outcomeId;
+            const outcomeCompositeId = networkIdStr + ':' + marketIdStr + '/' + outcomeId;
             let winnerRaw = undefined;
             let settleFractionRaw = undefined;
             if (hasResolution) {
@@ -2129,15 +2153,18 @@ export default class myriad extends Exchange {
         const outcomesLength = outcomes.length;
         // effectively-final copy for the market object literal below (reassigned in the loop)
         const marketResolvedOutcome = resolvedOutcome;
+        const compositeId = this.safeString(raw, 'networkId', '') + ':' + this.safeString(raw, 'id', '');
+        const compositeBaseId = this.safeString(raw, 'networkId', '') + ':' + this.safeString(raw, 'id', '');
+        const marketType = (outcomesLength > 2) ? 'categorical' : 'binary';
         return {
-            'id': networkId + ':' + marketId,
+            'id': compositeId,
             'market': marketSymbol,
-            'marketType': (outcomesLength > 2) ? 'categorical' : 'binary',
+            'marketType': marketType,
             'executionModel': marketExecutionModel,
             'base': slug,
             'quote': quoteCurrency,
             'settle': undefined,
-            'baseId': networkId + ':' + marketId,
+            'baseId': compositeBaseId,
             'quoteId': quoteCurrency,
             'settleId': undefined,
             'type': 'prediction',
@@ -2154,7 +2181,7 @@ export default class myriad extends Exchange {
             'linear': undefined,
             'inverse': undefined,
             'contractSize': undefined,
-            'expiry': (endDate !== undefined && endDate !== '') ? this.parse8601(endDate) : undefined,
+            'expiry': this.parse8601(endDate),
             'expiryDatetime': endDate,
             'strike': undefined,
             'optionType': undefined,
@@ -2195,8 +2222,9 @@ export default class myriad extends Exchange {
      */
     async fetchTicker(outcome, params = {}) {
         const outcomeObj = await this.loadOutcome(outcome);
-        const networkId = this.safeString(outcomeObj['info'], 'networkId');
-        const marketId = this.safeString(outcomeObj['info'], 'marketId');
+        const info = this.safeDict(outcomeObj, 'info');
+        const networkId = this.safeString(info, 'networkId');
+        const marketId = this.safeString(info, 'marketId');
         const request = {
             'id': marketId,
             'network_id': networkId,
@@ -2398,7 +2426,7 @@ export default class myriad extends Exchange {
         //         "externalSources": []
         //     }
         //
-        const outcomeId = (market !== undefined && market !== null) ? this.safeString(market['info'], 'outcomeId') : undefined;
+        const outcomeId = this.safeString(this.safeDict(market, 'info'), 'outcomeId');
         const outcomes = this.safeList(raw, 'outcomes', []);
         let price = undefined;
         let change = undefined;
@@ -2407,7 +2435,8 @@ export default class myriad extends Exchange {
         let percentage = undefined;
         for (let i = 0; i < outcomes.length; i++) {
             const o = this.safeDict(outcomes, i);
-            if (this.safeString(o, 'outcomeId', this.safeString(o, 'id')) === outcomeId) {
+            const entryOutcomeId = this.safeString(o, 'outcomeId', this.safeString(o, 'id'));
+            if (entryOutcomeId === outcomeId) {
                 const priceValue = this.safeNumber(o, 'price');
                 const changeValue = this.safeNumber(o, 'priceChange24h');
                 price = priceValue;
@@ -2415,7 +2444,7 @@ export default class myriad extends Exchange {
                 if ((priceValue !== undefined) && (changeValue !== undefined)) {
                     const previousCloseValue = priceValue - changeValue;
                     previousClose = previousCloseValue;
-                    if (previousCloseValue !== 0) {
+                    if (priceValue !== changeValue) {
                         percentage = changeValue / previousCloseValue * 100;
                     }
                 }
@@ -2566,7 +2595,8 @@ export default class myriad extends Exchange {
         let ask = undefined;
         for (let i = 0; i < outcomes.length; i++) {
             const o = this.safeDict(outcomes, i);
-            if (this.safeString(o, 'outcomeId', this.safeString(o, 'id')) === outcomeId) {
+            const entryOutcomeId = this.safeString(o, 'outcomeId', this.safeString(o, 'id'));
+            if (entryOutcomeId === outcomeId) {
                 const price = this.safeNumber(o, 'price');
                 if (price !== undefined) {
                     if (price > 0.001) {
@@ -2697,6 +2727,7 @@ export default class myriad extends Exchange {
         //
         const outcomes = this.safeList(response, 'outcomes', []);
         let selectedOutcome = undefined;
+        let outcomeSelected = false;
         for (let i = 0; i < outcomes.length; i++) {
             const oc = outcomes[i];
             const currentId = this.safeString(oc, 'id', this.safeString(oc, 'outcomeId'));
@@ -2705,8 +2736,9 @@ export default class myriad extends Exchange {
                 selectedOutcome = oc;
                 break;
             }
-            if ((selectedOutcome === undefined) && (outcomeTitle !== undefined) && (currentTitle === outcomeTitle)) {
+            if ((!outcomeSelected) && (outcomeTitle !== undefined) && (currentTitle === outcomeTitle)) {
                 selectedOutcome = oc;
+                outcomeSelected = true;
             }
         }
         // price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
@@ -2725,8 +2757,7 @@ export default class myriad extends Exchange {
             const chartsDict = this.safeDict(selectedOutcome, 'price_charts', {});
             chart = this.safeDict(chartsDict, bucketKey);
         }
-        const pointsList = this.safeList(chart, 'prices', this.safeList(chart, 'data', chart));
-        let points = (pointsList !== undefined) ? pointsList : [];
+        let points = this.safeList(chart, 'prices', this.safeList(chart, 'data', []));
         const pointsLength = points.length;
         if (pointsLength === 0) {
             const priceCharts = this.safeDict(response, 'price_charts', {});
@@ -2771,12 +2802,16 @@ export default class myriad extends Exchange {
         const low = this.safeNumber(ohlcv, 'low');
         const close = this.safeNumber(ohlcv, 'close');
         const price = this.safeNumber(ohlcv, 'price', this.safeNumber(ohlcv, 'value')); // fallback single-value tick
+        const openValue = (open !== undefined) ? open : price;
+        const highValue = (high !== undefined) ? high : price;
+        const lowValue = (low !== undefined) ? low : price;
+        const closeValue = (close !== undefined) ? close : price;
         return [
             this.safeTimestamp(ohlcv, 'timestamp'),
-            (open !== undefined) ? open : price,
-            (high !== undefined) ? high : price,
-            (low !== undefined) ? low : price,
-            (close !== undefined) ? close : price,
+            openValue,
+            highValue,
+            lowValue,
+            closeValue,
             0, // price_charts endpoint has no volume
         ];
     }
@@ -2827,8 +2862,8 @@ export default class myriad extends Exchange {
         const responses = await Promise.all(promises);
         for (let i = 0; i < marketKeys.length; i++) {
             const key = marketKeys[i];
-            const response = responses[i];
-            const grouped = outcomesByMarket[key];
+            const response = this.safeDict(responses, i, {});
+            const grouped = this.safeList(outcomesByMarket, key, []);
             for (let j = 0; j < grouped.length; j++) {
                 const outcomeObj = grouped[j];
                 const ticker = this.parsePredictionTicker(response, outcomeObj);
@@ -2887,11 +2922,10 @@ export default class myriad extends Exchange {
         //         ]
         //     }
         //
-        const responseIsArray = Array.isArray(response);
-        const rows = (responseIsArray) ? response : this.safeList(response, 'data', []);
+        const rows = this.safeList(response, 'data', []);
         const trades = [];
         for (let i = 0; i < rows.length; i++) {
-            const row = this.safeDict(rows, i);
+            const row = this.safeDict(rows, i, {});
             const action = this.safeString(row, 'action');
             if ((action !== 'buy') && (action !== 'sell')) {
                 continue;
@@ -3006,7 +3040,7 @@ export default class myriad extends Exchange {
                 const tagQueries = [];
                 for (let i = 0; i < requestedTagsLength; i++) {
                     // tag slugs are hyphenated ('world-cup'); search with spaces so titles match
-                    const tagSlug = requestedTags[i];
+                    const tagSlug = this.safeString(requestedTags, i, '');
                     tagQueries.push(tagSlug.replaceAll('-', ' '));
                 }
                 // run both searches in parallel; some events are only discoverable from questions,
@@ -3026,8 +3060,7 @@ export default class myriad extends Exchange {
         const result = [];
         const rawQuestionsLength = rawQuestions.length;
         for (let i = 0; i < rawQuestionsLength; i++) {
-            const rawQuestion = rawQuestions[i];
-            const ev = this.parseEvent(rawQuestion);
+            const ev = this.parseEvent(this.extend({}, rawQuestions[i]));
             const evMarkets = this.safeList(ev, 'markets', []);
             const evMarketsLength = evMarkets.length;
             const filteredMarkets = [];
@@ -3092,24 +3125,39 @@ export default class myriad extends Exchange {
             marketsList.push(this.parseMyriadMarket(rawMarket, questionSlug));
         }
         const endDate = this.safeString(rawEvent, 'expiresAt', this.safeString(rawEvent, 'endDate'));
+        const eventId = this.safeString(rawEvent, 'id');
+        const eventSlug = (questionSlug !== undefined && questionSlug !== '') ? this.shortenSlug(questionSlug) : undefined;
+        const title = this.safeString(rawEvent, 'title');
+        const description = this.safeString(rawEvent, 'description');
+        const volume = this.safeNumber2(rawEvent, 'volumeNotional24h', 'volume24h');
+        const liquidity = this.safeNumber(rawEvent, 'liquidity');
+        const url = this.safeString(rawEvent, 'url');
+        const image = this.safeString(rawEvent, 'imageUrl', this.safeString(rawEvent, 'image'));
+        const active = this.safeBool(rawEvent, 'active');
+        const resolved = this.safeBool(rawEvent, 'resolved', false);
+        const category = this.safeString(rawEvent, 'category');
+        const tags = this.safeList(rawEvent, 'tags');
+        const created = this.parse8601(this.safeString(rawEvent, 'createdAt'));
+        const createdDatetime = this.safeString(rawEvent, 'createdAt');
+        const endTimestamp = (endDate !== undefined && endDate !== '') ? this.parse8601(endDate) : undefined;
         return this.extend(rawEvent, {
-            'id': this.safeString(rawEvent, 'id'),
+            'id': eventId,
             'slug': questionSlug,
-            'event': (questionSlug !== undefined && questionSlug !== '') ? this.shortenSlug(questionSlug) : undefined,
-            'title': this.safeString(rawEvent, 'title'),
-            'description': this.safeString(rawEvent, 'description'),
+            'event': eventSlug,
+            'title': title,
+            'description': description,
             'markets': marketsList,
-            'volume': this.safeNumber2(rawEvent, 'volumeNotional24h', 'volume24h'),
-            'liquidity': this.safeNumber(rawEvent, 'liquidity'),
-            'url': this.safeString(rawEvent, 'url'),
-            'image': this.safeString(rawEvent, 'imageUrl', this.safeString(rawEvent, 'image')),
-            'active': this.safeBool(rawEvent, 'active'),
-            'resolved': this.safeBool(rawEvent, 'resolved', false),
-            'category': this.safeString(rawEvent, 'category'),
-            'tags': this.safeList(rawEvent, 'tags'),
-            'created': this.parse8601(this.safeString(rawEvent, 'createdAt')),
-            'createdDatetime': this.safeString(rawEvent, 'createdAt'),
-            'end': (endDate !== undefined && endDate !== '') ? this.parse8601(endDate) : undefined,
+            'volume': volume,
+            'liquidity': liquidity,
+            'url': url,
+            'image': image,
+            'active': active,
+            'resolved': resolved,
+            'category': category,
+            'tags': tags,
+            'created': created,
+            'createdDatetime': createdDatetime,
+            'end': endTimestamp,
             'endDatetime': endDate,
             'lastUpdatedAt': this.parse8601(this.safeString(rawEvent, 'updatedAt')),
             'resolutionSource': this.safeString(rawEvent, 'resolutionSource'),
@@ -3117,16 +3165,13 @@ export default class myriad extends Exchange {
         });
     }
     requestId(url) {
-        const existing = this.safeValue(this.options, 'requestId');
-        if (existing === undefined) {
-            this.options['requestId'] = this.createSafeDictionary();
-        }
-        const options = this.options['requestId'];
+        const options = this.safeDict(this.options, 'requestId', {});
         const previousValue = this.safeInteger(options, url, 0);
         const newValue = this.sum(previousValue, 1);
         if (url !== undefined) {
-            this.options['requestId'][url] = newValue;
+            options[url] = newValue;
         }
+        this.options['requestId'] = options;
         return newValue;
     }
     fromWei(wei) {
@@ -3169,7 +3214,7 @@ export default class myriad extends Exchange {
         await client.send('{}');
     }
     async subscribeMyriadChannel(messageHash, channel, params = {}) {
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         // finish the connect handshake first so the subscribe frame is sent after the connect reply
         await this.connectCentrifugo(url);
         const requestId = this.requestId(url);
@@ -3181,9 +3226,8 @@ export default class myriad extends Exchange {
         const linesLength = lines.length;
         for (let i = 0; i < linesLength; i++) {
             const line = lines[i];
-            if (line.length > 0) {
-                const parsed = JSON.parse(line);
-                this.handleCentrifugoFrame(client, parsed);
+            if (line !== '') {
+                this.handleCentrifugoFrame(client, this.extend({}, JSON.parse(line)));
             }
         }
     }
@@ -3196,7 +3240,7 @@ export default class myriad extends Exchange {
         const keys = Object.keys(msg);
         const keysLength = keys.length;
         if (keysLength === 0) {
-            this.spawn(this.pong, client, msg);
+            this.spawn(this.pong, client);
             return;
         }
         const connectReply = this.safeDict(msg, 'connect');
@@ -3250,9 +3294,10 @@ export default class myriad extends Exchange {
         const networkId = this.safeString(info, 'networkId', '');
         const marketId = this.safeString(info, 'marketId', '');
         const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'orderbook:' + networkId + ':' + marketId;
-        const messageHash = 'orderbook::' + sym;
-        const url = this.safeString(this.urls['api'], 'ws');
+        const messageHash = 'orderbook::' + symStr;
+        const url = this.urls['api']['ws'];
         // finish the connect handshake first so the client exists and the subscribe follows the connect reply
         await this.connectCentrifugo(url);
         const client = this.client(url);
@@ -3267,7 +3312,12 @@ export default class myriad extends Exchange {
         const future = this.watch(url, messageHash, subscribeMsg, channel);
         if (isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next delta
-            client.resolve(this.safeValue(this.orderbooks, sym), messageHash);
+            if (sym !== undefined) {
+                client.resolve(this.orderbooks[sym], messageHash);
+            }
+            else {
+                client.resolve(undefined, messageHash);
+            }
         }
         const orderbook = await future;
         return orderbook.limit();
@@ -3293,7 +3343,7 @@ export default class myriad extends Exchange {
             if (sym === undefined) {
                 continue;
             }
-            if (this.safeValue(this.orderbooks, sym) === undefined) {
+            if (!(sym in this.orderbooks)) {
                 continue;
             }
             const orderbook = this.orderbooks[sym];
@@ -3330,8 +3380,9 @@ export default class myriad extends Exchange {
         const networkId = this.safeString(info, 'networkId', '');
         const marketId = this.safeString(info, 'marketId', '');
         const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'trades:' + networkId + ':' + marketId;
-        const messageHash = 'trades::' + sym;
+        const messageHash = 'trades::' + symStr;
         const trades = await this.subscribeMyriadChannel(messageHash, channel, params);
         return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
     }
@@ -3355,7 +3406,7 @@ export default class myriad extends Exchange {
         const info = this.safeDict(outcomeObj, 'info', {});
         const networkId = this.safeString(info, 'networkId', '');
         const marketId = this.safeString(info, 'marketId', '');
-        const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const sym = this.safeString(outcomeObj, 'outcome');
         const channel = 'trades:' + networkId + ':' + marketId;
         const messageHash = 'myTrades';
         const trades = await this.subscribeMyriadChannel(messageHash, channel, params);
@@ -3411,7 +3462,7 @@ export default class myriad extends Exchange {
         if (this.trades === undefined) {
             this.trades = this.createSafeDictionary();
         }
-        if (this.safeValue(this.trades, sym) === undefined) {
+        if (!(sym in this.trades)) {
             const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.trades[sym] = new ArrayCache(tradesLimit);
         }
@@ -3489,8 +3540,9 @@ export default class myriad extends Exchange {
         const networkId = this.safeString(info, 'networkId', '');
         const marketId = this.safeString(info, 'marketId', '');
         const sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'prices:' + networkId + ':' + marketId;
-        const messageHash = 'ticker::' + sym;
+        const messageHash = 'ticker::' + symStr;
         return await this.subscribeMyriadChannel(messageHash, channel, params);
     }
     /**
@@ -3507,7 +3559,7 @@ export default class myriad extends Exchange {
             throw new ArgumentsRequired(this.id + ' watchTickers() requires a list of outcomes (the prices channel is per-market)');
         }
         const symbolsLength = outcomes.length;
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         await this.connectCentrifugo(url);
         await this.loadOutcomes(outcomes);
         const client = this.client(url);
@@ -3621,12 +3673,12 @@ export default class myriad extends Exchange {
             const outcomeObj = await this.loadOutcome(outcomeResolved);
             const info = this.safeDict(outcomeObj, 'info', {});
             networkId = this.safeString(info, 'networkId', networkId);
-            outcomeResolved = this.safeOutcomeSymbol(outcomeResolved, outcomeObj);
+            outcomeResolved = this.safeString(outcomeObj, 'outcome');
         }
         const channel = 'orders:' + networkId + ':' + trader;
         const messageHash = 'orders';
         const orders = await this.subscribeMyriadChannel(messageHash, channel, params);
-        return this.filterByValueSinceLimit(orders, 'outcome', outcomeResolved, since, limit, 'timestamp', true);
+        return this.filterByOutcomeSinceLimit(orders, outcomeResolved, since, limit, true);
     }
     handleOrder(client, data) {
         if (this.orders === undefined) {
@@ -3645,6 +3697,7 @@ export default class myriad extends Exchange {
         const tif = this.safeStringUpper(data, 'timeInForce');
         const isMarketTif = (tif === 'FOK') || (tif === 'FAK');
         const timestamp = this.parse8601(this.safeString2(data, 'updatedAt', 'createdAt'));
+        const orderType = isMarketTif ? 'market' : 'limit';
         const parsed = this.safePredictionOrder({
             'id': this.safeString(data, 'orderHash'),
             'clientOrderId': undefined,
@@ -3655,7 +3708,7 @@ export default class myriad extends Exchange {
             'outcomeId': this.safeString2(outcomeObj, 'outcomeId', 'id'),
             'label': this.safeString(outcomeObj, 'label'),
             'market': this.safeString(outcomeObj, 'market'),
-            'type': isMarketTif ? 'market' : 'limit',
+            'type': orderType,
             'timeInForce': tif,
             'side': this.safeStringLower(data, 'side'),
             'price': price,
@@ -3694,7 +3747,7 @@ export default class myriad extends Exchange {
         const networkId = this.safeString(this.options, 'defaultNetworkId', '56');
         const channel = 'positions:' + networkId + ':' + trader;
         const messageHash = 'positions';
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         await this.connectCentrifugo(url);
         const client = this.client(url);
         const isNewSubscription = !(channel in client.subscriptions);

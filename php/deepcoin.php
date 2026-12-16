@@ -13,8 +13,8 @@ class deepcoin extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'deepcoin',
             'name' => 'DeepCoin',
-            'countries' => array( 'SG' ), // Singapore
-            'rateLimit' => 200, // 5 times per second
+            'countries' => array('SG'),
+            'rateLimit' => 200,
             'version' => 'v1',
             'certified' => false,
             'pro' => true,
@@ -147,81 +147,219 @@ class deepcoin extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'deepcoin/market/books' => array( 'cost' => 1 ),
-                        'deepcoin/market/candles' => array( 'cost' => 1 ),
-                        'deepcoin/market/instruments' => array( 'cost' => 1 ),
-                        'deepcoin/market/tickers' => array( 'cost' => 1 ),
-                        'deepcoin/market/index-candles' => array( 'cost' => 1 ),
-                        'deepcoin/market/trades' => array( 'cost' => 1 ),
-                        'deepcoin/market/mark-price-candles' => array( 'cost' => 1 ),
-                        'deepcoin/market/mark-price' => array( 'cost' => 1 ),
-                        'deepcoin/market/open-interest-volume' => array( 'cost' => 1 ),
-                        'deepcoin/market/long-short-ratio' => array( 'cost' => 1 ),
-                        'deepcoin/market/taker-volume' => array( 'cost' => 1 ),
-                        'deepcoin/market/step-margin' => array( 'cost' => 5 ),
-                        'deepcoin/trade/funding-rate' => array( 'cost' => 5 ),
-                        'deepcoin/trade/fund-rate/current-funding-rate' => array( 'cost' => 5 ),
-                        'deepcoin/trade/fund-rate/history' => array( 'cost' => 5 ),
+                        'deepcoin/market/books' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/index-candles' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/mark-price-candles' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/mark-price' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/open-interest-volume' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/long-short-ratio' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/taker-volume' => array(
+                            'cost' => 1,
+                        ),
+                        'deepcoin/market/step-margin' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/funding-rate' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/fund-rate/current-funding-rate' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/fund-rate/history' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'deepcoin/account/balances' => array( 'cost' => 5 ),
-                        'deepcoin/account/all-balances' => array( 'cost' => 5 ),
-                        'deepcoin/account/bills' => array( 'cost' => 5 ),
-                        'deepcoin/account/positions' => array( 'cost' => 5 ),
-                        'deepcoin/account/trade-fee' => array( 'cost' => 5 ),
-                        'deepcoin/account/leverage-info' => array( 'cost' => 5 ),
-                        'deepcoin/account/positions-history' => array( 'cost' => 5 ),
-                        'deepcoin/trade/fills' => array( 'cost' => 5 ),
-                        'deepcoin/trade/orderByID' => array( 'cost' => 5 ),
-                        'deepcoin/trade/order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/finishOrderByID' => array( 'cost' => 5 ),
-                        'deepcoin/trade/orders-history' => array( 'cost' => 5 ),
-                        'deepcoin/trade/v2/orders-pending' => array( 'cost' => 5 ),
-                        'deepcoin/trade/trigger-orders-pending' => array( 'cost' => 5 ),
-                        'deepcoin/trade/trigger-orders-history' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/support-contracts' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/leader-position' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/estimate-profit' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/history-profit' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/follower-rank' => array( 'cost' => 5 ),
-                        'deepcoin/internal-transfer/support' => array( 'cost' => 5 ),
-                        'deepcoin/internal-transfer/history-order' => array( 'cost' => 5 ),
-                        'deepcoin/rebate/config' => array( 'cost' => 5 ),
-                        'deepcoin/agents/users' => array( 'cost' => 5 ),
-                        'deepcoin/agents/users/rebate-list' => array( 'cost' => 5 ),
-                        'deepcoin/agents/users/rebates' => array( 'cost' => 5 ),
-                        'deepcoin/asset/deposit-list' => array( 'cost' => 5 ),
-                        'deepcoin/asset/withdraw-list' => array( 'cost' => 5 ),
-                        'deepcoin/asset/recharge-chain-list' => array( 'cost' => 5 ),
-                        'deepcoin/listenkey/acquire' => array( 'cost' => 5 ),
-                        'deepcoin/listenkey/extend' => array( 'cost' => 5 ),
-                        'deepcoin/sub-account/sub-account-apikey' => array( 'cost' => 5 ),
+                        'deepcoin/account/balances' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/account/all-balances' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/account/bills' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/account/positions' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/account/trade-fee' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/account/leverage-info' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/account/positions-history' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/fills' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/orderByID' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/finishOrderByID' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/orders-history' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/v2/orders-pending' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/trigger-orders-pending' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/trigger-orders-history' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/support-contracts' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/leader-position' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/estimate-profit' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/history-profit' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/follower-rank' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/internal-transfer/support' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/internal-transfer/history-order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/rebate/config' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/agents/users' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/agents/users/rebate-list' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/agents/users/rebates' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/asset/deposit-list' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/asset/withdraw-list' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/asset/recharge-chain-list' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/listenkey/acquire' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/listenkey/extend' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/sub-account/sub-account-apikey' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'post' => array(
-                        'deepcoin/account/set-leverage' => array( 'cost' => 5 ),
-                        'deepcoin/trade/order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/replace-order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/cancel-order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/batch-cancel-order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/cancel-trigger-order' => array( 'cost' => 1 / 6 ),
-                        'deepcoin/trade/swap/cancel-all' => array( 'cost' => 5 ),
-                        'deepcoin/trade/trigger-order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/amend-trigger-order' => array( 'cost' => 5 ),
-                        'deepcoin/trade/batch-close-position' => array( 'cost' => 5 ),
-                        'deepcoin/trade/replace-order-sltp' => array( 'cost' => 5 ),
-                        'deepcoin/trade/close-position-by-ids' => array( 'cost' => 5 ),
-                        'deepcoin/trade/increase-position' => array( 'cost' => 5 ),
-                        'deepcoin/trade/merge-positions' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/leader-settings' => array( 'cost' => 5 ),
-                        'deepcoin/copytrading/set-contracts' => array( 'cost' => 5 ),
-                        'deepcoin/internal-transfer' => array( 'cost' => 5 ),
-                        'deepcoin/rebate/config' => array( 'cost' => 5 ),
-                        'deepcoin/asset/transfer' => array( 'cost' => 5 ),
-                        'deepcoin/sub-account/create-sub-account' => array( 'cost' => 5 ),
-                        'deepcoin/sub-account/sub-account-apikey' => array( 'cost' => 5 ),
-                        'deepcoin/sub-account/delete-sub-account-apikey' => array( 'cost' => 5 ),
+                        'deepcoin/account/set-leverage' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/replace-order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/cancel-order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/batch-cancel-order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/cancel-trigger-order' => array(
+                            'cost' => 1 / 6,
+                        ),
+                        'deepcoin/trade/swap/cancel-all' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/trigger-order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/amend-trigger-order' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/batch-close-position' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/replace-order-sltp' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/close-position-by-ids' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/increase-position' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/trade/merge-positions' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/leader-settings' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/copytrading/set-contracts' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/internal-transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/rebate/config' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/asset/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/sub-account/create-sub-account' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/sub-account/sub-account-apikey' => array(
+                            'cost' => 5,
+                        ),
+                        'deepcoin/sub-account/delete-sub-account-apikey' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
             ),
@@ -325,15 +463,14 @@ class deepcoin extends Exchange {
                     'BTC' => 'Bitcoin',
                     'ADA' => 'Cardano',
                 ),
-                'networksById' => array(
-                ),
+                'networksById' => array(),
                 'fetchMarkets' => array(
-                    'types' => array( 'spot', 'swap' ), // spot, swap,
+                    'types' => array('spot', 'swap'),
                 ),
                 'timeInForce' => array(
-                    'GTC' => 'GTC', // Good Till Cancel
-                    'IOC' => 'IOC', // Immediate Or Cancel
-                    'PO' => 'PO',   // Post Only
+                    'GTC' => 'GTC',
+                    'IOC' => 'IOC',
+                    'PO' => 'PO',
                 ),
                 'exchangeType' => array(
                     'spot' => 'SPOT',
@@ -353,24 +490,24 @@ class deepcoin extends Exchange {
             'commonCurrencies' => array(),
             'exceptions' => array(
                 'exact' => array(
-                    '24' => '\\ccxt\\OrderNotFound', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","sCode":"24","sMsg":"OrderNotFound:1"}}
-                    '31' => '\\ccxt\\InsufficientFunds', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"31","sMsg":"NotEnoughPositionToClose:Position=0"}}
-                    '36' => '\\ccxt\\InsufficientFunds', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"36","sMsg":"InsufficientMoney:-0.000004"}}
-                    '44' => '\\ccxt\\BadRequest', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"44","sMsg":"VolumeNotOnTick"}}
-                    '49' => '\\ccxt\\InvalidOrder', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"49","sMsg":"PriceOutOfUpperLimit:Price\u003eUpperLimitPrice[0.28422]"}}
-                    '194' => '\\ccxt\\InvalidOrder', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"194","sMsg":"LessThanMinVolume"}}
-                    '195' => '\\ccxt\\InvalidOrder', // {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"195","sMsg":"PositionLessThanMinVolume"}}
-                    '199' => '\\ccxt\\BadRequest', // {"code":"0","msg":"","data":{"instId":"","lever":"","mgnMode":"","mrgPosition":"","sCode":"199","sMsg":"LeverageTooHigh:Amount[10000.0]\u003eLeverage[75.1880]"}}
-                    '100010' => '\\ccxt\\InsufficientFunds', // {"code":"0","msg":"","data":{"retCode":100010,"retMsg":"Balance is insufficient, please deposit first.","retData":{}}}
+                    '24' => '\\ccxt\\OrderNotFound',
+                    '31' => '\\ccxt\\InsufficientFunds',
+                    '36' => '\\ccxt\\InsufficientFunds',
+                    '44' => '\\ccxt\\BadRequest',
+                    '49' => '\\ccxt\\InvalidOrder',
+                    '194' => '\\ccxt\\InvalidOrder',
+                    '195' => '\\ccxt\\InvalidOrder',
+                    '199' => '\\ccxt\\BadRequest',
+                    '100010' => '\\ccxt\\InsufficientFunds',
                     'unsupportedAction' => '\\ccxt\\BadRequest',
                     'localIDNotExist' => '\\ccxt\\BadRequest',
                 ),
                 'broad' => array(
-                    'no available' => '\\ccxt\\NotSupported', // orderbook does not exist: ETHUSD_0.1, no available orderbook data
-                    'field is required' => '\\ccxt\\ArgumentsRequired', // {"code":"51","msg":"The productGroup field is required","data":null}
-                    'not in acceptable range' => '\\ccxt\\BadRequest', // {"code":"51","msg":"The instType value `spot` is not in acceptable range: SPOT,SWAP","data":null}
+                    'no available' => '\\ccxt\\NotSupported',
+                    'field is required' => '\\ccxt\\ArgumentsRequired',
+                    'not in acceptable range' => '\\ccxt\\BadRequest',
                     'subscription cluster does not "exist"' => '\\ccxt\\BadRequest',
-                    'must be equal or lesser than' => '\\ccxt\\BadRequest', // {"code":"51","msg":"The Size value `100` must be equal or lesser than 50","data":null}
+                    'must be equal or lesser than' => '\\ccxt\\BadRequest',
                 ),
             ),
         ));
@@ -380,29 +517,29 @@ class deepcoin extends Exchange {
         $instType = $this->safe_string($params, 'instType');
         $paramsOmitted = $this->omit($params, 'instType');
         $type = $this->safe_string($paramsOmitted, 'type');
-        $paramsExtended = $paramsOmitted;
         if (($type === null) && ($instType !== null)) {
-            $paramsExtended = $this->extend($paramsOmitted, array( 'type' => $instType ));
+            return parent::handle_market_type_and_params($methodName, $market, $this->extend($paramsOmitted, array(
+                'type' => $instType,
+            )), $defaultValue);
         }
-        return parent::handle_market_type_and_params($methodName, $market, $paramsExtended, $defaultValue);
+        return parent::handle_market_type_and_params($methodName, $market, $paramsOmitted, $defaultValue);
     }
 
     public function convert_to_instrument_type(?string $type): ?string {
-        $exchangeTypes = $this->safe_dict($this->options, 'exchangeType', array());
-        return $this->safe_string($exchangeTypes, $type, $type);
+        $exchangeTypes = $this->options['exchangeType'];
+        return $this->safe_string($exchangeTypes, ($type), $type);
     }
 
     public function fetch_markets($params = array()): array {
         /**
-         *
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/getBaseInfo
          *
          * retrieves data on all markets for okcoin
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $types = array( 'spot', 'swap' );
-        $fetchMarketsOption = $this->safe_dict($this->options, 'fetchMarkets');
+        $types = array('spot', 'swap');
+        $fetchMarketsOption = $this->options['fetchMarkets'];
         if ($fetchMarketsOption !== null) {
             $types = $this->safe_list($fetchMarketsOption, 'types', $types);
         } else {
@@ -415,7 +552,7 @@ class deepcoin extends Exchange {
         }
         $responses = $promises;
         for ($i = 0; $i < count($responses); $i++) {
-            $result = $this->array_concat($result, $responses[$i]);
+            $result = array_merge(...array_filter(array($result, $responses[$i]), 'is_array'));
         }
         return $result;
     }
@@ -521,7 +658,11 @@ class deepcoin extends Exchange {
         $isLinear = null;
         if ($swap) {
             $isLinear = ($quoteId !== 'USD');
-            $settleId = $isLinear ? $quoteId : $baseId;
+            if ($isLinear) {
+                $settleId = $quoteId;
+            } else {
+                $settleId = $baseId;
+            }
             $settle = $this->safe_currency_code($settleId);
             if ($settle === null) {
                 return null;
@@ -537,6 +678,7 @@ class deepcoin extends Exchange {
         $state = $this->safe_string($market, 'state');
         $isMargin = $spot && (Precise::string_gt($maxLeverage, '1'));
         $isInverse = $swap ? ($isLinear !== true) : null;
+        $contractSize = $swap ? $this->safe_number($market, 'ctVal') : null;
         return $this->extend($fees, array(
             'id' => $id,
             'symbol' => $symbol,
@@ -556,7 +698,7 @@ class deepcoin extends Exchange {
             'contract' => $swap,
             'linear' => $isLinear,
             'inverse' => $isInverse,
-            'contractSize' => $swap ? $this->safe_number($market, 'ctVal') : null,
+            'contractSize' => $contractSize,
             'expiry' => null,
             'expiryDatetime' => null,
             'strike' => null,
@@ -588,9 +730,10 @@ class deepcoin extends Exchange {
         ));
     }
 
-    public function set_markets(mixed $markets, mixed $currencies = null) {
+    public function set_markets(mixed $markets, mixed $currencies = null): array {
         $result = parent::set_markets($markets, $currencies);
-        $symbols = is_array($result) ? array_keys($result) : array();
+        $resultCopy = $this->extend(array(), $result);
+        $symbols = (is_array($resultCopy) ? array_keys($resultCopy) : array());
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $market = $this->safe_dict($result, $symbol, array());
@@ -598,7 +741,7 @@ class deepcoin extends Exchange {
             if ($isSwap) {
                 $additionalId = $this->safe_string($market, 'baseId', '') . $this->safe_string($market, 'quoteId', '');
                 if ($this->markets_by_id !== null) {
-                    $this->markets_by_id[$additionalId] = array( $market ); // some endpoints return swap market id as base+quote
+                    $this->markets_by_id[$additionalId] = array($market); // some endpoints return swap market id as base+quote
                 }
             }
         }
@@ -607,14 +750,14 @@ class deepcoin extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/marketBooks
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -648,20 +791,20 @@ class deepcoin extends Exchange {
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/getKlineData
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/getIndexKlineData
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarkKlineData
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {string} [$params->price] "mark" or "index" for mark $price and index $price candles
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.price] "mark" or "index" for mark price and index price candles
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -671,11 +814,13 @@ class deepcoin extends Exchange {
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         $price = $this->safe_string($paramsPaginate, 'price');
         $maxLimit = 300;
-        if ($this->safe_bool($market, 'swap', false) && $price === null) {
+        if ($market['swap'] && $price === null) {
             $maxLimit = 1000;
         }
         if ($paginate) {
-            $paramsExtended = $this->extend($paramsPaginate, array( 'calculateUntil' => true ));
+            $paramsExtended = $this->extend($paramsPaginate, array(
+                'calculateUntil' => true,
+            ));
             return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsExtended, $maxLimit);
         }
         $bar = $this->safe_string($this->timeframes, $timeframe, $timeframe);
@@ -691,7 +836,10 @@ class deepcoin extends Exchange {
             $request['after'] = $until;
         }
         $calculateUntil = $this->safe_bool($paramsPaginate, 'calculateUntil', false);
-        $keysToOmit = ($calculateUntil) ? array( 'price', 'until', 'calculateUntil' ) : array( 'price', 'until' );
+        $keysToOmit = array('price', 'until');
+        if ($calculateUntil) {
+            $keysToOmit[] = 'calculateUntil';
+        }
         $paramsOmitted = $this->omit($paramsPaginate, $keysToOmit);
         if ($calculateUntil) {
             if ($since !== null) {
@@ -699,22 +847,27 @@ class deepcoin extends Exchange {
                 // we calculate until (after) for correct pagination
                 $duration = $this->parse_timeframe($timeframe);
                 $numberOfCandles = ($limit === null) ? $maxLimit : $limit;
-                $endTime = $this->parse_to_int($since . ($duration * $numberOfCandles) * 1000);
-                if ($until !== null) {
-                    $endTime = min($endTime, $until);
+                $endTime = $this->parse_to_int($since + ($duration * $numberOfCandles) * 1000);
+                if (($until !== null) && ($until < $endTime)) {
+                    $endTime = $until;
                 }
                 $now = $this->milliseconds();
-                $request['after'] = min($endTime, $now);
+                if ($now < $endTime) {
+                    $endTime = $now;
+                }
+                $request['after'] = $endTime;
             }
         }
-        $response = null;
         if ($price === 'mark') {
-            $response = $this->publicGetDeepcoinMarketMarkPriceCandles($this->extend($request, $paramsOmitted));
+            $markResponse = $this->publicGetDeepcoinMarketMarkPriceCandles($this->extend($request, $paramsOmitted));
+            $markCandles = $this->safe_list($markResponse, 'data', array());
+            return $this->parse_ohlcvs($markCandles, $market, $timeframe, $since, $limit);
         } elseif ($price === 'index') {
-            $response = $this->publicGetDeepcoinMarketIndexCandles($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->publicGetDeepcoinMarketCandles($this->extend($request, $paramsOmitted));
+            $indexResponse = $this->publicGetDeepcoinMarketIndexCandles($this->extend($request, $paramsOmitted));
+            $indexCandles = $this->safe_list($indexResponse, 'data', array());
+            return $this->parse_ohlcvs($indexCandles, $market, $timeframe, $since, $limit);
         }
+        $response = $this->publicGetDeepcoinMarketCandles($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "code": "0",
@@ -747,13 +900,13 @@ class deepcoin extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/getMarketTickers
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -793,12 +946,12 @@ class deepcoin extends Exchange {
         $timestamp = $this->safe_integer_omit_zero($ticker, 'ts');
         $marketId = $this->safe_string($ticker, 'instId');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open24h');
         $quoteVolume = $this->safe_string($ticker, 'volCcy24h');
         $baseVolume = $this->safe_string($ticker, 'vol24h');
-        if (($this->safe_bool($marketResolved, 'swap', false)) && ($this->safe_bool($marketResolved, 'inverse', false))) {
+        if (($marketResolved['swap']) && ($marketResolved['inverse'])) {
             $temp = $baseVolume;
             $baseVolume = $quoteVolume;
             $quoteVolume = $temp;
@@ -833,15 +986,15 @@ class deepcoin extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.deepcoin.com/docs/DeepCoinMarket/getTrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch (default 100, max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -860,7 +1013,7 @@ class deepcoin extends Exchange {
         return $this->parse_trades($data, $market, $since, $limit);
     }
 
-    public function get_product_group_from_market(array $market): string {
+    public function get_product_group_from_market(?array $market): string {
         $productGroup = 'Spot';
         if ($this->safe_bool($market, 'swap', false)) {
             if ($this->safe_bool($market, 'linear', false)) {
@@ -951,8 +1104,8 @@ class deepcoin extends Exchange {
          * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBalance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] "spot" or "swap", the market type for the balance
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] "spot" or "swap", the market type for the balance
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1006,13 +1159,13 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/assets/deposit
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1053,13 +1206,13 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/assets/withdraw
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for (default 24 hours ago)
          * @param {int} [$limit] the maximum number of transfer structures to retrieve (default 50, max 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for (default time now)
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for (default time now)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1155,9 +1308,9 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/assets/chainlist
          *
-         * @param {string[]|null} $codes $list of unified $currency $codes, default is null
+         * @param {string[]|undefined} $codes list of unified currency codes, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a $list of ~@link https://docs.ccxt.com/?id=address-structure address structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=address-structure address structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1216,17 +1369,16 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/assets/chainlist
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] unified $network $code for deposit chain
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] unified network code for deposit chain
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $network = $this->safe_string($params, 'network');
-        $defaultNetworks = $this->safe_dict($this->options, 'defaultNetworks', array());
-        $defaultNetwork = $this->safe_string($defaultNetworks, $code);
+        $defaultNetwork = $this->safe_string($this->options['defaultNetworks'], $code);
         if (($network === null) || ($network === '')) {
             $network = $defaultNetwork;
         }
@@ -1234,7 +1386,7 @@ class deepcoin extends Exchange {
             $network = $this->safe_string($this->networkAliases, $network, $network);
         }
         $paramsOmitted = ($network !== null) ? $this->omit($params, 'network') : $params;
-        $addressess = $this->fetch_deposit_addresses(array( $code ), $paramsOmitted);
+        $addressess = $this->fetch_deposit_addresses(array($code), $paramsOmitted);
         $length = count($addressess);
         $index = 0;
         if (($network !== null) && ($length > 1)) {
@@ -1287,13 +1439,13 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinAccount/getAccountBills
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @param {string} [$params->type] 'spot' or 'swap', the market type for the ledger (default 'spot')
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structures~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @param {string} [$params.type] 'spot' or 'swap', the market type for the ledger (default 'spot')
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1398,22 +1550,22 @@ class deepcoin extends Exchange {
             '4' => 'transfer',
             '5' => 'fee',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://www.deepcoin.com/docs/assets/transfer
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
-         * @param {string} $fromAccount account to $transfer from ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
-         * @param {string} $toAccount account to $transfer to ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
+         * @param {string} $fromAccount account to transfer from ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
+         * @param {string} $toAccount account to transfer to ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->userId] user id
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @param {string} [$params.userId] user id
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         list($userIdOption, $paramsUserId) = $this->handle_option_string_and_params($params, 'transfer', 'userId');
         $userId = null;
@@ -1429,7 +1581,7 @@ class deepcoin extends Exchange {
             $this->load_markets();
         }
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $request = array(
@@ -1500,23 +1652,23 @@ class deepcoin extends Exchange {
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/order
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrder
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @param {string} [$params->timeInForce] *non trigger orders only* 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
-         * @param {bool} [$params->postOnly] *non trigger orders only* true to place a post only order
-         * @param {bool} [$params->reduceOnly] *non trigger orders only* a mark to reduce the position size for margin, swap and future orders
-         * @param {float} [$params->triggerPrice] the $price a trigger order is triggered at
-         * @param {float} [$params->stopLoss.triggerPrice] the $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfit.triggerPrice] the $price that a take profit order is triggered at
-         * @param {string} [$params->positionSide] if position mode is one-way => set to 'net', if position mode is hedge-mode => set to 'long' or 'short'
-         * @param {bool} [$params->hedged] *swap only* true for hedged mode, false for one way mode
-         * @param {string} [$params->marginMode] *swap only*'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {string} [$params.timeInForce] *non trigger orders only* 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
+         * @param {bool} [$params.postOnly] *non trigger orders only* true to place a post only order
+         * @param {bool} [$params.reduceOnly] *non trigger orders only* a mark to reduce the position size for margin, swap and future orders
+         * @param {float} [$params.triggerPrice] the price a trigger order is triggered at
+         * @param {float} [$params.stopLoss.triggerPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfit.triggerPrice] the price that a take profit order is triggered at
+         * @param {string} [$params.positionSide] if position mode is one-way: set to 'net', if position mode is hedge-mode: set to 'long' or 'short'
+         * @param {bool} [$params.hedged] *swap only* true for hedged mode, false for one way mode
+         * @param {string} [$params.marginMode] *swap only*'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1524,10 +1676,11 @@ class deepcoin extends Exchange {
         $market = $this->market($symbol);
         $triggerPrice = $this->safe_string($params, 'triggerPrice');
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        $response = null;
         if ($triggerPrice !== null) {
             // trigger orders
-            $response = $this->privatePostDeepcoinTradeTriggerOrder($request);
+            $triggerResponse = $this->privatePostDeepcoinTradeTriggerOrder($request);
+            $triggerData = $this->safe_dict($triggerResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $triggerData), $market);
         } else {
             // regular orders
             //
@@ -1544,15 +1697,17 @@ class deepcoin extends Exchange {
             //     }
             //
             $response = $this->privatePostDeepcoinTradeOrder($request);
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function create_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
+         * @method
          * @ignore
-         * helper function to build request
+         * @name deepcoin#createOrderRequest
+         * @description helper function to build request
          */
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
@@ -1566,7 +1721,7 @@ class deepcoin extends Exchange {
         $isTriggerOrder = ($triggerPrice !== null);
         $cost = $this->safe_string($params, 'cost');
         if ($cost !== null) {
-            if ((!$this->safe_bool($market, 'spot', false)) || ($triggerPrice !== null)) {
+            if ((!$market['spot']) || ($triggerPrice !== null)) {
                 throw new BadRequest($this->id . ' createOrder() accepts a cost parameter for spot non-trigger market orders only');
             }
         }
@@ -1579,23 +1734,25 @@ class deepcoin extends Exchange {
 
     public function create_regular_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
+         * @method
          * @ignore
-         * helper function to build $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *spot only* the $cost of the order in units of the quote currency, for $market orders only
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @param {string} [$params->timeInForce] 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
-         * @param {bool} [$params->postOnly] true to place a post only order
-         * @param {bool} [$params->reduceOnly] a mark to reduce the position size for margin and swap orders
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit order is triggered at
-         * @param {string} [$params->marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-         * @param {string} [$params->mrgPosition] *swap only* 'merge' or 'split', the default is 'merge'
+         * @name deepcoin#createRegularOrderRequest
+         * @description helper function to build request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {float} [params.cost] *spot only* the cost of the order in units of the quote currency, for market orders only
+         * @param {string} [params.clientOrderId] a unique id for the order
+         * @param {string} [params.timeInForce] 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
+         * @param {bool} [params.postOnly] true to place a post only order
+         * @param {bool} [params.reduceOnly] a mark to reduce the position size for margin and swap orders
+         * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
+         * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+         * @param {string} [params.mrgPosition] *swap only* 'merge' or 'split', the default is 'merge'
          */
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
@@ -1612,15 +1769,6 @@ class deepcoin extends Exchange {
             // 'clOrdId': clientOrderId,
             'side' => $side,
             'ordType' => $orderType,
-            // 'sz': amount or cost
-            // 'px': price, // limit orders only
-            // 'reduceOnly': false, // a mark to reduce the position size for margin and swap orders
-            // 'tgtCcy': 'base_ccy', // spot only 'base_ccy' or 'quote_ccy', the default is 'base_ccy' for spot orders
-            // 'tpTriggerPx': takeProfitPrice, // take profit trigger price
-            // 'slTriggerPx': stopLossPrice, // stop loss trigger price
-            // 'posSide': 'long', // swap only 'long' or 'short'
-            // 'mrgPosition': 'merge', // swap only 'merge' or 'split'
-            // 'closePosId': 'id', // swap only position ID to close, required in split mode
         );
         $keysToOmit = array();
         $clientOrderId = $this->safe_string($paramsOrderType, 'clientOrderId');
@@ -1650,7 +1798,7 @@ class deepcoin extends Exchange {
             throw new BadRequest($this->id . ' createOrder() requires a price argument for limit orders');
         }
         $paramsRequest = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $cost = $this->safe_string($paramsOrderType, 'cost');
             if ($cost !== null) {
                 if (!$isMarketOrder) {
@@ -1682,12 +1830,10 @@ class deepcoin extends Exchange {
                 } elseif ($side === 'sell') {
                     $posSide = 'long';
                 }
-            } else {
-                if ($side === 'buy') {
-                    $posSide = 'long';
-                } elseif ($side === 'sell') {
-                    $posSide = 'short';
-                }
+            } elseif ($side === 'buy') {
+                $posSide = 'long';
+            } elseif ($side === 'sell') {
+                $posSide = 'short';
             }
             $request['posSide'] = $posSide;
         }
@@ -1696,16 +1842,18 @@ class deepcoin extends Exchange {
 
     public function create_trigger_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
+         * @method
          * @ignore
-         * helper function to build $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->reduceOnly] a mark to reduce the position size for margin orders
-         * @param {string} [$params->marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+         * @name deepcoin#createTriggerOrderRequest
+         * @description helper function to build request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [params.reduceOnly] a mark to reduce the position size for margin orders
+         * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
          */
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
@@ -1723,9 +1871,6 @@ class deepcoin extends Exchange {
             // 'price': price,
             // 'isCrossMargin': 1, // 1 for cross margin, 0 for isolated margin
             'orderType' => $type,
-            // 'triggerPrice': triggerPrice,
-            // 'mrgPosition': 'merge', // 'merge' or 'split', the default is 'merge' - required when product type is SWAP
-            // 'tdMode': 'cash', // 'cash' for spot, 'cross' or 'isolated' for swap
         );
         $triggerPrice = $this->safe_string($params, 'triggerPrice');
         // const takeProfitPrice = this.safeString (params, 'takeProfitPrice');
@@ -1755,19 +1900,17 @@ class deepcoin extends Exchange {
         $paramsOmitted = $this->omit($paramsMarginMode, 'reduceOnly');
         $request['isCrossMargin'] = $isCrossMargin;
         $request['tdMode'] = $marginModeOption;
-        if ($this->safe_bool($market, 'swap', false)) {
+        if ($market['swap']) {
             if ($reduceOnly) {
                 if ($side === 'buy') {
                     $request['posSide'] = 'short';
                 } elseif ($side === 'sell') {
                     $request['posSide'] = 'long';
                 }
-            } else {
-                if ($side === 'buy') {
-                    $request['posSide'] = 'long';
-                } elseif ($side === 'sell') {
-                    $request['posSide'] = 'short';
-                }
+            } elseif ($side === 'buy') {
+                $request['posSide'] = 'long';
+            } elseif ($side === 'sell') {
+                $request['posSide'] = 'short';
             }
         }
         $mrgPosition = 'merge';
@@ -1778,53 +1921,57 @@ class deepcoin extends Exchange {
 
     public function handle_type_post_only_and_time_in_force(?string $type, array $params): array {
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($type === 'market', $type === 'post_only', $params);
-        $typePostOnly = $type;
-        if ($postOnly) {
-            $typePostOnly = 'post_only';
-        }
         $timeInForce = $this->handle_time_in_force($paramsPostOnly);
         $paramsOmitted = $this->omit($paramsPostOnly, 'timeInForce');
-        $typeValue = $typePostOnly;
         if ($timeInForce === 'IOC') {
-            $typeValue = 'ioc';
+            return array('ioc', $paramsOmitted);
         }
-        return array( $typeValue, $paramsOmitted );
+        if ($postOnly) {
+            return array('post_only', $paramsOmitted);
+        }
+        return array($type, $paramsOmitted);
     }
 
     public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()): array {
         /**
-         * create a market order by providing the $symbol, $side and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a market order by providing the symbol, side and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
-        $paramsExtended = $this->extend($params, array( 'cost' => $cost ));
+        $paramsExtended = $this->extend($params, array(
+            'cost' => $cost,
+        ));
         return $this->create_order($symbol, 'market', $side, 0, null, $paramsExtended);
     }
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a market buy order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a market buy order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
-        $paramsExtended = $this->extend($params, array( 'cost' => $cost ));
+        $paramsExtended = $this->extend($params, array(
+            'cost' => $cost,
+        ));
         return $this->create_order($symbol, 'market', 'buy', 0, null, $paramsExtended);
     }
 
     public function create_market_sell_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a market sell order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a market sell order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
-        $paramsExtended = $this->extend($params, array( 'cost' => $cost ));
+        $paramsExtended = $this->extend($params, array(
+            'cost' => $cost,
+        ));
         return $this->create_order($symbol, 'market', 'sell', 0, null, $paramsExtended);
     }
 
@@ -1834,10 +1981,10 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/finishOrderByID
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1899,19 +2046,19 @@ class deepcoin extends Exchange {
         //
         $data = $this->safe_list($response, 'data', array());
         $entry = $this->safe_dict($data, 0, array());
-        return $this->parse_order($entry, $market);
+        return $this->parse_order($this->extend(array(), $entry), $market);
     }
 
     public function fetch_open_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetch an open order by it's $id
+         * fetch an open order by it's id
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/orderByID
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol, default is null
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1931,26 +2078,25 @@ class deepcoin extends Exchange {
             throw new OrderNotFound($this->id . ' fetchOpenOrder() could not find order id ' . $id);
         }
         $entry = $this->safe_dict($data, 0, array());
-        return $this->parse_order($entry, $market);
+        return $this->parse_order($this->extend(array(), $entry), $market);
     }
 
     public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersHistory
          *
          * fetches information on multiple canceled and closed orders made by the user
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] whether to fetch trigger/algo orders (default false)
-         * @param {string} [$params->type] *non $trigger orders only* 'spot' or 'swap', the $market type for the orders
-         * @param {string} [$params->state] *non $trigger orders only* 'canceled' or 'filled', the order state to filter by
-         * @param {string} [$params->OrderType] *$trigger orders only* 'limit' or 'market'
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] whether to fetch trigger/algo orders (default false)
+         * @param {string} [$params.type] *non trigger orders only* 'spot' or 'swap', the market type for the orders
+         * @param {string} [$params.state] *non trigger orders only* 'canceled' or 'filled', the order state to filter by
+         * @param {string} [$params.OrderType] *trigger orders only* 'limit' or 'market'
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1973,7 +2119,7 @@ class deepcoin extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100
         }
-        $response = null;
+        // todo handle with since, until and pagination
         if ($trigger) {
             if ($methodName !== 'fetchCanceledAndClosedOrders') {
                 throw new BadRequest($this->id . ' ' . $methodName . '() does not support trigger orders');
@@ -2009,7 +2155,8 @@ class deepcoin extends Exchange {
             //         ]
             //     }
             //
-            $response = $this->privateGetDeepcoinTradeTriggerOrdersHistory($this->extend($request, $paramsOmitted));
+            $triggerResponse = $this->privateGetDeepcoinTradeTriggerOrdersHistory($this->extend($request, $paramsOmitted));
+            return $this->parse_orders($this->safe_list($triggerResponse, 'data', array()), $market, $since, $limit);
         } else {
             //
             //     {
@@ -2058,10 +2205,8 @@ class deepcoin extends Exchange {
             //     }
             //
             $response = $this->privateGetDeepcoinTradeOrdersHistory($this->extend($request, $paramsMarketType));
+            return $this->parse_orders($this->safe_list($response, 'data', array()), $market, $since, $limit);
         }
-        // todo handle with since, until and pagination
-        $data = $this->safe_list($response, 'data', array());
-        return $this->parse_orders($data, $market, $since, $limit);
     }
 
     public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2070,16 +2215,20 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
          *
-         * @param {string} $symbol unified market $symbol of the market the orders were made in
+         * @param {string} $symbol unified market symbol of the market the orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', the market type for the orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot' or 'swap', the market type for the orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $methodName = 'fetchCanceledOrders';
-        $paramsExtended = $this->extend($params, array( 'methodName' => $methodName ));
-        $paramsExtended2 = $this->extend($paramsExtended, array( 'state' => 'canceled' ));
+        $paramsExtended = $this->extend($params, array(
+            'methodName' => $methodName,
+        ));
+        $paramsExtended2 = $this->extend($paramsExtended, array(
+            'state' => 'canceled',
+        ));
         return $this->fetch_canceled_and_closed_orders($symbol, $since, $limit, $paramsExtended2);
     }
 
@@ -2089,16 +2238,20 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
          *
-         * @param {string} $symbol unified market $symbol of the market the orders were made in
+         * @param {string} $symbol unified market symbol of the market the orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', the market type for the orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot' or 'swap', the market type for the orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $methodName = 'fetchClosedOrders';
-        $paramsExtended = $this->extend($params, array( 'methodName' => $methodName ));
-        $paramsExtended2 = $this->extend($paramsExtended, array( 'state' => 'filled' ));
+        $paramsExtended = $this->extend($params, array(
+            'methodName' => $methodName,
+        ));
+        $paramsExtended2 = $this->extend($paramsExtended, array(
+            'state' => 'filled',
+        ));
         return $this->fetch_canceled_and_closed_orders($symbol, $since, $limit, $paramsExtended2);
     }
 
@@ -2109,14 +2262,14 @@ class deepcoin extends Exchange {
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/ordersPendingV2
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersPending
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] whether to fetch trigger/algo orders (default false)
-         * @param {int} [$params->index] *non $trigger orders only* pagination $index, default is 1
-         * @param {string} [$params->orderType] *$trigger orders only* 'limit' or 'market'
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] whether to fetch trigger/algo orders (default false)
+         * @param {int} [$params.index] *non trigger orders only* pagination index, default is 1
+         * @param {string} [$params.orderType] *trigger orders only* 'limit' or 'market'
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2134,7 +2287,6 @@ class deepcoin extends Exchange {
         }
         $trigger = $this->safe_bool($params, 'trigger', false);
         $paramsOmitted = $this->omit($params, 'trigger');
-        $response = null;
         if ($trigger) {
             $request['instType'] = $this->convert_to_instrument_type($market['type']);
             //
@@ -2168,7 +2320,10 @@ class deepcoin extends Exchange {
             //         ]
             //     }
             //
-            $response = $this->privateGetDeepcoinTradeTriggerOrdersPending($this->extend($request, $paramsOmitted));
+            $triggerResponse = $this->privateGetDeepcoinTradeTriggerOrdersPending($this->extend($request, $paramsOmitted));
+            return $this->parse_orders($this->safe_list($triggerResponse, 'data', array()), $market, $since, $limit, array(
+                'status' => 'open',
+            ));
         } else {
             $request['index'] = $index;
             //
@@ -2218,9 +2373,10 @@ class deepcoin extends Exchange {
             //     }
             //
             $response = $this->privateGetDeepcoinTradeV2OrdersPending($this->extend($request, $params));
+            return $this->parse_orders($this->safe_list($response, 'data', array()), $market, $since, $limit, array(
+                'status' => 'open',
+            ));
         }
-        $data = $this->safe_list($response, 'data', array());
-        return $this->parse_orders($data, $market, $since, $limit, array( 'status' => 'open' ));
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2229,11 +2385,11 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelOrder
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] whether the order is a trigger/algo order (default false)
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {bool} [$params.trigger] whether the order is a trigger/algo order (default false)
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2246,29 +2402,29 @@ class deepcoin extends Exchange {
             'instId' => $market['id'],
             'ordId' => $id,
         );
-        $response = null;
         $trigger = $this->safe_bool($params, 'trigger', false);
         if ($trigger) {
             $paramsOmitted = $this->omit($params, 'trigger');
-            $response = $this->privatePostDeepcoinTradeCancelTriggerOrder($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privatePostDeepcoinTradeCancelOrder($this->extend($request, $params));
+            $triggerResponse = $this->privatePostDeepcoinTradeCancelTriggerOrder($this->extend($request, $paramsOmitted));
+            $triggerData = $this->safe_dict($triggerResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $triggerData), $market);
         }
+        $response = $this->privatePostDeepcoinTradeCancelOrder($this->extend($request, $params));
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/cancelAllOrder
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-         * @param {bool} [$params->merged] *swap only* true for $merged positions, false for split positions (default true)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+         * @param {bool} [$params.merged] *swap only* true for merged positions, false for split positions (default true)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2277,7 +2433,7 @@ class deepcoin extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             throw new NotSupported($this->id . ' cancelAllOrders() is not supported for spot markets');
         }
         $productGroup = $this->get_product_group_from_market($market);
@@ -2304,16 +2460,16 @@ class deepcoin extends Exchange {
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceOrder
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/replaceTPSL
          *
-         * @param {string} $id cancel order $id
-         * @param {string} [$symbol] unified $symbol of the $market to create an order in (not used in deepcoin editOrder)
+         * @param {string} $id cancel order id
+         * @param {string} [$symbol] unified symbol of the market to create an order in (not used in deepcoin editOrder)
          * @param {string} [$type] 'market' or 'limit' (not used in deepcoin editOrder)
          * @param {string} [$side] 'buy' or 'sell' (not used in deepcoin editOrder)
          * @param {float} [$amount] how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2321,31 +2477,28 @@ class deepcoin extends Exchange {
         $request = array(
             'OrderSysID' => $id,
         );
-        $market = null;
-        $symbolResolved = null;
-        if ($symbol !== null) {
-            $market = $this->market($symbol);
-            if ($this->safe_bool($market, 'spot', false)) {
-                throw new NotSupported($this->id . ' editOrder() is not supported for spot markets');
-            }
-            $symbolResolved = $market['symbol'];
+        $market = $this->market($symbol);
+        if ($market['spot']) {
+            throw new NotSupported($this->id . ' editOrder() is not supported for spot markets');
         }
+        $symbolResolved = $market['symbol'];
         $stopLossPrice = $this->safe_number($params, 'stopLossPrice');
         $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
         $isTPSL = ($stopLossPrice !== null) || ($takeProfitPrice !== null);
-        $response = null;
         if ($isTPSL) {
             if (($price !== null) || ($amount !== null)) {
                 throw new BadRequest($this->id . ' editOrder() with stopLossPrice or takeProfitPrice cannot have price or amount. Either use stopLossPrice/takeProfitPrice or price/amount to edit order.');
             }
             if ($stopLossPrice !== null) {
-                $request['slTriggerPx'] = ($symbolResolved !== '') ? $this->price_to_precision($symbolResolved, $stopLossPrice) : $this->number_to_string($stopLossPrice);
+                $request['slTriggerPx'] = ($symbolResolved !== null) ? $this->price_to_precision($symbolResolved, $stopLossPrice) : $this->number_to_string($stopLossPrice);
             }
             if ($takeProfitPrice !== null) {
-                $request['tpTriggerPx'] = ($symbolResolved !== '') ? $this->price_to_precision($symbolResolved, $takeProfitPrice) : $this->number_to_string($takeProfitPrice);
+                $request['tpTriggerPx'] = ($symbolResolved !== null) ? $this->price_to_precision($symbolResolved, $takeProfitPrice) : $this->number_to_string($takeProfitPrice);
             }
-            $paramsOmitted = $this->omit($params, array( 'stopLossPrice', 'takeProfitPrice' ));
-            $response = $this->privatePostDeepcoinTradeReplaceOrderSltp($this->extend($request, $paramsOmitted));
+            $paramsOmitted = $this->omit($params, array('stopLossPrice', 'takeProfitPrice'));
+            $tpslResponse = $this->privatePostDeepcoinTradeReplaceOrderSltp($this->extend($request, $paramsOmitted));
+            $tpslData = $this->safe_dict($tpslResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $tpslData));
         } else {
             if ($price !== null) {
                 if ($symbolResolved !== null) {
@@ -2362,18 +2515,18 @@ class deepcoin extends Exchange {
                 }
             }
             $response = $this->privatePostDeepcoinTradeReplaceOrder($this->extend($request, $params));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data));
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data);
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
          * cancel multiple orders
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2381,7 +2534,7 @@ class deepcoin extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 throw new NotSupported($this->id . ' cancelOrders() is not supported for spot markets');
             }
         }
@@ -2460,8 +2613,7 @@ class deepcoin extends Exchange {
         //         "uTime": "1761814167000"
         //     }
         //
-        $marketId = $this->safe_string($order, 'instId');
-        $marketResolved = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($this->safe_string($order, 'instId'), $market);
         $timestamp = $this->safe_integer($order, 'cTime');
         $timestampString = $this->safe_string($order, 'cTime', '');
         if (strlen($timestampString) < 13) {
@@ -2482,6 +2634,7 @@ class deepcoin extends Exchange {
                 'currency' => $this->safe_currency_code($feeCurrencyId),
             );
         }
+        $postOnly = ($orderType !== null && $orderType !== '') ? ($orderType === 'post_only') : null;
         return $this->safe_order(array(
             'id' => $this->safe_string($order, 'ordId'),
             'clientOrderId' => $this->safe_string($order, 'clOrdId'),
@@ -2506,7 +2659,7 @@ class deepcoin extends Exchange {
             'trades' => null,
             'fee' => $fee,
             'reduceOnly' => null,
-            'postOnly' => ($orderType !== null && $orderType !== '') ? ($orderType === 'post_only') : null,
+            'postOnly' => $postOnly,
             'info' => $order,
         ), $marketResolved);
     }
@@ -2529,7 +2682,7 @@ class deepcoin extends Exchange {
             'ioc' => 'market',
             'TPSL' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_order_time_in_force(?string $type): ?string {
@@ -2539,24 +2692,25 @@ class deepcoin extends Exchange {
             'limit' => 'GTC',
             'market' => 'GTC',
         );
-        return $this->safe_string($timeInForces, $type, $type);
+        return $this->safe_string($timeInForces, ($type), $type);
     }
 
     public function fetch_positions_for_symbol(string $symbol, $params = array()): array {
         /**
-         * fetch open positions for a single $market
+         * fetch open positions for a single market
          *
          * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
          *
-         * fetch all open positions for specific $symbol
-         * @param {string} $symbol unified $market $symbol
+         * fetch all open positions for specific symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $marketSymbol = $market['symbol'];
         $instrumentType = $this->convert_to_instrument_type($market['type']);
         $request = array(
             'instType' => $instrumentType,
@@ -2564,7 +2718,7 @@ class deepcoin extends Exchange {
         );
         $response = $this->privateGetDeepcoinAccountPositions($this->extend($request, $params));
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_positions($data, array( $market['symbol'] ));
+        return $this->parse_positions($data, array($marketSymbol));
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
@@ -2573,9 +2727,9 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountPositions
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2683,18 +2837,18 @@ class deepcoin extends Exchange {
         ));
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://www.deepcoin.com/docs/DeepCoinAccount/accountSetLeverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' (default is cross)
-         * @param {string} [$params->mrgPosition] 'merge' or 'split', default is merge
-         * @return {array} $response from the exchange
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' (default is cross)
+         * @param {string} [$params.mrgPosition] 'merge' or 'split', default is merge
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -2748,10 +2902,10 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rates-structure funding rate structures~, indexed by market $symbols
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2803,15 +2957,15 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/currentFundRate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new ExchangeError($this->id . ' fetchFundingRate() is only valid for swap markets');
         }
         $request = array(
@@ -2839,7 +2993,7 @@ class deepcoin extends Exchange {
         return $this->parse_funding_rate($entry, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "instrumentId": "ETHUSDT",
@@ -2876,12 +3030,12 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/fundingRateHistory
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->page] pagination page number
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.page] pagination page number
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -2924,7 +3078,7 @@ class deepcoin extends Exchange {
         return $this->parse_funding_rate_histories($rows, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
         //
         //     {
         //         "instrumentID": "ETHUSD",
@@ -2951,14 +3105,14 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch
-         * @param {string} [$params->type] 'spot' or 'swap', the $market type for the trades (default is 'spot')
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @param {string} [$params.type] 'spot' or 'swap', the market type for the trades (default is 'spot')
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3025,13 +3179,13 @@ class deepcoin extends Exchange {
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/tradeFills
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', the market type for the trades
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @param {string} [$params.type] 'spot' or 'swap', the market type for the trades
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3040,23 +3194,25 @@ class deepcoin extends Exchange {
         if ($symbol === null && $marketType === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrderTrades requires a symbol argument or a market type in the params');
         }
-        $paramsExtended = $this->extend(array( 'ordId' => $id ), $params);
+        $paramsExtended = $this->extend(array(
+            'ordId' => $id,
+        ), $params);
         return $this->fetch_my_trades($symbol, $since, $limit, $paramsExtended);
     }
 
     public function close_position(string $symbol, ?string $side = null, $params = array()): array {
         /**
-         * closes open positions for a $market
+         * closes open positions for a market
          *
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/batchClosePosition
          * @see https://www.deepcoin.com/docs/DeepCoinTrade/closePositionByIds
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} [$side] not used by deepcoin
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->positionId] the id of the position you would like to close
-         * @param {string[]|null} [$params->positionIds] list of position ids to close (for batch closing)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string|undefined} [$params.positionId] the id of the position you would like to close
+         * @param {string[]|undefined} [$params.positionIds] list of position ids to close (for batch closing)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3069,18 +3225,18 @@ class deepcoin extends Exchange {
             'instId' => $market['id'],
             'productGroup' => $productGroup,
         );
-        $response = null;
         if ($positionId === null && $positionIds === null) {
-            $response = $this->privatePostDeepcoinTradeBatchClosePosition($this->extend($request, $params));
-        } else {
-            if ($positionId !== null) {
-                $request['positionIds'] = array( $positionId );
-            }
-            $paramsOmitted = ($positionId !== null) ? $this->omit($params, 'positionId') : $params;
-            $response = $this->privatePostDeepcoinTradeClosePositionByIds($this->extend($request, $paramsOmitted));
+            $batchResponse = $this->privatePostDeepcoinTradeBatchClosePosition($this->extend($request, $params));
+            $batchData = $this->safe_list($batchResponse, 'data', array());
+            return $this->parse_order($this->safe_dict($batchData, 0, array()), $market);
         }
+        if ($positionId !== null) {
+            $request['positionIds'] = array($positionId);
+        }
+        $paramsOmitted = ($positionId !== null) ? $this->omit($params, 'positionId') : $params;
+        $response = $this->privatePostDeepcoinTradeClosePositionByIds($this->extend($request, $paramsOmitted));
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->safe_dict($data, 0, array()), $market);
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
@@ -3101,6 +3257,9 @@ class deepcoin extends Exchange {
             $this->check_required_credentials();
             $timestamp = $this->milliseconds();
             $dateTime = $this->iso8601($timestamp);
+            if ($dateTime === null) {
+                throw new ExchangeError($this->id . ' sign() requires a valid timestamp');
+            }
             $payload = $dateTime . $method . '/' . $requestPath;
             $privateHeaders = array(
                 'DC-ACCESS-KEY' => $this->apiKey,
@@ -3110,18 +3269,29 @@ class deepcoin extends Exchange {
             );
             $requestBody = null;
             if ($method !== 'GET') {
-                $requestBody = $this->json($params);
+                $body = $this->json($params);
                 $privateHeaders['Content-Type'] = 'application/json';
-                $payload .= $requestBody;
+                $payload .= $body;
+                $requestBody = $body;
             }
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
             $privateHeaders['DC-ACCESS-SIGN'] = $signature;
-            return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $privateHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $requestBody,
+                'headers' => $privateHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         $data = $this->safe_dict($response, 'data', array());
         $msg = $this->safe_string($response, 'msg');
         $messageCode = $this->safe_string($response, 'code');
@@ -3131,12 +3301,10 @@ class deepcoin extends Exchange {
         if (($msg !== null) && ($msg === '') && ($sMsg !== null)) {
             $msg = $sMsg;
         }
-        $errorList = $this->safe_list($data, 'errorList');
-        if ($errorList !== null) {
-            for ($i = 0; $i < count($errorList); $i++) {
-                $entry = $this->safe_dict($errorList, $i, array());
-                $errorCode = $this->safe_string($entry, 'errorCode');
-            }
+        $errorList = $this->safe_list($data, 'errorList', array());
+        for ($i = 0; $i < count($errorList); $i++) {
+            $entry = $this->safe_dict($errorList, $i, array());
+            $errorCode = $this->safe_string($entry, 'errorCode');
         }
         $feedback = $this->id . ' ' . $body;
         if (($sCode === null) && ($errorCode !== null)) {
@@ -3154,7 +3322,7 @@ class deepcoin extends Exchange {
             throw new ExchangeError($feedback);
         } else {
             $list = $this->safe_list($data, 'list', array());
-            if ((is_array($data) && array_key_exists('list' ?? '', $data)) && ($list === null)) {
+            if ((is_array($data) && array_key_exists('list', $data)) && ($list === null)) {
                 throw new NullResponse($feedback);
             }
         }

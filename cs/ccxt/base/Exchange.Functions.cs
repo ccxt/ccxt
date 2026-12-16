@@ -17,6 +17,18 @@ public partial class BaseExchange
 
     // Declared types spell Dictionary<string, object> out (never the file-local `dict` alias, which
     // stays expression-position only) so the classifier's string-keyed type tables name them verbatim.
+    public Dictionary<string, object> keysort(IDictionary<string, List<object>> parameters)
+    {
+        var keys = new List<string>(parameters.Keys);
+        keys.Sort();
+        var outDict = new dict();
+        foreach (string key in keys)
+        {
+            outDict.Add(key, parameters[key]);
+        }
+        return outDict;
+    }
+
     public Dictionary<string, object> keysort(object parameters2)
     {
         var parameters = (IDictionary<string, object>)parameters2;
@@ -131,118 +143,60 @@ public partial class BaseExchange
         return (dict)omit((object)a, k);
     }
 
-    public IList<object> toArray(object a)
+    // Multi-key varargs overloads for dictionary receivers so 3+ arg omits keep Dictionary return type.
+    public Dictionary<string, object> omit(Dictionary<string, object> a, params object[] parameters)
     {
-        if (a == null)
-            return null;
-
-        // a typed core (fetchMarkets -> List<MarketInterface>) hands its result to
-        // generated dict logic; detype each element so setMarkets/deepExtend still
-        // see the plain dictionaries they merge fees and defaults into.
-        if (a is System.Collections.IEnumerable typedRows && !(a is IList<object>) && !(a is IDictionary<string, object>) && !(a is string))
+        var keys = new List<object>();
+        foreach (object parameter in parameters)
         {
-            var elem = a.GetType().IsGenericType ? a.GetType().GetGenericArguments()[0] : null;
-            if (elem != null && elem.IsValueType && !elem.IsPrimitive && elem.Namespace == "ccxt")
-            {
-                var detyped = new List<object>();
-                foreach (var row in typedRows)
-                {
-                    detyped.Add(FromTyped(row));
-                }
-                return detyped;
-            }
+            keys.Add(parameter);
         }
-
-        if (a is List<object>)
-        {
-            return (List<object>)a;
-        }
-
-        if (a is IList<object>)
-        {
-            // a live WS cache is mutated by the receive thread while callers index the
-            // result; SlimConcurrentList.ToArray snapshots under a single read lock,
-            // whereas Count + CopyTo (what Enumerable.ToList uses) locks them separately
-            if (a is ccxt.pro.SlimConcurrentList<object> concurrentList)
-            {
-                return concurrentList.ToArray();
-            }
-            return ((IList<object>)a);
-        }
-
-        // a typed core hands back List<Dictionary<string, object>> / List<T>; List<T> is
-        // invariant so none of those IS an IList<object> - re-box through the non-generic
-        // IList before the dictionary branch, which would otherwise cast-throw on a list
-        if (a is System.Collections.IList && !(a is IDictionary<string, object>))
-        {
-            var boxedRows = new List<object>();
-            foreach (var row in (System.Collections.IList)a)
-            {
-                boxedRows.Add(row);
-            }
-            return boxedRows;
-        }
-        // if (a.GetType() == typeof(List<string>))
-        // {
-        //     return (List<string>)a;
-        // }
-
-        if (a is IDictionary<string, object>)
-        {
-            // var b = (Dictionary<string, object>)a;
-            var b2 = (IDictionary<string, object>)a;
-            var outList2 = new List<object>();
-            var keys2 = new List<string>(((IDictionary<string, object>)a).Keys);
-            foreach (string key in keys2)
-            {
-                outList2.Add(b2[key]);
-            }
-            return outList2;
-        }
-
-        var b = (dict)a;
-        var outList = new List<object>();
-        var keys = new List<string>(((dict)a).Keys);
-        foreach (string key in keys)
-        {
-            outList.Add(b[key]);
-        }
-        return outList;
+        return omit(a, (object)keys);
     }
 
-    // List<object> (not `object`): every path hands back the fresh List<object> built below or
-    // null, so the declaration can carry the real box — build/csharp-local-types.js names
-    // `object x = this.arrayConcat(...)` locals from this signature. The Task branch keeps its
-    // exact-type probe but re-boxes its elements into a List<object> so the declared type stays
-    // truthful; nothing else builds or consumes a List<Task<object>> concat (the only other
-    // List<Task<object>> site is PromiseAll's own local), so no runtime box changes in practice.
+    public Dictionary<string, object> omit(IDictionary<string, object> a, params object[] parameters)
+    {
+        var keys = new List<object>();
+        foreach (object parameter in parameters)
+        {
+            keys.Add(parameter);
+        }
+        return omit(a, (object)keys);
+    }
+
+    // Concatenate two IList instances into a fresh List<object>, or return null.
     public List<object> arrayConcat(object aa, object bb)
     {
-        // if (aa.GetType() == typeof(List<object>))
-        if (aa is List<object>)
+        if (aa is System.Collections.IList aList && bb is System.Collections.IList bList)
         {
-            var a = (List<object>)aa;
-            var b = (List<object>)bb;
-            var outList = new List<object>();
-            foreach (object elem in a)
+            var outList = new List<object>(aList.Count + bList.Count);
+            foreach (var elem in aList)
                 outList.Add(elem);
-            foreach (object elem in b)
-                outList.Add(elem);
-            return outList;
-        }
-
-        if (aa.GetType() == typeof(List<Task<object>>))
-        {
-            var a = (List<Task<object>>)aa;
-            var b = (List<Task<object>>)bb;
-            var outList = new List<object>();
-            foreach (var elem in a)
-                outList.Add(elem);
-            foreach (var elem in b)
+            foreach (var elem in bList)
                 outList.Add(elem);
             return outList;
         }
         return null;
+    }
+
+    public List<T> arrayConcat<T>(IList<T> aa, IList<T> bb) where T : struct
+    {
+        if (aa == null || bb == null)
+            return null;
+        var outList = new List<T>(aa.Count + bb.Count);
+        outList.AddRange(aa);
+        outList.AddRange(bb);
+        return outList;
+    }
+
+    public List<Transaction> arrayConcat(IList<Transaction> aa, IList<Transaction> bb)
+    {
+        if (aa == null || bb == null)
+            return null;
+        var outList = new List<Transaction>(aa.Count + bb.Count);
+        outList.AddRange(aa);
+        outList.AddRange(bb);
+        return outList;
     }
 
     // public List<object> aggregate(object bidasks)

@@ -10,14 +10,14 @@ namespace ccxt;
 
 
 function test_features($exchange, $skipped_properties) {
-    $market_types = ['spot', 'swap', 'future', 'option'];
-    $sub_types = ['linear', 'inverse'];
+    $market_types = array('spot', 'swap', 'future', 'option');
+    $sub_types = array('linear', 'inverse');
     $features = $exchange->features;
-    $keys = is_array($features) ? array_keys($features) : array();
+    $keys = (is_array($features) ? array_keys($features) : array());
     for ($i = 0; $i < count($keys); $i++) {
         assert_in_array($exchange, $skipped_properties, 'features', $keys, $i, $market_types);
         $market_type = $keys[$i];
-        $value = $features[$market_type];
+        $value = $exchange->safe_dict($features, $market_type);
         // assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
         if ($value === null) {
             continue;
@@ -25,11 +25,11 @@ function test_features($exchange, $skipped_properties) {
         if ($market_type === 'spot') {
             test_features_inner($exchange, $skipped_properties, $value);
         } else {
-            $sub_keys = is_array($value) ? array_keys($value) : array();
+            $sub_keys = (is_array($value) ? array_keys($value) : array());
             for ($j = 0; $j < count($sub_keys); $j++) {
                 $sub_key = $sub_keys[$j];
                 assert_in_array($exchange, $skipped_properties, 'features', $sub_keys, $j, $sub_types);
-                $sub_value = $value[$sub_key];
+                $sub_value = $exchange->safe_dict($value, $sub_key);
                 // sometimes it might not be available for exchange, eg. future>inverse)
                 if ($sub_value !== null) {
                     test_features_inner($exchange, $skipped_properties, $sub_value);
@@ -39,7 +39,6 @@ function test_features($exchange, $skipped_properties) {
     }
     return true;
 }
-
 
 function test_features_inner($exchange, $skipped_properties, $feature_obj) {
     $format = array(
@@ -70,6 +69,7 @@ function test_features_inner($exchange, $skipped_properties, $feature_obj) {
                 'GTD' => false,
             ),
             'hedged' => false,
+            // exchange-supported features
             'trailing' => false,
         ),
         'createOrders' => array(
@@ -118,8 +118,8 @@ function test_features_inner($exchange, $skipped_properties, $feature_obj) {
             'limit' => 0,
         ),
     );
-    $feature_keys = is_array($feature_obj) ? array_keys($feature_obj) : array();
-    $all_methods = is_array($exchange->has) ? array_keys($exchange->has) : array();
+    $feature_keys = (is_array($feature_obj) ? array_keys($feature_obj) : array());
+    $all_methods = (is_array($exchange->has) ? array_keys($exchange->has) : array());
     for ($i = 0; $i < count($feature_keys); $i++) {
         assert_in_array($exchange, $skipped_properties, 'features', $feature_keys, $i, $all_methods);
         assert_structure($exchange, $skipped_properties, 'features', $feature_obj, $format, null, true); // deep structure check

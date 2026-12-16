@@ -203,7 +203,7 @@ fetches historical funding rate prices
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |
 | params.until | <code>int</code> | No | timestamp in ms of the latest funding rate |
-| params.paginate | <code>boolean</code> | No | native Deribit automatic pagination is not supported |
+| params.paginate | <code>boolean</code> | No | automatic pagination is not supported |
 
 
 ```javascript
@@ -513,7 +513,7 @@ create a trade order
 | symbol | <code>string</code> | Yes | unified symbol of the market to create an order in |
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
-| amount | <code>float</code> | Yes | number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot) |
+| amount | <code>float</code> | Yes | number of contracts for derivatives, the base currency amount for spot |
 | price | <code>float</code> | No | the price to fulfill the order, in units of the quote currency, ignored in market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |
@@ -606,7 +606,7 @@ edit a trade order
 | symbol | <code>string</code> | Yes | unified symbol of the market to create an order in |
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
-| amount | <code>float</code> | Yes | number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot) |
+| amount | <code>float</code> | Yes | number of contracts for derivatives, the base currency amount for spot |
 | price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |
@@ -666,7 +666,7 @@ fetches information on all currently open orders
 | limit | <code>int</code> | No | the maximum number of open order structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |
-| params.paginate | <code>boolean</code> | No | native Deribit pagination is not supported |
+| params.paginate | <code>boolean</code> | No | pagination is not supported |
 | params.offset | <code>int</code> | No | offset |
 | params.event_type | <code>string</code> | No | The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED |
 
@@ -687,6 +687,7 @@ fetch all trades made by the user
 **See**
 
 - https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+- https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
 - https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
 - https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
 
@@ -699,8 +700,8 @@ fetch all trades made by the user
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |
 | params.historical | <code>boolean</code> | No | native Deribit indexed history, excludes recent trades |
-| params.until | <code>int</code> | No | native Deribit latest time in ms to fetch trades for |
-| params.paginate | <code>boolean</code> | No | native Deribit automatic pagination is not supported |
+| params.until | <code>int</code> | No | latest time in ms to fetch trades for |
+| params.paginate | <code>boolean</code> | No | automatic pagination is not supported |
 
 
 ```javascript
@@ -1691,7 +1692,7 @@ create a trade order over websocket
 | symbol | <code>string</code> | Yes | unified symbol of the market to create an order in |
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
-| amount | <code>float</code> | Yes | number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot) |
+| amount | <code>float</code> | Yes | number of contracts for derivatives, the base currency amount for spot |
 | price | <code>float</code> | No | the price at which the order is to be fulfilled |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |
@@ -1722,7 +1723,7 @@ edit a trade order over websocket
 | symbol | <code>string</code> | Yes | unified market symbol |
 | type | <code>string</code> | Yes | not used by coinbaseinternational editOrderWs |
 | side | <code>string</code> | Yes | not used by coinbaseinternational editOrderWs |
-| amount | <code>float</code> | No | new order amount, in contracts for native Deribit derivatives |
+| amount | <code>float</code> | No | new order amount, in contracts for derivatives |
 | price | <code>float</code> | No | new order price |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.route | <code>string</code> | No | auto (default), deribit, or coinbase; overrides options.route |

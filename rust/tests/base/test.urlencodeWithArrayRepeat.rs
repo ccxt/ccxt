@@ -3,25 +3,15 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencodeWithArrayRepeat() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut dict2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("product_ids".to_string(), Value::from(vec![Value::Str("AA".into()), Value::Str("BB".into())]));
-        m
-    });
-    let mut expected2a: Value = Value::Str("a=1&product_ids=AA&product_ids=BB".into());
-    let mut expected2b: Value = Value::Str("product_ids=AA&product_ids=BB&a=1".into());
-    let mut result2: Value = exchange.urlencode_with_array_repeat(dict2.clone());
-    assert!(ccxt::runtime::is_true(&(((result2.as_str() == expected2a.as_str()) || (result2.as_str() == expected2b.as_str())))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut dict2 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("product_ids".to_string(), Value::Array(vec![Value::Str("AA".into()), Value::Str("BB".into())]))]));
+    let mut expected2a = Value::Str("a=1&product_ids=AA&product_ids=BB".into());
+    let mut expected2b = Value::Str("product_ids=AA&product_ids=BB&a=1".into());
+    let mut result2 = exchange.urlencode_with_array_repeat(dict2.clone());
+    assert!(((Value::from(result2.clone()) == expected2a) || (Value::from(result2.clone()) == expected2b)));
 }

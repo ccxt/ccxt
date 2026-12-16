@@ -29,7 +29,11 @@ const GUIDES: Record<string, { route: string; title: string }> = {
     'Install.md':                      { route: 'install',                     title: 'Install' },
     'CLI.md':                          { route: 'cli',                         title: 'CLI' },
     'MCP.md':                          { route: 'mcp',                         title: 'MCP Server' },
-    'Examples.md':                     { route: 'examples-overview',           title: 'Examples Overview' },
+    // legal pages of the hosted MCP server: routable (the plugin manifests link to them) but
+    // deliberately absent from the sidebar's topPages
+    'MCP-Privacy.md':                  { route: 'mcp-privacy',                 title: 'Privacy Policy for CCXT Hosted MCP' },
+    'MCP-Terms.md':                    { route: 'mcp-terms',                   title: 'Terms of Service for CCXT Hosted MCP' },
+    'Examples.md':                     { route: 'examples-overview',          title: 'Examples Overview' },
     'FAQ.md':                          { route: 'faq',                         title: 'FAQ' },
     'Requirements.md':                 { route: 'requirements',                title: 'Requirements' },
     'Awesome.md':                      { route: 'examples/awesome',            title: 'Awesome CCXT' },

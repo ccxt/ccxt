@@ -6,24 +6,24 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bullish import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, FundingRateHistory, Int, Market, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import MarketClosed
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import OrderNotFillable
 from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import OperationRejected
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import OrderNotFillable
+from ccxt.base.errors import MarketClosed
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 
 
@@ -35,7 +35,7 @@ class bullish(Exchange, ImplicitAPI):
             'name': 'Bullish',
             'countries': ['DE'],
             'version': 'v3',
-            'rateLimit': 20,  # 50 requests per second
+            'rateLimit': 20,
             'pro': True,
             'has': {
                 'CORS': None,
@@ -163,91 +163,233 @@ class bullish(Exchange, ImplicitAPI):
                 },
                 'www': 'https://bullish.com/',
                 'referral': '',
-                'doc': [
-                    'https://api.exchange.bullish.com/docs/api/rest/',
-                ],
+                'doc': ['https://api.exchange.bullish.com/docs/api/rest/'],
             },
             'api': {
                 'public': {
                     'get': {
-                        'v1/nonce': {'cost': 1},
-                        'v1/time': {'cost': 1},
-                        'v1/assets': {'cost': 1},
-                        'v1/assets/{symbol}': {'cost': 1},
-                        'v1/vol-grids': {'cost': 1},
-                        'v1/assets/{symbol}/vol-grid': {'cost': 1},
-                        'v1/markets': {'cost': 1},
-                        'v1/markets/{symbol}': {'cost': 1},
-                        'v1/history/markets': {'cost': 1},
-                        'v1/history/markets/{symbol}': {'cost': 1},
-                        'v1/markets/{symbol}/orderbook/hybrid': {'cost': 1},
-                        'v1/markets/{symbol}/trades': {'cost': 1},
-                        'v1/markets/{symbol}/tick': {'cost': 1},
-                        'v1/markets/{symbol}/candle': {'cost': 1},
-                        'v1/markets/{symbol}/auctions': {'cost': 1},
-                        'v1/markets/{symbol}/auctions/noii': {'cost': 1},
-                        'v1/history/markets/{symbol}/trades': {'cost': 1},
-                        'v1/history/markets/{symbol}/funding-rate': {'cost': 1},
-                        'v1/history/markets/{symbol}/auctions': {'cost': 1},
-                        'v1/history/option-trades': {'cost': 1},
-                        'v1/index-prices': {'cost': 1},
-                        'v1/index-prices/{assetSymbol}': {'cost': 1},
-                        'v1/expiry-prices/{symbol}': {'cost': 1},
-                        'v1/option-ladder': {'cost': 1},
-                        'v1/option-ladder/{symbol}': {'cost': 1},
+                        'v1/nonce': {
+                            'cost': 1,
+                        },
+                        'v1/time': {
+                            'cost': 1,
+                        },
+                        'v1/assets': {
+                            'cost': 1,
+                        },
+                        'v1/assets/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/vol-grids': {
+                            'cost': 1,
+                        },
+                        'v1/assets/{symbol}/vol-grid': {
+                            'cost': 1,
+                        },
+                        'v1/markets': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/history/markets': {
+                            'cost': 1,
+                        },
+                        'v1/history/markets/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}/orderbook/hybrid': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}/trades': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}/tick': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}/candle': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}/auctions': {
+                            'cost': 1,
+                        },
+                        'v1/markets/{symbol}/auctions/noii': {
+                            'cost': 1,
+                        },
+                        'v1/history/markets/{symbol}/trades': {
+                            'cost': 1,
+                        },
+                        'v1/history/markets/{symbol}/funding-rate': {
+                            'cost': 1,
+                        },
+                        'v1/history/markets/{symbol}/auctions': {
+                            'cost': 1,
+                        },
+                        'v1/history/option-trades': {
+                            'cost': 1,
+                        },
+                        'v1/index-prices': {
+                            'cost': 1,
+                        },
+                        'v1/index-prices/{assetSymbol}': {
+                            'cost': 1,
+                        },
+                        'v1/expiry-prices/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/option-ladder': {
+                            'cost': 1,
+                        },
+                        'v1/option-ladder/{symbol}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'v2/orders': {'cost': 1},
-                        'v2/history/orders': {'cost': 1},
-                        'v2/orders/{orderId}': {'cost': 1},
-                        'v2/orders/client-order-id/{clientOrderId}': {'cost': 1},
-                        'v2/amm-instructions': {'cost': 1},
-                        'v2/amm-instructions/{instructionId}': {'cost': 1},
-                        'v1/wallets/transactions': {'cost': 1},
-                        'v1/wallets/limits/{symbol}': {'cost': 1},
-                        'v1/wallets/deposit-instructions/crypto/{symbol}': {'cost': 1},
-                        'v1/wallets/withdrawal-instructions/crypto/{symbol}': {'cost': 1},
-                        'v1/wallets/deposit-instructions/fiat/{symbol}': {'cost': 1},
-                        'v1/wallets/withdrawal-instructions/fiat/{symbol}': {'cost': 1},
-                        'v1/wallets/self-hosted/verification-attempts': {'cost': 1},
-                        'v1/trades': {'cost': 5},
-                        'v1/history/trades': {'cost': 5},
-                        'v1/trades/{tradeId}': {'cost': 5},
-                        'v1/trades/client-order-id/{clientOrderId}': {'cost': 1},
-                        'v1/accounts/asset': {'cost': 1},
-                        'v1/accounts/asset/{symbol}': {'cost': 1},
-                        'v1/users/logout': {'cost': 1},
-                        'v1/users/hmac/login': {'cost': 1},
-                        'v1/accounts/trading-accounts': {'cost': 1},
-                        'v1/accounts/trading-accounts/{tradingAccountId}': {'cost': 1},
-                        'v1/derivatives-positions': {'cost': 1},
-                        'v1/history/derivatives-settlement': {'cost': 1},
-                        'v1/history/transfer': {'cost': 1},
-                        'v1/history/borrow-interest': {'cost': 1},
-                        'v2/mmp-configuration': {'cost': 1},
-                        'v2/otc-trades': {'cost': 1},
-                        'v2/otc-trades/{otcTradeId}': {'cost': 1},
-                        'v2/otc-trades/unconfirmed-trade': {'cost': 1},
-                        'v2/otc-trades/delegated-accounts': {'cost': 1},
-                        'v2/idb/delegated-accounts': {'cost': 1},
-                        'v2/idb/otc-trades': {'cost': 1},
+                        'v2/orders': {
+                            'cost': 1,
+                        },
+                        'v2/history/orders': {
+                            'cost': 1,
+                        },
+                        'v2/orders/{orderId}': {
+                            'cost': 1,
+                        },
+                        'v2/orders/client-order-id/{clientOrderId}': {
+                            'cost': 1,
+                        },
+                        'v2/amm-instructions': {
+                            'cost': 1,
+                        },
+                        'v2/amm-instructions/{instructionId}': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/transactions': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/limits/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/deposit-instructions/crypto/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/withdrawal-instructions/crypto/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/deposit-instructions/fiat/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/withdrawal-instructions/fiat/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/self-hosted/verification-attempts': {
+                            'cost': 1,
+                        },
+                        'v1/trades': {
+                            'cost': 5,
+                        },
+                        'v1/history/trades': {
+                            'cost': 5,
+                        },
+                        'v1/trades/{tradeId}': {
+                            'cost': 5,
+                        },
+                        'v1/trades/client-order-id/{clientOrderId}': {
+                            'cost': 1,
+                        },
+                        'v1/accounts/asset': {
+                            'cost': 1,
+                        },
+                        'v1/accounts/asset/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/users/logout': {
+                            'cost': 1,
+                        },
+                        'v1/users/hmac/login': {
+                            'cost': 1,
+                        },
+                        'v1/accounts/trading-accounts': {
+                            'cost': 1,
+                        },
+                        'v1/accounts/trading-accounts/{tradingAccountId}': {
+                            'cost': 1,
+                        },
+                        'v1/derivatives-positions': {
+                            'cost': 1,
+                        },
+                        'v1/history/derivatives-settlement': {
+                            'cost': 1,
+                        },
+                        'v1/history/transfer': {
+                            'cost': 1,
+                        },
+                        'v1/history/borrow-interest': {
+                            'cost': 1,
+                        },
+                        'v2/mmp-configuration': {
+                            'cost': 1,
+                        },
+                        'v2/otc-trades': {
+                            'cost': 1,
+                        },
+                        'v2/otc-trades/{otcTradeId}': {
+                            'cost': 1,
+                        },
+                        'v2/otc-trades/unconfirmed-trade': {
+                            'cost': 1,
+                        },
+                        'v2/otc-trades/delegated-accounts': {
+                            'cost': 1,
+                        },
+                        'v2/idb/delegated-accounts': {
+                            'cost': 1,
+                        },
+                        'v2/idb/otc-trades': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'v2/orders': {'cost': 5},
-                        'v2/command': {'cost': 5},
-                        'v2/amm-instructions': {'cost': 1},
-                        'v1/wallets/withdrawal': {'cost': 1},
-                        'v2/users/login': {'cost': 1},
-                        'v1/simulate-portfolio-margin': {'cost': 1},
-                        'v1/bulk-simulate-portfolio-margin': {'cost': 1},
-                        'v1/wallets/self-hosted/initiate': {'cost': 1},
-                        'v2/mmp-configuration': {'cost': 1},
-                        'v2/otc-trades': {'cost': 1},
-                        'v2/otc-command': {'cost': 1},
-                        'v2/idb/otc-trades': {'cost': 1},
-                        'v2/idb/otc-command': {'cost': 1},
+                        'v2/orders': {
+                            'cost': 5,
+                        },
+                        'v2/command': {
+                            'cost': 5,
+                        },
+                        'v2/amm-instructions': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/withdrawal': {
+                            'cost': 1,
+                        },
+                        'v2/users/login': {
+                            'cost': 1,
+                        },
+                        'v1/simulate-portfolio-margin': {
+                            'cost': 1,
+                        },
+                        'v1/bulk-simulate-portfolio-margin': {
+                            'cost': 1,
+                        },
+                        'v1/wallets/self-hosted/initiate': {
+                            'cost': 1,
+                        },
+                        'v2/mmp-configuration': {
+                            'cost': 1,
+                        },
+                        'v2/otc-trades': {
+                            'cost': 1,
+                        },
+                        'v2/otc-command': {
+                            'cost': 1,
+                        },
+                        'v2/idb/otc-trades': {
+                            'cost': 1,
+                        },
+                        'v2/idb/otc-command': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -263,8 +405,8 @@ class bullish(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             # exchange-specific options
             'options': {
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'networks': {
                     'BTC': 'BTC',
                     'EOS': 'EOS',
@@ -383,89 +525,89 @@ class bullish(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '1': BadRequest,  # Unknown symbol
-                    '5': InvalidOrder,  # Unknown order
-                    '6': DuplicateOrderId,  # Duplicate order
-                    '13': BadRequest,  # Incorrect quantity
-                    '15': BadRequest,  # Invalid account
-                    '18': BadRequest,  # Invalid price
-                    '1002': BadRequest,  # Unable to place request
-                    '2001': BadRequest,  # Bad incoming request
-                    '2002': BadRequest,  # Invalid user's client id
-                    '2003': BadRequest,  # Invalid handle
-                    '2004': BadRequest,  # Invalid quantity
-                    '2005': ExchangeError,  # Unknown error
-                    '2006': BadRequest,  # Invalid account type, //  account must be spot
-                    '2007': BadRequest,  # Account already exist
-                    '2008': BadRequest,  # Invalid side, //  side must me from buy or sell
-                    '2009': BadSymbol,  # Invalid market
-                    '2010': AuthenticationError,  # Account doesn't exist
-                    '2011': AuthenticationError,  # Account types are different
-                    '2012': BadRequest,  # Invalid price
-                    '2013': InvalidOrder,  # Invalid order type, //  type must be from limit, //  market, //  stop-limit
-                    '2015': OperationRejected,  # Exceeded maximum amount of allowed open margin orders
-                    '2016': BadRequest,  # Unknown request type
-                    '2017': BadRequest,  # Invalid order id
-                    '2018': BadRequest,  # Unknown time in force option
-                    '2020': PermissionDenied,  # Margin trading is not allowed
-                    '2021': OperationRejected,  # Exceeded maximum amount of allowed open spot orders
-                    '2029': InvalidNonce,  # Invalid request id
-                    '2035': InvalidNonce,  # Invalid nonce
-                    '3001': InsufficientFunds,  # Account doesn't have sufficient balance
-                    '3002': OrderNotFound,  # Order is not found
-                    '3003': PermissionDenied,  # Borrowing is unavailable
-                    '3004': InsufficientFunds,  # Unable to adjust balance
-                    '3005': InsufficientFunds,  # Insufficient balance
-                    '3006': InsufficientFunds,  # Insufficient collateral
-                    '3007': DuplicateOrderId,  # Duplicated order id
-                    '3031': BadRequest,  # Price is out of range
-                    '3032': BadRequest,  # Order is either closed or rejected
-                    '3033': PermissionDenied,  # Leverage increase not permitted
-                    '3034': RateLimitExceeded,  # Rate limit exceeded
-                    '3035': RateLimitExceeded,  # Global rate limit exceeded
-                    '3047': OperationRejected,  # Leverage increase not permitted
-                    '3048': OperationRejected,  # Reached max borrowing
-                    '3049': OperationRejected,  # No more open loans available
-                    '3051': InsufficientFunds,  # Insufficient iou balance
-                    '3052': InsufficientFunds,  # Insufficient uoi balance
-                    '3063': BadRequest,  # Missing request id
-                    '3064': OrderNotFillable,  # Incoming order failed to make or take
-                    '3065': MarketClosed,  # Market open interest limit exceeded
-                    '3066': ExchangeError,  # Account concentration limit exceeded
-                    '3067': MarketClosed,  # MarketClosed
-                    '6007': InvalidOrder,  # Self cross prevention
-                    '6011': InvalidOrder,  # Self cross prevention amend
-                    '6012': InvalidOrder,  # Stop limit amend
-                    '6013': InvalidOrder,  # Partially filled
-                    '8301': ExchangeError,  # Unexpected Error
-                    '8305': ExchangeError,  # Withdraw assertion failed
-                    '8306': ExchangeError,  # Custody bad user
-                    '8307': ExchangeError,  # Unexpected withdraw exception
-                    '8310': InvalidAddress,  # Cannot find withdrawal destination
-                    '8311': BadRequest,  # Missing fields in withdraw
-                    '8313': BadRequest,  # Unsupported coin
-                    '8315': OperationRejected,  # Crypto deposit not found
-                    '8316': OperationRejected,  # Unable to allocate deposit address
-                    '8317': OperationRejected,  # Swift code is on the restricted list
-                    '8318': NotSupported,  # Unsupported operation
-                    '8319': NotSupported,  # Custody operation has been disabled
-                    '8320': InvalidAddress,  # Address failed validation
-                    '8322': BadRequest,  # Bad withdrawal amount
-                    '8327': AuthenticationError,  # Invalid Login
-                    '8329': ExchangeError,  # Unexpected destination exception
-                    '8331': InvalidAddress,  # Invalid Destination
-                    '8332': BadRequest,  # Bad network specified
-                    '8333': BadRequest,  # Bad symbol specified
-                    '8334': BadRequest,  # Bad authentication type
-                    '8335': InvalidAddress,  # Withdrawal destination does not belong to user
-                    '8336': InvalidAddress,  # Withdrawal destination not whitelisted
-                    '8399': ExchangeError,  # Unknown error
+                    '1': BadRequest,
+                    '5': InvalidOrder,
+                    '6': DuplicateOrderId,
+                    '13': BadRequest,
+                    '15': BadRequest,
+                    '18': BadRequest,
+                    '1002': BadRequest,
+                    '2001': BadRequest,
+                    '2002': BadRequest,
+                    '2003': BadRequest,
+                    '2004': BadRequest,
+                    '2005': ExchangeError,
+                    '2006': BadRequest,
+                    '2007': BadRequest,
+                    '2008': BadRequest,
+                    '2009': BadSymbol,
+                    '2010': AuthenticationError,
+                    '2011': AuthenticationError,
+                    '2012': BadRequest,
+                    '2013': InvalidOrder,
+                    '2015': OperationRejected,
+                    '2016': BadRequest,
+                    '2017': BadRequest,
+                    '2018': BadRequest,
+                    '2020': PermissionDenied,
+                    '2021': OperationRejected,
+                    '2029': InvalidNonce,
+                    '2035': InvalidNonce,
+                    '3001': InsufficientFunds,
+                    '3002': OrderNotFound,
+                    '3003': PermissionDenied,
+                    '3004': InsufficientFunds,
+                    '3005': InsufficientFunds,
+                    '3006': InsufficientFunds,
+                    '3007': DuplicateOrderId,
+                    '3031': BadRequest,
+                    '3032': BadRequest,
+                    '3033': PermissionDenied,
+                    '3034': RateLimitExceeded,
+                    '3035': RateLimitExceeded,
+                    '3047': OperationRejected,
+                    '3048': OperationRejected,
+                    '3049': OperationRejected,
+                    '3051': InsufficientFunds,
+                    '3052': InsufficientFunds,
+                    '3063': BadRequest,
+                    '3064': OrderNotFillable,
+                    '3065': MarketClosed,
+                    '3066': ExchangeError,
+                    '3067': MarketClosed,
+                    '6007': InvalidOrder,
+                    '6011': InvalidOrder,
+                    '6012': InvalidOrder,
+                    '6013': InvalidOrder,
+                    '8301': ExchangeError,
+                    '8305': ExchangeError,
+                    '8306': ExchangeError,
+                    '8307': ExchangeError,
+                    '8310': InvalidAddress,
+                    '8311': BadRequest,
+                    '8313': BadRequest,
+                    '8315': OperationRejected,
+                    '8316': OperationRejected,
+                    '8317': OperationRejected,
+                    '8318': NotSupported,
+                    '8319': NotSupported,
+                    '8320': InvalidAddress,
+                    '8322': BadRequest,
+                    '8327': AuthenticationError,
+                    '8329': ExchangeError,
+                    '8331': InvalidAddress,
+                    '8332': BadRequest,
+                    '8333': BadRequest,
+                    '8334': BadRequest,
+                    '8335': InvalidAddress,
+                    '8336': InvalidAddress,
+                    '8399': ExchangeError,
                 },
                 'broad': {
                     'HttpInvalidParameterException': BadRequest,
-                    'UNAUTHORIZED_COMMAND': AuthenticationError,  # {"message":"Unauthorized to execute command","raw":null,"errorCode":6105,"errorCodeName":"UNAUTHORIZED_COMMAND"}
-                    'QUERY_FILTER_ERROR': BadRequest,  # {"message":"Field 'settlementDatetime' cannot be filtered","errorCode":23001,"errorCodeName":"QUERY_FILTER_ERROR"}
-                    'INVALID_SYMBOL': BadSymbol,  # {"message":"Invalid symbol provided","errorCode":28004,"errorCodeName":"INVALID_SYMBOL"}
+                    'UNAUTHORIZED_COMMAND': AuthenticationError,
+                    'QUERY_FILTER_ERROR': BadRequest,
+                    'INVALID_SYMBOL': BadSymbol,
                 },
             },
         })
@@ -559,8 +701,14 @@ class bullish(Exchange, ImplicitAPI):
             'fee': self.safe_number(rawCurrency, 'minFee'),
             'precision': self.parse_number(self.parse_precision(precision)),
             'limits': {
-                'amount': {'min': None, 'max': None},
-                'withdraw': {'min': None, 'max': None},
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'withdraw': {
+                    'min': None,
+                    'max': None,
+                },
             },
             'networks': {},
             'type': 'crypto',
@@ -835,7 +983,7 @@ class bullish(Exchange, ImplicitAPI):
             spot = True
             contract = False
             margin = self.safe_bool(market, 'marginTradingEnabled')
-        else:
+        elif settle is not None:
             contractSize = self.safe_number(market, 'contractMultiplier')
             symbol = base + '/' + quote + ':' + settle
             linear = settle == quote
@@ -847,15 +995,16 @@ class bullish(Exchange, ImplicitAPI):
                 idParts = id.split('-')
                 datePart = self.safe_string(idParts, 2)
                 dateYmd = datePart[2:]
-                symbol += '-' + dateYmd
+                symbol = base + '/' + quote + ':' + settle + '-' + dateYmd
                 if type == 'future':
                     future = True
                 elif type == 'option':
                     option = True
                     optionType = self.safe_string_lower(market, 'optionType')
                     strike = self.parse_to_numeric(self.safe_string(market, 'optionStrikePrice'))
-                    symbol += '-' + self.number_to_string(strike) + '-' + self.safe_string(idParts, 4)
-        tradingFees = self.safe_dict(self.fees, 'trading', {})
+                    optionSide = self.safe_string(idParts, 4, '')
+                    symbol = base + '/' + quote + ':' + settle + '-' + dateYmd + '-' + self.number_to_string(strike) + '-' + optionSide
+        tradingFees = self.fees['trading']
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -922,12 +1071,12 @@ class bullish(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/orderbook/hybrid
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(not used by bullish)
+        :param int [limit]: the maximum amount of order book entries to return (not used by bullish)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -969,10 +1118,10 @@ class bullish(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(max 100)
+        :param int [limit]: the maximum amount of trades to fetch (max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1023,7 +1172,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.tradingAccountId]: the trading account id to fetch trades for
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
@@ -1033,9 +1183,9 @@ class bullish(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['symbol'] = market['id']
         clientOrderId = self.safe_string(params, 'clientOrderId')
-        response: List
         if clientOrderId is not None:
             response = self.privateGetV1TradesClientOrderIdClientOrderId(self.extend(request, params))
+            return self.parse_trades(response, market, since, limit)
         else:
             paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
             if paginate:
@@ -1065,7 +1215,7 @@ class bullish(Exchange, ImplicitAPI):
             #     ]
             #
             response = self.privateGetV1HistoryTrades(self.extend(request, paramsSinceAndUntil))
-        return self.parse_trades(response, market, since, limit)
+            return self.parse_trades(response, market, since, limit)
 
     def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1084,10 +1234,10 @@ class bullish(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         clientOrderId = self.safe_string(params, 'clientOrderId')
-        paramsExtended = params
+        orderIdParams = {}
         if clientOrderId is None:
-            paramsExtended = self.extend({'orderId': id}, params)
-        return self.fetch_my_trades(symbol, since, limit, paramsExtended)
+            orderIdParams['orderId'] = id
+        return self.fetch_my_trades(symbol, since, limit, self.extend(orderIdParams, params))
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1152,7 +1302,10 @@ class bullish(Exchange, ImplicitAPI):
         feeCost = self.safe_number(trade, 'quoteFee')
         fee = None
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         takerOrMaker = None
         if isTaker:
             takerOrMaker = 'taker'
@@ -1298,26 +1451,30 @@ class bullish(Exchange, ImplicitAPI):
             'info': ticker,
         }, marketResolved)
 
-    def safe_deterministic_call(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, timeframe: Str = None, params: dict = {}):
+    def safe_deterministic_call(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, timeframe: Str = None, params: dict = {}) -> list:
         maxRetries, paramsMaxRetries = self.handle_option_integer_and_params(params, method, 'maxRetries', 3)
         if (method != 'fetchOHLCV') and (method != 'fetchFundingRateHistory') and (method != 'fetchTrades'):
             raise NotSupported(self.id + ' safeDeterministicCall() does not support the ' + method + ' method')
-        errors = self.parse_to_int(0)
+        errors = 0
         paramsOmitted = self.omit(paramsMaxRetries, 'until')
         # the exchange returns the most recent data, so we do not need to pass until into paginated calls
         # the correct util value will be calculated inside of the method
-        while(errors <= maxRetries):
+        while errors <= maxRetries:
             try:
                 if method == 'fetchOHLCV':
+                    if symbol is None:
+                        raise ArgumentsRequired(self.id + ' market() requires a symbol argument')
                     return self.fetch_ohlcv(symbol, timeframe, since, limit, paramsOmitted)
                 elif method == 'fetchFundingRateHistory':
                     return self.fetch_funding_rate_history(symbol, since, limit, paramsOmitted)
                 else:
+                    if symbol is None:
+                        raise ArgumentsRequired(self.id + ' market() requires a symbol argument')
                     return self.fetch_trades(symbol, since, limit, paramsOmitted)
             except Exception as e:
                 if isinstance(e, RateLimitExceeded):
                     raise e  # if we are rate limited, we should not retry and fail fast
-                errors = self.parse_to_int(errors + 1)
+                errors = errors + 1
                 if errors > maxRetries:
                     raise e
         return []
@@ -1331,10 +1488,10 @@ class bullish(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(max 100)
+        :param int [limit]: the maximum amount of candles to fetch (max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest entry
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1365,7 +1522,7 @@ class bullish(Exchange, ImplicitAPI):
         elif (since is None) and (untilParam is not None):
             startTime = untilParam - maxDelta
         elif untilParam is None:
-            until = self.sum(startTime, maxDelta)
+            until = sum(x for x in (startTime, maxDelta) if isinstance(x, (int, float)))
         request['createdAtDatetime[gte]'] = self.iso8601(startTime)
         request['createdAtDatetime[lte]'] = self.iso8601(until)
         response = self.publicGetV1MarketsSymbolCandle(self.extend(request, paramsUntil))
@@ -1385,7 +1542,7 @@ class bullish(Exchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'createdAtTimestamp'),
             self.safe_number(ohlcv, 'open'),
@@ -1417,7 +1574,7 @@ class bullish(Exchange, ImplicitAPI):
             paramsPagination = self.handle_pagination_params('fetchFundingRateHistory', since, paramsPaginate)
             return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPagination, maxLimit)
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports swap markets only')
         request = {
             'symbol': market['id'],
@@ -1450,7 +1607,7 @@ class bullish(Exchange, ImplicitAPI):
                 'timestamp': self.parse8601(datetime),
                 'datetime': datetime,
             })
-        return self.filter_by_symbol_since_limit(self.sort_by(rates, 'timestamp'), self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(self.sort_by(rates, 'timestamp'), market['symbol'], since, limit)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1461,17 +1618,18 @@ class bullish(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve(5, 25, 50, 100, default is 25)
+        :param int [limit]: the maximum number of order structures to retrieve (5, 25, 50, 100, default is 25)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest order to fetch
-        :param str [params.tradingAccountId]: the trading account id(mandatory parameter)
+        :param str [params.tradingAccountId]: the trading account id (mandatory parameter)
         :param str [params.orderId]: the id of the order to fetch for
         :param str [params.clientOrderId]: the client id of the order to fetch for
         :param str [params.status]: filter by order status, 'OPEN', 'CANCELLED', 'CLOSED', 'REJECTED'
-        :param bool [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param bool [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         paginate = self.safe_bool(params, 'paginate', False)
         if paginate:
@@ -1488,7 +1646,6 @@ class bullish(Exchange, ImplicitAPI):
         if limit is not None:
             request['_pageSize'] = self.get_closest_limit(limit)
         methodResolved, paramsMethod = self.handle_option_string_and_params(paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders')
-        response = []
         if methodResolved == 'privateGetV2Orders':
             #
             #     [
@@ -1520,11 +1677,12 @@ class bullish(Exchange, ImplicitAPI):
             #     ]
             #
             response = self.privateGetV2Orders(self.extend(request, paramsMethod))
+            return self.parse_orders(response, market, since, limit)
         elif methodResolved == 'privateGetV2HistoryOrders':
             response = self.privateGetV2HistoryOrders(self.extend(request, paramsMethod))
+            return self.parse_orders(response, market, since, limit)
         else:
             raise BadRequest(self.id + ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"')
-        return self.parse_orders(response, market, since, limit)
 
     def handle_pagination_params(self, method: str, since: Int = None, params: dict = {}) -> dict:
         ninetyDays = 90 * 24 * 60 * 60 * 1000
@@ -1533,10 +1691,14 @@ class bullish(Exchange, ImplicitAPI):
         if (since is not None) and (since < allowedSince):
             raise BadRequest(self.id + ' ' + method + '() only allows fetching entries up to 90 days in the past')
         paramsOmitted = self.omit(params, 'paginate')
-        paramsExtended = self.extend(paramsOmitted, {'paginationDirection': 'backward'})
+        paramsExtended = self.extend(paramsOmitted, {
+            'paginationDirection': 'backward',
+        })
         until = self.safe_integer(paramsExtended, 'until')
         if until is None:
-            return self.extend(paramsExtended, {'until': now})
+            return self.extend(paramsExtended, {
+                'until': now,
+            })
         return paramsExtended
 
     def handle_since_and_until(self, since: Int = None, params: dict = {}, sinceKey: Str = 'createdAtDatetime[gte]', untilKey: Str = 'createdAtDatetime[lte]') -> dict:
@@ -1545,7 +1707,7 @@ class bullish(Exchange, ImplicitAPI):
         if untilParam is not None:
             until = untilParam
         sinceFromUntil = (since is None) and (untilParam is not None)
-        paramsResult = self.omit(params, 'until') if sinceFromUntil else params
+        timeParams = {}
         if (since is not None) or (untilParam is not None):
             timeDelta = 7 * 24 * 60 * 60 * 1000  # 7 days
             sinceResolved = since
@@ -1557,9 +1719,11 @@ class bullish(Exchange, ImplicitAPI):
                 if since > latestSince:
                     until = now
                 else:
-                    until = self.sum(since, timeDelta)
-            paramsResult[sinceKey] = self.iso8601(sinceResolved)
-            paramsResult[untilKey] = self.iso8601(until)
+                    until = (since + timeDelta)
+            timeParams[sinceKey] = self.iso8601(sinceResolved)
+            timeParams[untilKey] = self.iso8601(until)
+        merged = self.extend(params, timeParams)
+        paramsResult = self.omit(merged, 'until') if sinceFromUntil else merged
         return paramsResult
 
     def get_closest_limit(self, limit: Int) -> Int:
@@ -1584,7 +1748,7 @@ class bullish(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['tradingAccountId']: the trading account id(mandatory parameter)
+        :param str params['tradingAccountId']: the trading account id (mandatory parameter)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
@@ -1602,12 +1766,12 @@ class bullish(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order
         :param int [limit]: the max number of canceled orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.tradingAccountId]: the trading account id(mandatory parameter)
+        :param str [params.tradingAccountId]: the trading account id (mandatory parameter)
         :returns dict: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
             'status': 'CANCELLED',
-            'method': 'privateGetV2Orders',  # current endpoint distinguishes between CLOSED and CANCELLED orders
+            'method': 'privateGetV2Orders',
         }
         return self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
@@ -1621,12 +1785,12 @@ class bullish(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order
         :param int [limit]: the max number of closed orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['tradingAccountId']: the trading account id(mandatory parameter)
+        :param str params['tradingAccountId']: the trading account id (mandatory parameter)
         :returns dict: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
             'status': 'CLOSED',
-            'method': 'privateGetV2Orders',  # current endpoint distinguishes between CLOSED and CANCELLED orders
+            'method': 'privateGetV2Orders',
         }
         return self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
@@ -1640,12 +1804,12 @@ class bullish(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order
         :param int [limit]: the max number of closed orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.tradingAccountId]: the trading account id(mandatory parameter)
+        :param str [params.tradingAccountId]: the trading account id (mandatory parameter)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
             'status': 'CLOSED',
-            'method': 'privateGetV2HistoryOrders',  # current endpoint returns both CLOSED and CANCELLED orders
+            'method': 'privateGetV2HistoryOrders',
         }
         return self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
@@ -1658,10 +1822,11 @@ class bullish(Exchange, ImplicitAPI):
         :param str id: the order id
         :param str [symbol]: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.traidingAccountId]: the trading account id(mandatory parameter)
+        :param str [params.traidingAccountId]: the trading account id (mandatory parameter)
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         market = None
         if symbol is not None:
@@ -1714,19 +1879,20 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: a custom client order id
         :param float [params.triggerPrice]: the price at which a stop order is triggered at
-        :param str [params.timeInForce]: the time in force for the order, either 'GTC'(Good Till Cancelled) or 'IOC'(Immediate or Cancel), default is 'GTC'
-        :param bool [params.allowBorrow]: if True, the order will be allowed to borrow assets to fulfill the order(default is False)
-        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately(default is False)
-        :param str params['traidingAccountId']: the trading account id(mandatory parameter)
+        :param str [params.timeInForce]: the time in force for the order, either 'GTC' (Good Till Cancelled) or 'IOC' (Immediate or Cancel), default is 'GTC'
+        :param bool [params.allowBorrow]: if True, the order will be allowed to borrow assets to fulfill the order (default is False)
+        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately (default is False)
+        :param str params['traidingAccountId']: the trading account id (mandatory parameter)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         market = self.market(symbol)
         request = {
             'commandType': 'V3CreateOrder',
             'symbol': market['id'],
-            'side': side.upper(),
+            'side': (side).upper(),
             'quantity': self.amount_to_precision(symbol, amount),
             'tradingAccountId': tradingAccountId,
         }
@@ -1736,7 +1902,9 @@ class bullish(Exchange, ImplicitAPI):
         if postOnly:
             orderType = 'POST_ONLY'
         timeInForce, paramsTimeInForceRaw = self.handle_option_string_and_params(paramsPostOnly, 'createOrder', 'timeInForce', 'GTC')  # is mandatory
-        paramsTimeInForce = self.extend(paramsTimeInForceRaw, {'timeInForce': timeInForce.upper()})
+        paramsTimeInForce = self.extend(paramsTimeInForceRaw, {
+            'timeInForce': timeInForce.upper(),
+        })
         if not isMarketOrder:
             request['price'] = self.price_to_precision(symbol, price)
         triggerPrice = self.safe_string(paramsTimeInForce, 'triggerPrice')
@@ -1771,12 +1939,13 @@ class bullish(Exchange, ImplicitAPI):
         :param float [amount]: how much of the currency you want to trade in units of the base currency
         :param float [price]: the price for the order, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.traidingAccountId]: the trading account id(mandatory parameter)
-        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately(default is False)
+        :param str [params.traidingAccountId]: the trading account id (mandatory parameter)
+        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately (default is False)
         :param str [params.clientOrderId]: a unique identifier for the order, automatically generated if not sent
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         market = self.market(symbol)
         request = {
@@ -1809,11 +1978,12 @@ class bullish(Exchange, ImplicitAPI):
         :param str [id]: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['commandType']: the command type, default is 'V3CancelOrder'(mandatory parameter)
-        :param str [params.traidingAccountId]: the trading account id(mandatory parameter)
+        :param str params['commandType']: the command type, default is 'V3CancelOrder' (mandatory parameter)
+        :param str [params.traidingAccountId]: the trading account id (mandatory parameter)
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
@@ -1843,10 +2013,11 @@ class bullish(Exchange, ImplicitAPI):
 
         :param str [symbol]: alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['traidingAccountId']: the trading account id(mandatory parameter)
+        :param str params['traidingAccountId']: the trading account id (mandatory parameter)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
@@ -1919,7 +2090,8 @@ class bullish(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(order, 'symbol')
-        marketResolved = self.safe_market(marketId if (market is None) else None, market)
+        marketIdArg = marketId if (market is None) else None
+        marketResolved = self.safe_market(marketIdArg, market)
         symbol = self.safe_symbol(marketId, marketResolved)
         id = self.safe_string(order, 'orderId')
         timestamp = self.safe_integer(order, 'createdAtTimestamp')
@@ -1996,7 +2168,8 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         request = {}
         requestUntil, paramsUntil = self.handle_until_option('createdAtDatetime[lte]', request, params)
         until = self.safe_integer(requestUntil, 'createdAtDatetime[lte]')
@@ -2056,12 +2229,13 @@ class bullish(Exchange, ImplicitAPI):
         :param str address: the address to withdraw to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-        :param str params['timestamp']: the timestamp of the withdrawal request(mandatory)
-        :param str params['nonce']: the nonce of the withdrawal request(mandatory)
-        :param str params['network']: network for withdraw(mandatory)
+        :param str params['timestamp']: the timestamp of the withdrawal request (mandatory)
+        :param str params['nonce']: the nonce of the withdrawal request (mandatory)
+        :param str params['network']: network for withdraw (mandatory)
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         # todo check this method properly
         currency = self.currency(code)
         request = {
@@ -2191,10 +2365,10 @@ class bullish(Exchange, ImplicitAPI):
                 if name == 'Primary Account':
                     tradingAccountId = self.safe_string(account, 'tradingAccountId')
                     break
-        if tradingAccountId is None:
-            raise ArgumentsRequired(self.id + ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account')
-        self.options['tradingAccountId'] = tradingAccountId
-        return self.safe_string(self.options, 'tradingAccountId')
+        if tradingAccountId is not None:
+            self.options['tradingAccountId'] = tradingAccountId
+            return self.safe_string(self.options, 'tradingAccountId')
+        raise ArgumentsRequired(self.id + ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account')
 
     def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -2205,7 +2379,8 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dictionary of `account structures <https://docs.ccxt.com/?id=account-structure>` indexed by the account type
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         response = self.privateGetV1AccountsTradingAccounts(params)
         #
         #     [
@@ -2298,7 +2473,7 @@ class bullish(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/deposit-instructions/crypto/-symbol-
 
@@ -2307,7 +2482,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.network]: network for deposit address
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         currency = self.currency(code)
         request = {
             'symbol': currency['id'],
@@ -2333,7 +2509,7 @@ class bullish(Exchange, ImplicitAPI):
             # some currencies have multiple networks
             if network is None:
                 # use default network if not specified and multiple are available
-                network = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), code, self.safe_string(self.options, 'defaultNetwork'))
+                network = self.safe_string(self.options['defaultNetworks'], code, self.safe_string(self.options, 'defaultNetwork'))
             if network is not None:
                 # find the entry that matches the network or return first entry if not found and user did not specify a network
                 for i in range(0, len(safeResponse)):
@@ -2345,7 +2521,7 @@ class bullish(Exchange, ImplicitAPI):
                         break
                 if networkDefinedByUser:
                     data = {}  # return an empty structure if the user-defined network was not found
-        return self.parse_deposit_address(data, currency)
+        return self.parse_deposit_address(self.extend({}, data), currency)
 
     def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         id = self.safe_string(depositAddress, 'symbol')
@@ -2367,19 +2543,20 @@ class bullish(Exchange, ImplicitAPI):
         https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/accounts/asset/-symbol-
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str params['tradingAccountId']: the trading account id(mandatory parameter)
+        :param str params['tradingAccountId']: the trading account id (mandatory parameter)
         :param str [params.code]: unified currency code, default is None
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
         }
-        response = None
         code = self.safe_string(params, 'code')
         if code is not None:
-            request['symbol'] = self.currency(code)['id']
+            currency = self.currency(code)
+            request['symbol'] = currency['id']
             response = self.privateGetV1AccountsAssetSymbol(self.extend(request, params))
             return self.parse_balance_for_single_currency(response, code)
         else:
@@ -2403,7 +2580,9 @@ class bullish(Exchange, ImplicitAPI):
             return self.parse_balance_list(response)
 
     def parse_balance_for_single_currency(self, response: dict, code: Str) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         account = self.account()
         account['free'] = self.safe_string(response, 'availableQuantity')
         account['used'] = self.safe_string(response, 'lockedQuantity')
@@ -2437,7 +2616,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['tradingAccountId']: the trading account id
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
@@ -2539,11 +2719,12 @@ class bullish(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch transfers for
         :param int [limit]: the maximum number of transfer structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int params['until']: the latest time in ms to fetch transfers for(default time now)
+        :param int params['until']: the latest time in ms to fetch transfers for (default time now)
         :param str params['tradingAccountId']: the trading account id
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         maxLimit = 100
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTransfers', 'paginate', False)
@@ -2562,7 +2743,9 @@ class bullish(Exchange, ImplicitAPI):
         untilMissing = (since is None) and (until is None)
         paramsUntil = paramsPaginate
         if untilMissing:
-            paramsUntil = self.extend(paramsPaginate, {'until': self.milliseconds()})
+            paramsUntil = self.extend(paramsPaginate, {
+                'until': self.milliseconds(),
+            })
         paramsSinceAndUntil = self.handle_since_and_until(since, paramsUntil)
         if limit is not None:
             request['_pageSize'] = self.get_closest_limit(limit)
@@ -2598,7 +2781,8 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         # todo check this method properly
         currency = self.currency(code)
         request = {
@@ -2687,7 +2871,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['tradingAccountId']: the trading account id
         :returns dict[]: an array of `borrow rate structures <https://docs.ccxt.com/?id=borrow-rate-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         currency = self.currency(code)
         request = {
@@ -2861,7 +3046,7 @@ class bullish(Exchange, ImplicitAPI):
         endpoint = '/' + self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + endpoint
         if apiName == 'private':
             self.check_required_credentials()
@@ -2879,7 +3064,7 @@ class bullish(Exchange, ImplicitAPI):
             elif method == 'POST':
                 requestBody = self.json(params)
                 payload = timestamp + nonce + method + '/trading-api/' + path + requestBody
-                signature = self.hmac(self.encode(self.hash(self.encode(payload), 'sha256', 'hex')), self.encode(self.secret), 'sha256', 'hex')
+                signature = self.hmac(self.encode(self.hash(self.encode(payload), 'sha256', 'hex')), self.encode(self.secret), hashlib.sha256, 'hex')
                 headers = {
                     'BX-TIMESTAMP': timestamp,
                     'BX-NONCE': nonce,
@@ -2892,19 +3077,22 @@ class bullish(Exchange, ImplicitAPI):
             if path == 'v1/users/hmac/login':
                 headers['BX-PUBLIC-KEY'] = self.apiKey
             else:
-                token = self.token
-                if (token is None):
+                if (self.token is None) or (self.token == ''):
                     raise AuthenticationError(self.id + ' requires a token, please call signIn() first')
-                headers['Authorization'] = 'Bearer ' + token
-                # headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
+                headers['Authorization'] = 'Bearer ' + self.token
             requestHeaders = headers
         if method == 'GET':
             query = self.urlencode(request)
             if len(query) > 0:
                 url += '?' + query
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def sign_in(self, params: dict = {}):
+    def sign_in(self, params: dict = {}) -> str:
         """
         sign in, must be called prior to using other authenticated methods
 
@@ -2923,20 +3111,22 @@ class bullish(Exchange, ImplicitAPI):
         #
         token = self.safe_string(response, 'token')
         self.options['authorizer'] = self.safe_string(response, 'authorizer')
-        self.token = token
-        self.options['tokenExpires'] = self.sum(self.milliseconds(), 1000 * 60 * 60 * 24)  # token expires in 24 hours
+        if token is not None:
+            self.token = token
+        else:
+            self.token = ''
+        self.options['tokenExpires'] = (self.milliseconds() + (1000 * 60 * 60 * 24))  # token expires in 24 hours
         return token
 
     def handle_token(self, params: dict = {}) -> str:
         now = self.milliseconds()
-        token = self.token
         tokenExpires = self.safe_integer(self.options, 'tokenExpires')
-        if (token is None) or (tokenExpires is None) or (now > tokenExpires):
+        if (self.token is None) or (self.token == '') or (tokenExpires is None) or (now > tokenExpires):
             return self.sign_in()
         else:
             return self.token
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -2955,7 +3145,7 @@ class bullish(Exchange, ImplicitAPI):
         codeError = self.safe_string(response, 'errorCode')
         type = self.safe_string(response, 'type')
         if (codeError is not None and codeError != '0' and codeError != '1001') or (type is not None and type == 'HttpInvalidParameterException'):
-            message = ''
+            message = None
             errorCodeName = self.safe_string(response, 'errorCodeName')
             if errorCodeName is not None:
                 message = errorCodeName

@@ -4,11 +4,11 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
 import io.github.ccxt.types.Balances;
+import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
@@ -22,83 +22,17 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-public class Bitrue extends io.github.ccxt.exchanges.Bitrue
-{
-   public Bitrue () {
-       super();
-   }
+public class Bitrue extends io.github.ccxt.exchanges.Bitrue {
+    public Bitrue() {
+        super();
+    }
 
-   public Bitrue (Object options) {
-       super(options);
-   }
+    public Bitrue(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
-            put( "has", new HashMap<String, Object>() {{
-                put( "ws", true );
-                put( "watchBalance", true );
-                put( "watchTicker", true );
-                put( "watchTickers", false );
-                put( "watchTrades", true );
-                put( "watchMyTrades", false );
-                put( "watchOrders", true );
-                put( "watchOrderBook", true );
-                put( "watchOHLCV", true );
-                put( "unWatchTrades", true );
-                put( "unWatchOHLCV", true );
-            }} );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "api", new HashMap<String, Object>() {{
-                    put( "open", "https://open.bitrue.com" );
-                    put( "ws", new HashMap<String, Object>() {{
-                        put( "public", "wss://ws.bitrue.com/market/ws" );
-                        put( "futurePublic", "wss://fmarket-ws.bitrue.com/kline-api/ws" );
-                        put( "private", "wss://wsapi.bitrue.com" );
-                    }} );
-                }} );
-            }} );
-            put( "api", new HashMap<String, Object>() {{
-                put( "open", new HashMap<String, Object>() {{
-                    put( "v1", new HashMap<String, Object>() {{
-                        put( "private", new HashMap<String, Object>() {{
-                            put( "post", new HashMap<String, Object>() {{
-                                put( "poseidon/api/v1/listenKey", new HashMap<String, Object>() {{
-                                    put( "cost", 1 );
-                                }} );
-                            }} );
-                            put( "put", new HashMap<String, Object>() {{
-                                put( "poseidon/api/v1/listenKey/{listenKey}", new HashMap<String, Object>() {{
-                                    put( "cost", 1 );
-                                }} );
-                            }} );
-                            put( "delete", new HashMap<String, Object>() {{
-                                put( "poseidon/api/v1/listenKey/{listenKey}", new HashMap<String, Object>() {{
-                                    put( "cost", 1 );
-                                }} );
-                            }} );
-                        }} );
-                    }} );
-                }} );
-            }} );
-            put( "options", new HashMap<String, Object>() {{
-                put( "listenKeyRefreshRate", 1800000 );
-                put( "ws", new HashMap<String, Object>() {{
-                    put( "gunzip", true );
-                }} );
-                put( "futuresTimeframes", new HashMap<String, Object>() {{
-                    put( "1m", "1min" );
-                    put( "5m", "5min" );
-                    put( "15m", "15min" );
-                    put( "30m", "30min" );
-                    put( "1h", "60min" );
-                    put( "2h", "2h" );
-                    put( "4h", "4h" );
-                    put( "1d", "1day" );
-                    put( "1w", "1week" );
-                }} );
-            }} );
-        }});
+    public Map<String, Object> describe() {
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchTicker", true); put("watchTickers", false); put("watchTrades", true); put("watchMyTrades", false); put("watchOrders", true); put("watchOrderBook", true); put("watchOHLCV", true); put("unWatchTrades", true); put("unWatchOHLCV", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("open", "https://open.bitrue.com"); put("ws", new HashMap<String, Object>() {{ put("public", "wss://ws.bitrue.com/market/ws"); put("futurePublic", "wss://fmarket-ws.bitrue.com/kline-api/ws"); put("private", "wss://wsapi.bitrue.com"); }}); }}); }}); put("api", new HashMap<String, Object>() {{ put("open", new HashMap<String, Object>() {{ put("v1", new HashMap<String, Object>() {{ put("private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("poseidon/api/v1/listenKey", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("put", new HashMap<String, Object>() {{ put("poseidon/api/v1/listenKey/{listenKey}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("poseidon/api/v1/listenKey/{listenKey}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("listenKeyRefreshRate", 1800000L); put("ws", new HashMap<String, Object>() {{ put("gunzip", true); }}); put("futuresTimeframes", new HashMap<String, Object>() {{ put("1m", "1min"); put("5m", "5min"); put("15m", "15min"); put("30m", "30min"); put("1h", "60min"); put("2h", "2h"); put("4h", "4h"); put("1d", "1day"); put("1w", "1week"); }}); }}); }});
     }
 
     /**
@@ -109,27 +43,24 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            Object url = (this.authenticate(new HashMap<String, Object>() {{}})).join();
-            String messageHash = "balance";
-            Map<String, Object> message = new HashMap<String, Object>() {{
-                put( "event", "sub" );
-                put( "params", new HashMap<String, Object>() {{
-                    put( "channel", "user_balance_update" );
-                }} );
-            }};
-            Map<String,Object> request = this.deepExtend(message, parameters);
-            return (this.watch(url, messageHash, request, messageHash, null)).join();
-        }).thenApply(Balances::new);
-
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
     }
 
-    public void handleBalance(Client client, Map<String, Object> message)
-    {
+    private Object watchBalanceCore(Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        String url = (this.authenticate(new HashMap<String, Object>())).join();
+        String messageHash = "balance";
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("event", "sub");
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("channel", "user_balance_update");
+        message.put("params", _m0);
+        Map<String, Object> request = this.deepExtend(message, parameters);
+        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+    }
+
+    public void handleBalance(Client client, Map<String, Object> message) {
         //
         //     {
         //         "e": "BALANCE",
@@ -175,14 +106,13 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //      "u": 2285311
         //    }
         //
-        List<Object> balances = (List<Object>) this.safeList(message, "B", new ArrayList<Object>(Arrays.asList()));
+        List<Object> balances = (List<Object>) (Object) (this.safeList(message, "B", new ArrayList<Object>()));
         this.parseWSBalances(balances);
         String messageHash = "balance";
-        client.resolve(this.balance, messageHash);
+        (client).resolve(this.balance, messageHash);
     }
 
-    public void parseWSBalances(List<Object> balances)
-    {
+    public void parseWSBalances(List<Object> balances) {
         //
         //    [{
         //         "a": "btc",
@@ -199,32 +129,27 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //         "t": 1657799510000
         //     }]
         //
-        this.balance.put("info", balances);
-        for (var i = 0; i < ((List<?>)balances).size(); i++)
-        {
-            Map<String, Object> balance = (Map<String, Object>) this.safeDict(balances, i, (Object) null);
+        (this.balance).put("info", balances);
+        for (int i = 0; i < (int) ((long) (balances).size()); i++) {
+            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
             String currencyId = this.safeString(balance, "a");
-            String code = this.safeCurrencyCode((String) (currencyId), (Map<String, Object>) null);
+            String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
             String free = this.safeString(balance, "F");
             String used = this.safeString(balance, "L");
-            Long balanceUpdateTime = this.safeInteger(balance, "T", 0);
-            Long lockBalanceUpdateTime = this.safeInteger(balance, "t", 0);
-            Boolean updateFree = (balanceUpdateTime == null || balanceUpdateTime != 0);
-            Boolean updateUsed = (lockBalanceUpdateTime == null || lockBalanceUpdateTime != 0);
-            if (Boolean.TRUE.equals(updateFree) || Boolean.TRUE.equals(updateUsed))
-            {
-                if (Boolean.TRUE.equals(updateFree))
-                {
-                    account.put("free", free);
+            Long balanceUpdateTime = this.safeInteger(balance, "T", 0L);
+            Long lockBalanceUpdateTime = this.safeInteger(balance, "t", 0L);
+            Boolean updateFree = !java.util.Objects.equals(balanceUpdateTime, 0L);
+            Boolean updateUsed = !java.util.Objects.equals(lockBalanceUpdateTime, 0L);
+            if (((Boolean.TRUE.equals(updateFree)) || (Boolean.TRUE.equals(updateUsed)))) {
+                if (Boolean.TRUE.equals(updateFree)) {
+                    (account).put("free", free);
                 }
-                if (Boolean.TRUE.equals(updateUsed))
-                {
-                    account.put("used", used);
+                if (Boolean.TRUE.equals(updateUsed)) {
+                    (account).put("used", used);
                 }
-                if (!java.util.Objects.equals(code, null))
-                {
-                    this.balance.put(code, account);
+                if (((code) != null)) {
+                    (this.balance).put(code, account);
                 }
             }
         }
@@ -242,43 +167,37 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order structure]{@link https://docs.ccxt.com/?id=order-structure} indexed by market symbols
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String symbolResolved = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                Map<String, Object> market = this.market(symbol);
-                symbolResolved = this.safeString(market, "symbol");
-            }
-            Object url = (this.authenticate(new HashMap<String, Object>() {{}})).join();
-            String messageHash = "orders";
-            Map<String, Object> message = new HashMap<String, Object>() {{
-                put( "event", "sub" );
-                put( "params", new HashMap<String, Object>() {{
-                    put( "channel", "user_order_update" );
-                }} );
-            }};
-            Map<String,Object> request = this.deepExtend(message, parameters);
-            List<Object> orders = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
-            }
-            return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
-
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
     }
 
-    public void handleOrder(Client client, Map<String, Object> message)
-    {
+    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        String symbolResolved = null;
+        if (((symbol) != null)) {
+            Map<String, Object> market = this.market(symbol);
+            symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
+        }
+        String url = (this.authenticate(new HashMap<String, Object>())).join();
+        String messageHash = "orders";
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("event", "sub");
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("channel", "user_order_update");
+        message.put("params", _m0);
+        Map<String, Object> request = this.deepExtend(message, parameters);
+        io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, messageHash, null)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+    }
+
+    public void handleOrder(Client client, Map<String, Object> message) {
         //
         //    {
         //        "e": "ORDER",
@@ -302,20 +221,18 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //        "Y": "0"
         //    }
         //
-        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder(message, (Map<String, Object>) null);
-        if (java.util.Objects.equals(this.orders, null))
-        {
-            Long limit = this.safeInteger(this.options, "ordersLimit", 1000);
-            this.orders = new ArrayCache.ArrayCacheBySymbolById(((Number)limit).intValue());
+        Map<String, Object> parsed = this.parseWsOrder(message, (Map<String, Object>) null);
+        if (((this.orders) == null)) {
+            Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
+            this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
-        io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) this.orders;
-        orders.append(parsed);
+        io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) (this.orders);
+        (orders).append(parsed);
         String messageHash = "orders";
-        client.resolve(this.orders, messageHash);
+        (client).resolve(this.orders, messageHash);
     }
 
-    public Order parseWsOrder(Map<String, Object> order, Map<String, Object> market)
-    {
+    public Order parseWsOrder(Map<String, Object> order, Map<String, Object> market) {
         //
         //    {
         //        "e": "ORDER",
@@ -346,83 +263,76 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         // 1: buy
         // 2: sell
         String side = "sell";
-        if ((sideId != null && sideId == 1))
-        {
+        if (java.util.Objects.equals(sideId, 1L)) {
             side = "buy";
         }
         String statusId = this.safeString(order, "X");
         String feeCurrencyId = this.safeString(order, "N");
-        HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-        mapLiteral1.put("info", order);
-        mapLiteral1.put("id", this.safeString(order, "i"));
-        mapLiteral1.put("clientOrderId", this.safeString(order, "c"));
-        mapLiteral1.put("timestamp", timestamp);
-        mapLiteral1.put("datetime", this.iso8601(timestamp));
-        mapLiteral1.put("lastTradeTimestamp", this.safeInteger(order, "T"));
-        mapLiteral1.put("symbol", this.safeSymbol(marketId, market, (String) null, (String) null));
-        mapLiteral1.put("type", this.parseWsOrderType((String) (typeId)));
-        mapLiteral1.put("timeInForce", null);
-        mapLiteral1.put("postOnly", null);
-        mapLiteral1.put("side", side);
-        mapLiteral1.put("price", this.safeString(order, "p"));
-        mapLiteral1.put("triggerPrice", null);
-        mapLiteral1.put("amount", this.safeString(order, "q"));
-        mapLiteral1.put("cost", this.safeString(order, "Y"));
-        mapLiteral1.put("average", null);
-        mapLiteral1.put("filled", this.safeString(order, "z"));
-        mapLiteral1.put("remaining", null);
-        mapLiteral1.put("status", this.parseWsOrderStatus((String) (statusId)));
-        mapLiteral1.put("fee", new HashMap<String, Object>() {{
-                put( "currency", Bitrue.this.safeCurrencyCode((String) (feeCurrencyId), (Map<String, Object>) null) );
-                put( "cost", Bitrue.this.safeNumber(order, "n", (Object) null) );
-            }});
-        return this.safeOrder(mapLiteral1, market);
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", order);
+        _m0.put("id", this.safeString(order, "i"));
+        _m0.put("clientOrderId", this.safeString(order, "c"));
+        _m0.put("timestamp", timestamp);
+        _m0.put("datetime", this.iso8601(timestamp));
+        _m0.put("lastTradeTimestamp", this.safeInteger(order, "T"));
+        _m0.put("symbol", this.safeSymbol(marketId, market, null, null));
+        _m0.put("type", this.parseWsOrderType(typeId));
+        _m0.put("timeInForce", null);
+        _m0.put("postOnly", null);
+        _m0.put("side", side);
+        _m0.put("price", this.safeString(order, "p"));
+        _m0.put("triggerPrice", null);
+        _m0.put("amount", this.safeString(order, "q"));
+        _m0.put("cost", this.safeString(order, "Y"));
+        _m0.put("average", null);
+        _m0.put("filled", this.safeString(order, "z"));
+        _m0.put("remaining", null);
+        _m0.put("status", this.parseWsOrderStatus(statusId));
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("currency", this.safeCurrencyCode(feeCurrencyId, null));
+        _m1.put("cost", this.safeNumber(order, "n", null));
+        _m0.put("fee", _m1);
+        return this.safeOrder(_m0, market);
     }
 
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            String messageHash = ("orderbook:" + symbol);
-            Map<String, Object> wsUrls = (Map<String, Object>) this.safeDict(this.urls.get("api"), "ws", new HashMap<String, Object>() {{}});
-            Object url = null;
-            String channel = null;
-            String cbId = null;
-            if (Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
-            {
-                String baseIdLower = this.safeStringLower(market, "baseId", "");
-                String quoteIdLower = this.safeStringLower(market, "quoteId", "");
-                String wsId = (("e_" + baseIdLower) + quoteIdLower);
-                channel = (("market_" + wsId) + "_depth_step0");
-                cbId = wsId;
-                url = wsUrls.get("futurePublic");
-            } else
-            {
-                String marketIdLowercase = this.safeStringLower(market, "id", "");
-                channel = (("market_" + marketIdLowercase) + "_simple_depth_step0");
-                cbId = marketIdLowercase;
-                url = wsUrls.get("public");
-            }
-            Map<String, Object> message = new HashMap<String, Object>();
-            message.put("event", "sub");
-            HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-            mapLiteral2.put("cb_id", cbId);
-            mapLiteral2.put("channel", channel);
-            message.put("params", mapLiteral2);
-            Map<String,Object> request = this.deepExtend(message, parameters);
-            return (this.watch(((String)url), messageHash, request, messageHash, null)).join();
-        }).thenApply(OrderBook::new);
-
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
     }
 
-    public void handleOrderBook(Client client, Map<String, Object> message)
-    {
+    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String messageHash = ("orderbook:" + symbol);
+        String url = null;
+        String channel = null;
+        String cbId = null;
+        if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
+            String baseIdLower = this.safeStringLower(market, "baseId", "");
+            String quoteIdLower = this.safeStringLower(market, "quoteId", "");
+            String wsId = (("e_" + baseIdLower) + quoteIdLower);
+            channel = (("market_" + wsId) + "_depth_step0");
+            cbId = wsId;
+            url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("futurePublic") : null));
+        } else {
+            String marketIdLowercase = this.safeStringLower(market, "id", "");
+            channel = (("market_" + marketIdLowercase) + "_simple_depth_step0");
+            cbId = marketIdLowercase;
+            url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("public") : null));
+        }
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("event", "sub");
+        Map<String, Object> _m4 = new HashMap<String, Object>();
+        _m4.put("cb_id", cbId);
+        _m4.put("channel", channel);
+        message.put("params", _m4);
+        Map<String, Object> request = this.deepExtend(message, parameters);
+        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+    }
+
+    public void handleOrderBook(Client client, Map<String, Object> message) {
         //
         //     {
         //         "channel": "market_ethbtc_simple_depth_step0",
@@ -456,113 +366,92 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //     }
         //
         String channel = this.safeString(message, "channel");
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)channel).split(java.util.regex.Pattern.quote("_"))));
-        String channelKind = this.safeString(parts, 1);
+        List<String> parts = new ArrayList<String>(Arrays.asList(((channel)).split(java.util.regex.Pattern.quote("_"), -1)));
+        String channelKind = this.safeString(parts, 1L);
         Boolean isFutures = (java.util.Objects.equals(channelKind, "e"));
-        Object market = null;
-        if (Boolean.TRUE.equals(isFutures))
-        {
-            String wsBaseQuote = this.safeStringLower(parts, 2);
-            market = this.findSwapMarketByWsBaseQuote((String) (((String)wsBaseQuote)));
-        } else
-        {
-            String marketId = this.safeStringUpper(parts, 1);
-            market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
+        Map<String, Object> market = (Map<String, Object>) null;
+        if (Boolean.TRUE.equals(isFutures)) {
+            String wsBaseQuote = this.safeStringLower(parts, 2L, "");
+            market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
+        } else {
+            String marketId = this.safeStringUpper(parts, 1L);
+            market = this.safeMarket(marketId, null, null, null);
         }
         String symbol = this.safeString(market, "symbol");
-        if (java.util.Objects.equals(symbol, null))
-        {
+        if (((symbol) == null)) {
             return;
         }
         Long timestamp = this.safeInteger(message, "ts");
-        Map<String, Object> tick = (Map<String, Object>) this.safeDict(message, "tick", new HashMap<String, Object>() {{}});
-        Map<String, Object> parseable = tick;
-        if (Boolean.TRUE.equals(isFutures))
-        {
-            List<Object> rawAsks = (List<Object>) this.safeList(tick, "asks", new ArrayList<Object>(Arrays.asList()));
-            List<Object> rawBuys = (List<Object>) this.safeList(tick, "buys", new ArrayList<Object>(Arrays.asList()));
-            {
-                HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
-                hx4NewMap0.put("asks", this.parseContractBidsAsks(rawAsks, (String) (symbol)));
-                hx4NewMap0.put("buys", this.parseContractBidsAsks(rawBuys, (String) (symbol)));
-                parseable = hx4NewMap0;
-            }
+        Map<String, Object> tick = this.safeDict(message, "tick", new HashMap<String, Object>());
+        if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
+            (this.orderbooks).put(symbol, this.orderBook());
         }
-        if (!(((Map<?, ?>)this.orderbooks).containsKey(symbol)))
-        {
-            this.orderbooks.put(symbol, this.orderBook());
+        Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+        if (Boolean.TRUE.equals(isFutures)) {
+            List<Object> rawAsks = (List<Object>) (Object) (this.safeList(tick, "asks", new ArrayList<Object>()));
+            List<Object> rawBuys = (List<Object>) (Object) (this.safeList(tick, "buys", new ArrayList<Object>()));
+            Map<String, Object> _m0 = new HashMap<String, Object>();
+            _m0.put("asks", this.parseContractBidsAsks(rawAsks, symbol));
+            _m0.put("buys", this.parseContractBidsAsks(rawBuys, symbol));
+            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(this.parseOrderBook(_m0, symbol, timestamp, "buys", "asks", null, null, null));
+        } else {
+            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(this.parseOrderBook(tick, symbol, timestamp, "buys", "asks", null, null, null));
         }
-        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
-        Map<String, Object> snapshot = (Map<String, Object>) this.parseOrderBook(parseable, symbol, timestamp, "buys", "asks", 0, 1, 2);
-        orderbook.reset(snapshot);
         String messageHash = ("orderbook:" + symbol);
-        client.resolve(orderbook, messageHash);
+        (client).resolve(orderbook, messageHash);
     }
 
-    public Object findSwapMarketByWsBaseQuote(String wsBaseQuote)
-    {
-        // typed Str, not string: callers pass safeStringLower's result, a *string in go,
-        // and only a nullable type makes the go transpiler compare with ccxt.IsEqual (which
-        // dereferences it) instead of a plain == that never matches, leaving every swap frame unparsed
-        if (java.util.Objects.equals(this.markets, null))
-        {
+    public MarketInterface findSwapMarketByWsBaseQuote(String wsBaseQuote) {
+        // callers pass safeStringLower (parts, 2, ''), a plain string in every port
+        if (((this.markets) == null)) {
             return null;
         }
         Map<String, Object> markets = this.markets;
-        List<String> symbols = new ArrayList<String>(markets.keySet());
-        for (var i = 0; i < ((List<?>)symbols).size(); i++)
-        {
-            String symbolId = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
-            Object candidate = this.safeValue(markets, symbolId);
-            if (!Boolean.TRUE.equals(this.safeBool(candidate, "swap", false)))
-            {
+        List<String> symbols = new ArrayList<String>((markets).keySet());
+        for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
+            String symbolId = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
+            Map<String, Object> candidate = this.safeDict(markets, symbolId, (Map<String, Object>) null);
+            if (!(Boolean.TRUE.equals(this.safeBool(candidate, "swap", false)))) {
                 continue;
             }
             String baseId = this.safeStringLower(candidate, "baseId");
             String quoteId = this.safeStringLower(candidate, "quoteId");
-            if (java.util.Objects.equals(baseId, null) || java.util.Objects.equals(quoteId, null))
-            {
-                throw new ExchangeError((((this.id + " findSwapMarketByWsBaseQuote() market ") + symbolId) + " has no baseId or quoteId")) ;
+            if (((((baseId) == null)) || (((quoteId) == null)))) {
+                throw new ExchangeError((((this.id + " findSwapMarketByWsBaseQuote() market ") + symbolId) + " has no baseId or quoteId"));
             }
-            if (java.util.Objects.equals((baseId + quoteId), wsBaseQuote))
-            {
-                return candidate;
+            if (java.util.Objects.equals((baseId + quoteId), wsBaseQuote)) {
+                Map<String, Object> _raw0 = this.market(symbolId);
+                return ((_raw0) == null ? null : new MarketInterface(_raw0));
             }
         }
         return null;
     }
 
-    public List<Object> parseContractBidsAsks(Object bidsAsks, String symbol)
-    {
-        List<Object> result = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)bidsAsks).size(); i++)
-        {
-            List<Object> level = (List<Object>) this.safeList(bidsAsks, i, (Object) null);
-            Double price = this.safeNumber(level, 0, (Object) null);
-            Double rawAmount = this.safeNumber(level, 1, (Object) null);
-            Object amount = this.convertFromRawQuantity((String) (symbol), rawAmount);
-            ((List<Object>)result).add(new ArrayList<Object>(Arrays.asList(price, amount)));
+    public List<Object> parseContractBidsAsks(List<Object> bidsAsks, String symbol) {
+        List<Object> result = new ArrayList<Object>();
+        for (int i = 0; i < (int) ((long) (bidsAsks).size()); i++) {
+            List<Object> level = (List<Object>) (Object) (this.safeList(bidsAsks, i, (List<Object>) null));
+            Double price = this.safeNumber(level, 0L, null);
+            Double rawAmount = this.safeNumber(level, 1L, null);
+            Object amount = this.convertFromRawQuantity(symbol, rawAmount);
+            (result).add(new ArrayList<Object>(Arrays.asList(price, amount)));
         }
         return result;
     }
 
-    public Object convertFromRawQuantity(String symbol, Object rawQuantity)
-    {
-        if (java.util.Objects.equals(rawQuantity, null))
-        {
+    public Object convertFromRawQuantity(String symbol, Object rawQuantity) {
+        if (((rawQuantity) == null)) {
             return null;
         }
         Map<String, Object> market = this.market(symbol);
-        if (!Boolean.TRUE.equals(this.safeBool(market, "contract", false)))
-        {
+        if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
             return rawQuantity;
         }
-        Double contractSize = this.safeNumber(market, "contractSize", 1);
-        if (java.util.Objects.equals(contractSize, null))
-        {
+        Double contractSize = this.safeNumber(market, "contractSize", 1L);
+        if (((contractSize) == null)) {
             return rawQuantity;
         }
-        return Helpers.multiply(rawQuantity, contractSize);
+        return (java.util.Objects.requireNonNullElse((Number) (rawQuantity), 0.0).doubleValue() * java.util.Objects.requireNonNullElse(contractSize, 0.0).doubleValue());
     }
 
     /**
@@ -576,37 +465,37 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    public CompletableFuture<Object> unSubscribe(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> parameters)
-    {
+    public CompletableFuture<Boolean> unSubscribe(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(subHash, channel, cbId, subscription, parameters)).thenApply(res -> (Boolean) res);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
-
-            String url = (String) ((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("futurePublic");
-            Client client = this.client(url);
-            if (client.subscriptions.containsKey(subHash))
-            {
-                Map<String, Object> request = new HashMap<String, Object>() {{
-                    put( "event", "unsub" );
-                    put( "params", new HashMap<String, Object>() {{
-                        put( "cb_id", cbId );
-                        put( "channel", channel );
-                    }} );
-                }};
-                try
-                {
-                    (client.send(this.deepExtend(request, parameters))).join();
-                } catch(Exception e)
-                {
-                    throw new NetworkError((((this.id + " could not unsubscribe ") + subHash) + ", the websocket connection is not open")) ;
-                }
+    private Object unSubscribeCore(String subHash, String channel, String cbId, Map<String, Object> subscription, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("futurePublic") : null));
+        Client client = this.client(url);
+        Map<String, Object> _m2 = client.subscriptions;
+        if (((_m2) != null && (_m2).containsKey(subHash))) {
+            Map<String, Object> request = new HashMap<String, Object>();
+            request.put("event", "unsub");
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            _m3.put("cb_id", cbId);
+            _m3.put("channel", channel);
+            request.put("params", _m3);
+            try {
+                ((client).send(this.deepExtend(request, parameters))).join();
+            } catch (Throwable _ex4) {
+                Throwable e = (_ex4 instanceof java.util.concurrent.CompletionException && _ex4.getCause() != null) ? _ex4.getCause() : _ex4;
+                // the socket is not open (yet), so the queued subscribe has not gone out either -
+                // keep the subscription instead of letting that subscribe stream unwatched
+                throw new NetworkError((((this.id + " could not unsubscribe ") + subHash) + ", the websocket connection is not open"));
             }
-            // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
-            // so the subscription is cleaned up as soon as the request is sent
-            this.cleanCache(subscription);
-            this.cleanUnsubscription(client, (String) (subHash), ("unsubscribe:" + subHash), false);
-            return true;
-        });
-
+        }
+        // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
+        // so the subscription is cleaned up as soon as the request is sent
+        this.cleanCache(subscription);
+        String unsubHash = ("unsubscribe:" + subHash);
+        this.cleanUnsubscription(client, subHash, unsubHash, false);
+        return true;
     }
 
     /**
@@ -620,45 +509,39 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            String symbolValue = this.safeString(market, "symbol", "");
-            if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
-            {
-                throw new NotSupported((this.id + " watchTrades is only supported for swap markets")) ;
-            }
-            String baseIdLower = this.safeStringLower(market, "baseId", "");
-            String quoteIdLower = this.safeStringLower(market, "quoteId", "");
-            String wsId = (("e_" + baseIdLower) + quoteIdLower);
-            String channel = (("market_" + wsId) + "_trade_ticker");
-            String messageHash = ("trades:" + symbolValue);
-            Map<String, Object> wsUrls = (Map<String, Object>) this.safeDict(this.urls.get("api"), "ws", new HashMap<String, Object>() {{}});
-            Object url = wsUrls.get("futurePublic");
-            Map<String, Object> message = new HashMap<String, Object>() {{
-                put( "event", "sub" );
-                put( "params", new HashMap<String, Object>() {{
-                    put( "cb_id", wsId );
-                    put( "channel", channel );
-                }} );
-            }};
-            Map<String,Object> request = this.deepExtend(message, parameters);
-            List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
-            }
-            return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
-
+    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
+            throw new NotSupported((this.id + " watchTrades is only supported for swap markets"));
+        }
+        String baseIdLower = this.safeStringLower(market, "baseId", "");
+        String quoteIdLower = this.safeStringLower(market, "quoteId", "");
+        String wsId = (("e_" + baseIdLower) + quoteIdLower);
+        String channel = (("market_" + wsId) + "_trade_ticker");
+        String messageHash = ("trades:" + symbolValue);
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("futurePublic") : null));
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("event", "sub");
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("cb_id", wsId);
+        _m2.put("channel", channel);
+        message.put("params", _m2);
+        Map<String, Object> request = this.deepExtend(message, parameters);
+        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, messageHash, null)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
     }
 
     /**
@@ -670,36 +553,31 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            String symbolValue = (String) market.get("symbol");
-            if (!java.util.Objects.equals(market.get("swap"), true))
-            {
-                throw new NotSupported((this.id + " unWatchTrades is only supported for swap markets")) ;
-            }
-            String baseIdLower = this.safeStringLower(market, "baseId");
-            String quoteIdLower = this.safeStringLower(market, "quoteId");
-            String wsId = (("e_" + baseIdLower) + quoteIdLower);
-            String channel = (("market_" + wsId) + "_trade_ticker");
-            Map<String, Object> subscription = new HashMap<String, Object>() {{
-                put( "topic", "trades" );
-                put( "symbols", new ArrayList<Object>(Arrays.asList(symbolValue)) );
-            }};
-            return (this.unSubscribe(("trades:" + symbolValue), channel, wsId, subscription, parameters)).join();
-        });
-
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
     }
 
-    public void handleTrades(Client client, Map<String, Object> message)
-    {
+    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        if (!java.util.Objects.equals(((market) == null ? null : (market).get("swap")), true)) {
+            throw new NotSupported((this.id + " unWatchTrades is only supported for swap markets"));
+        }
+        String baseIdLower = this.safeStringLower(market, "baseId", "");
+        String quoteIdLower = this.safeStringLower(market, "quoteId", "");
+        String wsId = (("e_" + baseIdLower) + quoteIdLower);
+        String channel = (("market_" + wsId) + "_trade_ticker");
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "trades");
+        subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbolValue)));
+        return (this.unSubscribe(("trades:" + symbolValue), channel, wsId, subscription, parameters)).join();
+    }
+
+    public void handleTrades(Client client, Map<String, Object> message) {
         //
         //     {
         //         "event_rep": "",
@@ -721,66 +599,60 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //     }
         //
         String channel = this.safeString(message, "channel");
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)channel).split(java.util.regex.Pattern.quote("_"))));
-        String wsBaseQuote = this.safeStringLower(parts, 2);
-        Object market = this.findSwapMarketByWsBaseQuote((String) (((String)wsBaseQuote)));
+        List<String> parts = new ArrayList<String>(Arrays.asList(((channel)).split(java.util.regex.Pattern.quote("_"), -1)));
+        String wsBaseQuote = this.safeStringLower(parts, 2L, "");
+        Map<String, Object> market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         String symbol = this.safeString(market, "symbol");
-        if (java.util.Objects.equals(symbol, null))
-        {
+        if (((symbol) == null)) {
             return;
         }
         String messageHash = ("trades:" + symbol);
-        if (!(client.subscriptions.containsKey(messageHash)))
-        {
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
             // a late push for a channel that was unwatched - bitrue does not acknowledge
             // an unsubscribe, so frames it sent before processing it can still arrive
             return;
         }
-        Map<String, Object> tick = (Map<String, Object>) this.safeDict(message, "tick", new HashMap<String, Object>() {{}});
-        List<Object> data = (List<Object>) this.safeList(tick, "data", new ArrayList<Object>(Arrays.asList()));
-        Boolean appended = false;
-        io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) this.safeValue(this.trades, symbol);
-        for (var i = 0; i < ((List<?>)data).size(); i++)
-        {
-            if (java.util.Objects.equals(stored, null))
-            {
-                Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
-                stored = new ArrayCache(((Number)limit).intValue());
-                this.trades.put(symbol, stored);
-            }
-            Map<String, Object> trade = this.parseWsTrade((Map<String, Object>) ((data == null || i < 0 || i >= data.size() ? null : data.get(i))), ((Map<String, Object>) (switch ((Object) (market)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v2 -> (Map<String, Object>) hx4J40v2; case Object hx4J40v2 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v2.getClass().getName()); })));
-            stored.append(trade);
-            appended = true;
+        Map<String, Object> tick = this.safeDict(message, "tick", new HashMap<String, Object>());
+        List<Object> data = (List<Object>) (Object) (this.safeList(tick, "data", new ArrayList<Object>()));
+        Long dataLength = Long.valueOf((long) (data).size());
+        if (java.util.Objects.equals(dataLength, 0L)) {
+            return;
         }
-        if (Boolean.TRUE.equals(appended))
-        {
-            client.resolve(stored, messageHash);
+        if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
+            Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
+            (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
+        io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
+        for (int i = 0; i < java.util.Objects.requireNonNullElse(dataLength, 0L).intValue(); i++) {
+            Map<String, Object> trade = this.parseWsTrade((Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i))), market);
+            (stored).append(trade);
+        }
+        (client).resolve(stored, messageHash);
     }
 
-    public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market)
-    {
+    public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market) {
         String symbol = this.safeString(market, "symbol", "");
         Long timestamp = this.safeInteger(trade, "ts");
         String sideLower = this.safeStringLower(trade, "side");
         String priceString = this.safeString(trade, "price");
-        Double rawVol = this.safeNumber(trade, "vol", (Object) null);
-        Object baseAmount = this.convertFromRawQuantity((String) (symbol), rawVol);
-        return this.safeTrade(new HashMap<String, Object>() {{
-            put( "info", trade );
-            put( "id", null );
-            put( "timestamp", timestamp );
-            put( "datetime", Bitrue.this.iso8601(timestamp) );
-            put( "symbol", symbol );
-            put( "order", null );
-            put( "type", null );
-            put( "side", sideLower );
-            put( "takerOrMaker", "taker" );
-            put( "price", priceString );
-            put( "amount", Bitrue.this.numberToString(baseAmount) );
-            put( "cost", null );
-            put( "fee", null );
-        }}, market);
+        Double rawVol = this.safeNumber(trade, "vol", null);
+        Object baseAmount = this.convertFromRawQuantity(symbol, rawVol);
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", trade);
+        _m0.put("id", null);
+        _m0.put("timestamp", timestamp);
+        _m0.put("datetime", this.iso8601(timestamp));
+        _m0.put("symbol", symbol);
+        _m0.put("order", null);
+        _m0.put("type", null);
+        _m0.put("side", sideLower);
+        _m0.put("takerOrMaker", "taker");
+        _m0.put("price", priceString);
+        _m0.put("amount", this.numberToString(baseAmount));
+        _m0.put("cost", null);
+        _m0.put("fee", null);
+        return this.safeTrade(_m0, market);
     }
 
     /**
@@ -795,50 +667,44 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
-    {
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
-            {
-                throw new NotSupported((this.id + " watchOHLCV is only supported for swap markets")) ;
-            }
-            Map<String, Object> futuresTimeframes = (Map<String, Object>) this.safeDict(this.options, "futuresTimeframes", new HashMap<String, Object>() {{}});
-            String interval = this.safeString(futuresTimeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"));
-            if (java.util.Objects.equals(interval, null))
-            {
-                throw new NotSupported(((this.id + " watchOHLCV does not support timeframe ") + java.util.Objects.requireNonNullElse(timeframe, "1m"))) ;
-            }
-            String baseIdLower = this.safeStringLower(market, "baseId", "");
-            String quoteIdLower = this.safeStringLower(market, "quoteId", "");
-            String wsId = (("e_" + baseIdLower) + quoteIdLower);
-            String channel = ((("market_" + wsId) + "_kline_") + interval);
-            String messageHash = ((("ohlcv:" + symbol) + ":") + java.util.Objects.requireNonNullElse(timeframe, "1m"));
-            Map<String, Object> wsUrls = (Map<String, Object>) this.safeDict(this.urls.get("api"), "ws", new HashMap<String, Object>() {{}});
-            Object url = wsUrls.get("futurePublic");
-            Map<String, Object> message = new HashMap<String, Object>() {{
-                put( "event", "sub" );
-                put( "params", new HashMap<String, Object>() {{
-                    put( "cb_id", wsId );
-                    put( "channel", channel );
-                }} );
-            }};
-            Map<String,Object> request = this.deepExtend(message, parameters);
-            List<Object> ohlcv = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
-            }
-            return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
-
+    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+        if (timeframe == null) { timeframe = "1m"; }
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
+            throw new NotSupported((this.id + " watchOHLCV is only supported for swap markets"));
+        }
+        Object futuresTimeframes = ((this.options) == null ? null : (this.options).get("futuresTimeframes"));
+        String interval = this.safeString(futuresTimeframes, timeframe);
+        if (((interval) == null)) {
+            throw new NotSupported(((this.id + " watchOHLCV does not support timeframe ") + timeframe));
+        }
+        String baseIdLower = this.safeStringLower(market, "baseId", "");
+        String quoteIdLower = this.safeStringLower(market, "quoteId", "");
+        String wsId = (("e_" + baseIdLower) + quoteIdLower);
+        String channel = ((("market_" + wsId) + "_kline_") + interval);
+        String messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("futurePublic") : null));
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("event", "sub");
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("cb_id", wsId);
+        _m2.put("channel", channel);
+        message.put("params", _m2);
+        Map<String, Object> request = this.deepExtend(message, parameters);
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, request, messageHash, null)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
+        }
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
     }
 
     /**
@@ -851,42 +717,37 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            String symbolValue = (String) market.get("symbol");
-            if (!java.util.Objects.equals(market.get("swap"), true))
-            {
-                throw new NotSupported((this.id + " unWatchOHLCV is only supported for swap markets")) ;
-            }
-            Map<String, Object> futuresTimeframes = (Map<String, Object>) this.safeDict(this.options, "futuresTimeframes", new HashMap<String, Object>() {{}});
-            String interval = this.safeString(futuresTimeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"));
-            if (java.util.Objects.equals(interval, null))
-            {
-                throw new NotSupported(((this.id + " unWatchOHLCV does not support timeframe ") + java.util.Objects.requireNonNullElse(timeframe, "1m"))) ;
-            }
-            String baseIdLower = this.safeStringLower(market, "baseId");
-            String quoteIdLower = this.safeStringLower(market, "quoteId");
-            String wsId = (("e_" + baseIdLower) + quoteIdLower);
-            String channel = ((("market_" + wsId) + "_kline_") + interval);
-            Map<String, Object> subscription = new HashMap<String, Object>() {{
-                put( "topic", "ohlcv" );
-                put( "symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(symbolValue, java.util.Objects.requireNonNullElse(timeframe, "1m"))))) );
-            }};
-            return (this.unSubscribe(((("ohlcv:" + symbolValue) + ":") + java.util.Objects.requireNonNullElse(timeframe, "1m")), channel, wsId, subscription, parameters)).join();
-        });
-
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
     }
 
-    public void handleOHLCV(Client client, Map<String, Object> message)
-    {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+        if (timeframe == null) { timeframe = "1m"; }
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        if (!java.util.Objects.equals(((market) == null ? null : (market).get("swap")), true)) {
+            throw new NotSupported((this.id + " unWatchOHLCV is only supported for swap markets"));
+        }
+        Object futuresTimeframes = ((this.options) == null ? null : (this.options).get("futuresTimeframes"));
+        String interval = this.safeString(futuresTimeframes, timeframe);
+        if (((interval) == null)) {
+            throw new NotSupported(((this.id + " unWatchOHLCV does not support timeframe ") + timeframe));
+        }
+        String baseIdLower = this.safeStringLower(market, "baseId", "");
+        String quoteIdLower = this.safeStringLower(market, "quoteId", "");
+        String wsId = (("e_" + baseIdLower) + quoteIdLower);
+        String channel = ((("market_" + wsId) + "_kline_") + interval);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "ohlcv");
+        subscription.put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<String>(Arrays.asList(symbolValue, timeframe)))));
+        return (this.unSubscribe(((("ohlcv:" + symbolValue) + ":") + timeframe), channel, wsId, subscription, parameters)).join();
+    }
+
+    public void handleOHLCV(Client client, Map<String, Object> message) {
         //
         //     {
         //         "channel": "market_e_btcusdt_kline_1min",
@@ -906,57 +767,53 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //     }
         //
         String channel = this.safeString(message, "channel");
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)channel).split(java.util.regex.Pattern.quote("_"))));
-        String wsBaseQuote = this.safeStringLower(parts, 2);
-        Object market = this.findSwapMarketByWsBaseQuote((String) (((String)wsBaseQuote)));
+        List<String> parts = new ArrayList<String>(Arrays.asList(((channel)).split(java.util.regex.Pattern.quote("_"), -1)));
+        String wsBaseQuote = this.safeStringLower(parts, 2L, "");
+        Map<String, Object> market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         String symbol = this.safeString(market, "symbol");
-        if (java.util.Objects.equals(symbol, null))
-        {
+        if (((symbol) == null)) {
             return;
         }
-        String wsInterval = this.safeString(parts, 4);
-        Map<String, Object> futuresTimeframes = (Map<String, Object>) this.safeDict(this.options, "futuresTimeframes", new HashMap<String, Object>() {{}});
+        String wsInterval = this.safeString(parts, 4L);
+        Object futuresTimeframes = ((this.options) == null ? null : (this.options).get("futuresTimeframes"));
         String timeframe = this.findTimeframe(wsInterval, futuresTimeframes);
-        if (java.util.Objects.equals(timeframe, null))
-        {
+        if (((timeframe) == null)) {
             return;
         }
         String messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
-        if (!(client.subscriptions.containsKey(messageHash)))
-        {
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
             // a late push for a channel that was unwatched, see handleTrades
             return;
         }
-        Map<String, Object> tick = (Map<String, Object>) this.safeDict(message, "tick", (Object) null);
-        if (java.util.Objects.equals(tick, null))
-        {
+        Map<String, Object> tick = this.safeDict(message, "tick", (Map<String, Object>) null);
+        if (((tick) == null)) {
             return;
         }
-        List<Object> parsed = (List<Object>) this.parseWsOHLCV(tick, ((Map<String, Object>) (switch ((Object) (market)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v1 -> (Map<String, Object>) hx4J40v1; case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v1.getClass().getName()); })));
-        if (!(((Map<?, ?>)this.ohlcvs).containsKey(symbol)))
-        {
-            this.ohlcvs.put(symbol, new HashMap<String, Object>() {{}});
+        List<Object> parsed = this.parseWsOHLCV(tick, market);
+        if (!((((this.ohlcvs) != null && (this.ohlcvs).containsKey(symbol))))) {
+            (this.ohlcvs).put(symbol, new HashMap<String, Object>());
         }
-        if (!(((Map<?, ?>)((Map<?, ?>)this.ohlcvs).get(symbol)).containsKey(timeframe)))
-        {
-            Long limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            Helpers.addElementToObject(((Map<?, ?>)this.ohlcvs).get(symbol), timeframe, new ArrayCache.ArrayCacheByTimestamp(((Number)limit).intValue()));
+        Map<String, Object> _m1 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
+        if (!((((_m1) != null && (_m1).containsKey(timeframe))))) {
+            Long limit = this.safeInteger(this.options, "OHLCVLimit", 1000L);
+            (((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol))).put(timeframe, new ArrayCache.ArrayCacheByTimestamp(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
-        io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) ((Map<?, ?>)this.ohlcvs.get(symbol)).get(timeframe);
-        stored.append(parsed);
-        client.resolve(stored, messageHash);
+        Map<String, Object> _d2 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d2) == null ? null : (_d2).get(timeframe)));
+        (stored).append(parsed);
+        (client).resolve(stored, messageHash);
     }
 
-    public Object parseWsOHLCV(Object tick, Map<String, Object> market)
-    {
+    public List<Object> parseWsOHLCV(Map<String, Object> tick, Map<String, Object> market) {
         String symbol = this.safeString(market, "symbol", "");
         Long timestamp = this.safeTimestamp(tick, "id");
-        Double open = this.safeNumber(tick, "open", (Object) null);
-        Double high = this.safeNumber(tick, "high", (Object) null);
-        Double low = this.safeNumber(tick, "low", (Object) null);
-        Double close = this.safeNumber(tick, "close", (Object) null);
-        Double rawVol = this.safeNumber(tick, "vol", (Object) null);
-        Object baseVolume = this.convertFromRawQuantity((String) (symbol), rawVol);
+        Double open = this.safeNumber(tick, "open", null);
+        Double high = this.safeNumber(tick, "high", null);
+        Double low = this.safeNumber(tick, "low", null);
+        Double close = this.safeNumber(tick, "close", null);
+        Double rawVol = this.safeNumber(tick, "vol", null);
+        Object baseVolume = this.convertFromRawQuantity(symbol, rawVol);
         return new ArrayList<Object>(Arrays.asList(timestamp, open, high, low, close, baseVolume));
     }
 
@@ -969,42 +826,36 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
-            {
-                throw new NotSupported((this.id + " watchTicker is only supported for swap markets")) ;
-            }
-            String baseIdLower = this.safeStringLower(market, "baseId", "");
-            String quoteIdLower = this.safeStringLower(market, "quoteId", "");
-            String wsId = (("e_" + baseIdLower) + quoteIdLower);
-            String channel = (("market_" + wsId) + "_ticker");
-            String messageHash = ("ticker:" + symbol);
-            Map<String, Object> wsUrls = (Map<String, Object>) this.safeDict(this.urls.get("api"), "ws", new HashMap<String, Object>() {{}});
-            Object url = wsUrls.get("futurePublic");
-            Map<String, Object> message = new HashMap<String, Object>() {{
-                put( "event", "sub" );
-                put( "params", new HashMap<String, Object>() {{
-                    put( "cb_id", wsId );
-                    put( "channel", channel );
-                }} );
-            }};
-            Map<String,Object> request = this.deepExtend(message, parameters);
-            return (this.watch(url, messageHash, request, messageHash, null)).join();
-        }).thenApply(Ticker::new);
-
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
     }
 
-    public void handleTicker(Client client, Map<String, Object> message)
-    {
+    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
+            throw new NotSupported((this.id + " watchTicker is only supported for swap markets"));
+        }
+        String baseIdLower = this.safeStringLower(market, "baseId", "");
+        String quoteIdLower = this.safeStringLower(market, "quoteId", "");
+        String wsId = (("e_" + baseIdLower) + quoteIdLower);
+        String channel = (("market_" + wsId) + "_ticker");
+        String messageHash = ("ticker:" + symbol);
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("futurePublic") : null));
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("event", "sub");
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("cb_id", wsId);
+        _m2.put("channel", channel);
+        message.put("params", _m2);
+        Map<String, Object> request = this.deepExtend(message, parameters);
+        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+    }
+
+    public void handleTicker(Client client, Map<String, Object> message) {
         //
         //     {
         //         "channel": "market_e_btcusdt_ticker",
@@ -1022,255 +873,226 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         //     }
         //
         String channel = this.safeString(message, "channel");
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)channel).split(java.util.regex.Pattern.quote("_"))));
-        String wsBaseQuote = this.safeStringLower(parts, 2);
-        Object market = this.findSwapMarketByWsBaseQuote((String) (((String)wsBaseQuote)));
+        List<String> parts = new ArrayList<String>(Arrays.asList(((channel)).split(java.util.regex.Pattern.quote("_"), -1)));
+        String wsBaseQuote = this.safeStringLower(parts, 2L, "");
+        Map<String, Object> market = this.findSwapMarketByWsBaseQuote(wsBaseQuote);
         String symbol = this.safeString(market, "symbol");
-        if (java.util.Objects.equals(symbol, null))
-        {
+        if (((symbol) == null)) {
             return;
         }
-        Map<String, Object> tick = (Map<String, Object>) this.safeDict(message, "tick", (Object) null);
-        if (java.util.Objects.equals(tick, null))
-        {
+        Map<String, Object> tick = this.safeDict(message, "tick", (Map<String, Object>) null);
+        if (((tick) == null)) {
             return;
         }
         Long timestamp = this.safeInteger(message, "ts");
-        Map<String, Object> parsed = (Map<String, Object>) this.parseWsTicker(tick, market, timestamp);
-        this.tickers.put(symbol, parsed);
+        Map<String, Object> parsed = this.parseWsTicker(tick, market, timestamp);
+        (this.tickers).put(symbol, parsed);
         String messageHash = ("ticker:" + symbol);
-        client.resolve(parsed, messageHash);
+        (client).resolve(parsed, messageHash);
     }
 
-    public Ticker parseWsTicker(Object tick, Object market, Long timestamp)
-    {
+    public Ticker parseWsTicker(Map<String, Object> tick, Map<String, Object> market, Long timestamp) {
         String symbol = this.safeString(market, "symbol", "");
-        Double rawVol = this.safeNumber(tick, "vol", (Object) null);
-        Double rawAmount = this.safeNumber(tick, "amount", (Object) null);
-        Object baseVolume = this.convertFromRawQuantity((String) (symbol), rawVol);
-        Object quoteVolume = this.convertFromRawQuantity((String) (symbol), rawAmount);
-        Double close = this.safeNumber(tick, "close", (Object) null);
-        Double rose = this.safeNumber(tick, "rose", (Object) null);
-        Object percentage = (((java.util.Objects.equals(rose, null)))) ? null : Helpers.multiply(rose, 100);
-        return this.safeTicker(new HashMap<String, Object>() {{
-            put( "info", tick );
-            put( "symbol", symbol );
-            put( "timestamp", timestamp );
-            put( "datetime", Bitrue.this.iso8601(timestamp) );
-            put( "high", Bitrue.this.safeNumber(tick, "high", (Object) null) );
-            put( "low", Bitrue.this.safeNumber(tick, "low", (Object) null) );
-            put( "bid", null );
-            put( "bidVolume", null );
-            put( "ask", null );
-            put( "askVolume", null );
-            put( "vwap", null );
-            put( "open", Bitrue.this.safeNumber(tick, "open", (Object) null) );
-            put( "close", close );
-            put( "last", close );
-            put( "previousClose", null );
-            put( "change", null );
-            put( "percentage", percentage );
-            put( "average", null );
-            put( "baseVolume", baseVolume );
-            put( "quoteVolume", quoteVolume );
-        }}, ((Map<String, Object>) (switch ((Object) (market)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+        Double rawVol = this.safeNumber(tick, "vol", null);
+        Double rawAmount = this.safeNumber(tick, "amount", null);
+        Object baseVolume = this.convertFromRawQuantity(symbol, rawVol);
+        Object quoteVolume = this.convertFromRawQuantity(symbol, rawAmount);
+        Double close = this.safeNumber(tick, "close", null);
+        String rose = this.safeString(tick, "rose");
+        String percentage = Precise.stringMul(rose, "100");
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", tick);
+        _m0.put("symbol", symbol);
+        _m0.put("timestamp", timestamp);
+        _m0.put("datetime", this.iso8601(timestamp));
+        _m0.put("high", this.safeNumber(tick, "high", null));
+        _m0.put("low", this.safeNumber(tick, "low", null));
+        _m0.put("bid", null);
+        _m0.put("bidVolume", null);
+        _m0.put("ask", null);
+        _m0.put("askVolume", null);
+        _m0.put("vwap", null);
+        _m0.put("open", this.safeNumber(tick, "open", null));
+        _m0.put("close", close);
+        _m0.put("last", close);
+        _m0.put("previousClose", null);
+        _m0.put("change", null);
+        _m0.put("percentage", percentage);
+        _m0.put("average", null);
+        _m0.put("baseVolume", baseVolume);
+        _m0.put("quoteVolume", quoteVolume);
+        return this.safeTicker(_m0, market);
     }
 
-    public String parseWsOrderType(String typeId)
-    {
-        Map<String, Object> types = new HashMap<String, Object>() {{
-            put( "1", "limit" );
-            put( "2", "market" );
-            put( "3", "limit" );
-        }};
+    public String parseWsOrderType(String typeId) {
+        Map<String, Object> types = new HashMap<String, Object>();
+        types.put("1", "limit");
+        types.put("2", "market");
+        types.put("3", "limit");
         return this.safeString(types, typeId, typeId);
     }
 
-    public String parseWsOrderStatus(String status)
-    {
-        Map<String, Object> statuses = new HashMap<String, Object>() {{
-            put( "0", "open" );
-            put( "1", "open" );
-            put( "2", "closed" );
-            put( "3", "open" );
-            put( "4", "canceled" );
-            put( "7", "open" );
-        }};
+    public String parseWsOrderStatus(String status) {
+        Map<String, Object> statuses = new HashMap<String, Object>();
+        statuses.put("0", "open");
+        statuses.put("1", "open");
+        statuses.put("2", "closed");
+        statuses.put("3", "open");
+        statuses.put("4", "canceled");
+        statuses.put("7", "open");
         return this.safeString(statuses, status, status);
     }
 
-    public void handlePing(Client client, Map<String, Object> message)
-    {
-        this.spawn(() -> { try { this.pong(client, message); } catch(Exception _e) { throw new RuntimeException(_e); } });
+    public void handlePing(Client client, Map<String, Object> message) {
+        this.spawn(this::pong, client, message);
     }
 
-    public CompletableFuture<Object> pong(Client client, Map<String, Object> message)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            //
-            //     {
-            //         "ping": 1670057540627
-            //     }
-            //
-            Long time = this.safeInteger(message, "ping");
-            Map<String, Object> pong = new HashMap<String, Object>() {{
-                put( "pong", time );
-            }};
-            (client.send(pong)).join();
-            return null;
-        });
-
+    public CompletableFuture<Object> pong(Client client, Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.pongCore(client, message));
     }
 
-    public void handleMessage(Client client, Map<String, Object> message)
-    {
-        if (message.containsKey("channel"))
-        {
+    private Object pongCore(Client client, Map<String, Object> message) {
+        //
+        //     {
+        //         "ping": 1670057540627
+        //     }
+        //
+        Long time = this.safeInteger(message, "ping");
+        Map<String, Object> pong = new HashMap<String, Object>();
+        pong.put("pong", time);
+        ((client).send(pong)).join();
+        return null;
+    }
+
+    public void handleMessage(Client client, Map<String, Object> message) {
+        if (((message) != null && (message).containsKey("channel"))) {
             String channel = this.safeString(message, "channel");
-            if (((String)channel).indexOf("_depth_step") > -1)
-            {
+            String _s0 = (channel);
+            if ((((long) ((_s0) == null ? -1 : (_s0).indexOf("_depth_step"))) > ((-(1L))))) {
                 this.handleOrderBook(client, message);
-            } else if (((String)channel).indexOf("_trade_ticker") > -1)
-            {
-                this.handleTrades(client, message);
-            } else if (((String)channel).indexOf("_kline_") > -1)
-            {
-                this.handleOHLCV(client, message);
-            } else if (((String)channel).indexOf("_ticker") > -1)
-            {
-                this.handleTicker(client, message);
-            }
-        } else if (message.containsKey("ping"))
-        {
-            this.handlePing(client, message);
-        } else
-        {
-            String eventVar = this.safeString(message, "e");
-            Map<String, String> handlers = new HashMap<String, String>() {{
-                put("BALANCE", "handleBalance");
-                put("ORDER", "handleOrder");
-            }};
-            String handler = handlers.get(eventVar);
-            if (!java.util.Objects.equals(handler, null))
-            {
-                switch (handler) {
-                    case "handleBalance":
-                        this.handleBalance(client, message);
-                        break;
-                    case "handleOrder":
-                        this.handleOrder(client, message);
-                        break;
-                    default:
-                        throw new RuntimeException("Method not found: " + handler);
+            } else {
+                String _s1 = (channel);
+                if ((((long) ((_s1) == null ? -1 : (_s1).indexOf("_trade_ticker"))) > ((-(1L))))) {
+                    this.handleTrades(client, message);
+                } else {
+                    String _s2 = (channel);
+                    if ((((long) ((_s2) == null ? -1 : (_s2).indexOf("_kline_"))) > ((-(1L))))) {
+                        this.handleOHLCV(client, message);
+                    } else {
+                        String _s3 = (channel);
+                        if ((((long) ((_s3) == null ? -1 : (_s3).indexOf("_ticker"))) > ((-(1L))))) {
+                            this.handleTicker(client, message);
+                        }
+                    }
                 }
+            }
+        } else if (((message) != null && (message).containsKey("ping"))) {
+            this.handlePing(client, message);
+        } else {
+            String event = this.safeString(message, "e");
+            if (java.util.Objects.equals(event, "BALANCE")) {
+                this.handleBalance(client, message);
+            } else if (java.util.Objects.equals(event, "ORDER")) {
+                this.handleOrder(client, message);
             }
         }
     }
 
-    public CompletableFuture<Object> authenticate(Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            String listenKey = this.safeString(this.options, "listenKey");
-            if (java.util.Objects.equals(listenKey, null))
-            {
-                // single-flight leader election on a never-dialed client, see
-                // https://github.com/ccxt/ccxt/issues/29393: the key rides the
-                // stream url, so racing fetches mint several listenKeys and the
-                // losers dial '/stream?listenKey=' + an orphaned key whose
-                // subscriptions never deliver. the flight is registered in
-                // client.futures and settled through client.resolve/client.reject,
-                // so every mutation of that map happens under the ws client's own
-                // lock rather than through an unsynchronized map write
-                String messageHash = "authenticateFlight";
-                Client client = this.client("authenticationFlights");
-                if (client.futures.containsKey(messageHash))
-                {
-                    // a flight is already in progress - wake when the leader
-                    // settles it: the listenKey url is then in the options
-                    client.future(messageHash).getFuture().join();
-                    return this.safeString(this.options, "listenKeyUrl");
-                }
-                // register before the first await, so a concurrent caller entering
-                // authenticate () while this one is inside the fetch sees the flight
-                io.github.ccxt.ws.Future future = client.reusableFuture(messageHash);
-                try
-                {
-                    Map<String, Object> response = (this.openV1PrivatePostPoseidonApiV1ListenKey(parameters)).join();
-                    //
-                    //     {
-                    //         "msg": "succ",
-                    //         "code": 200,
-                    //         "data": {
-                    //             "listenKey": "7d1ec51340f499d85bb33b00a96ef680bda28869d5c3374a444c5ca4847d1bf0"
-                    //         }
-                    //     }
-                    //
-                    Map<String, Object> data = (Map<String, Object>) this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-                    String key = this.safeString(data, "listenKey");
-                    if (java.util.Objects.equals(key, null))
-                    {
-                        throw new AuthenticationError((this.id + " authenticate() received an empty listenKey")) ;
-                    }
-                    this.options.put("listenKey", key);
-                    Map<String, Object> wsUrls = (Map<String, Object>) this.safeDict(this.urls.get("api"), "ws", new HashMap<String, Object>() {{}});
-                    String wsUrl = this.safeString(wsUrls, "private");
-                    if (java.util.Objects.equals(wsUrl, null))
-                    {
-                        throw new ExchangeError((this.id + " authenticate() has no private websocket url")) ;
-                    }
-                    this.options.put("listenKeyUrl", ((wsUrl + "/stream?listenKey=") + key));
-                    client.resolve(key, messageHash);
-                } catch(Exception e)
-                {
-                    // reject the flight - all waiters throw and the next caller
-                    // re-leads instead of deadlocking on a dead flight
-                    client.reject(e, messageHash);
-                }
-                // rethrows to the leader on failure and attaches the handler that
-                // keeps an alone leader's rejection from crashing the process
-                future.getFuture().join();
-                // only the leader schedules the keepalive, so a burst of watchers
-                // no longer stacks one refresh timer per racing caller. waiters
-                // early-return above, so this runs once per successful flight.
-                // it also has to stay the LAST statement of the block: master's
-                // build/csharpTranspiler.ts:154 rewrites this.delay with a greedy
-                // /this\.delay\(([^,]+),([^,]+),(.+)\)/ whose [^,] spans newlines,
-                // so any following statement carrying a comma gets swallowed into
-                // a bogus `new object[] {...}` argument
-                Long refreshTimeout = this.safeInteger(this.options, "listenKeyRefreshRate", 1800000);
-                this.scheduleCallback(refreshTimeout, "keepAliveListenKey", new HashMap<String, Object>() {{}});
-            }
-            return this.safeString(this.options, "listenKeyUrl");
-        });
-
+    public CompletableFuture<String> authenticate(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (String) res);
     }
 
-    public CompletableFuture<Object> keepAliveListenKey(Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            String listenKey = this.safeString(this.options, "listenKey");
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "listenKey", listenKey );
-            }};
-            try
-            {
-                (this.openV1PrivatePutPoseidonApiV1ListenKeyListenKey(this.extend(request, parameters))).join();
-            } catch(Exception error)
-            {
-                this.options.remove("listenKey");
-                this.options.remove("listenKeyUrl");
-                return null;
+    private Object authenticateCore(Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        String listenKey = this.safeString(this.options, "listenKey");
+        if (((listenKey) == null)) {
+            // single-flight leader election on a never-dialed client, see
+            // https://github.com/ccxt/ccxt/issues/29393: the key rides the
+            // stream url, so racing fetches mint several listenKeys and the
+            // losers dial '/stream?listenKey=' + an orphaned key whose
+            // subscriptions never deliver. the flight is registered in
+            // client.futures and settled through client.resolve/client.reject,
+            // so every mutation of that map happens under the ws client's own
+            // lock rather than through an unsynchronized map write
+            String messageHash = "authenticateFlight";
+            Client client = this.client("authenticationFlights");
+            Map<String, io.github.ccxt.ws.Future> _m0 = client.futures;
+            if (((_m0) != null && (_m0).containsKey(messageHash))) {
+                // a flight is already in progress - wake when the leader
+                // settles it: the listenKey url is then in the options
+                ((client).future(messageHash)).getFuture().join();
+                return this.safeString(this.options, "listenKeyUrl");
             }
-            Long refreshTimeout = this.safeInteger(this.options, "listenKeyRefreshRate", 1800000);
-            this.scheduleCallback(refreshTimeout, "keepAliveListenKey", new HashMap<String, Object>() {{}});
-            return null;
-        });
+            // register before the first await, so a concurrent caller entering
+            // authenticate () while this one is inside the fetch sees the flight
+            io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
+            try {
+                Map<String, Object> response = (this.openV1PrivatePostPoseidonApiV1ListenKey(parameters)).join();
+                //
+                //     {
+                //         "msg": "succ",
+                //         "code": 200,
+                //         "data": {
+                //             "listenKey": "7d1ec51340f499d85bb33b00a96ef680bda28869d5c3374a444c5ca4847d1bf0"
+                //         }
+                //     }
+                //
+                Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
+                String key = this.safeString(data, "listenKey");
+                if (((key) == null)) {
+                    // reject instead of caching an empty credential, so
+                    // waiters retry rather than dial a hollow stream url
+                    throw new AuthenticationError((this.id + " authenticate() received an empty listenKey"));
+                }
+                (this.options).put("listenKey", key);
+                String wsUrl = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("private") : null));
+                if (((wsUrl) == null)) {
+                    throw new ExchangeError((this.id + " authenticate() has no private websocket url"));
+                }
+                (this.options).put("listenKeyUrl", ((wsUrl + "/stream?listenKey=") + key));
+                (client).resolve(key, messageHash);
+            } catch (Throwable _ex3) {
+                Throwable e = (_ex3 instanceof java.util.concurrent.CompletionException && _ex3.getCause() != null) ? _ex3.getCause() : _ex3;
+                // reject the flight - all waiters throw and the next caller
+                // re-leads instead of deadlocking on a dead flight
+                (client).reject(e, messageHash);
+            }
+            // rethrows to the leader on failure and attaches the handler that
+            // keeps an alone leader's rejection from crashing the process
+            (future).getFuture().join();
+            // only the leader schedules the keepalive, so a burst of watchers
+            // no longer stacks one refresh timer per racing caller. waiters
+            // early-return above, so this runs once per successful flight.
+            // it also has to stay the LAST statement of the block: master's
+            // build/csharpTranspiler.ts:154 rewrites this.delay with a greedy
+            // /this\.delay\(([^,]+),([^,]+),(.+)\)/ whose [^,] spans newlines,
+            // so any following statement carrying a comma gets swallowed into
+            // a bogus `new object[] {...}` argument
+            Long refreshTimeout = this.safeInteger(this.options, "listenKeyRefreshRate", 1800000L);
+            this.scheduleCallback(refreshTimeout, this::keepAliveListenKey, new HashMap<String, Object>());
+        }
+        return this.safeString(this.options, "listenKeyUrl");
+    }
 
+    public CompletableFuture<Object> keepAliveListenKey(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.keepAliveListenKeyCore(parameters));
+    }
+
+    private Object keepAliveListenKeyCore(Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        String listenKey = this.safeString(this.options, "listenKey");
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("listenKey", listenKey);
+        try {
+            (this.openV1PrivatePutPoseidonApiV1ListenKeyListenKey(this.extend(request, parameters))).join();
+        } catch (Throwable _ex0) {
+            Throwable error = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
+            (this.options).put("listenKey", null);
+            (this.options).put("listenKeyUrl", null);
+            return null;
+        }
+        Long refreshTimeout = this.safeInteger(this.options, "listenKeyRefreshRate", 1800000L);
+        this.scheduleCallback(refreshTimeout, this::keepAliveListenKey, new HashMap<String, Object>());
+        return null;
     }
 }

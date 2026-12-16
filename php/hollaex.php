@@ -13,7 +13,7 @@ class hollaex extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'hollaex',
             'name' => 'HollaEx',
-            'countries' => array( 'KR' ),
+            'countries' => array('KR'),
             // 4 requests per second => 1000ms / 4 = 250 ms between requests
             'rateLimit' => 250,
             'version' => 'v2',
@@ -42,6 +42,7 @@ class hollaex extends Exchange {
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
                 'fetchClosedOrders' => true,
+                'fetchConvertQuote' => true,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchCurrencies' => true,
@@ -75,6 +76,7 @@ class hollaex extends Exchange {
                 'fetchPositions' => false,
                 'fetchPositionsRisk' => false,
                 'fetchPremiumIndexOHLCV' => false,
+                'fetchStatus' => true,
                 'fetchTicker' => true,
                 'fetchTickers' => true,
                 'fetchTrades' => true,
@@ -122,46 +124,108 @@ class hollaex extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'health' => array( 'cost' => 1 ),
-                        'constants' => array( 'cost' => 1 ),
-                        'kit' => array( 'cost' => 1 ),
-                        'tiers' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'orderbook' => array( 'cost' => 1 ),
-                        'orderbooks' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'chart' => array( 'cost' => 1 ),
-                        'charts' => array( 'cost' => 1 ),
-                        'minicharts' => array( 'cost' => 1 ),
-                        'oracle/prices' => array( 'cost' => 1 ),
-                        'quick-trade' => array( 'cost' => 1 ),
+                        'health' => array(
+                            'cost' => 1,
+                        ),
+                        'constants' => array(
+                            'cost' => 1,
+                        ),
+                        'kit' => array(
+                            'cost' => 1,
+                        ),
+                        'tiers' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbooks' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'chart' => array(
+                            'cost' => 1,
+                        ),
+                        'charts' => array(
+                            'cost' => 1,
+                        ),
+                        'minicharts' => array(
+                            'cost' => 1,
+                        ),
+                        'oracle/prices' => array(
+                            'cost' => 1,
+                        ),
+                        'quick-trade' => array(
+                            'cost' => 1,
+                        ),
                         // TradingView
-                        'udf/config' => array( 'cost' => 1 ),
-                        'udf/history' => array( 'cost' => 1 ),
-                        'udf/symbols' => array( 'cost' => 1 ),
+                        'udf/config' => array(
+                            'cost' => 1,
+                        ),
+                        'udf/history' => array(
+                            'cost' => 1,
+                        ),
+                        'udf/symbols' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'user' => array( 'cost' => 1 ),
-                        'user/balance' => array( 'cost' => 1 ),
-                        'user/deposits' => array( 'cost' => 1 ),
-                        'user/withdrawals' => array( 'cost' => 1 ),
-                        'user/withdrawal/fee' => array( 'cost' => 1 ),
-                        'subaccounts' => array( 'cost' => 1 ),
-                        'user/trades' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'order' => array( 'cost' => 1 ),
+                        'user' => array(
+                            'cost' => 1,
+                        ),
+                        'user/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'user/deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'user/withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'user/withdrawal/fee' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccounts' => array(
+                            'cost' => 1,
+                        ),
+                        'user/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'user/withdrawal' => array( 'cost' => 1 ),
-                        'subaccount/transfer' => array( 'cost' => 1 ),
-                        'order' => array( 'cost' => 1 ),
+                        'user/withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccount/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'order/all' => array( 'cost' => 1 ),
-                        'order' => array( 'cost' => 1 ),
+                        'order/all' => array(
+                            'cost' => 1,
+                        ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -173,8 +237,8 @@ class hollaex extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => false,
@@ -195,7 +259,7 @@ class hollaex extends Exchange {
                         'marginMode' => false,
                         'limit' => 100,
                         'daysBack' => 100000,
-                        'untilDays' => 100000, // todo implement
+                        'untilDays' => 100000,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -214,8 +278,8 @@ class hollaex extends Exchange {
                     'fetchOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -223,15 +287,15 @@ class hollaex extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'daysBackCanceled' => 1, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'daysBackCanceled' => 1,
+                        'untilDays' => 100000,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
                     'fetchOHLCV' => array(
-                        'limit' => 1000, // todo: no limit in request
+                        'limit' => 1000,
                     ),
                 ),
                 'swap' => array(
@@ -294,6 +358,35 @@ class hollaex extends Exchange {
         ));
     }
 
+    public function fetch_status($params = array()): array {
+        /**
+         * the latest known information on the availability of the exchange API
+         *
+         * @see https://apidocs.hollaex.com/#health
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
+         */
+        $response = $this->publicGetHealth($params);
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return array(
+            'status' => 'ok',
+            'updated' => null,
+            'eta' => null,
+            'url' => null,
+            'info' => $response,
+        );
+    }
+
     public function fetch_markets($params = array()): array {
         /**
          * retrieves data on all markets for hollaex
@@ -301,7 +394,7 @@ class hollaex extends Exchange {
          * @see https://apidocs.hollaex.com/#constants
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetConstants($params);
         //
@@ -349,15 +442,17 @@ class hollaex extends Exchange {
         //     }
         //
         $pairs = $this->safe_dict($response, 'pairs', array());
-        $keys = is_array($pairs) ? array_keys($pairs) : array();
+        $keys = (is_array($pairs) ? array_keys($pairs) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $market = $this->safe_dict($pairs, $key);
             $baseId = $this->safe_string($market, 'pair_base');
             $quoteId = $this->safe_string($market, 'pair_2');
-            $baseCode = $this->common_currency_code(strtoupper($baseId));
-            $quoteCode = $this->common_currency_code(strtoupper($quoteId));
+            $upperBaseId = strtoupper(($baseId));
+            $upperQuoteId = strtoupper(($quoteId));
+            $baseCode = $this->common_currency_code($upperBaseId);
+            $quoteCode = $this->common_currency_code($upperQuoteId);
             $result[] = array(
                 'id' => $this->safe_string($market, 'name'),
                 'symbol' => $baseCode . '/' . $quoteCode,
@@ -488,7 +583,7 @@ class hollaex extends Exchange {
         //     }
         //
         $coins = $this->safe_dict($response, 'coins', array());
-        $values = is_array($coins) ? array_values($coins) : array();
+        $values = (is_array($coins) ? array_values($coins) : array());
         return $this->parse_currencies($values);
     }
 
@@ -503,7 +598,7 @@ class hollaex extends Exchange {
         }
         $rawNetworks = $this->safe_dict($rawCurrency, 'withdrawal_fees', array());
         $networks = array();
-        $networkIds = is_array($rawNetworks) ? array_keys($rawNetworks) : array();
+        $networkIds = (is_array($rawNetworks) ? array_keys($rawNetworks) : array());
         for ($j = 0; $j < count($networkIds); $j++) {
             $networkId = $networkIds[$j];
             $networkEntry = $this->safe_dict($rawNetworks, $networkId);
@@ -559,17 +654,17 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#orderbooks
          *
-         * @param {string[]|null} $symbols not used by fetchOrderBooks ()
+         * @param {string[]|undefined} $symbols not used by fetchOrderBooks ()
          * @param {int} [$limit] not used by fetchOrderBooks ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~ indexed by market $symbol
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures} indexed by market symbol
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $response = $this->publicGetOrderbooks($params);
         $result = array();
-        $marketIds = is_array($response) ? array_keys($response) : array();
+        $marketIds = (is_array($response) ? array_keys($response) : array());
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $orderbook = $this->safe_dict($response, $marketId, array());
@@ -584,12 +679,12 @@ class hollaex extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://apidocs.hollaex.com/#$orderbook
+         * @see https://apidocs.hollaex.com/#orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -625,13 +720,13 @@ class hollaex extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://apidocs.hollaex.com/#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -661,9 +756,9 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -690,13 +785,14 @@ class hollaex extends Exchange {
 
     public function parse_tickers(mixed $tickers, ?array $symbols = null, $params = array()): array {
         $result = array();
-        $keys = is_array($tickers) ? array_keys($tickers) : array();
+        $tickersDict = $this->extend(array(), $tickers);
+        $keys = (is_array($tickersDict) ? array_keys($tickersDict) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $ticker = $this->safe_value($tickers, $key);
+            $ticker = $this->safe_dict($tickers, $key, array());
             $marketId = $this->safe_string($ticker, 'symbol', $key);
             $market = $this->safe_market($marketId, null, '-');
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $result[$symbol] = $this->extend($this->parse_ticker($ticker, $market), $params);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbols);
@@ -731,7 +827,7 @@ class hollaex extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->parse8601($this->safe_string_2($ticker, 'time', 'timestamp'));
         $close = $this->safe_string($ticker, 'close');
         return $this->safe_ticker(array(
@@ -760,15 +856,15 @@ class hollaex extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://apidocs.hollaex.com/#$trades
+         * @see https://apidocs.hollaex.com/#trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -820,7 +916,7 @@ class hollaex extends Exchange {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $datetime = $this->safe_string($trade, 'timestamp');
         $timestamp = $this->parse8601($datetime);
         $side = $this->safe_string($trade, 'side');
@@ -855,12 +951,12 @@ class hollaex extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
          * @see https://apidocs.hollaex.com/#tiers
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by $market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -919,16 +1015,16 @@ class hollaex extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * hollaex has large gaps between candles, so it's recommended to specify $since
+         * hollaex has large gaps between candles, so it's recommended to specify since
          *
          * @see https://apidocs.hollaex.com/#chart
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1005,8 +1101,7 @@ class hollaex extends Exchange {
         if ($this->currencies_by_id === null) {
             throw new ExchangeError($this->id . ' currencies not loaded');
         }
-        $currenciesById = $this->currencies_by_id;
-        $currencyIds = is_array($currenciesById) ? array_keys($currenciesById) : array();
+        $currencyIds = (is_array($this->currencies_by_id) ? array_keys($this->currencies_by_id) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $this->safe_string($currencyIds, $i, '');
             $code = $this->safe_currency_code($currencyId);
@@ -1020,6 +1115,62 @@ class hollaex extends Exchange {
         return $this->safe_balance($result);
     }
 
+    public function fetch_convert_quote(string $fromCode, string $toCode, ?float $amount = null, $params = array()): array {
+        /**
+         * fetch a quote for converting from one currency to another
+         *
+         * @see https://apidocs.hollaex.com/#convert-quote
+         *
+         * @param {string} $fromCode the currency that you want to sell and convert from
+         * @param {string} $toCode the currency that you want to buy and convert into
+         * @param {float} [$amount] how much you want to trade in units of the from currency
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
+         */
+        $this->load_markets();
+        $fromCurrency = $this->currency($fromCode);
+        $toCurrency = $this->currency($toCode);
+        $request = array(
+            'spending_currency' => $fromCurrency['id'],
+            'receiving_currency' => $toCurrency['id'],
+        );
+        if ($amount !== null) {
+            $request['spending_amount'] = $this->number_to_string($amount);
+        }
+        $response = $this->publicGetQuickTrade($this->extend($request, $params));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return $this->parse_conversion($response, $fromCurrency, $toCurrency);
+    }
+
+    public function parse_conversion(array $conversion, ?array $fromCurrency = null, ?array $toCurrency = null): array {
+        $timestamp = $this->parse8601($this->safe_string($conversion, 'expiry'));
+        $fromCoin = $this->safe_string($conversion, 'spending_currency');
+        $toCoin = $this->safe_string($conversion, 'receiving_currency');
+        return array(
+            'info' => $conversion,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'id' => null,
+            'fromCurrency' => $this->safe_currency_code($fromCoin, $fromCurrency),
+            'fromAmount' => $this->safe_number($conversion, 'spending_amount'),
+            'toCurrency' => $this->safe_currency_code($toCoin, $toCurrency),
+            'toAmount' => $this->safe_number($conversion, 'receiving_amount'),
+            'price' => null,
+            'fee' => null,
+        );
+    }
+
     public function fetch_balance($params = array()): array {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
@@ -1027,7 +1178,7 @@ class hollaex extends Exchange {
          * @see https://apidocs.hollaex.com/#get-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1050,14 +1201,14 @@ class hollaex extends Exchange {
 
     public function fetch_open_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetch an open order by it's $id
+         * fetch an open order by it's id
          *
          * @see https://apidocs.hollaex.com/#get-order
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by fetchOpenOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1099,11 +1250,11 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#get-all-orders
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'open' => true,
@@ -1117,11 +1268,11 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#get-all-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'open' => false,
@@ -1136,9 +1287,9 @@ class hollaex extends Exchange {
          * @see https://apidocs.hollaex.com/#get-order
          *
          * @param {string} $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1172,7 +1323,7 @@ class hollaex extends Exchange {
         if ($response === null) {
             throw new OrderNotFound($this->id . ' fetchOrder() could not find order id ' . $id);
         }
-        return $this->parse_order($response);
+        return $this->parse_order($this->extend(array(), $response));
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1181,28 +1332,17 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#get-all-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = null;
-        $request = array(
-            // 'symbol': market['id'],
-            // 'side': 'buy', // 'sell'
-            // 'status': 'new', // 'filled', 'pfilled', 'canceled'
-            // 'open': true,
-            // 'limit': limit, // default 50, max 100
-            // 'page': 1,
-            // 'order_by': 'created_at', // id, ...
-            // 'order': 'asc', // 'desc'
-            // 'start_date': this.iso8601 (since),
-            // 'end_date': this.iso8601 (this.milliseconds ()),
-        );
+        $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
@@ -1254,7 +1394,7 @@ class hollaex extends Exchange {
             'filled' => 'closed',
             'canceled' => 'canceled',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1329,15 +1469,15 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order is triggered at
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1348,14 +1488,12 @@ class hollaex extends Exchange {
             'side' => $side,
             'size' => $this->amount_to_precision($symbol, $amount),
             'type' => $type,
-            // 'stop': parseFloat (this.priceToPrecision (symbol, stopPrice)),
-            // 'meta': {}, // other options such as post_only
         );
-        $triggerPrice = $this->safe_number_n($params, array( 'triggerPrice', 'stopPrice', 'stop' ));
+        $triggerPrice = $this->safe_number_n($params, array('triggerPrice', 'stopPrice', 'stop'));
         $meta = $this->safe_dict($params, 'meta', array());
         $exchangeSpecificParam = $this->safe_bool($meta, 'post_only', false);
         $isMarketOrder = $type === 'market';
-        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificParam, $params);
+        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificParam === true, $params);
         if (!$isMarketOrder) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1363,9 +1501,11 @@ class hollaex extends Exchange {
             $request['stop'] = $this->price_to_precision($symbol, $triggerPrice);
         }
         if ($postOnly) {
-            $request['meta'] = array( 'post_only' => true );
+            $request['meta'] = array(
+                'post_only' => true,
+            );
         }
-        $paramsOmitted = $this->omit($params, array( 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stop' ));
+        $paramsOmitted = $this->omit($params, array('postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stop'));
         $response = $this->privatePostOrder($this->extend($request, $paramsOmitted));
         //
         //     {
@@ -1399,10 +1539,10 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1429,13 +1569,13 @@ class hollaex extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://apidocs.hollaex.com/#cancel-all-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -1472,24 +1612,16 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#get-trades
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'symbol': market['id'],
-            // 'limit': 50, // default 50, max 100
-            // 'page': 1, // page of data to retrieve
-            // 'order_by': 'timestamp', // field to order data
-            // 'order': 'asc', // asc or desc
-            // 'start_date': 123, // starting date of queried data
-            // 'end_date': 321, // ending date of queried data
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -1554,13 +1686,13 @@ class hollaex extends Exchange {
 
     public function fetch_deposit_addresses(?array $codes = null, $params = array()): array {
         /**
-         * fetch deposit $addresses for multiple currencies and chain types
+         * fetch deposit addresses for multiple currencies and chain types
          *
          * @see https://apidocs.hollaex.com/#get-user
          *
-         * @param {string[]|null} $codes list of unified currency $codes, default is null
+         * @param {string[]|undefined} $codes list of unified currency codes, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=address-structure address structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=address-structure address structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1614,12 +1746,10 @@ class hollaex extends Exchange {
         //     }
         //
         $wallet = $this->safe_list($response, 'wallet', array());
-        $addresses = null;
         if ($network === null) {
-            $addresses = $wallet;
-        } else {
-            $addresses = $this->filter_by($wallet, 'network', $this->network_code_to_id($network));
+            return $this->parse_deposit_addresses($wallet, $codes, false);
         }
+        $addresses = $this->filter_by($wallet, 'network', $this->network_code_to_id($network));
         return $this->parse_deposit_addresses($addresses, $codes, false);
     }
 
@@ -1629,24 +1759,16 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#get-deposits
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'currency': currency['id'],
-            // 'limit': 50, // default 50, max 100
-            // 'page': 1, // page of data to retrieve
-            // 'order_by': 'timestamp', // field to order data
-            // 'order': 'asc', // asc or desc
-            // 'start_date': 123, // starting date of queried data
-            // 'end_date': 321, // ending date of queried data
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -1688,14 +1810,14 @@ class hollaex extends Exchange {
 
     public function fetch_withdrawal(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch $data on a $currency withdrawal via the withdrawal $id
+         * fetch data on a currency withdrawal via the withdrawal id
          *
          * @see https://apidocs.hollaex.com/#get-withdrawals
          *
-         * @param {string} $id withdrawal $id
-         * @param {string} $code unified $currency $code of the $currency withdrawn, default is null
+         * @param {string} $id withdrawal id
+         * @param {string} $code unified currency code of the currency withdrawn, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=$transaction-structure $transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1743,24 +1865,16 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#get-withdrawals
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'currency': currency['id'],
-            // 'limit': 50, // default 50, max 100
-            // 'page': 1, // page of data to retrieve
-            // 'order_by': 'timestamp', // field to order data
-            // 'order': 'asc', // asc or desc
-            // 'start_date': 123, // starting date of queried data
-            // 'end_date': 321, // ending date of queried data
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -1840,10 +1954,8 @@ class hollaex extends Exchange {
         $amount = $this->safe_number($transaction, 'amount');
         $address = $this->safe_string($transaction, 'address');
         $addressTo = null;
-        $addressFrom = null;
         $tag = null;
         $tagTo = null;
-        $tagFrom = null;
         if ($address !== null) {
             $parts = explode(':', $address);
             $address = $this->safe_string($parts, 0);
@@ -1883,10 +1995,10 @@ class hollaex extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'network' => null,
-            'addressFrom' => $addressFrom,
+            'addressFrom' => null,
             'address' => $address,
             'addressTo' => $addressTo,
-            'tagFrom' => $tagFrom,
+            'tagFrom' => null,
             'tag' => $tag,
             'tagTo' => $tagTo,
             'type' => $type,
@@ -1906,12 +2018,12 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#withdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1947,7 +2059,7 @@ class hollaex extends Exchange {
         return $this->parse_transaction($response, $currency);
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         //    "bch":{
         //        "id":4,
@@ -1992,11 +2104,14 @@ class hollaex extends Exchange {
         $networks = array();
         $allowWithdrawal = $this->safe_bool($fee, 'allow_withdrawal', false);
         if ($allowWithdrawal) {
-            $result['withdraw'] = array( 'fee' => $this->safe_number($fee, 'withdrawal_fee'), 'percentage' => false );
+            $result['withdraw'] = array(
+                'fee' => $this->safe_number($fee, 'withdrawal_fee'),
+                'percentage' => false,
+            );
         }
         $withdrawalFees = $this->safe_dict($fee, 'withdrawal_fees');
         if ($withdrawalFees !== null) {
-            $keys = is_array($withdrawalFees) ? array_keys($withdrawalFees) : array();
+            $keys = (is_array($withdrawalFees) ? array_keys($withdrawalFees) : array());
             $keysLength = count($keys);
             for ($i = 0; $i < $keysLength; $i++) {
                 $key = $keys[$i];
@@ -2025,9 +2140,9 @@ class hollaex extends Exchange {
          *
          * @see https://apidocs.hollaex.com/#constants
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         $response = $this->publicGetConstants($params);
         //
@@ -2077,7 +2192,7 @@ class hollaex extends Exchange {
                 $requestPath .= '?' . $this->urlencode($query);
             }
         }
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -2088,7 +2203,7 @@ class hollaex extends Exchange {
             $this->check_required_credentials();
             $timeoutMs = $this->parse_to_int($this->timeout);
             $defaultExpires = $this->safe_integer_2($this->options, 'api-expires', 'expires', $this->parse_to_int($timeoutMs / 1000));
-            $expires = $this->sum($this->seconds(), $defaultExpires);
+            $expires = ($this->seconds() + $defaultExpires);
             $expiresString = $this->number_to_string($expires);
             $auth = $method . $requestPath . $expiresString;
             $requestHeaders = array(
@@ -2107,10 +2222,15 @@ class hollaex extends Exchange {
         }
         $bodyResult = $requestBody;
         $headersResult = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // { "message": "Invalid token" }
         if ($response === null) {
             return null;
@@ -2129,7 +2249,7 @@ class hollaex extends Exchange {
             $feedback = $this->id . ' ' . $body;
             $message = $this->safe_string($response, 'message');
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
-            $status = (string) $code;
+            $status = ((string) $code);
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $status, $feedback);
         }
         return null;

@@ -26,7 +26,7 @@ function test_omit() {
     assert_deep_equal($exchange, null, 'testOmit', $exchange->omit(array(
         'foo' => 2,
         'bar' => 3,
-    ), ['foo']), array(
+    ), array('foo')), array(
         'bar' => 3,
     ));
 }

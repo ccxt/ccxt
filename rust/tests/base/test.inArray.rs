@@ -3,20 +3,15 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testInArray() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("regirock".into()));
-        m
-    }));
-    let mut array: Value = Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]);
-    assert!(ccxt::runtime::is_true(&(exchange.in_array(Value::Int(1), array.clone()))));
-    assert!(ccxt::runtime::is_true(&(exchange.in_array(Value::Int(2), array.clone()))));
-    assert!(ccxt::runtime::is_true(&(exchange.in_array(Value::Int(3), array.clone()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.in_array(Value::Int(4), array.clone()))))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
+    let mut array = vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)];
+    assert!(exchange.in_array(Value::Int(1i64), Value::Array(array.clone())));
+    assert!(exchange.in_array(Value::Int(2i64), Value::Array(array.clone())));
+    assert!(exchange.in_array(Value::Int(3i64), Value::Array(array.clone())));
+    assert!(!(exchange.in_array(Value::Int(4i64), Value::Array(array.clone()))));
 }

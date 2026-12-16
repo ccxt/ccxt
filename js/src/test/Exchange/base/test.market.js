@@ -75,6 +75,8 @@ function testMarket(exchange, skippedProperties, method, market) {
     const swap = market['swap'];
     const future = market['future'];
     const option = market['option'];
+    const cfd = exchange.safeBool(market, 'cfd'); // todo mandatory
+    const isCfd = (cfd !== undefined) && cfd;
     const index = exchange.safeBool(market, 'index'); // todo: unify
     const isIndex = (index !== undefined) && index;
     const linear = market['linear'];
@@ -127,13 +129,15 @@ function testMarket(exchange, skippedProperties, method, market) {
     testSharedMethods.assertGreater(exchange, skippedProperties, method, market, 'maker', '-100');
     testSharedMethods.assertLess(exchange, skippedProperties, method, market, 'maker', '100');
     // validate type ('prediction' for prediction-market exchanges)
-    const validTypes = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'other'];
+    const validTypes = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'cfd', 'other'];
     testSharedMethods.assertInArray(exchange, skippedProperties, method, market, 'type', validTypes);
+    const validProducts = ['crypto', 'forex', 'stock', 'etf', 'bond', 'commodity', 'fiat', 'other', undefined];
+    testSharedMethods.assertInArray(exchange, skippedProperties, method, market, 'product', validProducts);
     // validate subTypes
     const validSubTypes = ['linear', 'inverse', 'quanto', undefined];
     testSharedMethods.assertInArray(exchange, skippedProperties, method, market, 'subType', validSubTypes);
     // check if 'type' is consistent
-    const checkedTypes = ['spot', 'swap', 'future', 'option'];
+    const checkedTypes = ['spot', 'swap', 'future', 'option']; // todo: cfd
     for (let i = 0; i < checkedTypes.length; i++) {
         const type = checkedTypes[i];
         if (market[type] === true) {
@@ -163,14 +167,14 @@ function testMarket(exchange, skippedProperties, method, market) {
     const isPrediction = (market['type'] === 'prediction');
     if (isPrediction) {
         // prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert((spot !== true) && (contract !== true) && (future !== true) && (swap !== true) && (option !== true), 'for prediction market, none of spot/contract/future/swap/option should be set' + logText);
+        assert((spot !== true) && (contract !== true) && (future !== true) && (swap !== true) && (option !== true) && (cfd !== true), 'for prediction market, none of spot/contract/future/swap/option/cfd should be set' + logText);
     }
     else if (spot === true) {
-        assert((contract !== true) && (linear === undefined) && (inverse === undefined) && (option !== true) && (swap !== true) && (future !== true), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' + logText);
+        assert((contract !== true) && (linear === undefined) && (inverse === undefined) && (option !== true) && (swap !== true) && (future !== true) && (cfd !== true), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' + logText);
     }
     else {
         // if not spot, any of the below should be true
-        assert((contract === true) && ((future === true) || (swap === true) || (option === true) || (isIndex)), 'for non-spot markets, any of (future/swap/option/index) should be set' + logText);
+        assert((contract === true) && ((future === true) || (swap === true) || (option === true) || isIndex || isCfd), 'for non-spot markets, any of (future/swap/option/index/cfd) should be set' + logText);
     }
     const contractSize = exchange.safeString(market, 'contractSize');
     // contract fields
@@ -256,12 +260,13 @@ function testMarket(exchange, skippedProperties, method, market) {
         }
     }
     // check limits
-    const limitsKeys = Object.keys(market['limits']);
+    const limits = exchange.safeDict(market, 'limits', {});
+    const limitsKeys = Object.keys(limits);
     const limitsKeysLength = limitsKeys.length;
     assert(limitsKeysLength >= 3, 'limits should have "amount", "price" and "cost" keys at least' + logText);
     for (let i = 0; i < limitsKeys.length; i++) {
         const key = limitsKeys[i];
-        const limitEntry = market['limits'][key];
+        const limitEntry = limits[key];
         if (isInactiveMarket) {
             // for inactive markets, there might be `0` for min & max values, so we skip
             continue;

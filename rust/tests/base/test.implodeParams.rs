@@ -3,26 +3,15 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testImplodeParams() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut path: Value = Value::Str("v2/watchlists/{timeframe_id}/{symbol_id}".into());
-    let mut params: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("timeframe_id".to_string(), Value::Str("1m".into()));
-            m.insert("symbol_id".to_string(), Value::Str("BTC/USDT".into()));
-            m.insert("extra_param".to_string(), Value::Str("should_be_ignored".into()));
-        m
-    });
-    let mut expected: Value = Value::Str("v2/watchlists/1m/BTC/USDT".into());
-    let mut result: Value = exchange.implode_params(path.clone(), params.clone());
-    assert!(ccxt::runtime::is_true(&((result.as_str() == expected.as_str()))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut path = Value::Str("v2/watchlists/{timeframe_id}/{symbol_id}".into());
+    let mut params = Value::Map(indexmap::IndexMap::from([("timeframe_id".to_string(), Value::Str("1m".into())), ("symbol_id".to_string(), Value::Str("BTC/USDT".into())), ("extra_param".to_string(), Value::Str("should_be_ignored".into()))]));
+    let mut expected = Value::Str("v2/watchlists/1m/BTC/USDT".into());
+    let mut result = exchange.implode_params(path.clone(), params.clone());
+    assert!((Value::from(result.clone()) == expected));
 }

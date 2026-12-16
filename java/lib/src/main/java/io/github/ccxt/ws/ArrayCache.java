@@ -84,12 +84,12 @@ public class ArrayCache extends ArrayList<Object> {
     // ─── helpers ───
 
     /** Mirrors JS object-key coercion: a missing value becomes the string "undefined". */
-    protected static String keyOf(Object value) {
+    private static String keyOf(Object value) {
         return value == null ? UNDEFINED_KEY : value.toString();
     }
 
     /** Reads a field from a Map-shaped item; anything else has no fields (TS: {@code undefined}). */
-    protected static Object fieldOf(Object item, String field) {
+    private static Object fieldOf(Object item, String field) {
         if (item instanceof Map) {
             return ((Map<?, ?>) item).get(field);
         }
@@ -101,7 +101,7 @@ public class ArrayCache extends ArrayList<Object> {
      * the list, so identity is equivalent to — and safer than — TS's {@code findIndex} on
      * {@code id}+{@code keyField}: it cannot be fooled by two rows that merely compare equal.
      */
-    protected int indexOfIdentity(Object reference) {
+    int indexOfIdentity(Object reference) {
         for (int i = 0, n = this.size(); i < n; i++) {
             if (this.get(i) == reference) {
                 return i;
@@ -119,7 +119,7 @@ public class ArrayCache extends ArrayList<Object> {
      *         must fall back to replacing the row positionally.
      */
     @SuppressWarnings("unchecked")
-    protected static boolean mergeInto(Object target, Object source) {
+    private static boolean mergeInto(Object target, Object source) {
         try {
             if (target instanceof Map && source instanceof Map) {
                 ((Map<String, Object>) target).putAll((Map<String, Object>) source);
@@ -216,7 +216,16 @@ public class ArrayCache extends ArrayList<Object> {
      * count, a plain resolved list the caller's limit (the Go {@code ToGetsLimit} counterpart).
      */
     public static Long getLimitOf(Object cache, Object symbol, Object limit) {
-        Long cap = switch (limit) { case null -> (Long) null; case Long hx4J42l -> hx4J42l; case Number hx4J42n -> Long.valueOf(hx4J42n.longValue()); default -> throw new ClassCastException("ccxt: expected a number, got " + limit.getClass().getName()); };
+        final Long cap;
+        if (limit == null) {
+            cap = null;
+        } else if (limit instanceof Long l) {
+            cap = l;
+        } else if (limit instanceof Number n) {
+            cap = Long.valueOf(n.longValue());
+        } else {
+            throw new ClassCastException("ccxt: expected a number, got " + limit.getClass().getName());
+        }
         if (cache instanceof ArrayCache arrayCache) {
             return arrayCache.getLimit(java.util.Objects.toString(symbol, null), cap);
         }
@@ -232,7 +241,7 @@ public class ArrayCache extends ArrayList<Object> {
     }
 
     /** Performs the reset that a previous {@link #getLimit} only flagged (Cache.ts:93-102). */
-    protected void applyDeferredResets() {
+    void applyDeferredResets() {
         if (this.clearAllUpdates) {
             this.clearAllUpdates = false;
             // the global poll consumes only the global scope: the symbol-scoped
@@ -243,7 +252,7 @@ public class ArrayCache extends ArrayList<Object> {
     }
 
     /** True when {@code maxSize} is honoured and the cache is already full (Cache.ts:89). */
-    protected boolean shouldEvict() {
+    boolean shouldEvict() {
         return this.maxSize > 0 && this.size() == this.maxSize;
     }
 
@@ -376,12 +385,12 @@ public class ArrayCache extends ArrayList<Object> {
         }
 
         /** The second nesting level: id here, side in {@link ArrayCacheBySymbolBySide}. */
-        protected String subKeyOf(Object item) {
+        String subKeyOf(Object item) {
             return keyOf(fieldOf(item, "id"));
         }
 
         @SuppressWarnings("unchecked")
-        protected Map<String, Object> bucket(String key) {
+        private Map<String, Object> bucket(String key) {
             Object existing = this.hashmap.get(key);
             if (existing instanceof Map) {
                 return (Map<String, Object>) existing;
@@ -392,7 +401,7 @@ public class ArrayCache extends ArrayList<Object> {
         }
 
         /** {@link ArrayCacheBySymbolBySide} has no eviction block at all in TS. */
-        protected boolean evictionEnabled() {
+        boolean evictionEnabled() {
             return true;
         }
 
@@ -498,12 +507,12 @@ public class ArrayCache extends ArrayList<Object> {
         public ArrayCacheBySymbolBySide() { super(); }
 
         @Override
-        protected String subKeyOf(Object item) {
+        String subKeyOf(Object item) {
             return keyOf(fieldOf(item, "side"));
         }
 
         @Override
-        protected boolean evictionEnabled() {
+        boolean evictionEnabled() {
             return false;
         }
     }

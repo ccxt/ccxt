@@ -72,7 +72,7 @@ class alpaca extends alpaca$1["default"] {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     async watchTicker(symbol, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -156,13 +156,13 @@ class alpaca extends alpaca$1["default"] {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const request = {
             'action': 'subscribe',
             'bars': [market['id']],
@@ -192,12 +192,13 @@ class alpaca extends alpaca$1["default"] {
         //
         const marketId = this.safeString(message, 'S');
         const symbol = this.safeSymbol(marketId);
-        let stored = this.safeValue(this.ohlcvs, symbol);
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!('1m' in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol]['1m'] = new Cache.ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol]['1m'];
         const parsed = this.parseOHLCV(message);
         stored.append(parsed);
         const messageHash = 'ohlcv:' + symbol;
@@ -214,13 +215,13 @@ class alpaca extends alpaca$1["default"] {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async watchOrderBook(symbol, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'orderbook' + ':' + symbolValue;
         const request = {
             'action': 'subscribe',
@@ -273,7 +274,6 @@ class alpaca extends alpaca$1["default"] {
             orderbook['datetime'] = datetime;
         }
         const messageHash = 'orderbook' + ':' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve(orderbook, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -292,13 +292,13 @@ class alpaca extends alpaca$1["default"] {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const request = {
             'action': 'subscribe',
@@ -325,12 +325,11 @@ class alpaca extends alpaca$1["default"] {
         //
         const marketId = this.safeString(message, 'S');
         const symbol = this.safeSymbol(marketId);
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseTrade(message);
         stored.append(parsed);
         const messageHash = 'trade' + ':' + symbol;
@@ -349,7 +348,7 @@ class alpaca extends alpaca$1["default"] {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async watchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+        const url = this.urls['api']['ws']['trading'];
         await this.authenticate(url);
         let messageHash = 'myTrades';
         if (this.markets === undefined) {
@@ -358,7 +357,7 @@ class alpaca extends alpaca$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const marketSymbol = this.safeString(market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             messageHash = 'myTrades:' + marketSymbol;
         }
@@ -386,7 +385,7 @@ class alpaca extends alpaca$1["default"] {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async watchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+        const url = this.urls['api']['ws']['trading'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -395,7 +394,7 @@ class alpaca extends alpaca$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const marketSymbol = this.safeString(market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             messageHash = 'orders:' + marketSymbol;
         }
@@ -593,6 +592,7 @@ class alpaca extends alpaca$1["default"] {
             // might be limit or stop-limit
             type = 'limit';
         }
+        const takerOrMaker = (type === 'market') ? 'taker' : 'maker';
         return this.safeTrade({
             'id': this.safeString(trade, 'i'),
             'info': trade,
@@ -602,7 +602,7 @@ class alpaca extends alpaca$1["default"] {
             'order': this.safeString(trade, 'id'),
             'type': type,
             'side': this.safeString(trade, 'side'),
-            'takerOrMaker': (type === 'market') ? 'taker' : 'maker',
+            'takerOrMaker': takerOrMaker,
             'price': this.safeString(trade, 'filled_avg_price'),
             'amount': this.safeString(trade, 'filled_qty'),
             'cost': undefined,
@@ -614,14 +614,14 @@ class alpaca extends alpaca$1["default"] {
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (!(messageHash in client.subscriptions)) {
             let request = {
                 'action': 'auth',
                 'key': this.apiKey,
                 'secret': this.secret,
             };
-            if (url === this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading')) {
+            const tradingUrl = this.urls['api']['ws']['trading'];
+            if (url === tradingUrl) {
                 // this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',
@@ -663,7 +663,7 @@ class alpaca extends alpaca$1["default"] {
     }
     handleCryptoMessage(client, message) {
         for (let i = 0; i < message.length; i++) {
-            const data = message[i];
+            const data = this.safeDict(message, i, {});
             const T = this.safeString(data, 'T');
             const msg = this.safeString(data, 'msg');
             if (T === 'subscription') {
@@ -678,16 +678,20 @@ class alpaca extends alpaca$1["default"] {
                 this.handleAuthenticate(client, data);
                 return;
             }
-            const methods = {
-                'error': this.handleErrorMessage,
-                'b': this.handleOHLCV,
-                'q': this.handleTicker,
-                't': this.handleTrades,
-                'o': this.handleOrderBook,
-            };
-            const method = this.safeValue(methods, T);
-            if (method !== undefined) {
-                method.call(this, client, data);
+            if (T === 'error') {
+                this.handleErrorMessage(client, data);
+            }
+            else if (T === 'b') {
+                this.handleOHLCV(client, data);
+            }
+            else if (T === 'q') {
+                this.handleTicker(client, data);
+            }
+            else if (T === 't') {
+                this.handleTrades(client, data);
+            }
+            else if (T === 'o') {
+                this.handleOrderBook(client, data);
             }
         }
     }
@@ -698,8 +702,8 @@ class alpaca extends alpaca$1["default"] {
             'listening': this.handleSubscription,
             'trade_updates': this.handleTradeUpdate,
         };
-        const method = this.safeValue(methods, stream);
-        if (method !== undefined) {
+        if ((stream !== undefined) && (stream in methods)) {
+            const method = methods[stream];
             method.call(this, client, message);
         }
     }
@@ -739,8 +743,7 @@ class alpaca extends alpaca$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const status = this.safeString(data, 'status');
         if (T === 'success' || status === 'authorized') {
-            const promise = client.futures['authenticated'];
-            promise.resolve(message);
+            client.reusableFuture('authenticated').resolve(message);
             return;
         }
         throw new errors.AuthenticationError(this.id + ' failed to authenticate.');

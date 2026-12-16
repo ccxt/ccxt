@@ -1390,6 +1390,20 @@ public partial class bybiteu : bybit
         return await this.callAsync<Dictionary<string, object>> ("privateGetV5FiatBalanceQuery",parameters);
     }
 
+    /// <summary>Calls the privateGetV5ComplianceAppealList endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetV5ComplianceAppealList (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetV5ComplianceAppealList",parameters);
+    }
+
+    /// <summary>Calls the privateGetV5ComplianceAppealDetail endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privateGetV5ComplianceAppealDetail (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privateGetV5ComplianceAppealDetail",parameters);
+    }
+
     /// <summary>Calls the privateGetV5UserQuerySubMembers endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> privateGetV5UserQuerySubMembers (object parameters = null)
@@ -2655,6 +2669,27 @@ public partial class bybiteu : bybit
     public async Task<Dictionary<string, object>> privatePostV5FiatTradeExecute (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("privatePostV5FiatTradeExecute",parameters);
+    }
+
+    /// <summary>Calls the privatePostV5ComplianceAppealCommit endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostV5ComplianceAppealCommit (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostV5ComplianceAppealCommit",parameters);
+    }
+
+    /// <summary>Calls the privatePostV5FileGetFileUploadSign endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostV5FileGetFileUploadSign (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostV5FileGetFileUploadSign",parameters);
+    }
+
+    /// <summary>Calls the privatePostV5FileReportFileUpload endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> privatePostV5FileReportFileUpload (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("privatePostV5FileReportFileUpload",parameters);
     }
 
     /// <summary>Calls the privatePostV5UserCreateSubMember endpoint.</summary>

@@ -18,11 +18,11 @@ class bittrade extends \ccxt\async\bittrade {
             'has' => array(
                 'ws' => true,
                 'watchOrderBook' => true,
-                'watchTickers' => false, // for now
+                'watchTickers' => false,
                 'watchTicker' => true,
                 'watchTrades' => true,
                 'watchTradesForSymbols' => false,
-                'watchBalance' => false, // for now
+                'watchBalance' => false,
                 'watchOHLCV' => true,
             ),
             'urls' => array(
@@ -38,7 +38,7 @@ class bittrade extends \ccxt\async\bittrade {
             'options' => array(
                 'tradesLimit' => 1000,
                 'OHLCVLimit' => 1000,
-                'api' => 'api', // or api-aws for clients hosted on AWS
+                'api' => 'api',
                 'ws' => array(
                     'gunzip' => true,
                 ),
@@ -46,12 +46,12 @@ class bittrade extends \ccxt\async\bittrade {
         ));
     }
 
-    public function request_id(): string {
+    public function request_id(): int {
         $this->lock_id();
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         $this->unlock_id();
-        return (string) $requestId;
+        return $requestId;
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -60,10 +60,10 @@ class bittrade extends \ccxt\async\bittrade {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -73,18 +73,18 @@ class bittrade extends \ccxt\async\bittrade {
         $marketId = $this->safe_string($market, 'id', '');
         $messageHash = 'market.' . $marketId . '.detail';
         $api = $this->safe_string($this->options, 'api', 'api');
-        $apiUrls = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
-        $apiWsUrls = $this->safe_dict($wsUrls, $api, array());
-        $hostname = array( 'hostname' => $this->hostname );
+        $apiWsUrls = $this->safe_dict($this->urls['api']['ws'], $api, array());
+        $hostname = array(
+            'hostname' => $this->hostname,
+        );
         $url = $this->implode_params($apiWsUrls['public'], $hostname);
         $requestId = $this->request_id();
         $request = array(
             'sub' => $messageHash,
-            'id' => $requestId,
+            'id' => ((string) $requestId),
         );
         $subscription = array(
-            'id' => $requestId,
+            'id' => ((string) $requestId),
             'messageHash' => $messageHash,
             'symbol' => $market['symbol'],
             'params' => $params,
@@ -122,8 +122,8 @@ class bittrade extends \ccxt\async\bittrade {
         $timestamp = $this->safe_integer($message, 'ts');
         $ticker['timestamp'] = $timestamp;
         $ticker['datetime'] = $this->iso8601($timestamp);
-        $symbol = $ticker['symbol'];
-        $this->tickers[$symbol] = $ticker;
+        $symbol = $this->safe_string($ticker, 'symbol');
+        $this->tickers[($symbol)] = $ticker;
         $client->resolve($ticker, $ch);
         return $message;
     }
@@ -134,34 +134,34 @@ class bittrade extends \ccxt\async\bittrade {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         // only supports a limit of 150 at this time
         $marketId = $this->safe_string($market, 'id', '');
         $messageHash = 'market.' . $marketId . '.trade.detail';
         $api = $this->safe_string($this->options, 'api', 'api');
-        $apiUrls = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
-        $apiWsUrls = $this->safe_dict($wsUrls, $api, array());
-        $hostname = array( 'hostname' => $this->hostname );
+        $apiWsUrls = $this->safe_dict($this->urls['api']['ws'], $api, array());
+        $hostname = array(
+            'hostname' => $this->hostname,
+        );
         $url = $this->implode_params($apiWsUrls['public'], $hostname);
         $requestId = $this->request_id();
         $request = array(
             'sub' => $messageHash,
-            'id' => $requestId,
+            'id' => ((string) $requestId),
         );
         $subscription = array(
-            'id' => $requestId,
+            'id' => ((string) $requestId),
             'messageHash' => $messageHash,
             'symbol' => $symbolValue,
             'params' => $params,
@@ -204,15 +204,14 @@ class bittrade extends \ccxt\async\bittrade {
         $parts = explode('.', $ch);
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        $tradesCache = $this->safe_value($this->trades, $symbol);
-        if ($tradesCache === null) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesCache = new ArrayCache($limit);
-            $this->trades[$symbol] = $tradesCache;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesCache = $this->trades[$symbol];
         for ($i = 0; $i < count($data); $i++) {
-            $trade = $this->parse_trade($data[$i], $market);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()), $market);
             $tradesCache->append($trade);
         }
         $client->resolve($tradesCache, $ch);
@@ -225,8 +224,8 @@ class bittrade extends \ccxt\async\bittrade {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -237,23 +236,23 @@ class bittrade extends \ccxt\async\bittrade {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $marketId = $this->safe_string($market, 'id', '');
         $messageHash = 'market.' . $marketId . '.kline.' . $interval;
         $api = $this->safe_string($this->options, 'api', 'api');
-        $apiUrls = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
-        $apiWsUrls = $this->safe_dict($wsUrls, $api, array());
-        $hostname = array( 'hostname' => $this->hostname );
+        $apiWsUrls = $this->safe_dict($this->urls['api']['ws'], $api, array());
+        $hostname = array(
+            'hostname' => $this->hostname,
+        );
         $url = $this->implode_params($apiWsUrls['public'], $hostname);
         $requestId = $this->request_id();
         $request = array(
             'sub' => $messageHash,
-            'id' => $requestId,
+            'id' => ((string) $requestId),
         );
         $subscription = array(
-            'id' => $requestId,
+            'id' => ((string) $requestId),
             'messageHash' => $messageHash,
             'symbol' => $symbolValue,
             'timeframe' => $timeframe,
@@ -267,7 +266,7 @@ class bittrade extends \ccxt\async\bittrade {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "ch": "market.btcusdt.kline.1min",
@@ -291,18 +290,21 @@ class bittrade extends \ccxt\async\bittrade {
         $parts = explode('.', $ch);
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $interval = $this->safe_string($parts, 3);
         $timeframe = $this->find_timeframe($interval);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+        if ($timeframe === null) {
+            return;
         }
-        $tick = $this->safe_dict($message, 'tick');
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $tick = $this->safe_dict($message, 'tick', array());
         $parsed = $this->parse_ohlcv($tick, $market);
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $stored->append($parsed);
         $client->resolve($stored, $ch);
     }
@@ -314,10 +316,10 @@ class bittrade extends \ccxt\async\bittrade {
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if (($limit !== null) && ($limit !== 150)) {
             throw new ExchangeError($this->id . ' watchOrderBook accepts limit = 150 only');
@@ -326,35 +328,35 @@ class bittrade extends \ccxt\async\bittrade {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         // only supports a limit of 150 at this time
         $limitValue = 150;
         $marketId = $this->safe_string($market, 'id', '');
         $messageHash = 'market.' . $marketId . '.mbp.150';
         $api = $this->safe_string($this->options, 'api', 'api');
-        $apiUrls = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
-        $apiWsUrls = $this->safe_dict($wsUrls, $api, array());
-        $hostname = array( 'hostname' => $this->hostname );
+        $apiWsUrls = $this->safe_dict($this->urls['api']['ws'], $api, array());
+        $hostname = array(
+            'hostname' => $this->hostname,
+        );
         $url = $this->implode_params($apiWsUrls['public'], $hostname);
         $requestId = $this->request_id();
         $request = array(
             'sub' => $messageHash,
-            'id' => $requestId,
+            'id' => ((string) $requestId),
         );
         $subscription = array(
-            'id' => $requestId,
+            'id' => ((string) $requestId),
             'messageHash' => $messageHash,
             'symbol' => $symbolValue,
             'limit' => $limitValue,
             'params' => $params,
-            'method' => array($this, 'handle_order_book_subscription'),
+            'method' => 'handleOrderBookSubscription',
         );
         $orderbook = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
         return $orderbook->limit();
     }
 
-    public function handle_order_book_snapshot(Client $client, array $message, array $subscription) {
+    public function handle_order_book_snapshot(Client $client, array $message, array $subscription): void {
         //
         //     {
         //         "id": 1583473663565,
@@ -379,11 +381,14 @@ class bittrade extends \ccxt\async\bittrade {
         $symbol = $this->safe_string($subscription, 'symbol');
         $messageHash = $this->safe_string($subscription, 'messageHash');
         $timestamp = $this->safe_integer($message, 'ts');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
+        if ($symbol === null) {
+            return;
+        }
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             // the book was removed (unwatch/cleanCache) before the snapshot arrived
             return;
         }
+        $orderbook = $this->orderbooks[$symbol];
         $data = $this->safe_dict($message, 'data');
         $snapshot = $this->parse_order_book($data, $symbol);
         $snapshot['nonce'] = $this->safe_integer($data, 'seqNum');
@@ -393,13 +398,14 @@ class bittrade extends \ccxt\async\bittrade {
         // unroll the accumulated deltas
         $messages = $orderbook->cache;
         for ($i = 0; $i < count($messages); $i++) {
-            $this->handle_order_book_message($client, $messages[$i], $orderbook);
+            $messageItem = $this->safe_dict($messages, $i, array());
+            $this->handle_order_book_message($client, $messageItem, $orderbook);
         }
         $this->orderbooks[$symbol] = $orderbook;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function watch_order_book_snapshot(Client $client, array $message, array $subscription) {
+    public function watch_order_book_snapshot(Client $client, array $message, array $subscription): PromiseInterface {
         return Async\async(self::do_watch_order_book_snapshot(...))($client, $message, $subscription);
     }
 
@@ -410,42 +416,42 @@ class bittrade extends \ccxt\async\bittrade {
             $limit = $this->safe_integer($subscription, 'limit');
             $params = $this->safe_dict($subscription, 'params');
             $api = $this->safe_string($this->options, 'api', 'api');
-            $apiUrls = $this->safe_dict($this->urls, 'api', array());
-            $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
-            $apiWsUrls = $this->safe_dict($wsUrls, $api, array());
-            $hostname = array( 'hostname' => $this->hostname );
+            $apiWsUrls = $this->safe_dict($this->urls['api']['ws'], $api, array());
+            $hostname = array(
+                'hostname' => $this->hostname,
+            );
             $url = $this->implode_params($apiWsUrls['public'], $hostname);
             $requestId = $this->request_id();
             $request = array(
                 'req' => $messageHash,
-                'id' => $requestId,
+                'id' => ((string) $requestId),
             );
             // this is a temporary subscription by a specific requestId
             // it has a very short lifetime until the snapshot is received over ws
             $snapshotSubscription = array(
-                'id' => $requestId,
+                'id' => ((string) $requestId),
                 'messageHash' => $messageHash,
                 'symbol' => $symbol,
                 'limit' => $limit,
                 'params' => $params,
-                'method' => array($this, 'handle_order_book_snapshot'),
+                'method' => 'handleOrderBookSnapshot',
             );
-            $orderbook = Async\await($this->watch($url, $requestId, $request, $requestId, $snapshotSubscription));
+            $orderbook = Async\await($this->watch($url, ((string) $requestId), $request, ((string) $requestId), $snapshotSubscription));
             return $orderbook->limit();
         } catch (Exception $e) {
-            unset($client->subscriptions[$messageHash]);
+            unset($client->subscriptions[($messageHash)]);
             $client->reject($e, $messageHash);
         }
         return null;
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_float($delta, 0);
         $amount = $this->safe_float($delta, 1);
         $bookside->store($price, $amount);
     }
 
-    public function handle_order_book_message(Client $client, array $message, mixed $orderbook) {
+    public function handle_order_book_message(Client $client, array $message, mixed $orderbook): mixed {
         //
         //     {
         //         "ch": "market.btcusdt.mbp.150",
@@ -476,8 +482,9 @@ class bittrade extends \ccxt\async\bittrade {
         if (($nonce !== null) && ($prevSeqNum <= $nonce) && ($seqNum > $nonce)) {
             $asks = $this->safe_list($tick, 'asks', array());
             $bids = $this->safe_list($tick, 'bids', array());
-            $this->handle_deltas($orderbook['asks'], $asks);
-            $this->handle_deltas($orderbook['bids'], $bids);
+            $sides = $orderbook;
+            $this->handle_deltas($sides['asks'], $asks);
+            $this->handle_deltas($sides['bids'], $bids);
             $orderbook['nonce'] = $seqNum;
             $timestamp = $this->safe_integer($message, 'ts');
             $orderbook['timestamp'] = $timestamp;
@@ -486,7 +493,7 @@ class bittrade extends \ccxt\async\bittrade {
         return $orderbook;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // deltas
         //
@@ -517,11 +524,11 @@ class bittrade extends \ccxt\async\bittrade {
         $parts = explode('.', $ch);
         $marketId = $this->safe_string($parts, 1);
         $symbol = $this->safe_symbol($marketId);
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             // no active subscription holds a book for this symbol, drop the delta
             return;
         }
+        $orderbook = $this->orderbooks[$symbol];
         if ($this->safe_integer($orderbook, 'nonce') === null) {
             $orderbook->cache[] = $message;
         } else {
@@ -530,7 +537,7 @@ class bittrade extends \ccxt\async\bittrade {
         }
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, array $subscription) {
+    public function handle_order_book_subscription(Client $client, array $message, array $subscription): void {
         $symbol = $this->safe_string($subscription, 'symbol');
         if ($symbol === null) {
             return;
@@ -546,7 +553,7 @@ class bittrade extends \ccxt\async\bittrade {
         $this->spawn(array($this, 'watch_order_book_snapshot'), $client, $message, $subscription);
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         //     {
         //         "id": 1583414227,
@@ -557,21 +564,24 @@ class bittrade extends \ccxt\async\bittrade {
         //
         $id = $this->safe_string($message, 'id');
         if ($id === null) {
-            return $message;
+            return;
         }
         $subscriptionsById = $this->index_by($client->subscriptions, 'id');
         $subscription = $this->safe_dict($subscriptionsById, $id);
         if ($subscription !== null) {
-            $method = $this->safe_value($subscription, 'method');
-            if ($method !== null) {
-                return $method($client, $message, $subscription);
+            $method = $this->safe_string($subscription, 'method');
+            if ($method === 'handleOrderBookSnapshot') {
+                $this->handle_order_book_snapshot($client, $message, $subscription);
+                return;
+            } elseif ($method === 'handleOrderBookSubscription') {
+                $this->handle_order_book_subscription($client, $message, $subscription);
+                return;
             }
             // clean up
             if (is_array($client->subscriptions) && array_key_exists($id ?? '', $client->subscriptions)) {
                 unset($client->subscriptions[$id]);
             }
         }
-        return $message;
     }
 
     public function handle_system_status(Client $client, array $message): array {
@@ -588,7 +598,7 @@ class bittrade extends \ccxt\async\bittrade {
         return $message;
     }
 
-    public function handle_subject(Client $client, array $message) {
+    public function handle_subject(Client $client, array $message): void {
         //
         //     {
         //         "ch": "market.btcusdt.mbp.150",
@@ -617,21 +627,19 @@ class bittrade extends \ccxt\async\bittrade {
         $type = $this->safe_string($parts, 0);
         if ($type === 'market') {
             $methodName = $this->safe_string($parts, 2);
-            $methods = array(
-                'mbp' => array($this, 'handle_order_book'),
-                'detail' => array($this, 'handle_ticker'),
-                'trade' => array($this, 'handle_trades'),
-                'kline' => array($this, 'handle_ohlcv'),
-                // ...
-            );
-            $method = $this->safe_value($methods, $methodName);
-            if ($method !== null) {
-                $method($client, $message);
+            if ($methodName === 'mbp') {
+                $this->handle_order_book($client, $message);
+            } elseif ($methodName === 'detail') {
+                $this->handle_ticker($client, $message);
+            } elseif ($methodName === 'trade') {
+                $this->handle_trades($client, $message);
+            } elseif ($methodName === 'kline') {
+                $this->handle_ohlcv($client, $message);
             }
         }
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -639,14 +647,16 @@ class bittrade extends \ccxt\async\bittrade {
         //
         //     { ping: 1583491673714 }
         //
-        Async\await($client->send(array( 'pong' => $this->safe_integer($message, 'ping') )));
+        Async\await($client->send(array(
+            'pong' => $this->safe_integer($message, 'ping'),
+        )));
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "ts": 1586323747018,
@@ -686,7 +696,7 @@ class bittrade extends \ccxt\async\bittrade {
         return true;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             //
             //     {"id":1583414227,"status":"ok","subbed":"market.btcusdt.mbp.150","ts":1583414229143}

@@ -3,22 +3,12 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUnique() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // in different langs, the order (sort) is not guaranteed, so we sort the results before comparing them
-    // todo: `unique` is primarily meant for strings atm, add numeric support
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testUnique".into()).clone(), exchange.unique(Value::from(vec![])).clone(), Value::from(vec![]).clone()]);
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testUnique',  exchange.sort (exchange.unique ([ 1, 2, 3 ])), [ 1, 2, 3 ]);
-    // testSharedMethods.assertDeepEqual (exchange, undefined, 'testUnique',  exchange.sort (exchange.unique ([ 1, 2, 3, 4, 1 ])), [ 1, 2, 3, 4 ]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testUnique".into()).clone(), exchange.sort(exchange.unique(Value::from(vec![Value::Str("a".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("a".into()), Value::Str("c".into())])), &[]).clone(),
-        Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]).clone()]);
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testUnique".into()), exchange.unique(Value::Array(Vec::<Value>::new())), Value::Array(Vec::<Value>::new())]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testUnique".into()), Value::Arr(exchange.sort(exchange.unique(Value::Array(vec![Value::Str("a".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("a".into()), Value::Str("c".into())])), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
 }

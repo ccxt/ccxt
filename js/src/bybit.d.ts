@@ -1,5 +1,5 @@
 import Exchange from './abstract/bybit.js';
-import type { Int, OrderSide, OrderType, Trade, Order, OHLCV, FundingRateHistory, OpenInterest, OrderRequest, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, CurrencyInterface, MarketInterface, TransferEntry, Liquidation, Leverage, List, Num, FundingHistory, Option, OptionChain, TradingFeeInterface, Currencies, TradingFees, CancellationRequest, Position, CrossBorrowRate, Dict, NullableDict, LeverageTier, LeverageTiers, int, LedgerEntry, Conversion, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, MarginMode, ADL, Bool, DepositWithdrawFees, Status, MarginLoan, AllGreeks, DepositAddresses } from './base/types.js';
+import type { Int, OrderSide, OrderType, Trade, Order, OHLCV, FundingRateHistory, OpenInterest, OrderRequest, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, CurrencyInterface, MarketInterface, TransferEntry, Liquidation, Leverage, List, Num, FundingHistory, Option, OptionChain, TradingFeeInterface, Currencies, TradingFees, CancellationRequest, Position, CrossBorrowRate, Dict, NullableDict, LeverageTier, LeverageTiers, int, LedgerEntry, Conversion, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, MarginMode, ADL, Bool, DepositWithdrawFees, Status, MarginLoan, AllGreeks, DepositAddresses, DepositWithdrawFee } from './base/types.js';
 /**
  * @class bybit
  * @augments Exchange
@@ -15,7 +15,7 @@ export default class bybit extends Exchange {
      */
     enableDemoTrading(enable: boolean): void;
     nonce(): int;
-    addPaginationCursorToResult(response: Dict): any[];
+    addPaginationCursorToResult(response: Dict): Dict[];
     /**
      * @method
      * @name bybit#isUnifiedEnabled
@@ -78,9 +78,10 @@ export default class bybit extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
-    fetchSpotMarkets(params: any): Promise<Market[]>;
+    fetchInstrumentsInfo(usePrivateInstrumentsInfo: Bool, request: Dict): Promise<Dict>;
+    fetchSpotMarkets(params?: Dict): Promise<Market[]>;
     fetchFutureMarkets(params?: Dict): Promise<Market[]>;
-    fetchOptionMarkets(params: any): Promise<Market[]>;
+    fetchOptionMarkets(params?: Dict): Promise<Market[]>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -116,7 +117,7 @@ export default class bybit extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name bybit#fetchOHLCV
@@ -135,7 +136,8 @@ export default class bybit extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseFundingRate(ticker: any, market?: Market): FundingRate;
+    fetchMarketKlines(market: Market, request: Dict, paramsUntil: Dict): Promise<Dict>;
+    parseFundingRate(ticker: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name bybit#fetchFundingRates
@@ -754,14 +756,7 @@ export default class bybit extends Exchange {
      * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     fetchCrossBorrowRate(code: string, params?: Dict): Promise<CrossBorrowRate>;
-    parseBorrowRate(info: any, currency?: Currency): {
-        currency: Str;
-        rate: Num;
-        period: number;
-        timestamp: Int;
-        datetime: string | undefined;
-        info: any;
-    };
+    parseBorrowRate(info: Dict | List, currency?: Currency): CrossBorrowRate;
     /**
      * @method
      * @name bybit#fetchBorrowInterest
@@ -874,7 +869,7 @@ export default class bybit extends Exchange {
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
-    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): DepositWithdrawFee;
     /**
      * @method
      * @name bybit#fetchDepositWithdrawFees
@@ -914,7 +909,7 @@ export default class bybit extends Exchange {
      */
     fetchMySettlementHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
     parseSettlement(settlement: Dict, market: Market): Dict;
-    parseSettlements(settlements: any[], market: Market): List;
+    parseSettlements(settlements: Dict[], market: Market): List;
     /**
      * @method
      * @name bybit#fetchVolatilityHistory
@@ -926,7 +921,7 @@ export default class bybit extends Exchange {
      * @returns {object[]} a list of [volatility history objects]{@link https://docs.ccxt.com/?id=volatility-structure}
      */
     fetchVolatilityHistory(code: string, params?: Dict): Promise<Dict[]>;
-    parseVolatilityHistory(volatility: any[]): List;
+    parseVolatilityHistory(volatility: Dict[]): List;
     /**
      * @method
      * @name bybit#fetchGreeks
@@ -964,8 +959,8 @@ export default class bybit extends Exchange {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     fetchMyLiquidations(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
-    parseLiquidation(liquidation: any, market?: Market): Liquidation;
-    getLeverageTiersPaginated(symbol?: Str, params?: Dict): Promise<any[]>;
+    parseLiquidation(liquidation: Dict | List, market?: Market): Liquidation;
+    getLeverageTiersPaginated(symbol?: Str, params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name bybit#fetchLeverageTiers
@@ -978,8 +973,8 @@ export default class bybit extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseLeverageTiers(response: any, symbols?: Strings, marketIdKey?: Str): LeverageTiers;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseLeverageTiers(response: Dict[], symbols?: Strings, marketIdKey?: Str): LeverageTiers;
+    parseMarketLeverageTiers(info: List, market?: Market): LeverageTier[];
     /**
      * @method
      * @name bybit#fetchFundingHistory
@@ -1129,5 +1124,5 @@ export default class bybit extends Exchange {
     parseMarginMode(marginMode: Dict, market?: Market): MarginMode;
     parseMarginModeType(marginMode: Str): Str;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

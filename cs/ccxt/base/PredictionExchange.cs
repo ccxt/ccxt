@@ -4,13 +4,12 @@ namespace ccxt;
 
 public partial class PredictionExchange : BaseExchange
 {
-
     public PredictionExchange(object args = null) : base(args) {}
 
-    public object outcomes { get; set; } = null;
-    public object outcomes_by_id { get; set; } = null;
-    public object events { get; set; } = null;
-    public object events_by_slug { get; set; } = null;
+    public Dictionary<string, object> outcomes { get; set; } = null;
+    public IDictionary<string, object> outcomes_by_id { get; set; } = null;
+    public IDictionary<string, object> events { get; set; } = null;
+    public IDictionary<string, object> events_by_slug { get; set; } = null;
     public bool reloadingEvents { get; set; } = false;
     public Task<object> eventsLoading { get; set; } = null;
 
@@ -69,124 +68,142 @@ public partial class PredictionExchange : BaseExchange
                 { "watchOrders", false },
                 { "watchMyTrades", false },
                 { "watchOHLCV", false },
-                { "watchPositions", false },
-            } },
+                { "watchPositions", false }
+            } }
         });
     }
 
     public virtual bool isPrediction()
     {
-        return ((bool)((object)(this.safeBool(this.has, "prediction", false)))!);
+        return (this.safeBool(this.has, "prediction", false) == true);
     }
 
-    public virtual List<object> parseSearchQueries(object parameters = null)
+    public virtual List<object> parseSearchQueries(IDictionary<string, object> parameters = null)
     {
-        // accepts either `query` (a single search string) or `queries` (a list of strings)
         parameters ??= new Dictionary<string, object>();
-        string? singleQuery = this.safeString(parameters, "query");
+        // accepts either `query` (a single search string) or `queries` (a list of strings)
+        string singleQuery = this.safeString(parameters, "query");
         if ((singleQuery != null))
         {
-            return new List<object>() {singleQuery};
+            return new List<object>() { singleQuery };
         }
-        return this.safeList(parameters, "queries", new List<object>() {});
+        // every element must be a string (a number is stringified like safeString does), so all ports see string[]
+        List<object> rawQueries = this.safeList(parameters, "queries", new List<object>() {});
+        Int64 rawQueriesLength = (rawQueries?.Count ?? 0);
+        List<object> queries = new List<object>();
+        for (int i = 0; i < ((int)rawQueriesLength); i++)
+        {
+            string query = this.safeString(rawQueries, i);
+            if ((query == null))
+            {
+                throw new BadRequest((this.id + " params.queries must be a list of strings"));
+            }
+            queries.Add(query);
+        }
+        return queries;
     }
 
-    public virtual object requireEventQuery(object parameters = null)
+    public virtual void requireEventQuery(IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // fetchEvents must be scoped by at least one selector — an unfiltered call would page the
         // entire exchange. require one of query / queries / tags / eventId / slug, or one of the
         // venue-specific scope params an exchange declares in options['eventScopeParams'],
         // e.g. kalshi's category / series_ticker
-        parameters ??= new Dictionary<string, object>();
-        string? query = this.safeString(parameters, "query");
+        string query = this.safeString(parameters, "query");
         List<object> queries = this.safeList(parameters, "queries", new List<object>() {});
         List<object> tags = this.safeList(parameters, "tags", new List<object>() {});
-        string? eventId = this.safeString(parameters, "eventId");
-        string? slug = this.safeString(parameters, "slug");
-        int queriesLength = queries.Count;
-        int tagsLength = tags.Count;
-        if (((query != null)) || (queriesLength > 0) || (tagsLength > 0) || ((eventId != null)) || ((slug != null)))
+        string eventId = this.safeString(parameters, "eventId");
+        string slug = this.safeString(parameters, "slug");
+        Int64 queriesLength = (queries?.Count ?? 0);
+        Int64 tagsLength = (tags?.Count ?? 0);
+        if (((((((query != null)) || ((queriesLength > 0L))) || ((tagsLength > 0L))) || ((eventId != null))) || ((slug != null))))
         {
-            return null;
+            return;
         }
         List<object> extraScopeParams = this.safeList(this.options, "eventScopeParams", new List<object>() {});
-        int extraScopeParamsLength = extraScopeParams.Count;
+        Int64 extraScopeParamsLength = (extraScopeParams?.Count ?? 0);
         string extraNames = "";
-        for (int i = 0; i < extraScopeParamsLength; i++)
+        for (int i = 0; i < ((int)extraScopeParamsLength); i++)
         {
-            object scopeKey = (extraScopeParams != null && i < extraScopeParams.Count ? extraScopeParams[i] : null);
-            if (inOp(parameters, scopeKey))
+            string scopeKey = this.safeString(extraScopeParams, i, "");
+            if ((parameters != null && scopeKey != null && parameters.ContainsKey(scopeKey)))
             {
-                return null;
+                return;
             }
-            extraNames = ((extraNames + ", ") + (scopeKey));
+            extraNames = ((extraNames + ", ") + scopeKey);
         }
-        throw new ArgumentsRequired ((((this.id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug") + extraNames) + " to scope the search")) ;
+        throw new ArgumentsRequired((((this.id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug") + extraNames) + " to scope the search"));
     }
 
-    public virtual object applyEventFetchParams(IList<object> events, object parameters = null, IList<object> queries = null)
+    public virtual List<ccxt.PredictionEvent> applyEventFetchParams(IList<object> events, object parameters = null, IList<object> queries = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // applies the unified fetchEvents options client-side (eventId/slug/status/searchIn/sort/limit)
         // so exchanges whose API can't filter natively still support them consistently.
         // every fetched event lands in the cache before filtering, so loadEvents()/event()
         // serve them later without another request
-        parameters ??= new Dictionary<string, object>();
         this.setEvents(events);
-        object result = events;
-        string? eventId = this.safeString(parameters, "eventId");
-        string? slug = this.safeString(parameters, "slug");
-        if (((eventId != null)) || ((slug != null)))
+        IList<object> result = events;
+        string eventId = this.safeString(parameters, "eventId");
+        string slug = this.safeString(parameters, "slug");
+        if ((((eventId != null)) || ((slug != null))))
         {
-            List<object> filtered = new List<object>() {};
-            for (int i = 0; i < getArrayLength(result); i++)
+            List<object> filtered = new List<object>();
+            for (int i = 0; i < (result?.Count ?? 0); i++)
             {
-                object eventVar = this.safeValue(result, i);
-                bool idMatch = ((eventId != null)) && ((this.safeString(eventVar, "id") == eventId));
-                bool slugMatch = ((slug != null)) && ((this.safeString(eventVar, "slug") == slug));
-                if (idMatch || slugMatch)
+                IDictionary<string, object> eventVar = this.safeDict(result, i);
+                bool idMatch = (((eventId != null)) && ((this.safeString(eventVar, "id") == eventId)));
+                bool slugMatch = (((slug != null)) && ((this.safeString(eventVar, "slug") == slug)));
+                if ((idMatch || slugMatch))
                 {
-                    filtered.Add(eventVar);
+                    filtered.Add(result[i]);
                 }
             }
             result = filtered;
         }
-        result = this.filterEventsByStatus(this.toArray(result), this.safeString(parameters, "status"));
-        result = this.filterEventsByTags(this.toArray(result), this.safeList(parameters, "tags"));
+        result = this.filterEventsByStatus(result, this.safeString(parameters, "status"));
+        result = this.filterEventsByTags(result, this.safeList(parameters, "tags"));
         // own-line length read so the regex transpiler treats `queries` as an array (count())
         // and not a string (strlen()); guard undefined since the default is undefined
-        int queriesLength = 0;
+        Int64? queriesLength = 0L;
         if ((queries != null))
         {
             queriesLength = (queries?.Count ?? 0);
         }
-        if (queriesLength > 0)
+        if ((queriesLength > 0L))
         {
-            result = this.filterEventsBySearchIn(this.toArray(result), queries, this.safeString(parameters, "searchIn"));
+            result = this.filterEventsBySearchIn(result, queries, this.safeString(parameters, "searchIn"));
         }
-        string? sort = this.safeString(parameters, "sort");
+        string sort = this.safeString(parameters, "sort");
         if ((sort != null))
         {
-            string? sortKey = null;
-            if (sort == "volume")
+            string sortKey = "";
+            if ((sort == "volume"))
             {
                 sortKey = "volume";
-            } else if (sort == "liquidity")
+            }
+            else if ((sort == "liquidity"))
             {
                 sortKey = "liquidity";
-            } else if (sort == "newest")
+            }
+            else if ((sort == "newest"))
             {
                 sortKey = "created";
             }
-            if ((sortKey != null))
+            if ((sortKey != ""))
             {
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
-                for (int i = 0; i < getArrayLength(result); i++)
+                List<object> sortable = new List<object>();
+                for (int i = 0; i < (result?.Count ?? 0); i++)
                 {
-                    ((IDictionary<string,object>)getValue(result, i))[(string)sortKey] = this.safeNumber(getValue(result, i), sortKey, 0);
+                    Dictionary<string, object> sortPatch = new Dictionary<string, object>() {};
+                    sortPatch[sortKey] = this.safeNumber(result[i], sortKey, 0);
+                    sortable.Add(this.extend(this.safeDict(result, i, new Dictionary<string, object>() {}), sortPatch));
                 }
-                result = this.sortBy(result, sortKey, true, 0);
+                result = this.sortBy(sortable, sortKey, true, 0);
             }
         }
         Int64? limit = this.safeInteger(parameters, "limit");
@@ -194,115 +211,114 @@ public partial class PredictionExchange : BaseExchange
         {
             // clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
-            int resultLength = getArrayLength(result);
-            object sliceEnd = limit;
-            if (isGreaterThan(sliceEnd, resultLength))
+            Int64 resultLength = (result?.Count ?? 0);
+            Int64? limitValue = this.safeInteger(parameters, "limit", 0);
+            Int64? sliceEnd = resultLength;
+            if ((limitValue < resultLength))
             {
-                sliceEnd = resultLength;
+                sliceEnd = limitValue;
             }
             result = this.arraySlice(result, 0, sliceEnd);
         }
-        return result;
+        List<ccxt.PredictionEvent> typed = new List<ccxt.PredictionEvent>();
+        for (int i = 0; i < (result?.Count ?? 0); i++)
+        {
+            typed.Add(new ccxt.PredictionEvent(result[i]));
+        }
+        return typed;
     }
 
-    public virtual object filterEventsByStatus(IList<object> events, string? status = null)
+    public virtual IList<object> filterEventsByStatus(IList<object> events, string? status = null)
     {
         // 'active' | 'inactive' | 'closed' | 'all' — 'inactive' and 'closed' are interchangeable
-        if (((status == null)) || ((status == "all")))
+        if ((((status == null)) || ((status == "all"))))
         {
             return events;
         }
         bool wantActive = ((status == "active"));
-        List<object> result = new List<object>() {};
+        List<object> result = new List<object>();
         for (int i = 0; i < (events?.Count ?? 0); i++)
         {
-            object eventVar = this.safeValue(events, i);
+            IDictionary<string, object> eventVar = this.safeDict(events, i);
             bool? isActive = this.safeBool(eventVar, "active");
             // keep events whose status is unknown (already filtered server-side, no `active` field)
-            if (((isActive == null)) || ((isActive == wantActive)))
+            if ((((isActive == null)) || ((isActive == wantActive))))
             {
-                result.Add(eventVar);
+                result.Add(events[i]);
             }
         }
         return result;
     }
 
-    public virtual object filterEventsBySearchIn(IList<object> events, IList<object> queries, string? searchIn = null)
+    public virtual IList<object> filterEventsBySearchIn(IList<object> events, IList<object> queries = null, string? searchIn = null)
     {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
-        int queriesLength = 0;
+        Int64? queriesLength = 0L;
         if ((queries != null))
         {
             queriesLength = (queries?.Count ?? 0);
         }
-        if (((searchIn == null)) || ((queriesLength == 0)))
+        if ((((searchIn == null)) || ((queriesLength == 0L))))
         {
             return events;
         }
-        bool checkTitle = ((searchIn == "title")) || ((searchIn == "both"));
-        bool checkDescription = ((searchIn == "description")) || ((searchIn == "both"));
-        List<object> result = new List<object>() {};
+        bool checkTitle = (((searchIn == "title")) || ((searchIn == "both")));
+        bool checkDescription = (((searchIn == "description")) || ((searchIn == "both")));
+        List<object> result = new List<object>();
         for (int i = 0; i < (events?.Count ?? 0); i++)
         {
-            object eventVar = this.safeValue(events, i);
-            string? title = this.safeStringLower(eventVar, "title", "");
-            string? description = this.safeStringLower(eventVar, "description", "");
-            bool matched = false;
-            for (int qi = 0; qi < queriesLength; qi++)
+            IDictionary<string, object> eventVar = this.safeDict(events, i);
+            string title = this.safeStringLower(eventVar, "title", "");
+            string description = this.safeStringLower(eventVar, "description", "");
+            bool? matched = false;
+            for (int qi = 0; qi < ((int)(queriesLength ?? 0L)); qi++)
             {
-                string q = this.safeString(queries, qi, "").ToLower();
-                if ((title == null))
-                {
-                    throw new ExchangeError ((this.id + " filterEventsBySearchIn() missing title")) ;
-                }
-                if (checkTitle && (title.IndexOf(q, StringComparison.Ordinal) >= 0))
+                string q = (this.safeString(queries, qi, "")).ToLower();
+                if ((checkTitle && (((title).IndexOf(q) >= 0L))))
                 {
                     matched = true;
                     break;
                 }
-                if ((description == null))
-                {
-                    throw new ExchangeError ((this.id + " filterEventsBySearchIn() missing description")) ;
-                }
-                if (checkDescription && (description.IndexOf(q, StringComparison.Ordinal) >= 0))
+                if ((checkDescription && (((description).IndexOf(q) >= 0L))))
                 {
                     matched = true;
                     break;
                 }
             }
-            if (matched)
+            if ((matched == true))
             {
-                result.Add(eventVar);
+                result.Add(events[i]);
             }
         }
         return result;
     }
 
-    public virtual string? normalizeTagKey(object tag)
+    public virtual string? normalizeTagKey(string tag)
     {
         // reduce a tag to lowercase alphanumeric words joined by single spaces ("Fed Rates" /
         // "fed-rates" / "FED_RATES" all become "fed rates") so label, slug and handle spellings
         // of the same tag compare equal — venues surface tags in different forms and callers
         // pass any of them. keeping the word boundary avoids cross-word false positives that
         // plain concatenation would create ("us open" vs "household")
-        string lower = ((string)tag).ToLower();
+        string lower = (tag).ToLower();
         string allowed = "abcdefghijklmnopqrstuvwxyz0123456789";
         List<object> chars = this.stringToCharsArray(lower);
         string s = "";
-        bool pendingSep = false;
+        bool? pendingSep = false;
         for (int i = 0; i < (chars?.Count ?? 0); i++)
         {
-            string? ch = ((string)chars[i]);
-            if (allowed.IndexOf(ch, StringComparison.Ordinal) >= 0)
+            string ch = ((string)chars[i]);
+            if (((allowed).IndexOf(ch) >= 0L))
             {
-                if (pendingSep && (s != ""))
+                if (((pendingSep == true) && ((s != ""))))
                 {
                     s = (s + " ");
                 }
                 s = (s + ch);
                 pendingSep = false;
-            } else
+            }
+            else
             {
                 pendingSep = true;
             }
@@ -310,81 +326,83 @@ public partial class PredictionExchange : BaseExchange
         return s;
     }
 
-    public virtual object filterEventsByTags(IList<object> events, IList<object> tags = null)
+    public virtual IList<object> filterEventsByTags(IList<object> events, IList<object> tags = null)
     {
         // keep events carrying one of the requested tags; tolerant to string tags and to
         // object tags ({ slug, title, ... }) since venues differ. no-op when no tags requested
-        int tagsLength = 0;
+        Int64? tagsLength = 0L;
         if ((tags != null))
         {
             tagsLength = (tags?.Count ?? 0);
         }
-        if ((tagsLength == 0))
+        if ((tagsLength == 0L))
         {
             return events;
         }
-        List<object> wanted = new List<object>() {};
-        for (int i = 0; i < tagsLength; i++)
+        List<object> wanted = new List<object>();
+        for (int i = 0; i < ((int)(tagsLength ?? 0L)); i++)
         {
-            string? wantedKey = this.normalizeTagKey(this.safeString(tags, i, ""));
-            if (wantedKey != "")
+            string wantedKey = this.normalizeTagKey(this.safeString(tags, i, ""));
+            if ((wantedKey != ""))
             {
                 // an empty normalized key would substring-match every tag
                 wanted.Add(wantedKey);
             }
         }
-        List<object> result = new List<object>() {};
+        List<object> result = new List<object>();
         for (int i = 0; i < (events?.Count ?? 0); i++)
         {
-            object eventVar = this.safeValue(events, i);
+            IDictionary<string, object> eventVar = this.safeDict(events, i);
             List<object> eventTags = this.safeList(eventVar, "tags", new List<object>() {});
-            bool matched = false;
-            for (int ti = 0; ti < eventTags.Count; ti++)
+            bool? matched = false;
+            for (int ti = 0; ti < (eventTags?.Count ?? 0); ti++)
             {
                 object tag = eventTags[ti];
-                object tagLabel = null;
-                if ((tag is string))
+                // a tag without a label reads as '' and normalizes to an empty key, which matches nothing
+                string tagLabel = "";
+                if (((tag) is string))
                 {
-                    tagLabel = tag;
-                } else
-                {
-                    tagLabel = this.safeString2(tag, "slug", "title");
+                    tagLabel = this.safeString(eventTags, ti, "");
                 }
-                if ((tagLabel != null))
+                else
                 {
-                    string? tagKey = this.normalizeTagKey(tagLabel);
+                    tagLabel = this.safeString2(tag, "slug", "title", "");
+                }
+                string tagKey = this.normalizeTagKey(tagLabel);
+                if ((tagKey != ""))
+                {
                     for (int wi = 0; wi < (wanted?.Count ?? 0); wi++)
                     {
-                        if ((tagKey?.IndexOf((string)wanted[wi], StringComparison.Ordinal) ?? -1) >= 0)
+                        if (((tagKey).IndexOf(((string)wanted[wi])) >= 0L))
                         {
                             matched = true;
                             break;
                         }
                     }
                 }
-                if (matched)
+                if ((matched == true))
                 {
                     break;
                 }
             }
-            if (matched)
+            if ((matched == true))
             {
-                result.Add(eventVar);
+                result.Add(events[i]);
             }
         }
         return result;
     }
 
-    public async virtual Task<List<ccxt.PredictionEvent>> FetchEvents(object parameters = null)
+    public async virtual Task<List<ccxt.PredictionEvent>> FetchEvents(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchEvents() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchEvents() is not supported yet"));
     }
 
-    public async virtual Task<ccxt.PredictionEvent> FetchEvent(string id, object parameters = null)
+    public async virtual Task<ccxt.PredictionEvent> FetchEvent(string id, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchEvent() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchEvent() is not supported yet"));
     }
 
     public virtual object setEvents(IList<object> events)
@@ -402,21 +420,25 @@ public partial class PredictionExchange : BaseExchange
         }
         for (int i = 0; i < (events?.Count ?? 0); i++)
         {
-            object eventVar = this.safeValue(events, i);
-            string? id = this.safeString(eventVar, "id");
-            string? slug = this.safeString(eventVar, "slug");
-            string? handle = this.safeString(eventVar, "event");
+            IDictionary<string, object> eventVar = this.safeDict(events, i);
+            if ((eventVar == null))
+            {
+                continue;
+            }
+            string id = this.safeString(eventVar, "id");
+            string slug = this.safeString(eventVar, "slug");
+            string handle = this.safeString(eventVar, "event");
             if ((id != null))
             {
-                ((IDictionary<string,object>)this.events)[(string)id] = eventVar;
+                this.events[id] = eventVar;
             }
             if ((handle != null))
             {
-                ((IDictionary<string,object>)this.events)[(string)handle] = eventVar;
+                this.events[handle] = eventVar;
             }
             if ((slug != null))
             {
-                ((IDictionary<string,object>)this.events_by_slug)[(string)slug] = eventVar;
+                this.events_by_slug[slug] = eventVar;
             }
         }
         return this.events;
@@ -428,18 +450,19 @@ public partial class PredictionExchange : BaseExchange
         // id and handle, so de-duplicate by identity before returning)
         if ((this.events == null))
         {
-            return new List<object>() {};
+            return new List<object>();
         }
-        List<object> result = new List<object>() {};
+        List<object> result = new List<object>();
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> keys = new List<object>(((IDictionary<string,object>)this.events).Keys);
-        for (int i = 0; i < keys.Count; i++)
+        Dictionary<string, object> cachedEvents = this.extend(new Dictionary<string, object>() {}, this.events);
+        List<string> keys = new List<string>(cachedEvents.Keys);
+        for (int i = 0; i < (keys?.Count ?? 0); i++)
         {
-            object eventVar = getValue(this.events, keys[i]);
-            string? identity = this.safeString2(eventVar, "id", "event", keys[i]);
-            if (!(((identity != null) && seen.ContainsKey(identity))))
+            IDictionary<string, object> eventVar = ((IDictionary<string, object>)(cachedEvents != null && keys[i] != null && cachedEvents.ContainsKey(keys[i]) ? cachedEvents[keys[i]] : null));
+            string identity = this.safeString2(eventVar, "id", "event", keys[i]);
+            if (!(((seen != null && identity != null && seen.ContainsKey(identity)))))
             {
-                seen[(string)identity] = true;
+                seen[identity] = true;
                 result.Add(eventVar);
             }
         }
@@ -448,63 +471,63 @@ public partial class PredictionExchange : BaseExchange
 
     public async virtual Task<object> loadEventsHelper(bool? reload = null, IDictionary<string, object>? parameters = null)
     {
+        reload ??= false;
+        parameters ??= new Dictionary<string, object>();
         // note: the cache-hit shortcut ignores params, so events fetched under one scope are
         // returned for a later differently-scoped call. events are scoped (unlike global
         // markets), so prefer fetchEvents (params) directly when you need a specific scope
-        reload ??= false;
-        parameters ??= new Dictionary<string, object>();
-        if (reload != true && ((this.events != null) && (this.events != null)))
+        if ((!((reload == true)) && (((this.events != null) && (this.events != null)))))
         {
             return this.events;
         }
-        List<object> events = ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(parameters));
-        return this.setEvents(events);
+        List<ccxt.PredictionEvent> events = await this.FetchEvents(((IDictionary<string, object>)parameters));
+        return this.setEvents(ccxt.BaseExchange.FromPredictionEventList(events));
     }
 
     public async virtual Task<object> loadEvents(bool? reload = null, IDictionary<string, object>? parameters = null)
     {
+        reload ??= false;
+        parameters ??= new Dictionary<string, object>();
         // cached entry point mirroring loadMarkets. unlike loadMarkets there is no cross-call
         // promise coalescing: the promise-sharing idiom is not expressible in the transpiled
         // base, so two truly concurrent first calls may fetch twice (both land in the cache)
-        reload ??= false;
-        parameters ??= new Dictionary<string, object>();
         return await this.loadEventsHelper(reload, parameters);
     }
 
-    public virtual object getEvent(string eventIdOrSlug)
+    public virtual Dictionary<string, object> getEvent(string eventIdOrSlug)
     {
         // cache-only event resolver (the event analogue of this.outcome) - the cache fills
         // through fetchEvents; this never fetches
-        if (((this.events != null)) && (inOp(this.events, eventIdOrSlug)))
+        if ((((this.events != null)) && ((this.events != null && eventIdOrSlug != null && this.events.ContainsKey(eventIdOrSlug)))))
         {
-            return this.safeValue(this.events, eventIdOrSlug);
+            return ((Dictionary<string, object>)this.safeDict(this.events, eventIdOrSlug));
         }
-        if (((this.events_by_slug != null)) && (inOp(this.events_by_slug, eventIdOrSlug)))
+        if ((((this.events_by_slug != null)) && ((this.events_by_slug != null && eventIdOrSlug != null && this.events_by_slug.ContainsKey(eventIdOrSlug)))))
         {
-            return this.safeValue(this.events_by_slug, eventIdOrSlug);
+            return ((Dictionary<string, object>)this.safeDict(this.events_by_slug, eventIdOrSlug));
         }
-        throw new BadSymbol ((((this.id + " has no cached event ") + eventIdOrSlug) + " - call fetchEvents ({ 'query': ... }) first")) ;
+        throw new BadSymbol((((this.id + " has no cached event ") + eventIdOrSlug) + " - call fetchEvents ({ 'query': ... }) first"));
     }
 
     public virtual IDictionary<string, object> outcome(object outcomeSymbol)
     {
         if ((outcomeSymbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " outcome() requires an outcomeSymbol argument")) ;
+            throw new ArgumentsRequired((this.id + " outcome() requires an outcomeSymbol argument"));
         }
-        if (((this.outcomes == null)) || this.isEmpty(this.outcomes))
+        if ((((this.outcomes == null)) || this.isEmpty(this.outcomes)))
         {
-            throw new ExchangeError ((this.id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first")) ;
+            throw new ExchangeError((this.id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first"));
         }
-        if (inOp(this.outcomes, outcomeSymbol))
+        if ((outcomeSymbol is string _name1 && this.outcomes?.ContainsKey(_name1) == true))
         {
-            return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes, outcomeSymbol))));
+            return this.safeDict(this.outcomes, outcomeSymbol);
         }
-        if (((this.outcomes_by_id != null)) && (inOp(this.outcomes_by_id, outcomeSymbol)))
+        if ((((this.outcomes_by_id != null)) && ((outcomeSymbol is string _name3 && this.outcomes_by_id?.ContainsKey(_name3) == true))))
         {
-            return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes_by_id, outcomeSymbol))));
+            return this.safeDict(this.outcomes_by_id, outcomeSymbol);
         }
-        throw new BadSymbol ((((this.id + " does not have outcome ") + (outcomeSymbol)) + " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first")) ;
+        throw new BadSymbol((((this.id + " does not have outcome ") + ((string)outcomeSymbol)) + " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first"));
     }
 
     public virtual bool hasOutcome(object outcomeIdOrSymbol)
@@ -516,33 +539,33 @@ public partial class PredictionExchange : BaseExchange
         {
             return false;
         }
-        if (((this.outcomes != null)) && (inOp(this.outcomes, outcomeIdOrSymbol)))
+        if ((((this.outcomes != null)) && ((outcomeIdOrSymbol is string _name5 && this.outcomes?.ContainsKey(_name5) == true))))
         {
             return true;
         }
-        if (((this.outcomes_by_id != null)) && (inOp(this.outcomes_by_id, outcomeIdOrSymbol)))
+        if ((((this.outcomes_by_id != null)) && ((outcomeIdOrSymbol is string _name7 && this.outcomes_by_id?.ContainsKey(_name7) == true))))
         {
             return true;
         }
         return false;
     }
 
-    public virtual IDictionary<string, object> safeOutcome(object outcomeIdOrSymbol, object outcomeObj = null)
+    public virtual IDictionary<string, object> safeOutcome(object outcomeIdOrSymbol, object market = null)
     {
         if ((outcomeIdOrSymbol != null))
         {
-            if (((this.outcomes != null)) && (inOp(this.outcomes, outcomeIdOrSymbol)))
+            if ((((this.outcomes != null)) && ((outcomeIdOrSymbol is string _name9 && this.outcomes?.ContainsKey(_name9) == true))))
             {
-                return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes, outcomeIdOrSymbol))));
+                return this.safeDict(this.outcomes, outcomeIdOrSymbol);
             }
-            if (((this.outcomes_by_id != null)) && (inOp(this.outcomes_by_id, outcomeIdOrSymbol)))
+            if ((((this.outcomes_by_id != null)) && ((outcomeIdOrSymbol is string _name11 && this.outcomes_by_id?.ContainsKey(_name11) == true))))
             {
-                return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes_by_id, outcomeIdOrSymbol))));
+                return this.safeDict(this.outcomes_by_id, outcomeIdOrSymbol);
             }
         }
-        if ((outcomeObj != null))
+        if ((market != null))
         {
-            return ((IDictionary<string, object>)((object)(outcomeObj)));
+            return ((IDictionary<string, object>)market);
         }
         // stub for an unknown handle; it only carries the identity keys, not the market fields
         Dictionary<string, object> outcomeObjValue = new Dictionary<string, object>() {
@@ -551,15 +574,21 @@ public partial class PredictionExchange : BaseExchange
             { "market", null },
             { "label", null },
             { "event", null },
-            { "info", new Dictionary<string, object>() {} },
+            { "info", new Dictionary<string, object>() {} }
         };
-        return ((IDictionary<string, object>)((object)(outcomeObjValue)));
+        return outcomeObjValue;
     }
 
     public virtual string? safeOutcomeSymbol(object outcomeIdOrSymbol, object outcomeObj = null)
     {
-        IDictionary<string, object> outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol, outcomeObj);
-        return ((string?)((object)((outcomeObjValue != null && outcomeObjValue.ContainsKey("outcome") ? outcomeObjValue["outcome"] : null))));
+        // outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
+        // handing it to safeOutcome (whose fallback slot is a Market)
+        if ((!(this.hasOutcome(outcomeIdOrSymbol)) && ((outcomeObj != null))))
+        {
+            return this.safeString(outcomeObj, "outcome");
+        }
+        IDictionary<string, object> outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol);
+        return this.safeString(outcomeObjValue, "outcome");
     }
 
     public virtual string? shortenSlug(object slug)
@@ -589,49 +618,50 @@ public partial class PredictionExchange : BaseExchange
             { "million", "M" },
             { "billion", "B" },
             { "trillion", "T" },
-            { "percent", "pct" },
+            { "percent", "pct" }
         };
-        List<object> stopWords = new List<object>() {"will", "the", "a", "an", "after", "before", "in", "at", "by", "of", "there", "be", "to", "or", "and", "for", "on", "its", "that", "this", "from", "with", "as", "is", "are", "was", "were", "?", "how", "many", "who", "what", "when", "where", "which", "much"};
-        string lower = ((slug == null)) ? "" : ((string)slug).ToLower();
+        List<object> stopWords = new List<object>() { "will", "the", "a", "an", "after", "before", "in", "at", "by", "of", "there", "be", "to", "or", "and", "for", "on", "its", "that", "this", "from", "with", "as", "is", "are", "was", "were", "?", "how", "many", "who", "what", "when", "where", "which", "much" };
+        string lower = ((((slug == null))) ? "" : (((string)slug)).ToLower());
         string allowed = "abcdefghijklmnopqrstuvwxyz0123456789";
         List<object> chars = this.stringToCharsArray(lower);
         string s = "";
-        bool lastDash = true; // start true to drop leading separators
+        bool? lastDash = true;
         for (int i = 0; i < (chars?.Count ?? 0); i++)
         {
-            string? ch = ((string)chars[i]);
-            if (allowed.IndexOf(ch, StringComparison.Ordinal) >= 0)
+            string ch = ((string)chars[i]);
+            if (((allowed).IndexOf(ch) >= 0L))
             {
                 s = (s + ch);
                 lastDash = false;
-            } else if (!lastDash)
+            }
+            else if (!((lastDash == true)))
             {
                 s = (s + "-");
                 lastDash = true;
             }
         }
-        List<object> replacementKeys = new List<object>(replacements.Keys);
-        for (int i = 0; i < replacementKeys.Count; i++)
+        List<string> replacementKeys = new List<string>(replacements.Keys);
+        for (int i = 0; i < (replacementKeys?.Count ?? 0); i++)
         {
-            string? replacementKey = ((string)replacementKeys[i]);
-            string? replacementValue = this.safeString(replacements, replacementKey);
+            string replacementKey = replacementKeys[i];
+            string replacementValue = this.safeString(replacements, replacementKey);
             if ((replacementValue != null))
             {
-                s = s.Replace(replacementKey, (string)replacementValue);
+                s = (s).Replace(replacementKey, replacementValue);
             }
         }
-        List<object> rawParts = s.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
-        List<object> parts = new List<object>() {};
-        for (int i = 0; i < rawParts.Count; i++)
+        List<string> rawParts = new List<string>((s).Split(new string[] { "-" }, StringSplitOptions.None));
+        List<object> parts = new List<object>();
+        for (int i = 0; i < (rawParts?.Count ?? 0); i++)
         {
-            string? w = ((string)rawParts[i]);
-            if (w.Length > 0 && !this.inArray(w, stopWords))
+            string w = rawParts[i];
+            if ((((w).Length > 0L) && !(this.inArray(w, stopWords))))
             {
                 parts.Add(w);
             }
         }
-        string joined = String.Join("_", parts.ToArray());
-        return joined.ToUpper();
+        string joined = String.Join("_", parts);
+        return (joined).ToUpper();
     }
 
     public virtual string? slugToMarketSymbol(object eventSlug, object marketSlug)
@@ -647,7 +677,7 @@ public partial class PredictionExchange : BaseExchange
         // already-unique handles stay clean.
         string marketPart = this.shortenSlug(marketSlug);
         string eventPart = this.shortenSlug(eventSlug);
-        if (((eventPart == null)) || (eventPart == "") || ((eventPart == marketPart)))
+        if (((((eventPart == null)) || ((eventPart == ""))) || ((eventPart == marketPart))))
         {
             return marketPart;
         }
@@ -662,28 +692,29 @@ public partial class PredictionExchange : BaseExchange
         // removal so labels like "UP OR DOWN" survive intact) — venue labels with spaces or
         // currency symbols ("JD Vance", a dollar-sign price) yield clean handles (JD_VANCE, 120)
         // instead of leaking raw text into the outcome handle
-        string upper = ((outcome == null)) ? "" : ((string)outcome).ToUpper();
+        string upper = ((((outcome == null))) ? "" : (((string)outcome)).ToUpper());
         string allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         List<object> chars = this.stringToCharsArray(upper);
         string label = "";
-        bool pendingSep = false;
+        bool? pendingSep = false;
         for (int i = 0; i < (chars?.Count ?? 0); i++)
         {
-            string? ch = ((string)chars[i]);
-            if (allowed.IndexOf(ch, StringComparison.Ordinal) >= 0)
+            string ch = ((string)chars[i]);
+            if (((allowed).IndexOf(ch) >= 0L))
             {
-                if (pendingSep && (label != ""))
+                if (((pendingSep == true) && ((label != ""))))
                 {
                     label = (label + "_");
                 }
                 label = (label + ch);
                 pendingSep = false;
-            } else
+            }
+            else
             {
                 pendingSep = true;
             }
         }
-        if (label == "")
+        if ((label == ""))
         {
             // a label with no alphanumerics at all (unrealistic, but keep the :LABEL contract)
             label = upper;
@@ -691,29 +722,31 @@ public partial class PredictionExchange : BaseExchange
         return ((this.slugToMarketSymbol(eventSlug, marketSlug) + ":") + label);
     }
 
-    public override object setMarkets(object markets, object currencies = null)
+    public override IDictionary<string, object> setMarkets(IList<object> markets, object currencies = null)
     {
         // prediction market rows carry only the unified `market` handle — `symbol` is
         // deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
         // so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
-        IList<object> marketsList = this.toArray(markets);
-        List<object> aliased = new List<object>() {};
+        // setMarkets accepts both a list and a symbol-indexed dictionary, including a cold cache.
+        IList<object> marketsList = ((((((markets != null)) && ((markets != null))))) ? markets : new List<object>() {});
+        List<object> aliased = new List<object>();
         for (int i = 0; i < (marketsList?.Count ?? 0); i++)
         {
-            object row = marketsList[i];
+            IDictionary<string, object> row = ((IDictionary<string, object>)marketsList[i]);
             Dictionary<string, object> copy = this.extend(new Dictionary<string, object>() {}, row);
             copy["symbol"] = this.safeString2(row, "market", "symbol");
             aliased.Add(copy);
         }
-        object stored = base.setMarkets(aliased, currencies);
+        IDictionary<string, object> stored = base.setMarkets(aliased, currencies);
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        List<object> marketKeys = new List<object>(((IDictionary<string,object>)stored).Keys);
-        for (int i = 0; i < marketKeys.Count; i++)
+        Dictionary<string, object> storedCopy = this.extend(new Dictionary<string, object>() {}, stored);
+        List<string> marketKeys = new List<string>(storedCopy.Keys);
+        for (int i = 0; i < (marketKeys?.Count ?? 0); i++)
         {
-            string? key = ((string)marketKeys[i]);
-            ((IDictionary<string,object>)stored)[(string)key] = this.omit(this.safeDict(stored, key, new Dictionary<string, object>() {}), "symbol");
+            string key = marketKeys[i];
+            stored[key] = this.omit(this.safeDict(stored, key, new Dictionary<string, object>() {}), "symbol");
         }
         this.populateOutcomes();
         return stored;
@@ -736,46 +769,51 @@ public partial class PredictionExchange : BaseExchange
             this.outcomes_by_id = new Dictionary<string, object>() {};
         }
         List<object> outcomesList = this.safeList(market, "outcomes", new List<object>() {});
-        for (int j = 0; j < outcomesList.Count; j++)
+        for (int j = 0; j < (outcomesList?.Count ?? 0); j++)
         {
-            object oc = outcomesList[j];
-            object ocSymbol = this.safeString2(oc, "outcome", "symbol");
-            string? ocId = this.safeString2(oc, "outcomeId", "id");
+            IDictionary<string, object> oc = this.safeDict(outcomesList, j);
+            if ((oc == null))
+            {
+                continue;
+            }
+            string ocSymbol = this.safeString2(oc, "outcome", "symbol");
+            string ocId = this.safeString2(oc, "outcomeId", "id");
             // assign unconditionally — safeString2 keeps the canonical key when present
             // and falls back to the legacy one, so this never clobbers and avoids a
             // missing-key access that throws in Python/PHP, unlike TS undefined
-            ((IDictionary<string,object>)oc)["outcomeId"] = ocId;
-            ((IDictionary<string,object>)oc)["market"] = this.safeString2(oc, "market", "marketSymbol");
+            oc["outcomeId"] = ocId;
+            oc["market"] = this.safeString2(oc, "market", "marketSymbol");
             if ((ocSymbol != null))
             {
                 // shortenSlug is lossy, so two different markets can produce the same handle.
                 // on a real collision of same handle but different outcomeId, disambiguate the
                 // second one deterministically instead of silently overwriting the first —
                 // trading the wrong market would otherwise be indistinguishable
-                object existing = this.safeValue(this.outcomes, ocSymbol);
+                IDictionary<string, object> existing = this.safeDict(this.outcomes, ocSymbol);
                 if ((existing != null))
                 {
-                    string? existingId = this.safeString(existing, "outcomeId");
-                    if (((existingId != null)) && ((ocId != null)) && ((existingId != ocId)))
+                    string existingId = this.safeString(existing, "outcomeId");
+                    if (((((existingId != null)) && ((ocId != null))) && ((existingId != ocId))))
                     {
-                        int idLen = ocId.Length;
-                        string? suffix = ocId;
-                        if (idLen > 6)
+                        Int64 idLen = (ocId).Length;
+                        string suffix = ocId;
+                        if ((idLen > 6L))
                         {
-                            suffix = ((ocId == null) ? null : ocId.Substring(Math.Max(Math.Min(((idLen - 6) < 0 ? ocId.Length + ((idLen - 6)) : (idLen - 6)), ocId.Length), 0)));
+                            suffix = ((ocId != null && (((int)(idLen - 6L))) is var _si13) ? ocId.Substring(Math.Max(Math.Min((_si13 < 0 ? ocId.Length + _si13 : _si13), ocId.Length), 0)) : null);
                         }
-                        ocSymbol = ((object)(ocSymbol == null ? null : ocSymbol + "_" + suffix.ToUpper()));
+                        ocSymbol = ((ocSymbol + "_") + (suffix).ToUpper());
                     }
                 }
-                ((IDictionary<string,object>)oc)["outcome"] = ocSymbol;
-                ((IDictionary<string,object>)this.outcomes)[(string)ocSymbol] = oc;
-            } else
+                oc["outcome"] = ocSymbol;
+                this.outcomes[ocSymbol] = oc;
+            }
+            else
             {
-                ((IDictionary<string,object>)oc)["outcome"] = ocSymbol;
+                oc["outcome"] = ocSymbol;
             }
             if ((ocId != null))
             {
-                ((IDictionary<string,object>)this.outcomes_by_id)[(string)ocId] = oc;
+                this.outcomes_by_id[ocId] = oc;
             }
         }
     }
@@ -792,14 +830,14 @@ public partial class PredictionExchange : BaseExchange
         {
             return;
         }
-        List<object> marketKeys = new List<object>(this.markets.Keys);
-        for (int i = 0; i < marketKeys.Count; i++)
+        List<string> marketKeys = new List<string>(this.markets.Keys);
+        for (int i = 0; i < (marketKeys?.Count ?? 0); i++)
         {
-            this.indexMarketOutcomes(getValue(this.markets, marketKeys[i]));
+            this.indexMarketOutcomes(this.safeDict(this.markets, marketKeys[i]));
         }
     }
 
-    public virtual void indexEventOutcomes(object eventVar)
+    public virtual void indexEventOutcomes(IDictionary<string, object> eventVar)
     {
         // register a single event's markets into this.markets and rebuild the outcome cache so the
         // handles fetchEvent() returns resolve immediately in outcome-addressed methods (fetchTicker,
@@ -811,21 +849,23 @@ public partial class PredictionExchange : BaseExchange
             this.markets = this.createSafeDictionary();
         }
         List<object> markets = this.safeList(eventVar, "markets", new List<object>() {});
-        int marketsLength = markets.Count;
-        for (int i = 0; i < marketsLength; i++)
+        Int64 marketsLength = (markets?.Count ?? 0);
+        for (int i = 0; i < ((int)marketsLength); i++)
         {
-            object m = (markets != null && i < markets.Count ? markets[i] : null);
-            string? marketHandle = this.safeString2(m, "market", "symbol");
+            IDictionary<string, object> m = ((IDictionary<string, object>)markets[i]);
+            string marketHandle = this.safeString2(m, "market", "symbol");
             if ((marketHandle != null))
             {
-                this.markets[(string)marketHandle] = m;
+                this.markets[marketHandle] = m;
             }
         }
         this.populateOutcomes();
     }
 
-    public async virtual Task<object> loadOutcomes(IList<object> outcomes = null, bool? reload = null, object parameters = null)
+    public async virtual Task<object> loadOutcomes(IList<object> outcomes = null, bool? reload = null, IDictionary<string, object> parameters = null)
     {
+        reload ??= false;
+        parameters ??= new Dictionary<string, object>();
         // outcome-addressed methods call this first, mirroring loadMarkets(). two modes:
         // - an `outcomes` list (scoped): sync-filter the cache and resolve ONLY the misses through
         //   fetchOutcomes — venues with a batch by-id endpoint (kalshi, polymarket) override it to
@@ -835,44 +875,43 @@ public partial class PredictionExchange : BaseExchange
         //   cheap request (hyperliquid), or when the user explicitly wants the top-N set
         // loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
         // override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
-        // same trade-off as loadOutcome: on venues where the whole universe is one cheap
-        // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-        reload ??= false;
-        parameters ??= new Dictionary<string, object>();
         if ((outcomes != null))
         {
-            List<object> missing = new List<object>() {};
-            for (int i = 0; i < (outcomes?.Count ?? 0); i++)
-            {
-                if (reload == true || !this.hasOutcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null)))
-                {
-                    missing.Add((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
-                }
-            }
-            int missingLength = (missing?.Count ?? 0);
-            bool wasWarm = ((this.outcomes != null)) && !this.isEmpty(this.outcomes);
+            bool wasWarm = (((this.outcomes != null)) && !(this.isEmpty(this.outcomes)));
             bool? loadAll = this.safeBool(this.options, "loadAllOutcomes", false);
-            if ((missingLength > 0) && (loadAll == true) && !wasWarm && reload != true)
+            if ((((loadAll == true) && !(wasWarm)) && !((reload == true))))
             {
-                await this.loadOutcomes();
-                List<object> stillMissing = new List<object>() {};
-                for (int i = 0; i < missingLength; i++)
+                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
+                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
+                bool? coldMiss = false;
+                for (int i = 0; i < (outcomes?.Count ?? 0); i++)
                 {
-                    if (!this.hasOutcome((missing != null && i < missing.Count ? missing[i] : null)))
+                    if (!(this.hasOutcome(outcomes[i])))
                     {
-                        stillMissing.Add((missing != null && i < missing.Count ? missing[i] : null));
+                        coldMiss = true;
                     }
                 }
-                missing = stillMissing;
-                missingLength = (missing?.Count ?? 0);
+                if ((coldMiss == true))
+                {
+                    await this.loadOutcomes();
+                }
             }
-            if (missingLength > 0)
+            List<object> missing = new List<object>();
+            for (int i = 0; i < (outcomes?.Count ?? 0); i++)
+            {
+                if (((reload == true) || !(this.hasOutcome(outcomes[i]))))
+                {
+                    missing.Add(outcomes[i]);
+                }
+            }
+            Int64 missingLength = (missing?.Count ?? 0);
+            if ((missingLength > 0L))
             {
                 await this.FetchOutcomes(missing);
             }
             return this.outcomes;
         }
-        if (reload != true && ((this.outcomes != null)) && !this.isEmpty(this.outcomes))
+        if (((!((reload == true)) && ((this.outcomes != null))) && !(this.isEmpty(this.outcomes))))
         {
             return this.outcomes;
         }
@@ -882,24 +921,25 @@ public partial class PredictionExchange : BaseExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#fetchOutcomes
-     * @description resolves several uncached outcomes. the base has no batch by-id endpoint, so it fetches them one by one through fetchOutcome (which throws BadSymbol for an unresolvable one); venues with a batch endpoint (kalshi, polymarket) override this to collapse the list into one request
-     * @param {string[]} outcomeSymbols the uncached outcome handles or ids to resolve
-     * @returns {object} the outcome cache
-     */
+    * @ignore
+    * @method
+    * @name PredictionExchange#fetchOutcomes
+    * @description resolves several uncached outcomes. the base has no batch by-id endpoint, so it fetches them one by one through fetchOutcome (which throws BadSymbol for an unresolvable one); venues with a batch endpoint (kalshi, polymarket) override this to collapse the list into one request
+    * @param {string[]} outcomeSymbols the uncached outcome handles or ids to resolve
+    * @returns {object} the outcome cache
+    */
     public async virtual Task<Dictionary<string, object>> FetchOutcomes(IList<object> outcomeSymbols)
     {
         for (int i = 0; i < (outcomeSymbols?.Count ?? 0); i++)
         {
-            await this.FetchOutcome((outcomeSymbols != null && i < outcomeSymbols.Count ? outcomeSymbols[i] : null));
+            await this.FetchOutcome(this.safeString(outcomeSymbols, i, ""));
         }
-        return ccxt.BaseExchange.ToDict(this.outcomes);
+        return this.outcomes;
     }
 
-    public async virtual Task<IDictionary<string, object>> loadOutcome(object outcomeSymbol, bool? reload = null)
+    public async virtual Task<IDictionary<string, object>> loadOutcome(string? outcomeSymbol, bool? reload = null)
     {
+        reload ??= false;
         // resolve a single outcome — the per-outcome analogue of loadMarkets()+market(). a cache hit
         // returns at once (pass reload=true to skip the cache and refetch the outcome's metadata).
         // on a miss, fetchOutcome resolves just the requested outcome on demand — a by-id fetch on
@@ -907,22 +947,21 @@ public partial class PredictionExchange : BaseExchange
         // options.loadAllOutcomes (default false) opts back into the legacy bulk warm-up: the first
         // miss loads the whole (capped) listing once so later lookups are 0-network hits — only
         // sane on venues whose full universe is one cheap request (hyperliquid)
-        reload ??= false;
         if ((outcomeSymbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " loadOutcome() requires an outcomeSymbol argument")) ;
+            throw new ArgumentsRequired((this.id + " loadOutcome() requires an outcomeSymbol argument"));
         }
-        if (reload != true)
+        if (!((reload == true)))
         {
             if (this.hasOutcome(outcomeSymbol))
             {
                 return this.safeOutcome(outcomeSymbol);
             }
-            bool wasWarm = ((this.outcomes != null)) && !this.isEmpty(this.outcomes);
+            bool wasWarm = (((this.outcomes != null)) && !(this.isEmpty(this.outcomes)));
             // if markets are already loaded (offline-injected, or loaded by loadMarkets/fetchEvents)
             // but the outcome cache is cold, index them for free before hitting the network — this
             // makes cold-cache resolution consistent across languages regardless of loadAllOutcomes
-            if (!wasWarm && ((this.markets != null)) && !this.isEmpty(this.markets))
+            if (((!(wasWarm) && ((this.markets != null))) && !(this.isEmpty(this.markets))))
             {
                 this.populateOutcomes();
                 if (this.hasOutcome(outcomeSymbol))
@@ -931,7 +970,7 @@ public partial class PredictionExchange : BaseExchange
                 }
             }
             bool? loadAll = this.safeBool(this.options, "loadAllOutcomes", false);
-            if ((loadAll == true) && !wasWarm)
+            if ((((loadAll == true)) && !(wasWarm)))
             {
                 // a miss on a cold cache: bulk-load once so later lookups are 0-network hits.
                 // a miss on an already-warm cache is authoritative — the outcome genuinely isn't
@@ -944,45 +983,43 @@ public partial class PredictionExchange : BaseExchange
                 }
             }
         }
-        return ((IDictionary<string, object>)((object)(await this.FetchOutcome(outcomeSymbol))));
+        return await this.FetchOutcome(outcomeSymbol);
     }
 
-    public virtual string? outcomeSearchQuery(object outcomeSymbol)
+    public virtual string? outcomeSearchQuery(string? outcomeSymbol)
     {
         // derive a human search query from a unified outcome handle (EVENT_MARKET:LABEL) so a
         // cache miss can be resolved through the venue's scoped search instead of a bulk listing
         // download. returns undefined for id-like inputs (numeric token ids, 0x hashes) that
         // carry no searchable words
-        object marketPart = outcomeSymbol;
-        int colonIndex = ((string)outcomeSymbol).IndexOf(":", StringComparison.Ordinal);
-        if (colonIndex >= 0)
+        string marketPart = outcomeSymbol;
+        Int64 colonIndex = (outcomeSymbol).IndexOf(":");
+        if ((colonIndex >= 0L))
         {
-            marketPart = ((outcomeSymbol == null) ? null : ((string)outcomeSymbol).Substring(0, Math.Max(Math.Min((colonIndex < 0 ? ((string)outcomeSymbol).Length + (colonIndex) : colonIndex), ((string)outcomeSymbol).Length), 0)));
+            marketPart = (((outcomeSymbol) is string _ss14) ? _ss14.Substring(0, Math.Max(Math.Min((((int)colonIndex) < 0 ? _ss14.Length + ((int)colonIndex) : ((int)colonIndex)), _ss14.Length), 0)) : null);
         }
-        if ((getIndexOf(marketPart, "0x") == 0))
+        if (((marketPart).IndexOf("0x") == 0L))
         {
             return null;
         }
         // handles join words with '_' (slug-derived) or legacy '-' separated inputs (normalized below)
-        string normalized = ((string)marketPart).ToLower().Replace("-", (string)"_");
-        List<object> rawWords = normalized.Split(new [] {"_"}, StringSplitOptions.None).ToList<object>();
-        List<object> words = new List<object>() {};
-        bool hasLetters = false;
+        string normalized = ((marketPart).ToLower()).Replace("-", "_");
+        List<string> rawWords = new List<string>((normalized).Split(new string[] { "_" }, StringSplitOptions.None));
+        List<object> words = new List<object>();
+        bool? hasLetters = false;
         string letters = "abcdefghijklmnopqrstuvwxyz";
-        for (int i = 0; i < rawWords.Count; i++)
+        for (int i = 0; i < (rawWords?.Count ?? 0); i++)
         {
-            string? word = ((string)rawWords[i]);
-            // inline .length so the php transpiler emits strlen() — the standalone
-            // `const n = str.length;` statement form wrongly becomes count() (array)
-            if ((word.Length == 0))
+            string word = rawWords[i];
+            if (((word).Length == 0L))
             {
                 continue;
             }
-            bool wordHasLetters = false;
+            bool? wordHasLetters = false;
             List<object> chars = this.stringToCharsArray(word);
             for (int ci = 0; ci < (chars?.Count ?? 0); ci++)
             {
-                if (letters.IndexOf(((string)chars[ci]), StringComparison.Ordinal) >= 0)
+                if (((letters).IndexOf(((string)chars[ci])) >= 0L))
                 {
                     wordHasLetters = true;
                     break;
@@ -992,515 +1029,518 @@ public partial class PredictionExchange : BaseExchange
             // tokens (slug timestamps, strikes, years) are venue artifacts that title searches don't
             // reliably index — and since the result is re-checked against the EXACT handle,
             // a broader query only adds recall, never a wrong match
-            if (!wordHasLetters)
+            if (!((wordHasLetters == true)))
             {
                 continue;
             }
             words.Add(word);
             hasLetters = true;
         }
-        int wordsLength = (words?.Count ?? 0);
-        if (((wordsLength == 0)) || !hasLetters)
+        Int64 wordsLength = (words?.Count ?? 0);
+        if ((((wordsLength == 0L)) || !((hasLetters == true))))
         {
             // a purely numeric/symbolic handle is an id, not searchable text
             return null;
         }
-        return String.Join(" ", words.ToArray());
+        return String.Join(" ", words);
     }
 
-    public async virtual Task<Dictionary<string, object>> FetchOutcome(object outcomeSymbol)
+    public async virtual Task<IDictionary<string, object>> FetchOutcome(string? outcomeSymbol)
     {
         // fetch just one outcome on demand — never through a bulk listing download. the base has
         // no generic by-id endpoint, so it derives a search query from the handle and resolves it
         // through the venue's own scoped fetchEvents (which caches everything it finds), then
         // re-checks the cache. venues with a real by-id fetch (kalshi by ticker, polymarket by
         // token id) override this with a cheaper single fetch and fall back to super on a miss.
-        string? searchQuery = this.outcomeSearchQuery(outcomeSymbol);
-        if (((searchQuery != null)) && (this.safeBool(this.has, "fetchEvents", false) == true))
+        string searchQuery = this.outcomeSearchQuery(outcomeSymbol);
+        if ((((searchQuery != null)) && (this.safeBool(this.has, "fetchEvents", false) == true)))
         {
             Int64? searchLimit = this.safeInteger(this.options, "fetchOutcomeSearchLimit", 10);
             try
             {
-                ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(new Dictionary<string, object>() { { "query", searchQuery }, { "limit", searchLimit }, }));
-            } catch(Exception e)
+                await this.FetchEvents(new Dictionary<string, object>() {
+                    { "query", searchQuery },
+                    { "limit", searchLimit }
+                });
+            }
+            catch (Exception e)
             {
                 // a query with zero matches surfaces as BadSymbol on some venues — treat it as a
                 // plain miss (the guidance-rich throw below); let real transport errors propagate
-                if (!(e is BadSymbol))
+                if (!((((e) is BadSymbol))))
                 {
                     throw e;
                 }
             }
             if (this.hasOutcome(outcomeSymbol))
             {
-                return ccxt.BaseExchange.ToDict(this.safeOutcome(outcomeSymbol));
+                return this.safeOutcome(outcomeSymbol);
             }
         }
-        throw new BadSymbol ((((this.id + " could not resolve outcome ") + (outcomeSymbol)) + " — call fetchEvents ({ 'query': ... }) first, or pass a known outcomeId")) ;
+        throw new BadSymbol((((this.id + " could not resolve outcome ") + outcomeSymbol) + " — call fetchEvents ({ 'query': ... }) first, or pass a known outcomeId"));
     }
 
     /**
-     * @method
-     * @name fetchTicker
-     * @description fetches a price ticker for a single prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
-     */
-    public async virtual Task<ccxt.PredictionTicker> FetchTicker(string outcome, object parameters = null)
+    * @method
+    * @name fetchTicker
+    * @description fetches a price ticker for a single prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
+    */
+    public async virtual Task<ccxt.PredictionTicker> FetchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchTicker() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchTicker() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchTickers
-     * @description fetches price tickers for multiple prediction outcomes at once
-     * @param {string[]} [outcomes] unified outcome handles or outcome ids
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure) indexed by outcome
-     */
-    public async virtual Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, object parameters = null)
+    * @method
+    * @name fetchTickers
+    * @description fetches price tickers for multiple prediction outcomes at once
+    * @param {string[]} [outcomes] unified outcome handles or outcome ids
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure) indexed by outcome
+    */
+    public async virtual Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchTickers() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchTickers() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchOrderBook
-     * @description fetches the order book for a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {int} [limit] the maximum number of order book entries to return
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchOrderBook
+    * @description fetches the order book for a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {int} [limit] the maximum number of order book entries to return
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchOrderBook() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchOrderBook() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchOHLCV
-     * @description fetches historical candlestick data for a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
-     */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchOHLCV
+    * @description fetches historical candlestick data for a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] the maximum number of candles to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
+    */
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1m";
+        timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToOHLCVList(await base.FetchOHLCV(outcome,timeframeVar, since, limit, parameters));
+        return await base.FetchOHLCV(outcome, timeframe, since, limit, parameters);
     }
 
     /**
-     * @method
-     * @name fetchTrades
-     * @description get the list of most recent trades for a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
-     */
-    public async virtual Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, object parameters = null)
-    {
-        parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchTrades() is not supported yet")) ;
-    }
-
-    /**
-     * @method
-     * @name createOrder
-     * @description create a trade order on a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how many shares of the outcome to trade
-     * @param {float} [price] the price at which the order is to be filled, in cost per share
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, object parameters = null)
+    * @method
+    * @name fetchTrades
+    * @description get the list of most recent trades for a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum number of trades to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
+    */
+    public async virtual Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " createOrder() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchTrades() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name cancelOrder
-     * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} [outcome] unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, object parameters = null)
+    * @method
+    * @name createOrder
+    * @description create a trade order on a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how many shares of the outcome to trade
+    * @param {float} [price] the price at which the order is to be filled, in cost per share
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " cancelOrder() is not supported yet")) ;
+        throw new NotSupported((this.id + " createOrder() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchTicker
-     * @description watches a price ticker for a single prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
-     */
-    public async virtual Task<ccxt.Ticker> WatchTicker(string outcome, object parameters = null)
+    * @method
+    * @name cancelOrder
+    * @description cancels an open order
+    * @param {string} id order id
+    * @param {string} [outcome] unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchTicker() is not supported yet")) ;
+        throw new NotSupported((this.id + " cancelOrder() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchOrderBook
-     * @description watches the order book for a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {int} [limit] the maximum number of order book entries to return
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrderBook> WatchOrderBook(string outcome, Int64? limit = null, object parameters = null)
+    * @method
+    * @name watchTicker
+    * @description watches a price ticker for a single prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
+    */
+    public async virtual Task<ccxt.Ticker> WatchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchOrderBook() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchTicker() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchTrades
-     * @description watches the most recent trades for a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
-     */
-    public async virtual Task<List<ccxt.Trade>> WatchTrades(string outcome, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name watchOrderBook
+    * @description watches the order book for a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {int} [limit] the maximum number of order book entries to return
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrderBook> WatchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchTrades() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchOrderBook() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchOrders
-     * @description fetches information on multiple orders made by the user
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name watchTrades
+    * @description watches the most recent trades for a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum number of trades to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
+    */
+    public async virtual Task<List<ccxt.Trade>> WatchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchOrders() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchTrades() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchOpenOrders
-     * @description fetches information on the user's open orders
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchOrders
+    * @description fetches information on multiple orders made by the user
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest order to fetch
+    * @param {int} [limit] the maximum number of orders to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchOpenOrders() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchOrders() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchClosedOrders
-     * @description fetches information on multiple closed orders made by the user
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionOrder>> FetchClosedOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchOpenOrders
+    * @description fetches information on the user's open orders
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest order to fetch
+    * @param {int} [limit] the maximum number of orders to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchClosedOrders() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchOpenOrders() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchOrderTrades
-     * @description fetch all the trades made from a single order
-     * @param {string} id order id
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionTrade>> FetchOrderTrades(string id, string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchClosedOrders
+    * @description fetches information on multiple closed orders made by the user
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest order to fetch
+    * @param {int} [limit] the maximum number of orders to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionOrder>> FetchClosedOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchOrderTrades() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchClosedOrders() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchMyTrades
-     * @description fetch all trades made by the user
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchOrderTrades
+    * @description fetch all the trades made from a single order
+    * @param {string} id order id
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum number of trades to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionTrade>> FetchOrderTrades(string id, string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchMyTrades() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchOrderTrades() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchPosition
-     * @description fetch the open position held on a single prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [position structure](https://docs.ccxt.com/#/?id=position-structure)
-     */
-    public async virtual Task<ccxt.PredictionPosition> FetchPosition(string outcome, object parameters = null)
+    * @method
+    * @name fetchMyTrades
+    * @description fetch all trades made by the user
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum number of trades to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchPosition() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchMyTrades() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchPositions
-     * @description fetches the user's open positions
-     * @param {string[]} [outcomes] unified outcome handles to filter by
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, object parameters = null)
+    * @method
+    * @name fetchPosition
+    * @description fetch the open position held on a single prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [position structure](https://docs.ccxt.com/#/?id=position-structure)
+    */
+    public async virtual Task<ccxt.PredictionPosition> FetchPosition(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchPositions() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchPosition() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchTradingFee
-     * @description fetch the trading fee for a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
-     */
-    public async virtual Task<ccxt.PredictionTradingFee> FetchTradingFee(string outcome, object parameters = null)
+    * @method
+    * @name fetchPositions
+    * @description fetches the user's open positions
+    * @param {string[]} [outcomes] unified outcome handles to filter by
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchTradingFee() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchPositions() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchOpenInterest
-     * @description fetch the open interest of a prediction outcome
-     * @param {string} outcome unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
-     */
-    public async virtual Task<ccxt.PredictionOpenInterest> FetchOpenInterest(string outcome, object parameters = null)
+    * @method
+    * @name fetchTradingFee
+    * @description fetch the trading fee for a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
+    */
+    public async virtual Task<ccxt.PredictionTradingFee> FetchTradingFee(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchOpenInterest() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchTradingFee() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name createOrders
-     * @description create a list of trade orders
-     * @param {object[]} orders a list of PredictionOrderRequest objects, each carrying an `outcome` handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionOrder>> CreateOrders(IList<object> orders, object parameters = null)
+    * @method
+    * @name fetchOpenInterest
+    * @description fetch the open interest of a prediction outcome
+    * @param {string} outcome unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
+    */
+    public async virtual Task<ccxt.PredictionOpenInterest> FetchOpenInterest(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " createOrders() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchOpenInterest() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name cancelOrders
-     * @description cancel multiple orders
-     * @param {string[]} ids order ids
-     * @param {string} [outcome] unified outcome handle
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<List<ccxt.PredictionOrder>> CancelOrders(IList<object> ids, string outcome = null, object parameters = null)
+    * @method
+    * @name createOrders
+    * @description create a list of trade orders
+    * @param {object[]} orders a list of PredictionOrderRequest objects, each carrying an `outcome` handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionOrder>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " cancelOrders() is not supported yet")) ;
+        throw new NotSupported((this.id + " createOrders() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name createMarketBuyOrderWithCost
-     * @description create a market buy order on a prediction outcome by providing the cost
-     * @param {string} outcome unified outcome handle
-     * @param {float} cost how much you want to spend, in cost terms
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrder> CreateMarketBuyOrderWithCost(string outcome, double cost, object parameters = null)
+    * @method
+    * @name cancelOrders
+    * @description cancel multiple orders
+    * @param {string[]} ids order ids
+    * @param {string} [outcome] unified outcome handle
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<List<ccxt.PredictionOrder>> CancelOrders(IList<object> ids, string outcome = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
+        throw new NotSupported((this.id + " cancelOrders() is not supported yet"));
+    }
+
+    /**
+    * @method
+    * @name createMarketBuyOrderWithCost
+    * @description create a market buy order on a prediction outcome by providing the cost
+    * @param {string} outcome unified outcome handle
+    * @param {float} cost how much you want to spend, in cost terms
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrder> CreateMarketBuyOrderWithCost(string outcome, double cost, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
         // safeBool, not this.options['...'] — a raw missing-key access throws KeyError in Python/PHP
         // when the option is undeclared (it is for every prediction exchange)
-        parameters ??= new Dictionary<string, object>();
-        if ((this.safeBool(this.options, "createMarketBuyOrderRequiresPrice", false) == true) || (this.safeBool(this.has, "createMarketBuyOrderWithCost", false) == true))
+        if (((this.safeBool(this.options, "createMarketBuyOrderRequiresPrice", false) == true) || (this.safeBool(this.has, "createMarketBuyOrderWithCost", false) == true)))
         {
-            return await this.CreateOrder(outcome, "market", "buy", cost, 1d, parameters);
+            return await this.CreateOrder(outcome, "market", "buy", cost, 1.0, parameters);
         }
-        throw new NotSupported ((this.id + " createMarketBuyOrderWithCost() is not supported yet")) ;
+        throw new NotSupported((this.id + " createMarketBuyOrderWithCost() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name createMarketSellOrderWithCost
-     * @description create a market sell order on a prediction outcome by providing the cost
-     * @param {string} outcome unified outcome handle
-     * @param {float} cost how much you want to receive, in cost terms
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<ccxt.PredictionOrder> CreateMarketSellOrderWithCost(string outcome, double cost, object parameters = null)
+    * @method
+    * @name createMarketSellOrderWithCost
+    * @description create a market sell order on a prediction outcome by providing the cost
+    * @param {string} outcome unified outcome handle
+    * @param {float} cost how much you want to receive, in cost terms
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<ccxt.PredictionOrder> CreateMarketSellOrderWithCost(string outcome, double cost, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        if ((this.safeBool(this.options, "createMarketSellOrderRequiresPrice", false) == true) || (this.safeBool(this.has, "createMarketSellOrderWithCost", false) == true))
+        if (((this.safeBool(this.options, "createMarketSellOrderRequiresPrice", false) == true) || (this.safeBool(this.has, "createMarketSellOrderWithCost", false) == true)))
         {
-            return await this.CreateOrder(outcome, "market", "sell", cost, 1d, parameters);
+            return await this.CreateOrder(outcome, "market", "sell", cost, 1.0, parameters);
         }
-        throw new NotSupported ((this.id + " createMarketSellOrderWithCost() is not supported yet")) ;
+        throw new NotSupported((this.id + " createMarketSellOrderWithCost() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchTickers
-     * @description watches price tickers for multiple prediction outcomes
-     * @param {string[]} [outcomes] unified outcome handles to watch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
-     */
-    public async virtual Task<ccxt.PredictionTickers> WatchTickers(object outcomes = null, object parameters = null)
+    * @method
+    * @name watchTickers
+    * @description watches price tickers for multiple prediction outcomes
+    * @param {string[]} [outcomes] unified outcome handles to watch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
+    */
+    public async virtual Task<ccxt.PredictionTickers> WatchTickers(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchTickers() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchTickers() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchOrders
-     * @description watches information on multiple orders made by the user
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest order to watch
-     * @param {int} [limit] the maximum number of orders to watch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public async virtual Task<List<ccxt.Order>> WatchOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name watchOrders
+    * @description watches information on multiple orders made by the user
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest order to watch
+    * @param {int} [limit] the maximum number of orders to watch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public async virtual Task<List<ccxt.Order>> WatchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchOrders() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchOrders() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchMyTrades
-     * @description watches all trades made by the user
-     * @param {string} [outcome] unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest trade to watch
-     * @param {int} [limit] the maximum number of trades to watch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
-     */
-    public async virtual Task<List<ccxt.Trade>> WatchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name watchMyTrades
+    * @description watches all trades made by the user
+    * @param {string} [outcome] unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest trade to watch
+    * @param {int} [limit] the maximum number of trades to watch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
+    */
+    public async virtual Task<List<ccxt.Trade>> WatchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchMyTrades() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchMyTrades() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name watchPositions
-     * @description watches the open positions held by the user
-     * @param {string[]} [outcomes] unified outcome handles to watch
-     * @param {int} [since] timestamp in ms of the earliest position to watch
-     * @param {int} [limit] the maximum number of positions to watch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
-     */
-    public async virtual Task<List<ccxt.Position>> WatchPositions(IList<object> outcomes = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name watchPositions
+    * @description watches the open positions held by the user
+    * @param {string[]} [outcomes] unified outcome handles to watch
+    * @param {int} [since] timestamp in ms of the earliest position to watch
+    * @param {int} [limit] the maximum number of positions to watch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
+    */
+    public async virtual Task<List<ccxt.Position>> WatchPositions(IList<object> outcomes = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " watchPositions() is not supported yet")) ;
+        throw new NotSupported((this.id + " watchPositions() is not supported yet"));
     }
 
     /**
-     * @method
-     * @name fetchSettlements
-     * @description fetches the user's settled (resolved) positions — the "close the loop" record after
-     * markets resolve, with the collateral paid out and the realized pnl
-     * @param {string} [outcome] filter to a single unified outcome handle
-     * @param {int} [since] timestamp in ms of the earliest settlement to fetch
-     * @param {int} [limit] the maximum number of settlements to fetch
-     * @param {object} [params] extra exchange-specific parameters
-     * @returns {object[]} a list of prediction settlement structures
-     */
-    public async virtual Task<List<ccxt.PredictionSettlement>> FetchSettlements(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @method
+    * @name fetchSettlements
+    * @description fetches the user's settled (resolved) positions — the "close the loop" record after
+    * markets resolve, with the collateral paid out and the realized pnl
+    * @param {string} [outcome] filter to a single unified outcome handle
+    * @param {int} [since] timestamp in ms of the earliest settlement to fetch
+    * @param {int} [limit] the maximum number of settlements to fetch
+    * @param {object} [params] extra exchange-specific parameters
+    * @returns {object[]} a list of prediction settlement structures
+    */
+    public async virtual Task<List<ccxt.PredictionSettlement>> FetchSettlements(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        throw new NotSupported ((this.id + " fetchSettlements() is not supported yet")) ;
+        throw new NotSupported((this.id + " fetchSettlements() is not supported yet"));
     }
 
-    public virtual Dictionary<string, object> safePredictionOrder(object outcomeOrder, object outcomeObj = null)
+    public virtual Dictionary<string, object> safePredictionOrder(object outcomeOrder, IDictionary<string, object> outcomeObj = null)
     {
         // build the prediction order directly (do NOT delegate to the crypto safeOrder, which injects
         // ~a dozen derivatives fields — stopPrice/triggerPrice/reduceOnly noise — the prediction type
         // never declares, and whose parseTrades post-filters embedded fills by `symbol`, dropping every
         // outcome-addressed row). prediction is always linear with a contract size of 1.
-        string? amount = ((string)this.omitZero(this.safeString(outcomeOrder, "amount")));
-        string? filled = this.safeString(outcomeOrder, "filled");
-        string? remaining = this.safeString(outcomeOrder, "remaining");
-        string? cost = this.safeString(outcomeOrder, "cost");
-        string? average = ((string)this.omitZero(this.safeString(outcomeOrder, "average")));
-        string? price = ((string)this.omitZero(this.safeString(outcomeOrder, "price")));
-        string? side = this.safeString(outcomeOrder, "side");
-        string? status = this.safeString(outcomeOrder, "status");
+        string amount = this.omitZero(this.safeString(outcomeOrder, "amount"));
+        string filled = this.safeString(outcomeOrder, "filled");
+        string remaining = this.safeString(outcomeOrder, "remaining");
+        string cost = this.safeString(outcomeOrder, "cost");
+        string average = this.omitZero(this.safeString(outcomeOrder, "average"));
+        string price = this.omitZero(this.safeString(outcomeOrder, "price"));
+        string side = this.safeString(outcomeOrder, "side");
+        string status = this.safeString(outcomeOrder, "status");
         Int64? lastTradeTimestamp = this.safeInteger(outcomeOrder, "lastTradeTimestamp");
         // parse embedded fills with the OUTCOME-aware parser (parseTrades would drop them on the symbol filter)
         List<object> rawTrades = this.safeList(outcomeOrder, "trades", new List<object>() {});
-        IList<object> trades = this.parsePredictionTrades(rawTrades, outcomeObj);
-        int tradesLength = (trades?.Count ?? 0);
-        List<object> feeList = new List<object>() {};
-        if (tradesLength > 0)
+        List<ccxt.PredictionTrade> trades = this.parsePredictionTrades(rawTrades, outcomeObj);
+        Int64 tradesLength = (trades?.Count ?? 0);
+        List<object> feeList = new List<object>();
+        if ((tradesLength > 0L))
         {
             if ((filled == null))
             {
@@ -1510,61 +1550,62 @@ public partial class PredictionExchange : BaseExchange
             {
                 cost = "0";
             }
-            for (int i = 0; i < tradesLength; i++)
+            for (int i = 0; i < ((int)tradesLength); i++)
             {
-                IDictionary<string, object> trade = ((IDictionary<string, object>)(trades != null && i < trades.Count ? trades[i] : null));
-                string? tradeAmount = this.safeString(trade, "amount");
+                ccxt.PredictionTrade trade = trades[i];
+                string tradeAmount = trade.amount?.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 if ((tradeAmount != null))
                 {
                     filled = Precise.stringAdd(filled, tradeAmount);
                 }
-                string? tradeCost = this.safeString(trade, "cost");
+                string tradeCost = trade.cost?.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 if ((tradeCost != null))
                 {
                     cost = Precise.stringAdd(cost, tradeCost);
                 }
                 if ((side == null))
                 {
-                    side = this.safeString(trade, "side");
+                    side = (trade.side is { Length: > 0 } _text15 ? _text15 : null);
                 }
-                Int64? tradeTimestamp = this.safeInteger(trade, "timestamp");
+                Int64? tradeTimestamp = trade.timestamp;
                 if ((tradeTimestamp != null))
                 {
                     if ((lastTradeTimestamp == null))
                     {
                         lastTradeTimestamp = tradeTimestamp;
-                    } else if ((tradeTimestamp != null && (lastTradeTimestamp == null || tradeTimestamp > lastTradeTimestamp)))
+                    }
+                    else if ((tradeTimestamp > lastTradeTimestamp))
                     {
                         lastTradeTimestamp = tradeTimestamp;
                     }
                 }
-                IDictionary<string, object> tradeFee = this.safeDict(trade, "fee");
-                if ((tradeFee != null))
+                ccxt.Fee? tradeFee = trade.fee;
+                if (!EqualityComparer<ccxt.Fee?>.Default.Equals(tradeFee, default(ccxt.Fee?)))
                 {
-                    feeList.Add(tradeFee);
+                    feeList.Add(ccxt.BaseExchange.FromFee(tradeFee));
                 }
             }
         }
         // fill any totals the venue left undefined (linear, contract size 1)
-        if (((filled == null)) && ((amount != null)) && ((remaining != null)))
+        if (((((filled == null)) && ((amount != null))) && ((remaining != null))))
         {
             filled = Precise.stringSub(amount, remaining);
         }
-        if (((remaining == null)) && ((amount != null)) && ((filled != null)))
+        if (((((remaining == null)) && ((amount != null))) && ((filled != null))))
         {
             remaining = Precise.stringSub(amount, filled);
         }
-        if (((amount == null)) && ((filled != null)) && ((remaining != null)))
+        if (((((amount == null)) && ((filled != null))) && ((remaining != null))))
         {
             amount = Precise.stringAdd(filled, remaining);
         }
-        if (((average == null)) && ((filled != null)) && ((cost != null)) && Precise.stringGt(filled, "0"))
+        if ((((((average == null)) && ((filled != null))) && ((cost != null))) && Precise.stringGt(filled, "0")))
         {
             average = Precise.stringDiv(cost, filled);
         }
-        if (((cost == null)) && ((filled != null)))
+        if ((((cost == null)) && ((filled != null))))
         {
-            string? multiplyPrice = ((average != null)) ? average : price;
+            string multiplyPrice = ((((average != null))) ? average : price);
             if ((multiplyPrice != null))
             {
                 cost = Precise.stringMul(filled, multiplyPrice);
@@ -1572,21 +1613,21 @@ public partial class PredictionExchange : BaseExchange
         }
         IDictionary<string, object> fee = this.safeDict(outcomeOrder, "fee");
         // own-line length reads so the regex transpiler emits count() (array), not strlen()
-        int feeListLength = (feeList?.Count ?? 0);
-        if (((fee == null)) && (feeListLength > 0))
+        Int64 feeListLength = (feeList?.Count ?? 0);
+        if ((((fee == null)) && ((feeListLength > 0L))))
         {
             fee = this.safeDict(this.reduceFeesByCurrency(feeList), 0);
         }
         // derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
         // trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
-        string? orderType = this.safeString(outcomeOrder, "type");
-        string? timeInForce = this.safeString(outcomeOrder, "timeInForce");
+        string orderType = this.safeString(outcomeOrder, "type");
+        string timeInForce = this.safeString(outcomeOrder, "timeInForce");
         // the venue flag and the derived one are each written once, so neither local widens
         bool? postOnlyValue = this.safeBool(outcomeOrder, "postOnly");
         bool? derivedPostOnly = null;
         if ((timeInForce == null))
         {
-            if (orderType == "market")
+            if ((orderType == "market"))
             {
                 timeInForce = "IOC";
             }
@@ -1594,16 +1635,18 @@ public partial class PredictionExchange : BaseExchange
             {
                 timeInForce = "PO";
             }
-        } else if ((postOnlyValue == null))
+        }
+        else if ((postOnlyValue == null))
         {
-            derivedPostOnly = (timeInForce == "PO");
+            derivedPostOnly = ((timeInForce == "PO"));
         }
         Int64? timestamp = this.safeInteger(outcomeOrder, "timestamp");
-        string? datetime = this.safeString(outcomeOrder, "datetime");
+        string datetime = this.safeString(outcomeOrder, "datetime");
         if ((datetime == null))
         {
             datetime = this.iso8601(timestamp);
         }
+        bool? postOnly = ((((postOnlyValue != null))) ? postOnlyValue : derivedPostOnly);
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "id", this.safeString(outcomeOrder, "id") },
             { "clientOrderId", this.safeString(outcomeOrder, "clientOrderId") },
@@ -1623,14 +1666,14 @@ public partial class PredictionExchange : BaseExchange
             { "cost", this.parseNumber(cost) },
             { "fee", fee },
             { "reduceOnly", this.safeBool(outcomeOrder, "reduceOnly") },
-            { "postOnly", ((postOnlyValue != null)) ? postOnlyValue : derivedPostOnly },
+            { "postOnly", postOnly },
             { "trades", trades },
             { "outcome", this.safeString(outcomeOrder, "outcome") },
             { "outcomeId", this.safeString(outcomeOrder, "outcomeId") },
             { "label", this.safeString(outcomeOrder, "label") },
             { "market", this.safeString(outcomeOrder, "market") },
             { "event", this.safeString(outcomeOrder, "event") },
-            { "info", this.safeValue(outcomeOrder, "info", outcomeOrder) },
+            { "info", this.safeDict(outcomeOrder, "info", outcomeOrder) }
         };
         return result;
     }
@@ -1638,15 +1681,15 @@ public partial class PredictionExchange : BaseExchange
     public virtual Dictionary<string, object> safePredictionTrade(object trade, object outcomeObj = null)
     {
         // build the prediction trade directly (no crypto safeTrade, which leaks fields the type omits)
-        string? price = this.safeString(trade, "price");
-        string? amount = this.safeString(trade, "amount");
-        string? cost = this.safeString(trade, "cost");
-        if (((cost == null)) && ((price != null)) && ((amount != null)))
+        string price = this.safeString(trade, "price");
+        string amount = this.safeString(trade, "amount");
+        string cost = this.safeString(trade, "cost");
+        if (((((cost == null)) && ((price != null))) && ((amount != null))))
         {
             cost = Precise.stringMul(price, amount);
         }
         Int64? timestamp = this.safeInteger(trade, "timestamp");
-        string? datetime = this.safeString(trade, "datetime");
+        string datetime = this.safeString(trade, "datetime");
         if ((datetime == null))
         {
             datetime = this.iso8601(timestamp);
@@ -1668,7 +1711,7 @@ public partial class PredictionExchange : BaseExchange
             { "outcomeId", this.safeString(trade, "outcomeId") },
             { "label", this.safeString(trade, "label") },
             { "market", this.safeString(trade, "market") },
-            { "info", this.safeValue(trade, "info", trade) },
+            { "info", this.safeDict(trade, "info", trade) }
         };
         return result;
     }
@@ -1678,26 +1721,26 @@ public partial class PredictionExchange : BaseExchange
         // build the prediction ticker directly (no crypto safeTicker, which injects vwap/previousClose/
         // indexPrice/markPrice the type omits). derive change/percentage/average only from open+close —
         // prediction venues report those directly, so the crypto back-derivation from percentage is moot.
-        string? open = ((string)this.omitZero(this.safeString(ticker, "open")));
-        string? close = ((string)this.omitZero(this.safeString2(ticker, "close", "last")));
-        string? last = ((string)this.omitZero(this.safeString2(ticker, "last", "close")));
-        string? change = this.safeString(ticker, "change");
-        string? percentage = ((string)this.omitZero(this.safeString(ticker, "percentage")));
-        string? average = ((string)this.omitZero(this.safeString(ticker, "average")));
-        if (((change == null)) && ((open != null)) && ((close != null)))
+        string open = this.omitZero(this.safeString(ticker, "open"));
+        string close = this.omitZero(this.safeString2(ticker, "close", "last"));
+        string last = this.omitZero(this.safeString2(ticker, "last", "close"));
+        string change = this.safeString(ticker, "change");
+        string percentage = this.omitZero(this.safeString(ticker, "percentage"));
+        string average = this.omitZero(this.safeString(ticker, "average"));
+        if (((((change == null)) && ((open != null))) && ((close != null))))
         {
             change = Precise.stringSub(close, open);
         }
-        if (((percentage == null)) && ((change != null)) && ((open != null)) && Precise.stringGt(open, "0"))
+        if ((((((percentage == null)) && ((change != null))) && ((open != null))) && Precise.stringGt(open, "0")))
         {
             percentage = Precise.stringMul(Precise.stringDiv(change, open), "100");
         }
-        if (((average == null)) && ((open != null)) && ((close != null)))
+        if (((((average == null)) && ((open != null))) && ((close != null))))
         {
             average = Precise.stringDiv(Precise.stringAdd(open, close), "2");
         }
         Int64? timestamp = this.safeInteger(ticker, "timestamp");
-        string? datetime = this.safeString(ticker, "datetime");
+        string datetime = this.safeString(ticker, "datetime");
         if ((datetime == null))
         {
             datetime = this.iso8601(timestamp);
@@ -1725,7 +1768,7 @@ public partial class PredictionExchange : BaseExchange
             { "label", this.safeString(ticker, "label") },
             { "market", this.safeString(ticker, "market") },
             { "event", this.safeString(ticker, "event") },
-            { "info", this.safeValue(ticker, "info", ticker) },
+            { "info", this.safeDict(ticker, "info", ticker) }
         };
         return result;
     }
@@ -1735,7 +1778,7 @@ public partial class PredictionExchange : BaseExchange
         // build the prediction position directly (no crypto safePosition, which carries the whole
         // leverage/marginMode/liquidation block the prediction type omits)
         Int64? timestamp = this.safeInteger(position, "timestamp");
-        string? datetime = this.safeString(position, "datetime");
+        string datetime = this.safeString(position, "datetime");
         if ((datetime == null))
         {
             datetime = this.iso8601(timestamp);
@@ -1764,170 +1807,173 @@ public partial class PredictionExchange : BaseExchange
             { "label", this.safeString(position, "label") },
             { "market", this.safeString(position, "market") },
             { "event", this.safeString(position, "event") },
-            { "info", this.safeValue(position, "info", position) },
+            { "info", this.safeDict(position, "info", position) }
         };
         return result;
     }
 
-    public virtual object safePredictionOrderBook(object orderbook, object outcomeObj = null)
+    public virtual Dictionary<string, object> safePredictionOrderBook(object orderbook, object outcomeObj = null)
     {
         // normalize a parsed order book to the prediction shape: replace the unified
         // `symbol` with the `outcome` handle and attach the outcome identity fields
         // outcomeId and market - so books match the PredictionOrderBook structure.
-        string? fallback = this.safeString2(orderbook, "outcome", "symbol");
+        string fallback = this.safeString2(orderbook, "outcome", "symbol");
+        string outcome = ((((outcomeObj == null))) ? fallback : this.safeString(outcomeObj, "outcome", fallback));
+        string outcomeId = ((((outcomeObj == null))) ? this.safeString(orderbook, "outcomeId") : this.safeString(outcomeObj, "outcomeId"));
+        string market = ((((outcomeObj == null))) ? this.safeString(orderbook, "market") : this.safeString(outcomeObj, "market"));
         Dictionary<string, object> identity = new Dictionary<string, object>() {
-            { "outcome", ((outcomeObj == null)) ? fallback : this.safeString(outcomeObj, "outcome", fallback) },
-            { "outcomeId", ((outcomeObj == null)) ? this.safeString(orderbook, "outcomeId") : this.safeString(outcomeObj, "outcomeId") },
-            { "market", ((outcomeObj == null)) ? this.safeString(orderbook, "market") : this.safeString(outcomeObj, "market") },
+            { "outcome", outcome },
+            { "outcomeId", outcomeId },
+            { "market", market }
         };
         // omit (not delete) — `del dict['symbol']` raises KeyError in python/php when absent
         return this.extend(this.omit(orderbook, "symbol"), identity);
     }
 
-    public virtual Dictionary<string, object> parsePredictionTicker(object ticker, object market = null)
+    public virtual Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
-        throw new NotSupported ((this.id + " parsePredictionTicker() is not supported yet")) ;
+        throw new NotSupported((this.id + " parsePredictionTicker() is not supported yet"));
     }
 
-    public virtual Dictionary<string, object> parsePredictionOrder(object order, object market = null)
+    public virtual Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
-        throw new NotSupported ((this.id + " parsePredictionOrder() is not supported yet")) ;
+        throw new NotSupported((this.id + " parsePredictionOrder() is not supported yet"));
     }
 
-    public virtual Dictionary<string, object> parsePredictionTrade(object trade, object market = null)
+    public virtual Dictionary<string, object> parsePredictionTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
-        throw new NotSupported ((this.id + " parsePredictionTrade() is not supported yet")) ;
+        throw new NotSupported((this.id + " parsePredictionTrade() is not supported yet"));
     }
 
-    public virtual Dictionary<string, object> parsePredictionPosition(object position, object market = null)
+    public virtual Dictionary<string, object> parsePredictionPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
-        throw new NotSupported ((this.id + " parsePredictionPosition() is not supported yet")) ;
+        throw new NotSupported((this.id + " parsePredictionPosition() is not supported yet"));
     }
 
-    public virtual object parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
+    public virtual Dictionary<string, object> parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
     {
-        throw new NotSupported ((this.id + " parsePredictionOpenInterest() is not supported yet")) ;
+        throw new NotSupported((this.id + " parsePredictionOpenInterest() is not supported yet"));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#parsePredictionTrades
-     * @description parses a list of raw trades with the exchange's parsePredictionTrade, sorts them and filters by the outcome handle — the prediction analogue of the base parseTrades
-     * @param {object[]} trades the raw trades
-     * @param {object} [outcomeObj] the resolved outcome object the trades belong to
-     * @param {int} [since] timestamp in ms of the earliest trade to return
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra fields to merge into every parsed trade
-     * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
-     */
-    public virtual IList<object> parsePredictionTrades(IList<object> trades, object outcomeObj = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @ignore
+    * @method
+    * @name PredictionExchange#parsePredictionTrades
+    * @description parses a list of raw trades with the exchange's parsePredictionTrade, sorts them and filters by the outcome handle — the prediction analogue of the base parseTrades
+    * @param {object[]} trades the raw trades
+    * @param {object} [outcomeObj] the resolved outcome object the trades belong to
+    * @param {int} [since] timestamp in ms of the earliest trade to return
+    * @param {int} [limit] the maximum number of trades to return
+    * @param {object} [params] extra fields to merge into every parsed trade
+    * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
+    */
+    public virtual List<ccxt.PredictionTrade> parsePredictionTrades(IList<object> trades, IDictionary<string, object> outcomeObj = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // prediction-market analogue of the base parseTrades: the base aggregator post-filters
         // by the market's `symbol` key, but prediction structures carry an `outcome` handle
         // instead — and an outcome object rebuilt from cached markets may still hold a legacy
         // `symbol` key, which would silently drop every parsed row
-        parameters ??= new Dictionary<string, object>();
-        IList<object> rows = this.toArray(trades);
-        List<object> results = new List<object>() {};
+        IList<object> rows = trades;
+        List<ccxt.PredictionTrade> results = new List<ccxt.PredictionTrade>();
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
-            Dictionary<string, object> parsed = this.parsePredictionTrade(rows[i], outcomeObj);
+            Dictionary<string, object> parsed = this.parsePredictionTrade(this.safeDict(rows, i, new Dictionary<string, object>() {}), outcomeObj);
             Dictionary<string, object> trade = this.extend(parsed, parameters);
-            results.Add(trade);
+            results.Add(new ccxt.PredictionTrade(trade));
         }
         results = this.sortBy2(results, "timestamp", "id");
-        string? outcomeHandle = this.safeString(outcomeObj, "outcome");
-        return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false))));
+        string outcomeHandle = this.safeString(outcomeObj, "outcome");
+        return this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#parsePredictionOrders
-     * @description parses a list of raw orders with the exchange's parsePredictionOrder, sorts them and filters by the outcome handle — the prediction analogue of the base parseOrders
-     * @param {object[]} orders the raw orders
-     * @param {object} [outcomeObj] the resolved outcome object the orders belong to
-     * @param {int} [since] timestamp in ms of the earliest order to return
-     * @param {int} [limit] the maximum number of orders to return
-     * @param {object} [params] extra fields to merge into every parsed order
-     * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
-     */
-    public virtual IList<object> parsePredictionOrders(IList<object> orders, object outcomeObj = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    * @ignore
+    * @method
+    * @name PredictionExchange#parsePredictionOrders
+    * @description parses a list of raw orders with the exchange's parsePredictionOrder, sorts them and filters by the outcome handle — the prediction analogue of the base parseOrders
+    * @param {object[]} orders the raw orders
+    * @param {object} [outcomeObj] the resolved outcome object the orders belong to
+    * @param {int} [since] timestamp in ms of the earliest order to return
+    * @param {int} [limit] the maximum number of orders to return
+    * @param {object} [params] extra fields to merge into every parsed order
+    * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
+    */
+    public virtual List<ccxt.PredictionOrder> parsePredictionOrders(IList<object> orders, IDictionary<string, object> outcomeObj = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        // prediction-market analogue of the base parseOrders — see parsePredictionTrades
         parameters ??= new Dictionary<string, object>();
-        IList<object> rows = this.toArray(orders);
-        List<object> results = new List<object>() {};
+        // prediction-market analogue of the base parseOrders — see parsePredictionTrades
+        IList<object> rows = orders;
+        List<ccxt.PredictionOrder> results = new List<ccxt.PredictionOrder>();
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
-            Dictionary<string, object> parsed = this.parsePredictionOrder(rows[i], outcomeObj);
+            Dictionary<string, object> parsed = this.parsePredictionOrder(this.safeDict(rows, i, new Dictionary<string, object>() {}), outcomeObj);
             Dictionary<string, object> order = this.extend(parsed, parameters);
-            results.Add(order);
+            results.Add(new ccxt.PredictionOrder(order));
         }
         results = this.sortBy(results, "timestamp");
-        string? outcomeHandle = this.safeString(outcomeObj, "outcome");
-        return ((IList<object>)((object)(this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit))));
+        string outcomeHandle = this.safeString(outcomeObj, "outcome");
+        return this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name PredictionExchange#parsePredictionPositions
-     * @description parses a list of raw positions with the exchange's parsePredictionPosition — the prediction analogue of the base parsePositions
-     * @param {object[]} positions the raw positions
-     * @param {object} [params] extra fields to merge into every parsed position
-     * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
-     */
-    public virtual List<object> parsePredictionPositions(IList<object> positions, object parameters = null)
+    * @ignore
+    * @method
+    * @name PredictionExchange#parsePredictionPositions
+    * @description parses a list of raw positions with the exchange's parsePredictionPosition — the prediction analogue of the base parsePositions
+    * @param {object[]} positions the raw positions
+    * @param {object} [params] extra fields to merge into every parsed position
+    * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
+    */
+    public virtual List<ccxt.PredictionPosition> parsePredictionPositions(IList<object> positions, IDictionary<string, object> parameters = null)
     {
+        parameters ??= new Dictionary<string, object>();
         // prediction-market analogue of the base parsePositions, which resolves its `symbols`
         // argument through marketSymbols() and would throw BadSymbol on outcome handles.
         // venue-specific outcome filtering stays in the exchange (position identity differs
         // per venue: kalshi positions are market-level, polymarket ones are per token)
-        parameters ??= new Dictionary<string, object>();
-        IList<object> rows = this.toArray(positions);
-        List<object> results = new List<object>() {};
+        IList<object> rows = positions;
+        List<ccxt.PredictionPosition> results = new List<ccxt.PredictionPosition>();
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
-            Dictionary<string, object> parsed = this.parsePredictionPosition(rows[i]);
+            Dictionary<string, object> parsed = this.parsePredictionPosition(this.safeDict(rows, i, new Dictionary<string, object>() {}));
             Dictionary<string, object> position = this.extend(parsed, parameters);
-            results.Add(position);
+            results.Add(new ccxt.PredictionPosition(position));
         }
         return results;
     }
 
-    public virtual IList<object> filterByOutcomeSinceLimit(object array, object outcome = null, object since = null, object limit = null, bool? tail = null)
+    public virtual List<T> filterByOutcomeSinceLimit<T>(IList<T> array, string? outcome = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         tail ??= false;
-        return this.filterByValueSinceLimit(this.toArray(array), "outcome", outcome, since, limit, "timestamp", tail);
+        return this.filterByValueSinceLimit(array, "outcome", outcome, since, limit, "timestamp", tail);
     }
 
-    public virtual object filterByOutcomesSinceLimit(object array, IList<object> outcomes = null, Int64? since = null, Int64? limit = null, bool? tail = null)
+    public virtual object filterByOutcomesSinceLimit(IList<object> array, IList<object> outcomes = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         tail ??= false;
         IList<object> result = ((IList<object>)this.filterByArray(array, "outcome", outcomes, false));
         return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
     }
 
-    public virtual string? amountToPredictionPrecision(string? outcome, double? amount)
+    public virtual string? amountToPredictionPrecision(string? outcome, object amount)
     {
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? marketSymbol = this.safeString(outcomeObj, "market");
+        string marketSymbol = this.safeString(outcomeObj, "market");
         return this.amountToPrecision(marketSymbol, amount);
     }
 
-    public virtual string? priceToPredictionPrecision(string outcome, double? price)
+    public virtual string? priceToPredictionPrecision(string? outcome, object price)
     {
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? marketSymbol = this.safeString(outcomeObj, "market");
+        string marketSymbol = this.safeString(outcomeObj, "market");
         return this.priceToPrecision(marketSymbol, price);
     }
 
     public virtual string? costToPredictionPrecision(string? outcome, object cost)
     {
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? marketSymbol = this.safeString(outcomeObj, "market");
+        string marketSymbol = this.safeString(outcomeObj, "market");
         return this.costToPrecision(marketSymbol, cost);
     }
 
@@ -1940,17 +1986,17 @@ public partial class PredictionExchange : BaseExchange
     // sendEvmTransaction dispatches to the exchange's signEvmTransaction override
     public virtual string? padHexToEven(string? hex)
     {
-        if ((hex == null))
+        if ((hex == ""))
         {
             return "";
         }
         // prepend a nibble so the hex has an even number of characters (whole bytes)
-        int hexLength = hex.Length;
-        if (((Int64)hexLength % 2L != 0))
+        Int64 hexLength = (hex).Length;
+        if ((((hexLength % 2L)) != 0L))
         {
             return ("0" + hex);
         }
-        return ((string?)((object)(hex)));
+        return hex;
     }
 
     public virtual string? padHexAddress(object address)
@@ -1966,28 +2012,32 @@ public partial class PredictionExchange : BaseExchange
 
     public virtual string? rlpEncodeBytes(string? hex)
     {
-        if ((hex == null))
+        // RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
+        Int64? byteLength = this.parseToInt((((double)(hex).Length) / 2.0));
+        if ((byteLength == null))
         {
             return "";
         }
-        // RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
-        Int64? byteLength = this.parseToInt(((double)hex.Length / 2));
-        if ((byteLength == 0))
+        if ((byteLength == 0L))
         {
             return "80";
         }
-        if (((byteLength == 1)) && (isLessThan(hex, "80")))
+        if ((((byteLength == 1L)) && ((String.CompareOrdinal(hex, "80") < 0))))
         {
-            return ((string?)((object)(hex)));
+            return hex;
         }
-        if (((byteLength == null || byteLength < 56)))
+        if ((byteLength < 56L))
         {
-            return ((string?)((object)((this.intToBase16(add(128, byteLength)) + hex))));
+            return (this.intToBase16((128L + byteLength)) + hex);
         }
-        string? lengthHex = this.intToBase16(byteLength);
-        lengthHex = this.padHexToEven(lengthHex);
-        Int64? lengthOfLength = this.parseToInt(((double)lengthHex.Length / 2));
-        return ((string?)((object)(((this.intToBase16(add(183, lengthOfLength)) + lengthHex) + hex))));
+        string lengthHex = this.intToBase16(byteLength);
+        Int64 lengthHexLength = (lengthHex).Length;
+        if ((((lengthHexLength % 2L)) != 0L))
+        {
+            lengthHex = ("0" + lengthHex);
+        }
+        Int64 lengthOfLength = this.parseToInt((((double)(lengthHex).Length) / 2.0));
+        return ((this.intToBase16((183L + lengthOfLength)) + lengthHex) + hex);
     }
 
     public virtual string? rlpEncodeList(IList<object> items)
@@ -1997,30 +2047,42 @@ public partial class PredictionExchange : BaseExchange
         {
             concatenated = (concatenated + this.safeString(items, i, ""));
         }
-        Int64? byteLength = this.parseToInt(((double)concatenated.Length / 2));
-        if (((byteLength == null || byteLength < 56)))
-        {
-            return (this.intToBase16(add(192, byteLength)) + concatenated);
-        }
-        string? lengthHex = this.intToBase16(byteLength);
-        lengthHex = this.padHexToEven(lengthHex);
-        Int64? lengthOfLength = this.parseToInt(((double)lengthHex.Length / 2));
-        return ((this.intToBase16(add(247, lengthOfLength)) + lengthHex) + concatenated);
-    }
-
-    public virtual string? intToRlpHex(object value)
-    {
-        if ((value == null))
-        {
-            throw new ArgumentsRequired ((this.id + " intToRlpHex() requires a value argument")) ;
-        }
-        // an integer as its minimal big-endian byte hex; 0 is the empty byte string
-        if (isEqual(value, 0))
+        Int64? byteLength = this.parseToInt((((double)(concatenated).Length) / 2.0));
+        if ((byteLength == null))
         {
             return "";
         }
-        string? hex = this.intToBase16(value);
-        hex = this.padHexToEven(hex);
+        if ((byteLength < 56L))
+        {
+            return (this.intToBase16((192L + byteLength)) + concatenated);
+        }
+        string lengthHex = this.intToBase16(byteLength);
+        Int64 lengthHexLength = (lengthHex).Length;
+        if ((((lengthHexLength % 2L)) != 0L))
+        {
+            lengthHex = ("0" + lengthHex);
+        }
+        Int64 lengthOfLength = this.parseToInt((((double)(lengthHex).Length) / 2.0));
+        return ((this.intToBase16((247L + lengthOfLength)) + lengthHex) + concatenated);
+    }
+
+    public virtual string? intToRlpHex(Int64? value)
+    {
+        if ((value == null))
+        {
+            throw new ArgumentsRequired((this.id + " intToRlpHex() requires a value argument"));
+        }
+        // an integer as its minimal big-endian byte hex; 0 is the empty byte string
+        if ((value == 0L))
+        {
+            return "";
+        }
+        string hex = this.intToBase16(value);
+        Int64 hexLength = (hex).Length;
+        if ((((hexLength % 2L)) != 0L))
+        {
+            hex = ("0" + hex);
+        }
         return hex;
     }
 
@@ -2033,22 +2095,24 @@ public partial class PredictionExchange : BaseExchange
             return "";
         }
         string h = this.remove0xPrefix(hexValue);
-        int total = h.Length;
-        for (int i = 0; i < total; i++)
+        Int64 total = (h).Length;
+        for (int i = 0; i < ((int)total); i++)
         {
-            if (isEqual(slice(h, i, (i + 1L)), "0"))
+            if ((((h != null && (((int)(i + 1L))) is var _se16) ? h.Substring(Math.Max(Math.Min((i < 0 ? h.Length + i : i), h.Length), 0), Math.Max(0, Math.Max(Math.Min((_se16 < 0 ? h.Length + _se16 : _se16), h.Length), 0) - Math.Max(Math.Min((i < 0 ? h.Length + i : i), h.Length), 0))) : null) == "0"))
             {
                 continue;
             }
-            return this.padHexToEven(((h == null) ? null : h.Substring(Math.Max(Math.Min((i < 0 ? h.Length + (i) : i), h.Length), 0))));
+            return this.padHexToEven(((h == null) ? null : h.Substring(Math.Max(Math.Min((i < 0 ? h.Length + i : i), h.Length), 0))));
         }
         return "";
     }
 
     // eslint-disable-next-line no-unused-vars
-    public virtual string? signEvmTransaction(IDictionary<string, object> tx, object privateKey)
+    public virtual string? signEvmTransaction(IDictionary<string, object> tx, string? privateKey)
     {
-        throw new NotSupported ((this.id + " signEvmTransaction() must be overridden by the exchange")) ;
+        // per-exchange override — needs the noble crypto imports. the base declares it so
+        // sendEvmTransaction below can call it; a call on the base itself is unsupported
+        throw new NotSupported((this.id + " signEvmTransaction() must be overridden by the exchange"));
     }
 
     public async virtual Task<object> ethRpc(string? rpcUrl, string method, IList<object> rpcParams)
@@ -2057,26 +2121,37 @@ public partial class PredictionExchange : BaseExchange
             { "jsonrpc", "2.0" },
             { "id", 1 },
             { "method", method },
-            { "params", rpcParams },
+            { "params", rpcParams }
         };
-        Dictionary<string, object> headers = new Dictionary<string, object>() {
-            { "Content-Type", "application/json" },
-        };
-        object response = await this.fetch(rpcUrl, "POST", headers, this.json(payload));
-        object rpcError = this.safeValue(response, "error");
+        Dictionary<string, object> headers = new Dictionary<string, object>() { { "Content-Type", "application/json" } };
+        IDictionary<string, object> response = ((IDictionary<string, object>)await this.fetch(rpcUrl, "POST", headers, this.json(payload)));
+        IDictionary<string, object> rpcError = this.safeDict(response, "error");
         if ((rpcError != null))
         {
-            throw new ExchangeError (((((this.id + " rpc ") + method) + " error: ") + this.json(rpcError))) ;
+            throw new ExchangeError(((((this.id + " rpc ") + method) + " error: ") + this.json(rpcError)));
         }
-        // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        // safeString would coerce a receipt object to "[object Object]"
-        return this.safeValue(response, "result");
+        // A receipt is an object; the remaining RPC methods return hex strings.
+        if ((this.safeDict(response, "result") != null))
+        {
+            return (response != null && response.ContainsKey("result") ? response["result"] : null);
+        }
+        return this.safeString(response, "result");
     }
 
-    public async virtual Task<object> sendEvmTransaction(string? rpcUrl, object chainId, string? fromAddress, string? to, string? value, string? data, string? gasLimit)
+    protected async Task<T> ethRpcTyped<T>(string? rpcUrl, string method, IList<object> rpcParams)
     {
-        object nonce = await this.ethRpc(rpcUrl, "eth_getTransactionCount", new List<object>() {fromAddress, "pending"});
-        object gasPrice = await this.ethRpc(rpcUrl, "eth_gasPrice", new List<object>() {});
+        return (T)(await this.ethRpc(rpcUrl, method, rpcParams));
+    }
+
+    protected async Task<T> fetchTyped<T>(object url2, object method2 = null, object headers2 = null, object body2 = null)
+    {
+        return (T)(await this.fetch(url2, method2, headers2, body2));
+    }
+
+    public async virtual Task<string?> sendEvmTransaction(string? rpcUrl, object chainId, string? fromAddress, string? to, string? value, string? data, string? gasLimit)
+    {
+        string? nonce = await this.ethRpcTyped<string?>(rpcUrl, "eth_getTransactionCount", new List<object>() { fromAddress, "pending" });
+        string? gasPrice = await this.ethRpcTyped<string?>(rpcUrl, "eth_gasPrice", new List<object>() {});
         Dictionary<string, object> tx = new Dictionary<string, object>() {
             { "chainId", chainId },
             { "nonce", nonce },
@@ -2085,26 +2160,29 @@ public partial class PredictionExchange : BaseExchange
             { "gasLimit", gasLimit },
             { "to", to },
             { "value", value },
-            { "data", data },
+            { "data", data }
         };
-        string? signed = this.signEvmTransaction(tx, this.privateKey);
-        return await this.ethRpc(rpcUrl, "eth_sendRawTransaction", new List<object>() {signed});
+        string signed = this.signEvmTransaction(tx, this.privateKey);
+        return ((string)await this.ethRpc(rpcUrl, "eth_sendRawTransaction", new List<object>() { signed }));
     }
 
-    public async virtual Task<object> waitForTransactionReceipt(string? rpcUrl, object txHash, object timeout = null)
+    public async virtual Task<Dictionary<string, object>> waitForTransactionReceipt(string? rpcUrl, object txHash, Int64? timeout = null)
     {
-        timeout ??= 60000;
-        Int64 start = this.milliseconds();
-        while (isLessThan(((this.milliseconds() - start)), timeout))
+        timeout ??= 60000L;
+        if ((txHash == null))
         {
-            object receipt = await this.ethRpc(rpcUrl, "eth_getTransactionReceipt", new List<object>() {txHash});
-            if (((receipt != null)) && ((receipt != null)))
+            throw new ArgumentsRequired((this.id + " waitForTransactionReceipt() requires a txHash argument"));
+        }
+        Int64 start = this.milliseconds();
+        while ((((this.milliseconds() - start)) < timeout))
+        {
+            Dictionary<string, object> receipt = await this.ethRpcTyped<Dictionary<string, object>>(rpcUrl, "eth_getTransactionReceipt", new List<object>() { txHash });
+            if ((((receipt != null)) && ((receipt != null))))
             {
                 return receipt;
             }
             await this.sleep(2000);
         }
-        throw new ExchangeError ((((this.id + " transaction ") + (txHash)) + " not mined within timeout")) ;
+        throw new ExchangeError((((this.id + " transaction ") + ((string)txHash)) + " not mined within timeout"));
     }
 }
-

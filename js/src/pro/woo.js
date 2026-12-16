@@ -90,7 +90,7 @@ export default class woo extends wooRest {
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
         }
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'public', '');
+        const apiUrl = this.urls['api']['ws']['public'];
         const url = apiUrl + urlUid;
         const requestId = this.requestId(url);
         const subscribe = {
@@ -104,7 +104,7 @@ export default class woo extends wooRest {
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
         }
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'public', '');
+        const apiUrl = this.urls['api']['ws']['public'];
         const url = apiUrl + urlUid;
         const requestId = this.requestId(url);
         const unsubHash = 'unsubscribe::' + subHash;
@@ -152,7 +152,7 @@ export default class woo extends wooRest {
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
         }
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'public', '');
+        const apiUrl = this.urls['api']['ws']['public'];
         const url = apiUrl + urlUid;
         const requestId = this.requestId(url);
         const request = {
@@ -226,11 +226,17 @@ export default class woo extends wooRest {
             return;
         }
         const method = this.safeString(topic.split('@'), 1);
-        if (method === 'orderbookupdate') {
-            if (!(symbol in this.orderbooks)) {
+        if (!(symbol in this.orderbooks)) {
+            if (method === 'orderbookupdate') {
                 return;
             }
-            const orderbook = this.orderbooks[symbol];
+            const defaultLimit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
+            const subscription = this.safeDict(client.subscriptions, topic);
+            const limit = this.safeInteger(subscription, 'limit', defaultLimit);
+            this.orderbooks[symbol] = this.orderBook({}, limit);
+        }
+        const orderbook = this.orderbooks[symbol];
+        if (method === 'orderbookupdate') {
             const timestamp = this.safeInteger(orderbook, 'timestamp');
             if (timestamp === undefined) {
                 orderbook.cache.push(message);
@@ -256,13 +262,6 @@ export default class woo extends wooRest {
             }
         }
         else {
-            if (!(symbol in this.orderbooks)) {
-                const defaultLimit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
-                const subscription = this.safeDict(client.subscriptions, topic);
-                const limit = this.safeInteger(subscription, 'limit', defaultLimit);
-                this.orderbooks[symbol] = this.orderBook({}, limit);
-            }
-            const orderbook = this.orderbooks[symbol];
             const timestamp = this.safeInteger(message, 'ts');
             const snapshot = this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks');
             orderbook.reset(snapshot);
@@ -287,22 +286,25 @@ export default class woo extends wooRest {
         this.spawn(this.fetchOrderBookSnapshot, client, message, subscription);
     }
     async fetchOrderBookSnapshot(client, message, subscription) {
-        const symbol = this.safeString(subscription, 'symbol');
+        const symbol = this.safeString(subscription, 'symbol', '');
+        if (symbol === '') {
+            return;
+        }
         const messageHash = this.safeString(message, 'topic');
         try {
             const defaultLimit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
             const limit = this.safeInteger(subscription, 'limit', defaultLimit);
             const params = this.safeDict(subscription, 'params');
             const snapshot = await this.fetchRestOrderBookSafe(symbol, limit, params);
-            if (this.safeDict(this.orderbooks, symbol) === undefined) {
+            if (!(symbol in this.orderbooks)) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            const orderbook = this.safeValue(this.orderbooks, symbol);
+            const orderbook = this.orderbooks[symbol];
             orderbook.reset(snapshot);
             const messages = orderbook.cache;
             for (let i = 0; i < messages.length; i++) {
-                const messageItem = messages[i];
+                const messageItem = this.safeDict(messages, i, {});
                 const ts = this.safeInteger(messageItem, 'ts');
                 if (ts === undefined) {
                     continue;
@@ -315,9 +317,7 @@ export default class woo extends wooRest {
                     this.handleOrderBookMessage(client, messageItem, orderbook);
                 }
             }
-            if (symbol !== undefined) {
-                this.orderbooks[symbol] = orderbook;
-            }
+            this.orderbooks[symbol] = orderbook;
             client.resolve(orderbook, messageHash);
         }
         catch (e) {
@@ -612,9 +612,8 @@ export default class woo extends wooRest {
             if (ticker === undefined) {
                 continue;
             }
-            ticker['ts'] = timestamp;
-            const parsedTicker = this.parseWsBidAsk(ticker);
-            const symbol = this.safeString(parsedTicker, 'symbol');
+            const parsedTicker = this.parseWsBidAsk(this.extend(ticker, { 'ts': timestamp }));
+            const symbol = parsedTicker['symbol'];
             if (symbol !== undefined) {
                 this.bidsasks[symbol] = parsedTicker;
             }
@@ -726,6 +725,9 @@ export default class woo extends wooRest {
         const symbol = market['symbol'];
         const interval = this.safeString(data, 'type');
         const timeframe = this.findTimeframe(interval);
+        if (timeframe === undefined) {
+            return;
+        }
         const parsed = [
             this.safeInteger(data, 'startTime'),
             this.safeFloat(data, 'open'),
@@ -734,15 +736,13 @@ export default class woo extends wooRest {
             this.safeFloat(data, 'close'),
             this.safeFloat(data, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         stored.append(parsed);
         client.resolve(stored, topic);
     }
@@ -762,7 +762,7 @@ export default class woo extends wooRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol');
+        const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
         const topic = marketId + '@trade';
         const request = {
@@ -815,15 +815,14 @@ export default class woo extends wooRest {
         const data = this.safeDict(message, 'data');
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const trade = this.parseWsTrade(this.extend(data, { 'timestamp': timestamp }), market);
-        let tradesArray = this.safeValue(this.trades, symbol);
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache(limit);
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const tradesArray = this.trades[symbol];
         tradesArray.append(trade);
-        this.trades[symbol] = tradesArray;
         client.resolve(tradesArray, topic);
     }
     parseWsTrade(trade, market = undefined) {
@@ -917,13 +916,13 @@ export default class woo extends wooRest {
     }
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const apiUrl = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const client = this.client(url);
         const messageHash = 'authenticated';
         const event = 'auth';
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeDict(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const ts = this.nonce().toString();
             const auth = '|' + ts;
@@ -943,7 +942,7 @@ export default class woo extends wooRest {
     }
     async watchPrivate(messageHash, message, params = {}) {
         await this.authenticate(params);
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const apiUrl = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const requestId = this.requestId(url);
         const subscribe = {
@@ -954,7 +953,7 @@ export default class woo extends wooRest {
     }
     async watchPrivateMultiple(messageHashes, message, params = {}) {
         await this.authenticate(params);
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const apiUrl = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const requestId = this.requestId(url);
         const subscribe = {
@@ -1116,7 +1115,7 @@ export default class woo extends wooRest {
         const orderId = this.safeString2(order, 'orderId', 'algoOrderId');
         const marketId = this.safeString(order, 'symbol');
         const marketResolved = this.market(marketId);
-        const symbol = this.safeString(marketResolved, 'symbol');
+        const symbol = marketResolved['symbol'];
         const timestamp = this.safeInteger(order, 'timestamp');
         const fee = {
             'cost': this.safeString(order, 'totalFee'),
@@ -1193,20 +1192,20 @@ export default class woo extends wooRest {
         //         }
         //     }
         //
-        const topic = this.safeString(message, 'topic');
-        const data = this.safeValue(message, 'data');
-        if (Array.isArray(data)) {
+        const topic = this.safeString(message, 'topic', '');
+        const dataList = this.safeList(message, 'data');
+        if (dataList !== undefined) {
             // algoexecutionreportv2
-            for (let i = 0; i < data.length; i++) {
-                const order = data[i];
-                const tradeId = this.omitZero(this.safeString(data, 'tradeId'));
+            for (let i = 0; i < dataList.length; i++) {
+                const tradeId = this.omitZero(this.safeString(dataList, 'tradeId'));
                 if (tradeId !== undefined) {
-                    this.handleMyTrade(client, order);
+                    this.handleMyTrade(client, this.safeDict(dataList, i, {}));
                 }
-                this.handleOrder(client, order, topic);
+                this.handleOrder(client, this.safeDict(dataList, i, {}), topic);
             }
         }
         else {
+            const data = this.safeDict(message, 'data', {});
             // executionreport
             const tradeId = this.omitZero(this.safeString(data, 'tradeId'));
             if (tradeId !== undefined) {
@@ -1217,8 +1216,8 @@ export default class woo extends wooRest {
     }
     handleOrder(client, message, topic) {
         const parsed = this.parseWsOrder(message);
-        const symbol = this.safeString(parsed, 'symbol');
-        const orderId = this.safeString(parsed, 'id');
+        const symbol = parsed['symbol'];
+        const orderId = parsed['id'];
         if (symbol !== undefined) {
             if (this.orders === undefined) {
                 const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
@@ -1228,7 +1227,7 @@ export default class woo extends wooRest {
             const orders = this.safeDict(cachedOrders.hashmap, symbol, {});
             const order = this.safeDict(orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue(order, 'fee');
+                const fee = this.safeDict(order, 'fee');
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -1236,7 +1235,7 @@ export default class woo extends wooRest {
                 if (fees !== undefined) {
                     parsed['fees'] = fees;
                 }
-                parsed['trades'] = this.safeValue(order, 'trades');
+                parsed['trades'] = this.safeList(order, 'trades');
                 parsed['timestamp'] = this.safeInteger(order, 'timestamp');
                 parsed['datetime'] = this.safeString(order, 'datetime');
             }
@@ -1322,7 +1321,7 @@ export default class woo extends wooRest {
         else {
             messageHashes.push('positions');
         }
-        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const apiUrl = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const client = this.client(url);
         this.setPositionsCache(client, symbolsNormalized);
@@ -1410,8 +1409,7 @@ export default class woo extends wooRest {
         for (let i = 0; i < postitionsIds.length; i++) {
             const marketId = postitionsIds[i];
             const market = this.safeMarket(marketId);
-            const rawPosition = rawPositions[marketId];
-            const position = this.parsePosition(rawPosition, market);
+            const position = this.parsePosition(this.safeDict(rawPositions, marketId, {}), market);
             newPositions.push(position);
             cache.append(position);
             const marketSymbol = this.safeString(market, 'symbol', '');
@@ -1531,7 +1529,7 @@ export default class woo extends wooRest {
         //
         const data = this.safeDict(message, 'data', {});
         const fundingRate = this.parseFundingRate(data);
-        const symbol = this.safeString(fundingRate, 'symbol');
+        const symbol = fundingRate['symbol'];
         if (symbol !== undefined) {
             this.fundingRates[symbol] = fundingRate;
         }
@@ -1587,8 +1585,8 @@ export default class woo extends wooRest {
         const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
         const unsubMessageHashes = this.safeList(subscription, 'unsubMessageHashes', []);
         for (let i = 0; i < subMessageHashes.length; i++) {
-            const subHash = subMessageHashes[i];
-            const unsubHash = unsubMessageHashes[i];
+            const subHash = this.safeString(subMessageHashes, i);
+            const unsubHash = this.safeString(unsubMessageHashes, i);
             this.cleanUnsubscription(client, subHash, unsubHash);
         }
         this.cleanCache(subscription);
@@ -1616,40 +1614,24 @@ export default class woo extends wooRest {
             'bbos': this.handleBidAsk,
             'estfundingrate': this.handleFundingRate,
         };
-        const event = this.safeString(message, 'event');
-        let method = this.safeValue(methods, event);
-        if (method !== undefined) {
-            method.call(this, client, message);
-            return;
+        let name = this.safeString(message, 'event', '');
+        if (!(name in methods)) {
+            name = this.safeString(message, 'topic', '');
         }
-        const topic = this.safeString(message, 'topic');
-        if (topic !== undefined) {
-            method = this.safeValue(methods, topic);
-            if (method !== undefined) {
-                method.call(this, client, message);
+        if (!(name in methods)) {
+            const splitTopic = name.split('@');
+            const splitLength = splitTopic.length;
+            if (splitLength !== 2) {
                 return;
             }
-            const splitTopic = topic.split('@');
-            const splitLength = splitTopic.length;
-            if (splitLength === 2) {
-                const name = this.safeString(splitTopic, 1);
-                if (name === undefined) {
-                    return;
-                }
-                method = this.safeValue(methods, name);
-                if (method !== undefined) {
-                    method.call(this, client, message);
-                    return;
-                }
-                const splitName = name.split('_');
-                const splitNameLength = splitTopic.length;
-                if (splitNameLength === 2) {
-                    method = this.safeValue(methods, this.safeString(splitName, 0));
-                    if (method !== undefined) {
-                        method.call(this, client, message);
-                    }
-                }
+            name = this.safeString(splitTopic, 1, '');
+            if (!(name in methods)) {
+                name = this.safeString(name.split('_'), 0, '');
             }
+        }
+        if (name in methods) {
+            const method = methods[name];
+            method.call(this, client, message);
         }
     }
     ping(client) {
@@ -1680,9 +1662,8 @@ export default class woo extends wooRest {
         const id = this.safeString(message, 'id');
         const subscriptionsById = this.indexBy(client.subscriptions, 'id');
         const subscription = this.safeDict(subscriptionsById, id, {});
-        const method = this.safeValue(subscription, 'method');
-        if (method !== undefined) {
-            method.call(this, client, message, subscription);
+        if ('method' in subscription) {
+            this.handleOrderBookSubscription(client, message, subscription);
         }
         return message;
     }
@@ -1698,7 +1679,7 @@ export default class woo extends wooRest {
         const success = this.safeBool(message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = this.safeValue(client.futures, 'authenticated');
+            const future = client.futures[messageHash];
             future.resolve(true);
         }
         else {

@@ -3,43 +3,28 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
-fn helperStrToBinary5(mut exchange: ccxt::exchange::Exchange, mut str_val: Value) -> Value {
-    return exchange.base64_to_binary(exchange.string_to_base64(str_val.clone(), &[]), &[]);
-
-    Value::Null
+fn helperStrToBinary5(mut exchange: ccxt::exchange::Exchange, mut str: Value) -> Value {
+    return Value::from(exchange.base64_to_binary(Value::from(exchange.string_to_base64(str.clone(), &[])), &[]));
 }
 pub fn testBinaryToBase58() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(ccxt::runtime::is_true(&((exchange.parse_number(Value::Null, &[]) == Value::Null))));
-    // @SKIP_START_GO
-    // Test 1: Simple string
-    let mut binary1: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("hello".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary1.clone(), &[]).as_str() == Some("Cn8eVZg")))));
-    // Test 2: String with space
-    let mut binary2: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("hello world".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary2.clone(), &[]).as_str() == Some("StV1DL6CwTryKyV")))));
-    // Test 3: Short string
-    let mut binary3: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("test".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary3.clone(), &[]).as_str() == Some("3yZe7d")))));
-    // Test 4: Single byte
-    let mut binary4: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("a".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary4.clone(), &[]).as_str() == Some("2g")))));
-    // Test 5: Two bytes
-    let mut binary5: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("ab".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary5.clone(), &[]).as_str() == Some("8Qq")))));
-    // Test 6: Three bytes
-    let mut binary6: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("abc".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary6.clone(), &[]).as_str() == Some("ZiCa")))));
-    // Test 7: JSON-like binary
-    let mut binary7: Value = helperStrToBinary5(exchange.clone_self(), Value::Str("{\"key\":\"value\"}".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.binary_to_base58(binary7.clone(), &[]).as_str() == Some("4SoiMiEYtTt5tPdi81Fik")))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((exchange.parse_number(Value::Null, &[]) == Value::Null));
+    let mut binary1 = helperStrToBinary5(exchange.clone_self(), Value::Str("hello".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary1.clone(), &[])) == Value::Str("Cn8eVZg".into())));
+    let mut binary2 = helperStrToBinary5(exchange.clone_self(), Value::Str("hello world".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary2.clone(), &[])) == Value::Str("StV1DL6CwTryKyV".into())));
+    let mut binary3 = helperStrToBinary5(exchange.clone_self(), Value::Str("test".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary3.clone(), &[])) == Value::Str("3yZe7d".into())));
+    let mut binary4 = helperStrToBinary5(exchange.clone_self(), Value::Str("a".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary4.clone(), &[])) == Value::Str("2g".into())));
+    let mut binary5 = helperStrToBinary5(exchange.clone_self(), Value::Str("ab".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary5.clone(), &[])) == Value::Str("8Qq".into())));
+    let mut binary6 = helperStrToBinary5(exchange.clone_self(), Value::Str("abc".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary6.clone(), &[])) == Value::Str("ZiCa".into())));
+    let mut binary7 = helperStrToBinary5(exchange.clone_self(), Value::Str("{\"key\":\"value\"}".into()));
+    assert!((Value::from(exchange.binary_to_base58(binary7.clone(), &[])) == Value::Str("4SoiMiEYtTt5tPdi81Fik".into())));
 }

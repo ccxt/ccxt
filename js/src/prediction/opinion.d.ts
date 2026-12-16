@@ -1,6 +1,7 @@
 import Exchange from '../abstract/prediction/opinion.js';
+import { ArrayCache } from '../base/ws/Cache.js';
 import type Client from '../base/ws/Client.js';
-import type { OrderSide, OrderType, Balances, Dict, Int, Market, NullableDict, Num, OHLCV, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, int } from '../base/types.js';
+import type { OrderSide, OrderType, Balances, Bool, Dict, Int, List, Market, NullableDict, Num, OHLCV, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, int } from '../base/types.js';
 /**
  * @class opinion
  * @augments Exchange
@@ -28,7 +29,7 @@ export default class opinion extends Exchange {
      * @param {string} outcomeSymbol the outcome handle or token id
      * @returns {object} the outcome cache
      */
-    fetchOutcome(outcomeSymbol: string): Promise<any>;
+    fetchOutcome(outcomeSymbol: string): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -131,7 +132,7 @@ export default class opinion extends Exchange {
      * @param {object} [market] the outcome object the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @ignore
      * @method
@@ -311,9 +312,9 @@ export default class opinion extends Exchange {
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     parsePredictionPosition(position: Dict, market?: Market): PredictionPosition;
-    hashMessage(message: any): string;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): Dict;
-    signMessage(message: any, privateKey: string): Dict;
+    signMessage(message: string | Uint8Array, privateKey: string): Dict;
     signApiKeyAuth(walletAddress: string, action: string, timestamp: string): string;
     /**
      * @method
@@ -354,6 +355,7 @@ export default class opinion extends Exchange {
      * @returns {string} the apiKey
      */
     loadApiKey(): Promise<Str>;
+    loadApiKeyCredentials(): Promise<Dict>;
     setApiCredentials(response: Dict): Dict;
     /**
      * @ignore
@@ -363,9 +365,7 @@ export default class opinion extends Exchange {
      * @returns {string} the websocket url
      */
     opinionWsUrl(): string;
-    ping(client: any): {
-        action: string;
-    };
+    ping(client: Client): Dict | Str;
     /**
      * @ignore
      * @method
@@ -374,9 +374,9 @@ export default class opinion extends Exchange {
      * @param {string} messageHash the internal hash the awaited payload resolves on
      * @param {string} channel the venue channel name (e.g. 'market.depth.diff')
      * @param {int} marketId the numeric binary market id
-     * @returns {any} the first resolved payload
+     * @returns {object} the ticker or trade/order cache resolved by the channel
      */
-    subscribeOpinionChannel(messageHash: string, channel: string, marketId: Int): Promise<any>;
+    subscribeOpinionChannel(messageHash: string, channel: string, marketId: Int): Promise<PredictionTicker | ArrayCache>;
     handleMessage(client: Client, message: Dict): void;
     /**
      * @ignore
@@ -460,7 +460,7 @@ export default class opinion extends Exchange {
      */
     watchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
     handleMyTrade(client: Client, message: Dict): void;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @ignore
      * @method
@@ -472,10 +472,5 @@ export default class opinion extends Exchange {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: any;
-        headers: any;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

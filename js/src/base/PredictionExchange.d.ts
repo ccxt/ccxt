@@ -1,5 +1,5 @@
 import { BaseExchange } from './Exchange.js';
-import type { Str, Strings, Num, Int, Dictionary, OHLCV, OrderType, OrderSide, PredictionOrderRequest, Dict, Market, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionOrderBook, PredictionTradingFee, PredictionOpenInterest, PredictionEvent, PredictionSettlement, PredictionOutcomeMarket, fetchEventsParams } from './types.js';
+import type { Str, Strings, Num, Int, Dictionary, OHLCV, OrderType, OrderSide, PredictionOrderRequest, Dict, List, NullableDict, Market, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionOrderBook, PredictionTradingFee, PredictionOpenInterest, PredictionEvent, PredictionSettlement, PredictionOutcomeMarket, PredictionOutcomeHandle, fetchEventsParams } from './types.js';
 /**
  * @class PredictionExchange
  * @augments BaseExchange
@@ -8,38 +8,38 @@ import type { Str, Strings, Num, Int, Dictionary, OHLCV, OrderType, OrderSide, P
  * single-market unified methods using an `outcome` symbol instead of a `symbol`.
  */
 export default class PredictionExchange extends BaseExchange {
-    outcomes: Dictionary<any> | undefined;
-    outcomes_by_id: Dictionary<any> | undefined;
-    events: Dictionary<any> | undefined;
-    events_by_slug: Dictionary<any> | undefined;
+    outcomes: Dictionary<Dict> | undefined;
+    outcomes_by_id: Dictionary<Dict> | undefined;
+    events: Dictionary<Dict> | undefined;
+    events_by_slug: Dictionary<Dict> | undefined;
     describe(): Dict;
     isPrediction(): boolean;
     parseSearchQueries(params?: Dict): string[];
-    requireEventQuery(params?: Dict): undefined;
-    applyEventFetchParams(events: any[], params?: Dict, queries?: Strings): any[];
-    filterEventsByStatus(events: any[], status?: Str): any[];
-    filterEventsBySearchIn(events: any[], queries: Strings, searchIn?: Str): any[];
+    requireEventQuery(params?: Dict): void;
+    applyEventFetchParams(events: Dict[], params?: Dict, queries?: Strings): List;
+    filterEventsByStatus(events: Dict[], status?: Str): Dict[];
+    filterEventsBySearchIn(events: Dict[], queries?: Strings, searchIn?: Str): Dict[];
     normalizeTagKey(tag: string): string;
-    filterEventsByTags(events: any[], tags?: Strings): any[];
+    filterEventsByTags(events: Dict[], tags?: Strings): Dict[];
     fetchEvents(params?: fetchEventsParams): Promise<PredictionEvent[]>;
     fetchEvent(id: string, params?: Dict): Promise<PredictionEvent>;
-    setEvents(events: any[]): Dictionary<any>;
-    eventsList(): any[];
-    loadEventsHelper(reload?: boolean, params?: Dict): Promise<Dictionary<any>>;
-    loadEvents(reload?: boolean, params?: Dict): Promise<Dictionary<any>>;
-    getEvent(eventIdOrSlug: string): any;
+    setEvents(events: Dict[]): Dictionary<Dict>;
+    eventsList(): Dict[];
+    loadEventsHelper(reload?: boolean, params?: Dict): Promise<Dictionary<Dict>>;
+    loadEvents(reload?: boolean, params?: Dict): Promise<Dictionary<Dict>>;
+    getEvent(eventIdOrSlug: string): NullableDict;
     outcome(outcomeSymbol: Str): PredictionOutcomeMarket;
     hasOutcome(outcomeIdOrSymbol: Str): boolean;
-    safeOutcome(outcomeIdOrSymbol: Str, outcomeObj?: any): PredictionOutcomeMarket;
-    safeOutcomeSymbol(outcomeIdOrSymbol: Str, outcomeObj?: any): Str;
+    safeOutcome(outcomeIdOrSymbol: Str, market?: Market): PredictionOutcomeHandle;
+    safeOutcomeSymbol(outcomeIdOrSymbol: Str, outcomeObj?: NullableDict): Str;
     shortenSlug(slug: Str): string;
     slugToMarketSymbol(eventSlug: Str, marketSlug: Str): string;
     slugToOutcomeSymbol(eventSlug: Str, marketSlug: Str, outcome: Str): string;
-    setMarkets(markets: any, currencies?: undefined): Dict;
-    indexMarketOutcomes(market: any): void;
+    setMarkets(markets: unknown, currencies?: Dict | List | undefined): Dictionary<Market>;
+    indexMarketOutcomes(market: NullableDict): void;
     populateOutcomes(): void;
-    indexEventOutcomes(event: any): void;
-    loadOutcomes(outcomes?: Strings, reload?: boolean, params?: Dict): Promise<Dictionary<any> | undefined>;
+    indexEventOutcomes(event: Dict): void;
+    loadOutcomes(outcomes?: Strings, reload?: boolean, params?: Dict): Promise<NullableDict>;
     /**
      * @ignore
      * @method
@@ -48,10 +48,10 @@ export default class PredictionExchange extends BaseExchange {
      * @param {string[]} outcomeSymbols the uncached outcome handles or ids to resolve
      * @returns {object} the outcome cache
      */
-    fetchOutcomes(outcomeSymbols: string[]): Promise<any>;
-    loadOutcome(outcomeSymbol: Str, reload?: boolean): Promise<PredictionOutcomeMarket>;
+    fetchOutcomes(outcomeSymbols: string[]): Promise<NullableDict>;
+    loadOutcome(outcomeSymbol: Str, reload?: boolean): Promise<PredictionOutcomeHandle>;
     outcomeSearchQuery(outcomeSymbol: string): Str;
-    fetchOutcome(outcomeSymbol: string): Promise<PredictionOutcomeMarket>;
+    fetchOutcome(outcomeSymbol: string): Promise<Dict>;
     /**
      * @method
      * @name fetchTicker
@@ -341,7 +341,7 @@ export default class PredictionExchange extends BaseExchange {
      * @returns {object[]} a list of prediction settlement structures
      */
     fetchSettlements(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionSettlement[]>;
-    safePredictionOrder(outcomeOrder: Dict, outcomeObj?: Dict | undefined): PredictionOrder;
+    safePredictionOrder(outcomeOrder: Dict, outcomeObj?: Market): PredictionOrder;
     safePredictionTrade(trade: Dict, outcomeObj?: Dict | undefined): PredictionTrade;
     safePredictionTicker(ticker: Dict, outcomeObj?: Dict | undefined): PredictionTicker;
     safePredictionPosition(position: Dict): PredictionPosition;
@@ -363,7 +363,7 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed trade
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    parsePredictionTrades(trades: any[], outcomeObj?: any, since?: Int, limit?: Int, params?: Dict): PredictionTrade[];
+    parsePredictionTrades(trades: Dict[], outcomeObj?: Market, since?: Int, limit?: Int, params?: Dict): PredictionTrade[];
     /**
      * @ignore
      * @method
@@ -376,7 +376,7 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed order
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    parsePredictionOrders(orders: any[], outcomeObj?: any, since?: Int, limit?: Int, params?: Dict): PredictionOrder[];
+    parsePredictionOrders(orders: Dict[], outcomeObj?: Market, since?: Int, limit?: Int, params?: Dict): PredictionOrder[];
     /**
      * @ignore
      * @method
@@ -386,20 +386,20 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed position
      * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    parsePredictionPositions(positions: any[], params?: Dict): PredictionPosition[];
-    filterByOutcomeSinceLimit(array: any, outcome?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
-    filterByOutcomesSinceLimit(array: any, outcomes?: Strings, since?: Int, limit?: Int, tail?: boolean): any[];
-    amountToPredictionPrecision(outcome: Str, amount: any): Str;
-    priceToPredictionPrecision(outcome: Str, price: any): Str;
-    costToPredictionPrecision(outcome: Str, cost: any): Str;
-    padHexToEven(hex: Str): string;
+    parsePredictionPositions(positions: Dict[], params?: Dict): PredictionPosition[];
+    filterByOutcomeSinceLimit(array: object[] | undefined, outcome?: Str, since?: Int, limit?: Int, tail?: boolean): List;
+    filterByOutcomesSinceLimit(array: object[] | undefined, outcomes?: Strings, since?: Int, limit?: Int, tail?: boolean): List;
+    amountToPredictionPrecision(outcome: Str, amount: Num | Str): Str;
+    priceToPredictionPrecision(outcome: Str, price: Num | Str): Str;
+    costToPredictionPrecision(outcome: Str, cost: Num | Str): Str;
+    padHexToEven(hex: string): string;
     padHexAddress(address: Str): string;
-    rlpEncodeBytes(hex: Str): string;
+    rlpEncodeBytes(hex: string): string;
     rlpEncodeList(items: string[]): string;
     intToRlpHex(value: Int): string;
     hexToRlpBytes(hexValue: Str): string;
     signEvmTransaction(tx: Dict, privateKey: string): string;
-    ethRpc(rpcUrl: Str, method: string, rpcParams: any[]): Promise<any>;
-    sendEvmTransaction(rpcUrl: Str, chainId: number, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str): Promise<string>;
-    waitForTransactionReceipt(rpcUrl: Str, txHash: Str, timeout?: number): Promise<any>;
+    ethRpc(rpcUrl: Str, method: string, rpcParams: List): Promise<Dict | Str>;
+    sendEvmTransaction(rpcUrl: Str, chainId: number, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str): Promise<Str>;
+    waitForTransactionReceipt(rpcUrl: Str, txHash: Str, timeout?: Int): Promise<Dict>;
 }

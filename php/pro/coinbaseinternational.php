@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -73,10 +73,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 ),
             ),
             'streaming' => array(
-                'keepAlive' => 15000, // idle sockets are closed (1011) after ~30s without client messages, see ping()
+                'keepAlive' => 15000,
             ),
             'options' => array(
-                'wsAuthRefreshRatio' => 0.8, // re-authenticate the private socket after 80% of the session lifetime
+                'wsAuthRefreshRatio' => 0.8,
                 'ws' => array(
                     'timeframes' => array(
                         '1m' => '1',
@@ -98,7 +98,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                         'group' => 'none',
                     ),
                 ),
-                'currencies' => array( 'BTC', 'ETH', 'SOL', 'USDC', 'USDT' ),
+                'currencies' => array('BTC', 'ETH', 'SOL', 'USDC', 'USDT'),
                 'tradesLimit' => 1000,
                 'ordersLimit' => 1000,
                 'myTradesLimit' => 1000,
@@ -106,29 +106,30 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         ));
     }
 
-    public function request_id() {
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+    public function request_id(): int {
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
     }
 
     public function get_ws_url(bool $isPrivate = false): string {
-        if ($this->isNativeDeribitCredentials() === true) {
+        if ($this->is_native_deribit_credentials() === true) {
             return 'wss://www.deribit.com/ws/api/v2';
         }
         if ($isPrivate) {
             return $this->urls['api']['wsPrivate'];
+        } else {
+            return $this->urls['api']['ws'];
         }
-        return $this->urls['api']['ws'];
     }
 
-    public function ping(Client $client): Dict | Str {
+    public function ping(Client $client): array|string|null {
         $refreshAt = $this->safe_integer($this->options, 'wsAuthRefreshAt');
         $isPrivateClient = ($client->url === $this->get_ws_url(true));
         if ($isPrivateClient && ($refreshAt !== null) && ($this->milliseconds() >= $refreshAt)) {
             // re-authenticate in-band before the session expires, also while no watch call is pending
             // retry in 60s if this attempt fails; a successful reply reschedules via handleAuthenticationMessage
-            $this->options['wsAuthRefreshAt'] = $this->sum($this->milliseconds(), 60000);
+            $this->options['wsAuthRefreshAt'] = ($this->milliseconds() + 60000);
             $requestId = $this->request_id();
             $this->options['wsAuthRequestId'] = $requestId;
             $params = array(
@@ -136,10 +137,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 'client_id' => $this->apiKey,
                 'client_secret' => $this->secret,
             );
-            if ($this->isNativeDeribitCredentials() === false) {
+            if ($this->is_native_deribit_credentials() === false) {
                 $params = array(
                     'grant_type' => 'coinbase_cdp',
-                    'token' => $this->create_auth_token($this->seconds(), null, null, $this->isEddsaSecret()),
+                    'token' => $this->create_auth_token($this->seconds(), null, null, $this->is_eddsa_secret()),
                 );
             }
             return array(
@@ -158,14 +159,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         );
     }
 
-    public function subscribe(array $channels, array $messageHashes, bool $isPrivate = false, $params = array()) {
+    public function subscribe(array $channels, array $messageHashes, bool $isPrivate = false, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($channels, $messageHashes, $isPrivate, $params);
     }
 
     private function do_subscribe(array $channels, array $messageHashes, bool $isPrivate = false, $params = array()) {
         /**
          * @ignore
-         * subscribes to websocket $channels
+         * subscribes to websocket channels
          *
          * @see https://docs.deribit.com/api-reference/subscription-management/public-subscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/private-subscribe
@@ -174,10 +175,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string[]} $messageHashes message hashes to resolve
          * @param {boolean} [$isPrivate] whether to authenticate and subscribe privately
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the subscription result
          */
-        $paramsResolved = $this->handleRouteAndParams('subscribe', $params);
+        $paramsResolved = $this->handle_route_and_params('subscribe', $params);
         $url = $this->get_ws_url(false);
         $method = 'public/subscribe';
         if ($isPrivate) {
@@ -204,14 +205,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->watch_multiple($url, $messageHashes, $extendedRequest, $channels, $extendedRequest));
     }
 
-    public function un_subscribe(array $channels, bool $isPrivate = false, $params = array()) {
+    public function un_subscribe(array $channels, bool $isPrivate = false, $params = array()): PromiseInterface {
         return Async\async(self::do_un_subscribe(...))($channels, $isPrivate, $params);
     }
 
     private function do_un_subscribe(array $channels, bool $isPrivate = false, $params = array()) {
         /**
          * @ignore
-         * unsubscribes from websocket $channels
+         * unsubscribes from websocket channels
          *
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
@@ -219,10 +220,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string[]} $channels exchange channel names
          * @param {boolean} [$isPrivate] whether to authenticate and unsubscribe privately
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {boolean} true when unsubscription has been requested
          */
-        $paramsResolved = $this->handleRouteAndParams('unSubscribe', $params);
+        $paramsResolved = $this->handle_route_and_params('unSubscribe', $params);
         $url = $this->get_ws_url(false);
         $method = 'public/unsubscribe';
         if ($isPrivate) {
@@ -246,7 +247,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $client = $this->client($url);
         $this->watch_multiple($url, $unWatchMessageHashes, $this->deep_extend($request, $paramsResolved), $unWatchMessageHashes);
         for ($i = 0; $i < $channelsLength; $i++) {
-            $this->clean_unsubscription($client, $this->safe_string($channels, $i, ''), $this->safe_string($unWatchMessageHashes, $i, ''));
+            $channel = $this->safe_string($channels, $i, '');
+            $unWatchHash = $this->safe_string($unWatchMessageHashes, $i, '');
+            $this->clean_unsubscription($client, $channel, $unWatchHash);
         }
         return true;
     }
@@ -263,20 +266,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/subscriptions/user/userportfoliocurrency
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->currency] $currency code to watch, default is any
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=balance-structure balance structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.currency] currency code to watch, default is any
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=balance-structure balance structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchBalance', $params);
+        $paramsResolved = $this->handle_route_and_params('watchBalance', $params);
         list($currency, $paramsCurrency) = $this->handle_option_string_and_params($paramsResolved, 'watchBalance', 'currency', 'any');
         $channel = 'user.portfolio.' . $currency;
-        return Async\await($this->subscribe(array( $channel ), array( 'balance' ), true, $paramsCurrency));
+        return Async\await($this->subscribe(array($channel), array('balance'), true, $paramsCurrency));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
-        $parsed = $this->parseBalanceList($data);
+        $parsed = $this->parse_balance_list($data, array($data));
         $this->balance = $this->deep_extend($this->balance, $parsed);
         $client->resolve($this->balance, 'balance');
     }
@@ -287,20 +290,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches $trades associated with the user
+         * watches trades associated with the user
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/user/usertradesinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/trades/tradesinstrument_nameinterval
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification $interval, default raw
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default raw
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=trade-structure trade structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchMyTrades', $params);
+        $paramsResolved = $this->handle_route_and_params('watchMyTrades', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -312,7 +315,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $symbolResolved = $market['symbol'];
             $channel = 'user.trades.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
-        $trades = Async\await($this->subscribe(array( $channel ), array( $channel ), true, $paramsInterval));
+        $trades = Async\await($this->subscribe(array($channel), array($channel), true, $paramsInterval));
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limit, true);
     }
 
@@ -327,12 +330,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/private-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchMyTrades', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchMyTrades', $params);
         list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchMyTrades', 'interval', 'raw');
         $channel = 'user.trades.any.any.' . $interval;
         if ($symbol !== null) {
@@ -341,10 +344,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             }
             $channel = 'user.trades.' . $this->safe_string($this->market($symbol), 'id', '') . '.' . $interval;
         }
-        return Async\await($this->un_subscribe(array( $channel ), true, $paramsInterval));
+        return Async\await($this->un_subscribe(array($channel), true, $paramsInterval));
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $channel = $this->safe_string($params, 'channel');
         $data = $this->safe_list($params, 'data', array());
@@ -366,20 +369,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on $orders made by the user
+         * watches information on orders made by the user
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/user/userordersinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/user/userordersinstrument_nameinterval
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification $interval, default raw
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default raw
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchOrders', $params);
+        $paramsResolved = $this->handle_route_and_params('watchOrders', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -391,7 +394,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $symbolResolved = $market['symbol'];
             $channel = 'user.orders.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
-        $orders = Async\await($this->subscribe(array( $channel ), array( $channel ), true, $paramsInterval));
+        $orders = Async\await($this->subscribe(array($channel), array($channel), true, $paramsInterval));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
@@ -405,19 +408,19 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_orders_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on $orders made by the user for multiple $symbols
+         * watches information on orders made by the user for multiple symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/user/userordersinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/user/userordersinstrument_nameinterval
          *
-         * @param {string[]} $symbols unified market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchOrdersForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('watchOrdersForSymbols', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -448,12 +451,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/private-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchOrders', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchOrders', $params);
         list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
         $channel = 'user.orders.any.any.' . $interval;
         if ($symbol !== null) {
@@ -462,22 +465,23 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             }
             $channel = 'user.orders.' . $this->safe_string($this->market($symbol), 'id', '') . '.' . $interval;
         }
-        return Async\await($this->un_subscribe(array( $channel ), true, $paramsInterval));
+        return Async\await($this->un_subscribe(array($channel), true, $paramsInterval));
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
         $params = $this->safe_dict($message, 'params', array());
         $channel = $this->safe_string($params, 'channel');
-        $data = $this->safe_value($params, 'data', array());
+        $dataList = $this->safe_list($params, 'data');
         $orders = array();
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $orders = $this->parse_orders($data);
+        if ($dataList !== null) {
+            $orders = $this->parse_orders($dataList);
         } else {
-            $orders = array( $this->parse_order($data) );
+            $data = $this->safe_dict($params, 'data', array());
+            $orders = array($this->parse_order($data));
         }
         $ordersLength = count($orders);
         for ($i = 0; $i < $ordersLength; $i++) {
@@ -492,20 +496,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches all open $positions
+         * watches all open positions
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/user/userchangesinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/user/userchangesinstrument_nameinterval
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] timestamp in ms of the earliest position to fetch
-         * @param {int} [$limit] the maximum number of $positions to fetch
+         * @param {int} [$limit] the maximum number of positions to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification $interval, default raw
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=position-structure position structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default raw
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=position-structure position structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchPositions', $params);
+        $paramsResolved = $this->handle_route_and_params('watchPositions', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -525,6 +529,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         $positions = Async\await($this->subscribe($channels, $channels, true, $paramsInterval));
         if ($this->newUpdates) {
+            // The subscription resolves the live position cache, not a JSON list.
             return $positions;
         }
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsResolved, $since, $limit, true);
@@ -541,12 +546,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/private-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchPositions', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchPositions', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -567,7 +572,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->un_subscribe($channels, true, $paramsInterval));
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         if ($this->positions === null) {
             $this->positions = new ArrayCacheBySymbolBySide();
         }
@@ -579,12 +584,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $positionsLength = count($positions);
         for ($i = 0; $i < $positionsLength; $i++) {
             $position = $positions[$i];
-            if ($position['side'] === null) {
+            if ($this->safe_string($position, 'side') === null) {
                 // flat (direction: zero) position, the cache is keyed by side so reset both sides
-                $position['side'] = 'long';
-                $shortPosition = $this->clone($position);
-                $shortPosition['side'] = 'short';
+                $shortPosition = $this->extend($position, array(
+                    'side' => 'short',
+                ));
                 $this->positions->append($shortPosition);
+                $longPosition = $this->extend($position, array(
+                    'side' => 'long',
+                ));
+                $this->positions->append($longPosition);
+                continue;
             }
             $this->positions->append($position);
         }
@@ -602,14 +612,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/tickerinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchFundingRate', $params);
+        $paramsResolved = $this->handle_route_and_params('watchFundingRate', $params);
         $ticker = Async\await($this->watch_ticker($symbol, $paramsResolved));
-        return $this->parse_funding_rate($ticker['info'], $this->market($symbol));
+        return $this->parse_funding_rate($this->extend(array(), $this->safe_dict($ticker, 'info', array())), $this->market($symbol));
     }
 
     public function watch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
@@ -623,12 +633,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/tickerinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
          *
-         * @param {string[]} $symbols a list of unified market $symbols
+         * @param {string[]} $symbols a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rates structures~, indexe by market $symbols
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rates structures}, indexe by market symbols
          */
-        $paramsResolved = $this->handleRouteAndParams('watchFundingRates', $params);
+        $paramsResolved = $this->handle_route_and_params('watchFundingRates', $params);
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' watchFundingRates() requires an array of symbols');
         }
@@ -637,12 +647,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         $tickers = Async\await($this->watch_tickers($symbols, $paramsResolved));
         $result = array();
-        $tickerSymbols = is_array($tickers) ? array_keys($tickers) : array();
+        $tickerSymbols = (is_array($tickers) ? array_keys($tickers) : array());
         $tickerSymbolsLength = count($tickerSymbols);
         for ($i = 0; $i < $tickerSymbolsLength; $i++) {
             $symbol = $tickerSymbols[$i];
             $ticker = $tickers[$symbol];
-            $result[$symbol] = $this->parse_funding_rate($ticker['info'], $this->market($symbol));
+            $result[$symbol] = $this->parse_funding_rate($this->extend(array(), $this->safe_dict($ticker, 'info', array())), $this->market($symbol));
         }
         return $result;
     }
@@ -653,17 +663,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_funding_rate(string $symbol, $params = array()) {
         /**
-         * stops watching the funding rate for a $symbol
+         * stops watching the funding rate for a symbol
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchFundingRate', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchFundingRate', $params);
         return Async\await($this->un_watch_ticker($symbol, $paramsResolved));
     }
 
@@ -673,17 +683,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_funding_rates(?array $symbols = null, $params = array()) {
         /**
-         * stops watching funding rates for multiple $symbols
+         * stops watching funding rates for multiple symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchFundingRates', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchFundingRates', $params);
         return Async\await($this->un_watch_tickers($symbols, $paramsResolved));
     }
 
@@ -693,18 +703,18 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/tickerinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
          *
-         * @param {string} [$symbol] unified $symbol of the $market to fetch the ticker for
+         * @param {string} [$symbol] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification $interval, default 100ms
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default 100ms
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchTicker', $params);
+        $paramsResolved = $this->handle_route_and_params('watchTicker', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -712,7 +722,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchTicker', 'interval', '100ms');
         $isPrivate = $interval === 'raw';
         $channel = 'ticker.' . $this->safe_string($market, 'id', '') . '.' . $interval;
-        return Async\await($this->subscribe(array( $channel ), array( $channel ), $isPrivate, $paramsInterval));
+        return Async\await($this->subscribe(array($channel), array($channel), $isPrivate, $paramsInterval));
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -726,13 +736,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchTicker', $params);
-        return Async\await($this->un_watch_tickers(array( $symbol ), $paramsResolved));
+        $paramsResolved = $this->handle_route_and_params('unWatchTicker', $params);
+        return Async\await($this->un_watch_tickers(array($symbol), $paramsResolved));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -741,18 +751,18 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/tickerinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
          *
-         * @param {string[]} [$symbols] unified symbol of the $market to fetch the $ticker for
+         * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification $interval, default 100ms
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default 100ms
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchTickers', $params);
+        $paramsResolved = $this->handle_route_and_params('watchTickers', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -788,12 +798,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchTickers', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchTickers', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -818,13 +828,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/tickerinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification interval, default 100ms
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default 100ms
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchMarkPrice', $params);
+        $paramsResolved = $this->handle_route_and_params('watchMarkPrice', $params);
         return Async\await($this->watch_ticker($symbol, $paramsResolved));
     }
 
@@ -839,13 +849,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/tickerinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
          *
-         * @param {string[]} $symbols unified $symbols of the markets to watch
+         * @param {string[]} $symbols unified symbols of the markets to watch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->interval] notification interval, default 100ms
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.interval] notification interval, default 100ms
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchMarkPrices', $params);
+        $paramsResolved = $this->handle_route_and_params('watchMarkPrices', $params);
         return Async\await($this->watch_tickers($symbols, $paramsResolved));
     }
 
@@ -855,17 +865,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_mark_price(string $symbol, $params = array()) {
         /**
-         * stops watching the mark price for a $symbol
+         * stops watching the mark price for a symbol
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchMarkPrice', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchMarkPrice', $params);
         return Async\await($this->un_watch_ticker($symbol, $paramsResolved));
     }
 
@@ -875,17 +885,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_mark_prices(?array $symbols = null, $params = array()) {
         /**
-         * stops watching mark prices for multiple $symbols
+         * stops watching mark prices for multiple symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchMarkPrices', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchMarkPrices', $params);
         return Async\await($this->un_watch_tickers($symbols, $paramsResolved));
     }
 
@@ -895,17 +905,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/quoteinstrument_name
          * @see https://docs.deribit.com/subscriptions/market-data/quoteinstrument_name
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to watch
+         * @param {string[]} [$symbols] unified symbols of the markets to watch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=$ticker-structure $ticker structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchBidsAsks', $params);
+        $paramsResolved = $this->handle_route_and_params('watchBidsAsks', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -919,7 +929,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $ticker = Async\await($this->subscribe($channels, $channels, false, $paramsResolved));
         if ($this->newUpdates) {
             $result = array();
-            $result[$ticker['symbol']] = $ticker;
+            $tickerSymbol = $this->safe_string($ticker, 'symbol');
+            if ($tickerSymbol !== null) {
+                $result[$tickerSymbol] = $ticker;
+            }
             return $result;
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsResolved);
@@ -931,17 +944,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * stops watching best bid & ask for $symbols
+         * stops watching best bid & ask for symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string[]} [$symbols] unified market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchBidsAsks', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchBidsAsks', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -954,7 +967,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->un_subscribe($channels, false, $paramsResolved));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $ticker = $this->parse_ticker($data);
@@ -964,17 +977,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $client->resolve($ticker, $channel);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $ticker = $this->parse_ws_bid_ask($data);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         $this->bidsasks[$symbol] = $ticker;
         $channel = $this->safe_string($params, 'channel');
         $client->resolve($ticker, $channel);
     }
 
-    public function parse_ws_bid_ask(mixed $ticker, ?array $market = null): array {
+    public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
         $marketId = $this->safe_string($ticker, 'instrument_name');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer($ticker, 'timestamp');
@@ -1001,24 +1014,27 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/market-data/charttradesinstrument_nameresolution
          * @see https://docs.deribit.com/subscriptions/market-data/charttradesinstrument_nameresolution
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
-        $paramsResolved = $this->handleRouteAndParams('watchOHLCV', $params);
+        $paramsResolved = $this->handle_route_and_params('watchOHLCV', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolResolved = $this->symbol($symbol);
-        $ohlcvs = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbolResolved, $timeframe ) ), $since, $limit, $paramsResolved));
-        return $ohlcvs[$symbolResolved][$timeframe];
+        $ohlcvs = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbolResolved, $timeframe),
+        ), $since, $limit, $paramsResolved));
+        $bySymbol = $ohlcvs[$symbolResolved];
+        return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
@@ -1033,13 +1049,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} a dictionary of OHLCV arrays indexed by $symbol and $timeframe
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} a dictionary of OHLCV arrays indexed by symbol and timeframe
          */
-        $paramsResolved = $this->handleRouteAndParams('watchOHLCVForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('watchOHLCVForSymbols', $params);
         $symbolsAndTimeframesLength = count($symbolsAndTimeframes);
-        if ($symbolsAndTimeframesLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]");
+        if ($symbolsAndTimeframesLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' watchOHLCVForSymbols() requires an array of symbols and timeframes, like [[\'BTC/USDC\', \'1m\']]');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1047,15 +1063,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $channels = array();
         for ($i = 0; $i < $symbolsAndTimeframesLength; $i++) {
             $current = $symbolsAndTimeframes[$i];
-            $currentTimeframe = $this->safe_string($current, 1);
+            $currentTimeframe = $this->safe_string($current, 1, '');
             $resolution = $this->safe_string($this->timeframes, $currentTimeframe, $currentTimeframe);
             $market = $this->market($this->safe_string($current, 0));
             $channels[] = 'chart.trades.' . $this->safe_string($market, 'id', '') . '.' . $resolution;
         }
-        $resolved = Async\await($this->subscribe($channels, $channels, false, $paramsResolved));
-        $symbol = $this->safe_string($resolved, 0);
-        $timeframe = $this->safe_string($resolved, 1);
-        $ohlcv = $this->safe_value($resolved, 2);
+        list($symbol, $timeframe, $ohlcv) = Async\await($this->subscribe($channels, $channels, false, $paramsResolved));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $ohlcv->getLimit($symbol, $limit);
@@ -1070,19 +1083,21 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * stops watching OHLCV data for a $symbol
+         * stops watching OHLCV data for a symbol
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchOHLCV', $params);
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $paramsResolved));
+        $paramsResolved = $this->handle_route_and_params('unWatchOHLCV', $params);
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $paramsResolved));
     }
 
     public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
@@ -1098,10 +1113,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchOHLCVForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchOHLCVForSymbols', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1109,7 +1124,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $symbolsAndTimeframesLength = count($symbolsAndTimeframes);
         for ($i = 0; $i < $symbolsAndTimeframesLength; $i++) {
             $current = $symbolsAndTimeframes[$i];
-            $timeframe = $this->safe_string($current, 1);
+            $timeframe = $this->safe_string($current, 1, '');
             $resolution = $this->safe_string($this->timeframes, $timeframe, $timeframe);
             $market = $this->market($this->safe_string($current, 0));
             $channels[] = 'chart.trades.' . $this->safe_string($market, 'id', '') . '.' . $resolution;
@@ -1117,7 +1132,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->un_subscribe($channels, false, $paramsResolved));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $messageHash = $this->safe_string($params, 'channel', '');
         $parts = explode('.', $messageHash);
@@ -1125,11 +1140,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
         $resolution = $this->safe_string($parts, 3);
-        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsOptions = $this->options['ws'];
         $timeframes = $this->safe_dict($wsOptions, 'timeframes', array());
         $timeframe = $this->find_timeframe($resolution, $timeframes);
         $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        if ($this->safe_value($this->ohlcvs[$symbol], $timeframe) === null) {
+        if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists(($timeframe) ?? '', $this->ohlcvs[$symbol]))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
             $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
@@ -1137,7 +1152,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $data = $this->safe_dict($params, 'data', array());
         $parsed = $this->parse_ws_ohlcv($data, $market);
         $stored->append($parsed);
-        $resolved = array( $symbol, $timeframe, $stored );
+        $resolved = array($symbol, $timeframe, $stored);
         $client->resolve($resolved, $messageHash);
     }
 
@@ -1158,20 +1173,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/trades/tradesinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/trades/tradesinstrument_nameinterval
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=public-trades trade structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=public-trades trade structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchTrades', $params);
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $paramsResolved));
+        $paramsResolved = $this->handle_route_and_params('watchTrades', $params);
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $paramsResolved));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1180,19 +1195,19 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/trades/tradesinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/trades/tradesinstrument_nameinterval
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=public-$trades trade structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=public-trades trade structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchTradesForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('watchTradesForSymbols', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1221,18 +1236,18 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * stops watching trades for a $symbol
+         * stops watching trades for a symbol
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchTrades', $params);
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $paramsResolved));
+        $paramsResolved = $this->handle_route_and_params('unWatchTrades', $params);
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $paramsResolved));
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -1241,17 +1256,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * stops watching trades for multiple $symbols
+         * stops watching trades for multiple symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string[]} $symbols unified market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchTradesForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchTradesForSymbols', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1265,7 +1280,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->un_subscribe($channels, $interval === 'raw', $paramsInterval));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $channel = $this->safe_string($params, 'channel', '');
         $data = $this->safe_list($params, 'data', array());
@@ -1278,15 +1293,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $tradesArrayCache = new ArrayCache($limit);
             $this->trades[$symbol] = $tradesArrayCache;
         }
-        $tradesArray = $this->trades[$symbol];
+        $tradesArray = $this->trades[($symbol)];
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
-            $trade = $this->parse_trade($data[$i], $market);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()), $market);
             $tradesArray->append($trade);
         }
-        $this->trades[$symbol] = $tradesArray;
+        $this->trades[($symbol)] = $tradesArray;
         $client->resolve($tradesArray, $channel);
-        return $message;
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1301,14 +1315,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/subscriptions/orderbook/bookinstrument_nameinterval
          * @see https://docs.deribit.com/subscriptions/orderbook/bookinstrument_namegroupdepthinterval
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchOrderBook', $params);
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $paramsResolved));
+        $paramsResolved = $this->handle_route_and_params('watchOrderBook', $params);
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $paramsResolved));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1326,10 +1340,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string[]} $symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('watchOrderBookForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('watchOrderBookForSymbols', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1365,13 +1379,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchOrderBook', $params);
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $paramsResolved));
+        $paramsResolved = $this->handle_route_and_params('unWatchOrderBook', $params);
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $paramsResolved));
     }
 
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -1380,17 +1394,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
         /**
-         * stops watching order books for multiple $symbols
+         * stops watching order books for multiple symbols
          *
          * @see https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          *
-         * @param {string[]} $symbols unified market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unWatchOrderBookForSymbols', $params);
+        $paramsResolved = $this->handle_route_and_params('unWatchOrderBookForSymbols', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1412,7 +1426,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->un_subscribe($channels, $interval === 'raw', $paramsChannel));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $type = $this->safe_string($data, 'type', 'snapshot');
@@ -1420,12 +1434,19 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $symbol = $this->safe_symbol($marketId);
         $timestamp = $this->safe_integer($data, 'timestamp');
         $channel = $this->safe_string($params, 'channel');
-        $channelParts = explode('.', $channel);
+        if ($channel === null) {
+            throw new ExchangeError($this->id . ' order book update has no channel');
+        }
+        $channelParts = explode('.', ($channel));
         $channelPartsLength = count($channelParts);
         $isGrouped = $channelPartsLength === 5;
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $limit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
-            $this->orderbooks[$symbol] = $isGrouped ? $this->order_book(array(), $limit) : $this->counted_order_book(array(), $limit);
+            if ($isGrouped) {
+                $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+            } else {
+                $this->orderbooks[$symbol] = $this->counted_order_book(array(), $limit);
+            }
         }
         $orderbook = $this->orderbooks[$symbol];
         $nonce = $this->safe_integer($orderbook, 'nonce');
@@ -1439,8 +1460,8 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             if (($type !== 'snapshot') && ($nonce !== null) && ($previousChangeId !== $nonce)) {
                 // drop the stale book and reject only this channels future
                 unset($this->orderbooks[$symbol]);
-                if (is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions)) {
-                    unset($client->subscriptions[$channel]);
+                if (is_array($client->subscriptions) && array_key_exists(($channel) ?? '', $client->subscriptions)) {
+                    unset($client->subscriptions[($channel)]);
                 }
                 $client->reject(new ExchangeError($this->id . ' order book update has a nonce mismatch'), $channel);
                 $this->spawn(array($this, 'resubscribe_order_book'), $channel);
@@ -1459,7 +1480,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
     }
 
-    public function resubscribe_order_book(string $channel) {
+    public function resubscribe_order_book(string $channel): PromiseInterface {
         return Async\async(self::do_resubscribe_order_book(...))($channel);
     }
 
@@ -1471,11 +1492,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if ($isPrivate) {
             Async\await($this->authenticate());
         }
+        $requestMethod = $isPrivate ? 'private/unsubscribe' : 'public/unsubscribe';
         $request = array(
             'jsonrpc' => '2.0',
-            'method' => $isPrivate ? 'private/unsubscribe' : 'public/unsubscribe',
+            'method' => $requestMethod,
             'params' => array(
-                'channels' => array( $channel ),
+                'channels' => array($channel),
             ),
             'id' => $this->request_id(),
         );
@@ -1484,28 +1506,28 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if (is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions)) {
             unset($client->subscriptions[$channel]);
         }
-        Async\await($this->subscribe(array( $channel ), array( $channel ), $isPrivate, array()));
+        Async\await($this->subscribe(array($channel), array($channel), $isPrivate, array()));
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $action = $this->safe_string($delta, 0);
         $price = $this->safe_number($delta, 1);
         $amount = $this->safe_number($delta, 2);
         if (($action === 'new') || ($action === 'change')) {
-            $bookside->storeArray(array( $price, $amount, 1 ));
+            $bookside->storeArray(array($price, $amount, 1));
         } elseif ($action === 'delete') {
-            $bookside->storeArray(array( $price, $amount, 0 ));
+            $bookside->storeArray(array($price, $amount, 0));
         }
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         $deltasLength = count($deltas);
         for ($i = 0; $i < $deltasLength; $i++) {
-            $this->handle_delta($bookside, $this->safe_value($deltas, $i));
+            $this->handle_delta($bookside, $this->safe_list($deltas, $i));
         }
     }
 
-    public function handle_error_message(Client $client, mixed $message): ?bool {
+    public function handle_error_message(Client $client, array $message): ?bool {
         $error = $this->safe_dict($message, 'error');
         if ($error === null) {
             return false;
@@ -1530,7 +1552,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return true;
     }
 
-    public function handle_heartbeat(Client $client, array $message) {
+    public function handle_heartbeat(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_handle_heartbeat(...))($client, $message);
     }
 
@@ -1547,7 +1569,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -1560,28 +1582,29 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $channel = $this->safe_string($params, 'channel');
         if ($channel !== null) {
             $parts = explode('.', $channel);
-            $channelId = $this->safe_string($parts, 0);
-            $userChannel = $this->safe_string($parts, 1);
-            $userHandlers = array(
-                'portfolio' => array($this, 'handle_balance'),
-                'trades' => array($this, 'handle_my_trades'),
-                'orders' => array($this, 'handle_orders'),
-                'changes' => array($this, 'handle_positions'),
-            );
-            $handlers = array(
-                'ticker' => array($this, 'handle_ticker'),
-                'incremental_ticker' => array($this, 'handle_ticker'),
-                'quote' => array($this, 'handle_bid_ask'),
-                'book' => array($this, 'handle_order_book'),
-                'trades' => array($this, 'handle_trades'),
-                'chart' => array($this, 'handle_ohlcv'),
-                'user' => $this->safe_value($userHandlers, $userChannel),
-            );
-            $handler = $this->safe_value($handlers, $channelId);
-            if ($handler === null) {
+            $topic = $this->safe_string($parts, 0, '');
+            $userChannel = ($topic === 'user') ? $this->safe_string($parts, 1, '') : '';
+            if (($topic === 'ticker') || ($topic === 'incremental_ticker')) {
+                $this->handle_ticker($client, $message);
+            } elseif ($topic === 'quote') {
+                $this->handle_bid_ask($client, $message);
+            } elseif ($topic === 'book') {
+                $this->handle_order_book($client, $message);
+            } elseif ($topic === 'trades') {
+                $this->handle_trades($client, $message);
+            } elseif ($topic === 'chart') {
+                $this->handle_ohlcv($client, $message);
+            } elseif ($userChannel === 'portfolio') {
+                $this->handle_balance($client, $message);
+            } elseif ($userChannel === 'trades') {
+                $this->handle_my_trades($client, $message);
+            } elseif ($userChannel === 'orders') {
+                $this->handle_orders($client, $message);
+            } elseif ($userChannel === 'changes') {
+                $this->handle_positions($client, $message);
+            } else {
                 throw new NotSupported($this->id . ' no handler found for websocket channel ' . $channel);
             }
-            $handler($client, $message);
             return;
         }
         $requestId = $this->safe_string($message, 'id');
@@ -1595,11 +1618,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 $this->handle_authentication_message($client, $message);
                 return;
             }
-            $client->resolve($this->safe_value($message, 'result', $message), $requestId);
+            if (!(is_array($message) && array_key_exists('result', $message))) {
+                $client->resolve($message, $requestId);
+            } elseif ($this->is_empty_string($message['result'])) {
+                $client->resolve(null, $requestId);
+            } else {
+                $client->resolve($message['result'], $requestId);
+            }
         }
     }
 
-    public function handle_authentication_message(Client $client, array $message) {
+    public function handle_authentication_message(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1617,12 +1646,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $ratio = $this->safe_number($this->options, 'wsAuthRefreshRatio');
         $refreshRatio = ($ratio === null) ? 0.8 : $ratio;
         $now = $this->milliseconds();
-        $this->options['wsAuthRefreshAt'] = $this->sum($now, $this->parse_to_int($expiresIn * 1000 * $refreshRatio));
+        $this->options['wsAuthRefreshAt'] = ($now + $this->parse_to_int($expiresIn * 1000 * $refreshRatio));
         $client->lastPong = $now;
         $client->resolve($result, 'authenticated');
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1635,22 +1664,26 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/authentication/public-auth
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the authentication response
          */
-        $paramsResolved = $this->handleRouteAndParams('authenticate', $params);
+        $paramsResolved = $this->handle_route_and_params('authenticate', $params);
         $url = $this->get_ws_url(true);
         $client = $this->client($url);
         $messageHash = 'authenticated';
-        $future = $this->safe_value($client->subscriptions, $messageHash);
-        if ($future !== null) {
+        $pending = (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures));
+        $future = $pending ? $client->futures[$messageHash] : null;
+        $subscribed = (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions));
+        if ($subscribed && !$pending) {
             $refreshAt = $this->safe_integer($this->options, 'wsAuthRefreshAt');
-            if (($refreshAt !== null) && ($this->milliseconds() >= $refreshAt) && !(is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures))) {
+            if (($refreshAt !== null) && ($this->milliseconds() >= $refreshAt)) {
                 unset($client->subscriptions[$messageHash]);
-                $future = null;
+                $subscribed = false;
+            } else {
+                $future = $client->subscriptions[$messageHash];
             }
         }
-        if ($future === null) {
+        if (!$subscribed) {
             $this->check_required_credentials();
             $requestId = $this->request_id();
             $this->options['wsAuthRequestId'] = $requestId;
@@ -1659,10 +1692,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 'client_id' => $this->apiKey,
                 'client_secret' => $this->secret,
             );
-            if ($this->isNativeDeribitCredentials() === false) {
+            if ($this->is_native_deribit_credentials() === false) {
                 $paramsAuth = array(
                     'grant_type' => 'coinbase_cdp',
-                    'token' => $this->create_auth_token($this->seconds(), null, null, $this->isEddsaSecret()),
+                    'token' => $this->create_auth_token($this->seconds(), null, null, $this->is_eddsa_secret()),
                 );
             }
             $request = array(
@@ -1678,27 +1711,27 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($future);
     }
 
-    public function request_ws(string $method, $params = array(), bool $isPrivate = false) {
+    public function request_ws(string $method, $params = array(), bool $isPrivate = false): PromiseInterface {
         return Async\async(self::do_request_ws(...))($method, $params, $isPrivate);
     }
 
     private function do_request_ws(string $method, $params = array(), bool $isPrivate = false) {
         /**
          * @ignore
-         * sends a websocket JSON-RPC $request
-         * @param {string} $method exchange JSON-RPC $method name
+         * sends a websocket JSON-RPC request
+         * @param {string} $method exchange JSON-RPC method name
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {boolean} [$isPrivate] whether to authenticate before sending the $request
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {boolean} [$isPrivate] whether to authenticate before sending the request
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('requestWs', $params);
+        $paramsResolved = $this->handle_route_and_params('requestWs', $params);
         $url = $this->get_ws_url(true);
         if ($isPrivate) {
             Async\await($this->authenticate());
         }
         $requestId = $this->request_id();
-        $messageHash = (string) $requestId;
+        $messageHash = ((string) $requestId);
         $request = array(
             'jsonrpc' => '2.0',
             'id' => $requestId,
@@ -1714,36 +1747,37 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order over websocket
+         * create a trade order over websocket
          *
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-sell
          * @see https://docs.deribit.com/api-reference/trading/private-buy
          * @see https://docs.deribit.com/api-reference/trading/private-sell
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount number of contracts for native Deribit derivatives, otherwise the exchange $order $amount (base currency for spot)
-         * @param {float} [$price] the $price at which the $order is to be fulfilled
+         * @param {float} $amount number of contracts for derivatives, the base currency amount for spot
+         * @param {float} [$price] the price at which the order is to be fulfilled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=$order-structure $order structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('createOrderWs', $params);
+        $paramsResolved = $this->handle_route_and_params('createOrderWs', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $request = array(
             'instrument_name' => $market['id'],
-            'amount' => $this->parse_number($this->getOrderAmount($market, $amount)),
+            'amount' => $this->parse_number($this->get_order_amount($market, $amount)),
             'type' => $type,
         );
-        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $triggerPrice = $this->safe_number_n($paramsResolved, array('triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'));
         if ($triggerPrice !== null) {
             $request['type'] = ($type === 'limit') ? 'stop_limit' : 'stop_market';
             $request['trigger_price'] = $triggerPrice;
+            $request['trigger'] = $this->safe_string($paramsResolved, 'trigger', 'last_price');
         }
         if ($type === 'limit') {
             if ($price === null) {
@@ -1752,11 +1786,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $request['price'] = $this->parse_number($this->price_to_precision($symbol, $price));
         }
         $postOnly = $this->safe_bool_2($paramsResolved, 'postOnly', 'post_only');
-        if ($this->isNativeDeribitCredentials() === true) {
-            $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
-            if ($reduceOnly !== null) {
-                $request['reduce_only'] = $reduceOnly;
-            }
+        $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
+        if ($reduceOnly !== null) {
+            $request['reduce_only'] = $reduceOnly;
         }
         if ($postOnly !== null) {
             $request['post_only'] = $postOnly;
@@ -1781,10 +1813,19 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 $request['label'] = $brokerId . '-' . $this->uuid22();
             }
         }
-        $paramsRequest = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price' ));
-        if ($this->isNativeDeribitCredentials() === true) {
-            $paramsRequest = $this->omit($paramsRequest, array( 'reduceOnly', 'reduce_only' ));
-        }
+        $paramsRequest = $this->omit($paramsResolved, array(
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'post_only',
+            'timeInForce',
+            'tif',
+            'triggerPrice',
+            'stopPrice',
+            'stop_price',
+            'reduceOnly',
+            'reduce_only',
+        ));
         $result = Async\await($this->request_ws('private/' . $side, $this->extend($request, $paramsRequest), true));
         $order = $this->safe_dict($result, 'order', array());
         $order['trades'] = $this->safe_list($result, 'trades', array());
@@ -1797,38 +1838,40 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade $order over websocket
+         * edit a trade order over websocket
          *
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-edit
          * @see https://docs.deribit.com/api-reference/trading/private-edit
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {string} $type not used by coinbaseinternational editOrderWs
          * @param {string} $side not used by coinbaseinternational editOrderWs
-         * @param {float} [$amount] new $order $amount, in contracts for native Deribit derivatives
-         * @param {float} [$price] new $order $price
+         * @param {float} [$amount] new order amount, in contracts for derivatives
+         * @param {float} [$price] new order price
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=$order-structure $order structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('editOrderWs', $params);
+        $paramsResolved = $this->handle_route_and_params('editOrderWs', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $request = array( 'order_id' => $id );
+        $request = array(
+            'order_id' => $id,
+        );
         if ($amount !== null) {
-            $request['amount'] = $this->parse_number($this->getOrderAmount($market, $amount));
+            $request['amount'] = $this->parse_number($this->get_order_amount($market, $amount));
         }
         if ($price !== null) {
             $request['price'] = $this->parse_number($this->price_to_precision($symbol, $price));
         }
-        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $triggerPrice = $this->safe_number_n($paramsResolved, array('triggerPrice', 'stopPrice', 'stop_price'));
         if ($triggerPrice !== null) {
             $request['trigger_price'] = $triggerPrice;
         }
-        $paramsRequest = $this->omit($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $paramsRequest = $this->omit($paramsResolved, array('triggerPrice', 'stopPrice', 'stop_price'));
         $result = Async\await($this->request_ws('private/edit', $this->extend($request, $paramsRequest), true));
         $order = $this->safe_dict($result, 'order', array());
         $order['trades'] = $this->safe_list($result, 'trades', array());
@@ -1846,13 +1889,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-cancel
          * @see https://docs.deribit.com/api-reference/trading/private-cancel
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('cancelOrderWs', $params);
+        $paramsResolved = $this->handle_route_and_params('cancelOrderWs', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1860,8 +1903,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $result = Async\await($this->request_ws('private/cancel', $this->extend(array( 'order_id' => $id ), $paramsResolved), true));
-        return $this->parse_order($result, $market);
+        $result = Async\await($this->request_ws('private/cancel', $this->extend(array(
+            'order_id' => $id,
+        ), $paramsResolved), true));
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function cancel_all_orders_ws(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1877,12 +1922,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/trading/private-cancel_all
          * @see https://docs.deribit.com/api-reference/trading/private-cancel_all_by_instrument
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('cancelAllOrdersWs', $params);
+        $paramsResolved = $this->handle_route_and_params('cancelAllOrdersWs', $params);
         $method = 'private/cancel_all';
         $paramsRequest = $paramsResolved;
         if ($symbol !== null) {
@@ -1890,11 +1935,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 Async\await($this->load_markets());
             }
             $market = $this->market($symbol);
-            $paramsRequest = $this->extend(array( 'instrument_name' => $market['id'] ), $paramsResolved);
+            $paramsRequest = $this->extend(array(
+                'instrument_name' => $market['id'],
+            ), $paramsResolved);
             $method = 'private/cancel_all_by_instrument';
         }
         $result = Async\await($this->request_ws($method, $paramsRequest, true));
-        return array( $this->safe_order(array( 'info' => $result )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $result,
+            )),
+        );
     }
 
     public function fetch_order_ws(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1908,13 +1959,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_order_state
          * @see https://docs.deribit.com/api-reference/trading/private-get_order_state
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('fetchOrderWs', $params);
+        $paramsResolved = $this->handle_route_and_params('fetchOrderWs', $params);
         $market = null;
         if ($symbol !== null) {
             if ($this->markets === null) {
@@ -1922,8 +1973,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             }
             $market = $this->market($symbol);
         }
-        $result = Async\await($this->request_ws('private/get_order_state', $this->extend(array( 'order_id' => $id ), $paramsResolved), true));
-        return $this->parse_order($result, $market);
+        $result = Async\await($this->request_ws('private/get_order_state', $this->extend(array(
+            'order_id' => $id,
+        ), $paramsResolved), true));
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function fetch_open_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1937,14 +1990,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_open_orders_by_instrument
          * @see https://docs.deribit.com/api-reference/trading/private-get_open_orders_by_instrument
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('fetchOpenOrdersWs', $params);
+        $paramsResolved = $this->handle_route_and_params('fetchOpenOrdersWs', $params);
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrdersWs() requires a symbol argument');
         }
@@ -1952,7 +2005,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $request = array( 'instrument_name' => $market['id'] );
+        $request = array(
+            'instrument_name' => $market['id'],
+        );
         if ($limit !== null) {
             $request['count'] = $limit;
         }
@@ -1971,14 +2026,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_order_history_by_instrument
          * @see https://docs.deribit.com/api-reference/trading/private-get_order_history_by_instrument
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest order
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('fetchOrdersWs', $params);
+        $paramsResolved = $this->handle_route_and_params('fetchOrdersWs', $params);
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrdersWs() requires a symbol argument');
         }
@@ -1986,13 +2041,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $request = array( 'instrument_name' => $market['id'] );
+        $request = array(
+            'instrument_name' => $market['id'],
+        );
         if ($limit !== null) {
             $request['count'] = $limit;
         }
         $result = Async\await($this->request_ws('private/get_order_history_by_instrument', $this->extend($request, $paramsResolved), true));
-        $orders = $this->safe_list($result, 'orders', $result);
-        return $this->parse_orders($orders, $market, $since, $limit);
+        // Both a bare order list and an envelope with an orders list are supported.
+        $orders = $this->safe_list($result, 'orders');
+        $rows = ($orders === null) ? ($result) : $orders;
+        return $this->parse_orders($rows, $market, $since, $limit);
     }
 
     public function fetch_balance_ws($params = array()): PromiseInterface {
@@ -2001,23 +2060,26 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_fetch_balance_ws($params = array()) {
         /**
-         * fetches the $balance over websocket
+         * fetches the balance over websocket
          *
          * @see https://docs.cdp.coinbase.com/api-reference/account-management/private-get_account_summaries
          * @see https://docs.deribit.com/api-reference/account-management/private-get_account_summaries
          * @see https://docs.deribit.com/api-reference/account-management/private-get_account_summary
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=$balance-structure $balance structure~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=balance-structure balance structure}
          */
-        $paramsResolved = $this->handleRouteAndParams('fetchBalanceWs', $params);
+        $paramsResolved = $this->handle_route_and_params('fetchBalanceWs', $params);
         $result = Async\await($this->request_ws('private/get_account_summaries', $paramsResolved, true));
         $summaries = $this->safe_list($result, 'summaries', array());
-        $balance = array( 'info' => $result );
+        $balance = array(
+            'info' => $result,
+        );
         $summariesLength = count($summaries);
         for ($i = 0; $i < $summariesLength; $i++) {
-            $balance = $this->deep_extend($balance, $this->parseBalanceList($summaries[$i]));
+            $summary = $this->safe_dict($summaries, $i, array());
+            $balance = $this->deep_extend($balance, $this->parse_balance_list($summary, array($summary)));
         }
         return $this->safe_balance($balance);
     }
@@ -2028,20 +2090,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_fetch_my_trades_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches user $trades over websocket
+         * fetches user trades over websocket
          *
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument
          * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
          * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest trade
-         * @param {int} [$limit] the maximum number of $trades to fetch
+         * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=trade-structure trade structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('fetchMyTradesWs', $params);
+        $paramsResolved = $this->handle_route_and_params('fetchMyTradesWs', $params);
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTradesWs() requires a symbol argument');
         }
@@ -2049,7 +2111,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $request = array( 'instrument_name' => $market['id'], 'include_old' => true );
+        $request = array(
+            'instrument_name' => $market['id'],
+            'include_old' => true,
+        );
         if ($limit !== null) {
             $request['count'] = $limit;
         }
@@ -2064,17 +2129,17 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
 
     private function do_fetch_positions_ws(?array $symbols = null, $params = array()) {
         /**
-         * fetches open $positions over websocket
+         * fetches open positions over websocket
          *
          * @see https://docs.cdp.coinbase.com/api-reference/account-management/private-get_positions
          * @see https://docs.deribit.com/api-reference/account-management/private-get_positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=position-structure position structures~
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=position-structure position structures}
          */
-        $paramsResolved = $this->handleRouteAndParams('fetchPositionsWs', $params);
+        $paramsResolved = $this->handle_route_and_params('fetchPositionsWs', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -2084,7 +2149,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return $this->filter_by_array_positions($positions, 'symbol', $symbolsResolved);
     }
 
-    public function set_heartbeat(?int $interval = 30, $params = array()) {
+    public function set_heartbeat(?int $interval = 30, $params = array()): PromiseInterface {
         return Async\async(self::do_set_heartbeat(...))($interval, $params);
     }
 
@@ -2096,17 +2161,19 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.cdp.coinbase.com/api-reference/session-management/public-set_heartbeat
          * @see https://docs.deribit.com/api-reference/session-management/public-set_heartbeat
          *
-         * @param {int} [$interval] heartbeat $interval in seconds, minimum 10
+         * @param {int} [$interval] heartbeat interval in seconds, minimum 10
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('setHeartbeat', $params);
-        $request = $this->extend(array( 'interval' => $interval ), $paramsResolved);
+        $paramsResolved = $this->handle_route_and_params('setHeartbeat', $params);
+        $request = $this->extend(array(
+            'interval' => $interval,
+        ), $paramsResolved);
         return Async\await($this->request_ws('public/set_heartbeat', $request));
     }
 
-    public function disable_heartbeat($params = array()) {
+    public function disable_heartbeat($params = array()): PromiseInterface {
         return Async\async(self::do_disable_heartbeat(...))($params);
     }
 
@@ -2119,14 +2186,14 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/session-management/public-disable_heartbeat
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('disableHeartbeat', $params);
+        $paramsResolved = $this->handle_route_and_params('disableHeartbeat', $params);
         return Async\await($this->request_ws('public/disable_heartbeat', $paramsResolved));
     }
 
-    public function set_cancel_on_disconnect(?bool $enabled, $params = array()) {
+    public function set_cancel_on_disconnect(?bool $enabled, $params = array()): PromiseInterface {
         return Async\async(self::do_set_cancel_on_disconnect(...))($enabled, $params);
     }
 
@@ -2140,18 +2207,18 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/session-management/private-enable_cancel_on_disconnect
          * @see https://docs.deribit.com/api-reference/session-management/private-disable_cancel_on_disconnect
          *
-         * @param {bool} $enabled whether cancel on disconnect should be $enabled
+         * @param {bool} $enabled whether cancel on disconnect should be enabled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->scope] connection or account, default connection
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.scope] connection or account, default connection
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('setCancelOnDisconnect', $params);
+        $paramsResolved = $this->handle_route_and_params('setCancelOnDisconnect', $params);
         $method = ($enabled === true) ? 'private/enable_cancel_on_disconnect' : 'private/disable_cancel_on_disconnect';
         return Async\await($this->request_ws($method, $paramsResolved, true));
     }
 
-    public function get_cancel_on_disconnect($params = array()) {
+    public function get_cancel_on_disconnect($params = array()): PromiseInterface {
         return Async\async(self::do_get_cancel_on_disconnect(...))($params);
     }
 
@@ -2164,15 +2231,15 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/session-management/private-get_cancel_on_disconnect
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {string} [$params->scope] connection or account, default connection
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.scope] connection or account, default connection
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('getCancelOnDisconnect', $params);
+        $paramsResolved = $this->handle_route_and_params('getCancelOnDisconnect', $params);
         return Async\await($this->request_ws('private/get_cancel_on_disconnect', $paramsResolved, true));
     }
 
-    public function unsubscribe_all_ws(bool $isPrivate = false, $params = array()) {
+    public function unsubscribe_all_ws(bool $isPrivate = false, $params = array()): PromiseInterface {
         return Async\async(self::do_unsubscribe_all_ws(...))($isPrivate, $params);
     }
 
@@ -2188,15 +2255,15 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          *
          * @param {bool} [$isPrivate] whether to unsubscribe from private channels
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('unsubscribeAllWs', $params);
+        $paramsResolved = $this->handle_route_and_params('unsubscribeAllWs', $params);
         $method = $isPrivate ? 'private/unsubscribe_all' : 'public/unsubscribe_all';
         return Async\await($this->request_ws($method, $paramsResolved, $isPrivate));
     }
 
-    public function logout_ws($params = array()) {
+    public function logout_ws($params = array()): PromiseInterface {
         return Async\async(self::do_logout_ws(...))($params);
     }
 
@@ -2209,11 +2276,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/authentication/private-logout
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {bool} [$params->invalidate_token] whether to invalidate session tokens, default true
+         * @param {string} [$params.route] auto (default), deribit, or coinbase; overrides options.route
+         * @param {bool} [$params.invalidate_token] whether to invalidate session tokens, default true
          * @return {array} the exchange response
          */
-        $paramsResolved = $this->handleRouteAndParams('logoutWs', $params);
+        $paramsResolved = $this->handle_route_and_params('logoutWs', $params);
         Async\await($this->authenticate());
         $url = $this->get_ws_url(true);
         $client = $this->client($url);
@@ -2224,6 +2291,5 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             'params' => $paramsResolved,
         );
         Async\await($client->send($request));
-        return null;
     }
 }

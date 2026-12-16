@@ -18,15 +18,15 @@ function test_watch_trades_for_symbols($exchange, $skipped_properties, $symbols)
         $now = $exchange->milliseconds();
         $ends = $now + 30000;
         $symbols_length = count($symbols);
-        $returned_symbols = [];
+        $returned_symbols = array();
         $all_received = false;
         // keep watching until every symbol traded or the deadline passed, a quiet market can stay silent for a while
         while (($now < $ends) && !$all_received) {
             $response = null;
             $success = true;
             try {
-                $response = \React\Async\await($exchange->watch_trades_for_symbols($symbols));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_trades_for_symbols($symbols));
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -34,9 +34,9 @@ function test_watch_trades_for_symbols($exchange, $skipped_properties, $symbols)
             }
             $now = $exchange->milliseconds();
             if (($success) && ($response !== null)) {
-                assert(gettype($response) === 'array' && array_is_list($response), $log_text . 'must return an array. ' . $exchange->json($response));
+                assert((gettype($response) === 'array' && array_is_list($response)), $log_text . 'must return an array. ' . $exchange->json($response));
                 for ($i = 0; $i < count($response); $i++) {
-                    $trade = $response[$i];
+                    $trade = $exchange->safe_dict($response, $i, array());
                     $symbol = $trade['symbol'];
                     assert($symbol !== null, $log_text . 'returned a trade without a symbol ' . $exchange->json($trade));
                     test_trade($exchange, $skipped_properties, $method, $trade, $symbol, $now, true);

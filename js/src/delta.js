@@ -350,12 +350,18 @@ export default class delta extends Exchange {
         const optionParts = symbol.split('-');
         const symbolBase = symbol.split('/');
         const hasSlash = symbol.indexOf('/') > -1;
-        const partSource = hasSlash ? symbolBase : optionParts;
-        const baseIndex = hasSlash ? 0 : 1;
-        const base = this.safeString(partSource, baseIndex, '');
-        const optionType = this.safeString(optionParts, hasSlash ? 3 : 0, '');
-        const rawExpiry = this.safeString(optionParts, hasSlash ? 1 : 3, '');
-        const expiry = rawExpiry.slice(4) + rawExpiry.slice(2, 4) + rawExpiry.slice(0, 2);
+        let base = this.safeString(optionParts, 1, '');
+        if (hasSlash) {
+            base = this.safeString(symbolBase, 0, '');
+        }
+        const optionTypeIndex = hasSlash ? 3 : 0;
+        const optionType = this.safeString(optionParts, optionTypeIndex, '');
+        const expiryIndex = hasSlash ? 1 : 3;
+        const rawExpiry = this.safeString(optionParts, expiryIndex, '');
+        const expiryYear = rawExpiry.slice(4);
+        const expiryMonth = rawExpiry.slice(2, 4);
+        const expiryDay = rawExpiry.slice(0, 2);
+        const expiry = expiryYear + expiryMonth + expiryDay;
         const settle = quote;
         const strike = this.safeString(optionParts, 2, '');
         const datetime = this.convertExpireDate(expiry);
@@ -411,7 +417,7 @@ export default class delta extends Exchange {
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
         const isOption = (marketId !== undefined) && ((marketId.endsWith('-C')) || (marketId.endsWith('-P')) || (marketId.startsWith('C-')) || (marketId.startsWith('P-')));
-        if (isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
+        if ((marketId !== undefined) && isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
             // handle expired option contracts
             return this.createExpiredOptionMarket(marketId);
         }
@@ -623,6 +629,7 @@ export default class delta extends Exchange {
             'type': 'crypto',
         });
     }
+    // A literal union keeps the PHP override compatible with the untyped base $reload parameter.
     async loadMarkets(reload = false, params = {}) {
         const markets = await super.loadMarkets(reload, params);
         const currenciesByNumericId = this.safeDict(this.options, 'currenciesByNumericId');
@@ -889,9 +896,11 @@ export default class delta extends Exchange {
             let optionType = undefined;
             let symbol = base + '/' + quote;
             if (swap || future || option) {
-                symbol = symbol + ':' + settle;
+                const settleCode = this.safeCurrencyCode(settleId);
+                symbol = symbol + ':' + settleCode;
                 if (future || option) {
-                    symbol = symbol + '-' + this.yymmdd(expiry);
+                    const expiryCode = this.yymmdd(expiry);
+                    symbol = symbol + '-' + expiryCode;
                     if (option) {
                         type = 'option';
                         let letter = 'C';
@@ -904,7 +913,8 @@ export default class delta extends Exchange {
                             letter = 'M';
                             optionType = 'move';
                         }
-                        symbol = symbol + '-' + strike + '-' + letter;
+                        const strikeString = this.safeString(market, 'strike_price', '');
+                        symbol = symbol + '-' + strikeString + '-' + letter;
                     }
                     else {
                         type = 'future';
@@ -915,7 +925,7 @@ export default class delta extends Exchange {
                 }
             }
             const state = this.safeString(market, 'state');
-            result.push(this.safeMarketStructure({
+            const marketStructure = {
                 'id': id,
                 'numericId': numericId,
                 'symbol': symbol,
@@ -933,11 +943,11 @@ export default class delta extends Exchange {
                 'option': option,
                 'active': (state === 'live'),
                 'contract': !spot,
-                'linear': spot ? undefined : linear,
-                'inverse': spot ? undefined : !linear,
+                'linear': undefined,
+                'inverse': undefined,
                 'taker': this.safeNumber(market, 'taker_commission_rate'),
                 'maker': this.safeNumber(market, 'maker_commission_rate'),
-                'contractSize': spot ? undefined : contractSize,
+                'contractSize': undefined,
                 'expiry': expiry,
                 'expiryDatetime': this.iso8601(expiry), // do not use raw expiry string
                 'strike': this.parseNumber(strike),
@@ -966,7 +976,13 @@ export default class delta extends Exchange {
                 },
                 'created': this.parse8601(this.safeString(market, 'launch_time')),
                 'info': market,
-            }));
+            };
+            if (!spot) {
+                marketStructure['linear'] = linear;
+                marketStructure['inverse'] = !linear;
+                marketStructure['contractSize'] = contractSize;
+            }
+            result.push(this.safeMarketStructure(marketStructure));
         }
         return result;
     }
@@ -1089,7 +1105,7 @@ export default class delta extends Exchange {
         const timestamp = this.safeIntegerProduct(ticker, 'timestamp', 0.001);
         const marketId = this.safeString(ticker, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const last = this.safeString(ticker, 'close');
         const quotes = this.safeDict(ticker, 'quotes', {});
         // turnover_symbol names the currency turnover is denominated in, and on
@@ -1412,13 +1428,12 @@ export default class delta extends Exchange {
         const tickers = this.safeList(response, 'result', []);
         const result = {};
         for (let i = 0; i < tickers.length; i++) {
-            const rawTicker = tickers[i];
-            const contractType = this.safeString(rawTicker, 'contract_type');
+            const contractType = this.safeString(tickers[i], 'contract_type');
             if ((contractType === 'options_combos') || (contractType === 'binary_call_options') || (contractType === 'binary_put_options')) {
                 // these instruments are excluded from the unified markets, see fetchMarkets
                 continue;
             }
-            const ticker = this.parseTicker(rawTicker);
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}));
             const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
@@ -1699,11 +1714,16 @@ export default class delta extends Exchange {
             const balance = this.safeDict(balances, i);
             const currencyId = this.safeString(balance, 'asset_id');
             const currency = this.safeDict(currenciesByNumericId, currencyId);
-            const code = (currency === undefined) ? currencyId : currency['code'];
+            let code = currencyId;
+            if (currency !== undefined) {
+                code = this.safeString(currency, 'code');
+            }
             const account = this.account();
             account['total'] = this.safeString(balance, 'balance');
             account['free'] = this.safeString(balance, 'available_balance');
-            result[code] = account;
+            if (code !== undefined) {
+                result[code] = account;
+            }
         }
         return this.safeBalance(result);
     }
@@ -1836,7 +1856,7 @@ export default class delta extends Exchange {
         //
         const marketId = this.safeString(position, 'product_symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeIntegerProduct(position, 'timestamp', 0.001);
         const sizeString = this.safeString(position, 'size');
         let side = undefined;
@@ -1958,7 +1978,7 @@ export default class delta extends Exchange {
         }
         const marketId = this.safeString(order, 'product_id');
         const marketsByNumericId = this.safeDict(this.options, 'marketsByNumericId', {});
-        const marketValue = this.safeValue(marketsByNumericId, marketId, market);
+        const marketValue = this.safeDict(marketsByNumericId, marketId, market);
         let symbol = undefined;
         if (marketValue === undefined) {
             symbol = marketId;
@@ -2030,10 +2050,11 @@ export default class delta extends Exchange {
         await this.loadMarkets();
         const orderType = type + '_order';
         const market = this.market(symbol);
+        const precisionSymbol = market['symbol'];
         const request = {
             'product_id': market['numericId'],
             // 'limit_price': this.priceToPrecision (market['symbol'], price),
-            'size': this.amountToPrecision(market['symbol'], amount),
+            'size': this.amountToPrecision(precisionSymbol, amount),
             'side': side,
             'order_type': orderType,
             // 'client_order_id': 'string',
@@ -2042,7 +2063,7 @@ export default class delta extends Exchange {
             // 'reduce_only': 'false', // 'true',
         };
         if (type === 'limit') {
-            request['limit_price'] = this.priceToPrecision(market['symbol'], price);
+            request['limit_price'] = this.priceToPrecision(precisionSymbol, price);
         }
         const clientOrderId = this.safeString2(params, 'clientOrderId', 'client_order_id');
         const paramsOmitted = this.omit(params, ['clientOrderId', 'client_order_id']);
@@ -2262,15 +2283,14 @@ export default class delta extends Exchange {
         const clientOrderId = this.safeStringN(params, ['clientOrderId', 'client_oid', 'clientOid']);
         const paramsOmitted = this.omit(params, ['clientOrderId', 'client_oid', 'clientOid']);
         const request = {};
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['client_oid'] = clientOrderId;
-            response = await this.privateGetOrdersClientOrderIdClientOid(this.extend(request, paramsOmitted));
         }
         else {
             request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId(this.extend(request, paramsOmitted));
         }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (clientOrderId !== undefined) ? await this.privateGetOrdersClientOrderIdClientOid(requestParams) : await this.privateGetOrdersOrderId(requestParams);
         //
         //     {
         //         "success": true,
@@ -2349,13 +2369,11 @@ export default class delta extends Exchange {
         if (limit !== undefined) {
             request['page_size'] = limit;
         }
-        let response = undefined;
-        if (method === 'privateGetOrders') {
-            response = await this.privateGetOrders(this.extend(request, params));
+        if ((method !== 'privateGetOrders') && (method !== 'privateGetOrdersHistory')) {
+            return this.parseOrders([], market, since, limit);
         }
-        else if (method === 'privateGetOrdersHistory') {
-            response = await this.privateGetOrdersHistory(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (method === 'privateGetOrders') ? await this.privateGetOrders(requestParams) : await this.privateGetOrdersHistory(requestParams);
         //
         //     {
         //         "success": true,
@@ -2550,10 +2568,8 @@ export default class delta extends Exchange {
         //
         const id = this.safeString(item, 'uuid');
         let direction = undefined;
-        const account = undefined;
         const metaData = this.safeDict(item, 'meta_data', {});
         const referenceId = this.safeString(metaData, 'transaction_id');
-        const referenceAccount = undefined;
         let type = this.safeString(item, 'transaction_type');
         if ((type === 'deposit') || (type === 'commission_rebate') || (type === 'referral_bonus') || (type === 'pnl') || (type === 'withdrawal_cancellation') || (type === 'promo_credit')) {
             direction = 'in';
@@ -2564,7 +2580,7 @@ export default class delta extends Exchange {
         type = this.parseLedgerEntryType(type);
         const currencyId = this.safeString(item, 'asset_id');
         const currenciesByNumericId = this.safeDict(this.options, 'currenciesByNumericId');
-        const currencyValue = this.safeValue(currenciesByNumericId, currencyId, currency);
+        const currencyValue = this.safeDict(currenciesByNumericId, currencyId, currency);
         const code = this.safeString(currencyValue, 'code');
         const amount = this.safeString(item, 'amount');
         const timestamp = this.parse8601(this.safeString(item, 'created_at'));
@@ -2575,9 +2591,9 @@ export default class delta extends Exchange {
             'info': item,
             'id': id,
             'direction': direction,
-            'account': account,
+            'account': undefined,
             'referenceId': referenceId,
-            'referenceAccount': referenceAccount,
+            'referenceAccount': undefined,
             'type': type,
             'currency': code,
             'amount': this.parseNumber(amount),
@@ -2670,7 +2686,7 @@ export default class delta extends Exchange {
     async fetchFundingRate(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request = {
@@ -2969,7 +2985,7 @@ export default class delta extends Exchange {
     async fetchOpenInterest(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request = {
@@ -3324,7 +3340,8 @@ export default class delta extends Exchange {
     parseSettlements(settlements, market) {
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }
@@ -3496,7 +3513,8 @@ export default class delta extends Exchange {
         //
         // {"result":{},"success":true}
         //
-        const position = this.parsePosition(this.safeDict(response, 'result', {}));
+        const positionRow = this.safeDict(response, 'result', {});
+        const position = this.parsePosition(positionRow);
         return [position];
     }
     /**

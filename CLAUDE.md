@@ -376,7 +376,7 @@ Seven parallel workflows (`.github/workflows/`), each on `ubuntu-latest` + Node 
 | C# | `cs.yml` | `pre-transpile-cs` | `transpileCS && transpileCSWs` | `buildCS` | `./run-tests-simul.sh --csharp` |
 | Go | `go-app.yml` | `export-exchanges && emitAPI` | `goTranspiler.ts && --ws` | `buildGO` + `go fmt` | `./run-tests-simul.sh --go` |
 | Java | `java.yml` | `pre-transpile-java` | `transpileJava` | `buildJava` | `./run-tests-simul.sh --java` |
-| Rust | `rust.yml` | `export-exchanges && emitAPI` | `rustTranspiler.ts` (+ `--ws`) & `emitRustTyped`; scoped PRs use `granular-rust-build.ts` | `buildRust` | `./run-tests-simul.sh --rust` |
+| Rust | `rust.yml` | `export-exchanges && emitAPI` | `rustTranspiler.ts` (+ `--ws`); scoped PRs use `granular-rust-build.ts` | `buildRust` | `./run-tests-simul.sh --rust` |
 
 Rust gotcha: base tests under `ts/src/test/base/**` auto-transpile to Rust too (`rust/tests/base/`), but the Rust `BaseCore` implements only part of the base surface — a base test calling an unimplemented method fails `cargo` compile (E0599) even though every other language passes. Skip such a test by name in `build/rustTranspiler.ts`'s base-test loop (its `tests.init` call is dropped automatically) until the method lands on `BaseCore`.
 
@@ -465,6 +465,7 @@ Full list in `CONTRIBUTING.md`. Top recurring violations:
 - Control chars: double quotes with inline disable: `"\n" // eslint-disable-line quotes`.
 - Array length hint: `const n = arr.length;` on its own line tells regex transpiler it's an array.
 - Send exchange-specific market IDs, never unified symbols: `this.market(symbol)['id']`. Parse via `this.safeSymbol(marketId, market)`.
+- **`this.options` is shared between threads** (Go goroutines, C#/Java threads). Never write into a dict read from `this.options`: copy it (`this.extend (dict, {})`), change the copy, assign it back. Wrap a read-modify-write (counter, slot assignment) in `this.lockId ()` / `this.unlockId ()`: one `unlockId` per `lockId`, no `throw`/`return` in between, locals used after the span declared before it. In Go the fields behind `this.options` and the market/currency tables (`markets`, `markets_by_id`, `currencies`, `currencies_by_id`, `symbols`, `ids`, `codes`) and the websocket caches (`tickers`, `bidsasks`, `orderbooks`, `trades`, `ohlcvs`, `balance`, `fundingRates`, `positionsByType`) are not maps: `Options`, the market/currency tables, `Balance` and `FundingRates` are `*sync.Map`, the typed websocket caches are `SyncMap[V]`, the lists are `SafeBox` (`go/v4/exchange_sync_map.go`) — and the transpiler prints the `sync.Map` methods and the functions of that file (`this.Options.Store(k, v)`, `SafeMapGet(this.Markets, symbol)`, `SafeMapToMap(this.Options)`; `GO_SAFE_FIELDS` in `build/goTranspiler.ts`); `go/tests/base/test.threadSafety.go` tests it: `go run -C go -race ./tests/main.go --baseTests`.
 - Crypto/signing must use base methods (`this.hmac`, `this.jwt`, `this.ecdsa`, `this.hash`, `this.totp`). No external libs in derived classes.
 - Each `define`d endpoint becomes an implicit method (`publicGetEndpoint`). Don't write explicit HTTP wrappers — list URLs in the `api` block.
 

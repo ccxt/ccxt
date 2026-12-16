@@ -3,65 +3,14 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testFilterBy() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut sampleArray: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Null);
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("b".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-        m.insert("bar".to_string(), Value::Str("b".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("c".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("d".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("b".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("c".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("c".into()));
-    m
-})]);
-    let mut currentValue: Value = exchange.filter_by(sampleArray.clone(), Value::Str("foo".into()), Value::Str("a".into()), &[]);
-    let mut storedValue: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-        m.insert("bar".to_string(), Value::Str("b".into()));
-    m
-})]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testFilterBy".into()).clone(), currentValue.clone(), storedValue.clone()]);
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut sampleArray = vec![Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Null)])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("b".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into())), ("bar".to_string(), Value::Str("b".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("c".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("d".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("b".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("c".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("c".into()))]))];
+    let mut currentValue = Value::Arr(exchange.filter_by(Value::Array(sampleArray.clone()), Value::Str("foo".into()), Value::Str("a".into()), &[]));
+    let mut storedValue = vec![Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into())), ("bar".to_string(), Value::Str("b".into()))]))];
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testFilterBy".into()), currentValue.clone(), Value::Array(storedValue.clone())]);
 }

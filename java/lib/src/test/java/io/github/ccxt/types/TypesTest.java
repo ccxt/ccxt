@@ -20,10 +20,13 @@ class TypesTest {
     }
 
     @Test
-    void testTypeHelperSafeString() {
-        Map<String, Object> data = Map.of("name", "BTC/USDT");
-        assertEquals("BTC/USDT", TypeHelper.safeString(data, "name"));
-        assertNull(TypeHelper.safeString(data, "missing"));
+    void testStringFields() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("symbol", "BTC/USDT");
+        data.put("datetime", "");
+        Ticker ticker = new Ticker(data);
+        assertEquals("BTC/USDT", ticker.symbol);
+        assertNull(ticker.datetime);
     }
 
     @Test
@@ -34,23 +37,34 @@ class TypesTest {
     }
 
     @Test
-    void testTypeHelperSafeBool() {
+    void testBooleanFields() {
         Map<String, Object> data = new HashMap<>();
         data.put("active", true);
-        data.put("missing", null);
-        assertEquals(true, TypeHelper.safeBool(data, "active"));
-        assertNull(TypeHelper.safeBool(data, "missing"));
+        data.put("margin", false);
+        data.put("linear", null);
+        data.put("inverse", "true");
+        data.put("spot", true);
+        data.put("swap", false);
+        MarketInterface market = new MarketInterface(data);
+        assertEquals(Boolean.TRUE, market.active);
+        assertEquals(Boolean.FALSE, market.margin);
+        assertNull(market.linear);
+        assertNull(market.inverse);
+        assertTrue(market.spot);
+        assertFalse(market.swap);
+        assertFalse(market.future);
     }
 
     @Test
-    void testTypeHelperGetInfo() {
-        Map<String, Object> inner = Map.of("raw", "data");
+    void testInfoShallowCopy() {
+        Map<String, Object> inner = new HashMap<>(Map.of("raw", "data"));
         Map<String, Object> data = new HashMap<>();
         data.put("info", inner);
         data.put("symbol", "BTC/USDT");
-        Map<String, Object> info = TypeHelper.getInfo(data);
-        assertNotNull(info);
-        assertEquals("data", info.get("raw"));
+        Ticker ticker = new Ticker(data);
+        assertNotNull(ticker.info);
+        assertEquals("data", ticker.info.get("raw"));
+        assertNotSame(inner, ticker.info);
     }
 
     // ==========================================

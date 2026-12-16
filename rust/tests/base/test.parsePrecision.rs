@@ -3,19 +3,14 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testParsePrecision() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_precision(&[Value::Str("15".into())]).as_str() == Some("0.000000000000001")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_precision(&[Value::Str("1".into())]).as_str() == Some("0.1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_precision(&[Value::Str("0".into())]).as_str() == Some("1")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_precision(&[Value::Str("-5".into())]).as_str() == Some("100000")))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((exchange.parse_precision(&[Value::Str("15".into())]) == Value::Str("0.000000000000001".into())));
+    assert!((exchange.parse_precision(&[Value::Str("1".into())]) == Value::Str("0.1".into())));
+    assert!((exchange.parse_precision(&[Value::Str("0".into())]) == Value::Str("1".into())));
+    assert!((exchange.parse_precision(&[Value::Str("-5".into())]) == Value::Str("100000".into())));
 }

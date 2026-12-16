@@ -3,19 +3,14 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testEthMethods() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut privateKey: Value = Value::Str("0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b".into());
-    let mut publicKey: Value = Value::Str("0x3096cD9827766E03f8b6DF58996399406DC270Af".into());
-    let mut generatedAddress: Value = exchange.eth_get_address_from_private_key(privateKey.clone(), &[]);
-    assert!(ccxt::runtime::is_true(&(((if let Some(__s) = generatedAddress.as_str() { Value::Str(__s.to_lowercase().into()) } else { Value::Null }).as_str() == (if let Some(__s) = publicKey.as_str() { Value::Str(__s.to_lowercase().into()) } else { Value::Null }).as_str()))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut privateKey = Value::Str("0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b".into());
+    let mut publicKey = Value::Str("0x3096cD9827766E03f8b6DF58996399406DC270Af".into());
+    let mut generatedAddress = exchange.eth_get_address_from_private_key(privateKey.clone(), &[]);
+    assert!((Value::from(generatedAddress.clone()).as_str().map(|s| Value::from(s.to_lowercase())).unwrap_or(Value::Null) == publicKey.as_str().map(|s| Value::from(s.to_lowercase())).unwrap_or(Value::Null)));
 }

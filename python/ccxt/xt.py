@@ -7,20 +7,20 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.xt import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Currencies, Currency, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, FundingHistory, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import NetworkError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NullResponse
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
@@ -32,7 +32,7 @@ class xt(Exchange, ImplicitAPI):
         return self.deep_extend(super(xt, self).describe(), {
             'id': 'xt',
             'name': 'XT',
-            'countries': ['SC'],  # Seychelles
+            'countries': ['SC'],
             # spot api ratelimits are undefined, 10/s/ip, 50/s/ip, 100/s/ip or 200/s/ip
             # futures 3 requests per second => 1000ms / (100 * 3.33) = 3.003 (get assets -> fetchMarkets & fetchCurrencies)
             # futures 10 requests per second => 1000ms / (100 * 1) = 10 (all other)
@@ -152,259 +152,658 @@ class xt(Exchange, ImplicitAPI):
                 },
                 'www': 'https://xt.com',
                 'referral': 'https://www.xt.com/en/accounts/register?ref=9PTM9VW',
-                'doc': [
-                    'https://doc.xt.com/',
-                    'https://github.com/xtpub/api-doc',
-                ],
+                'doc': ['https://doc.xt.com/', 'https://github.com/xtpub/api-doc'],
                 'fees': 'https://www.xt.com/en/rate',
             },
             'api': {
                 'public': {
                     'spot': {
                         'get': {
-                            'currencies': {'cost': 1},
-                            'depth': {'cost': 10},
-                            'kline': {'cost': 1},
-                            'symbol': {'cost': 1},  # 1 for a single symbol
-                            'ticker': {'cost': 1},  # 1 for a single symbol
-                            'ticker/book': {'cost': 1},  # 1 for a single symbol
-                            'ticker/price': {'cost': 1},  # 1 for a single symbol
-                            'ticker/24h': {'cost': 1},  # 1 for a single symbol
-                            'time': {'cost': 1},
-                            'trade/history': {'cost': 1},
-                            'trade/recent': {'cost': 1},
-                            'wallet/support/currency': {'cost': 1},
+                            'currencies': {
+                                'cost': 1,
+                            },
+                            'depth': {
+                                'cost': 10,
+                            },
+                            'kline': {
+                                'cost': 1,
+                            },
+                            'symbol': {
+                                'cost': 1,
+                            },
+                            'ticker': {
+                                'cost': 1,
+                            },
+                            'ticker/book': {
+                                'cost': 1,
+                            },
+                            'ticker/price': {
+                                'cost': 1,
+                            },
+                            'ticker/24h': {
+                                'cost': 1,
+                            },
+                            'time': {
+                                'cost': 1,
+                            },
+                            'trade/history': {
+                                'cost': 1,
+                            },
+                            'trade/recent': {
+                                'cost': 1,
+                            },
+                            'wallet/support/currency': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'linear': {
                         'get': {
-                            'future/market/v1/public/contract/risk-balance': {'cost': 1},
-                            'future/market/v1/public/contract/open-interest': {'cost': 1},
-                            'future/market/v1/public/leverage/bracket/detail': {'cost': 1},
-                            'future/market/v1/public/leverage/bracket/list': {'cost': 1},
-                            'future/market/v1/public/q/agg-ticker': {'cost': 1},
-                            'future/market/v1/public/q/agg-tickers': {'cost': 1},
-                            'future/market/v1/public/q/deal': {'cost': 1},
-                            'future/market/v1/public/q/depth': {'cost': 1},
-                            'future/market/v1/public/q/funding-rate': {'cost': 1},
-                            'future/market/v1/public/q/funding-rate-record': {'cost': 1},
-                            'future/market/v1/public/q/index-price': {'cost': 1},
-                            'future/market/v1/public/q/kline': {'cost': 1},
-                            'future/market/v1/public/q/mark-price': {'cost': 1},
-                            'future/market/v1/public/q/symbol-index-price': {'cost': 1},
-                            'future/market/v1/public/q/symbol-mark-price': {'cost': 1},
-                            'future/market/v1/public/q/ticker': {'cost': 1},
-                            'future/market/v1/public/q/ticker/books': {'cost': 1},
-                            'future/market/v1/public/q/tickers': {'cost': 1},
-                            'future/market/v1/public/symbol/coins': {'cost': 3.33},
-                            'future/market/v1/public/symbol/detail': {'cost': 3.33},
-                            'future/market/v1/public/symbol/list': {'cost': 1},
+                            'future/market/v1/public/contract/risk-balance': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/contract/open-interest': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/leverage/bracket/detail': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/leverage/bracket/list': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/agg-ticker': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/agg-tickers': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/deal': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/depth': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/funding-rate': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/funding-rate-record': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/index-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/kline': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/mark-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/symbol-index-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/symbol-mark-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/ticker': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/ticker/books': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/tickers': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/symbol/coins': {
+                                'cost': 3.33,
+                            },
+                            'future/market/v1/public/symbol/detail': {
+                                'cost': 3.33,
+                            },
+                            'future/market/v1/public/symbol/list': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'inverse': {
                         'get': {
-                            'future/market/v1/public/contract/risk-balance': {'cost': 1},
-                            'future/market/v1/public/contract/open-interest': {'cost': 1},
-                            'future/market/v1/public/leverage/bracket/detail': {'cost': 1},
-                            'future/market/v1/public/leverage/bracket/list': {'cost': 1},
-                            'future/market/v1/public/q/agg-ticker': {'cost': 1},
-                            'future/market/v1/public/q/agg-tickers': {'cost': 1},
-                            'future/market/v1/public/q/deal': {'cost': 1},
-                            'future/market/v1/public/q/depth': {'cost': 1},
-                            'future/market/v1/public/q/funding-rate': {'cost': 1},
-                            'future/market/v1/public/q/funding-rate-record': {'cost': 1},
-                            'future/market/v1/public/q/index-price': {'cost': 1},
-                            'future/market/v1/public/q/kline': {'cost': 1},
-                            'future/market/v1/public/q/mark-price': {'cost': 1},
-                            'future/market/v1/public/q/symbol-index-price': {'cost': 1},
-                            'future/market/v1/public/q/symbol-mark-price': {'cost': 1},
-                            'future/market/v1/public/q/ticker': {'cost': 1},
-                            'future/market/v1/public/q/ticker/books': {'cost': 1},
-                            'future/market/v1/public/q/tickers': {'cost': 1},
-                            'future/market/v1/public/symbol/coins': {'cost': 3.33},
-                            'future/market/v1/public/symbol/detail': {'cost': 3.33},
-                            'future/market/v1/public/symbol/list': {'cost': 1},
+                            'future/market/v1/public/contract/risk-balance': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/contract/open-interest': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/leverage/bracket/detail': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/leverage/bracket/list': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/agg-ticker': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/agg-tickers': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/deal': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/depth': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/funding-rate': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/funding-rate-record': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/index-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/kline': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/mark-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/symbol-index-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/symbol-mark-price': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/ticker': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/ticker/books': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/q/tickers': {
+                                'cost': 1,
+                            },
+                            'future/market/v1/public/symbol/coins': {
+                                'cost': 3.33,
+                            },
+                            'future/market/v1/public/symbol/detail': {
+                                'cost': 3.33,
+                            },
+                            'future/market/v1/public/symbol/list': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'private': {
                     'spot': {
                         'get': {
-                            'balance': {'cost': 1},
-                            'balances': {'cost': 1},
-                            'batch-order': {'cost': 1},
-                            'deposit/address': {'cost': 1},
-                            'deposit/history': {'cost': 1},
-                            'history-order': {'cost': 1},
-                            'open-order': {'cost': 1},
-                            'order': {'cost': 1},
-                            'order/{orderId}': {'cost': 1},
-                            'trade': {'cost': 1},
-                            'withdraw/history': {'cost': 1},
+                            'balance': {
+                                'cost': 1,
+                            },
+                            'balances': {
+                                'cost': 1,
+                            },
+                            'batch-order': {
+                                'cost': 1,
+                            },
+                            'deposit/address': {
+                                'cost': 1,
+                            },
+                            'deposit/history': {
+                                'cost': 1,
+                            },
+                            'history-order': {
+                                'cost': 1,
+                            },
+                            'open-order': {
+                                'cost': 1,
+                            },
+                            'order': {
+                                'cost': 1,
+                            },
+                            'order/{orderId}': {
+                                'cost': 1,
+                            },
+                            'trade': {
+                                'cost': 1,
+                            },
+                            'withdraw/history': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'order': {'cost': 0.2},
-                            'withdraw': {'cost': 10},
-                            'balance/transfer': {'cost': 1},
-                            'balance/account/transfer': {'cost': 1},
-                            'ws-token': {'cost': 1},
+                            'order': {
+                                'cost': 0.2,
+                            },
+                            'withdraw': {
+                                'cost': 10,
+                            },
+                            'balance/transfer': {
+                                'cost': 1,
+                            },
+                            'balance/account/transfer': {
+                                'cost': 1,
+                            },
+                            'ws-token': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'batch-order': {'cost': 1},
-                            'open-order': {'cost': 1},
-                            'order/{orderId}': {'cost': 1},
+                            'batch-order': {
+                                'cost': 1,
+                            },
+                            'open-order': {
+                                'cost': 1,
+                            },
+                            'order/{orderId}': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'order/{orderId}': {'cost': 1},
+                            'order/{orderId}': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'linear': {
                         'get': {
-                            'future/copytrade/user/v1/copy-trade/current-following-v2': {'cost': 1},
-                            'future/copytrade/user/v1/copy-trade/follower-balance-bill': {'cost': 1},
-                            'future/copytrade/user/v1/copy-trade/follower-position': {'cost': 1},
-                            'future/trade/v1/entrust/plan-detail': {'cost': 1},
-                            'future/trade/v1/entrust/plan-list': {'cost': 1},
-                            'future/trade/v1/entrust/plan-list-history': {'cost': 1},
-                            'future/trade/v1/entrust/profit-detail': {'cost': 1},
-                            'future/trade/v1/entrust/profit-list': {'cost': 1},
-                            'future/trade/v1/entrust/profit-list-history': {'cost': 1},
-                            'future/trade/v1/entrust/reverse-plan-list': {'cost': 1},
-                            'future/trade/v1/entrust/reverse-plan-list-history': {'cost': 1},
-                            'future/trade/v1/entrust/track-detail': {'cost': 1},
-                            'future/trade/v1/entrust/track-list': {'cost': 1},
-                            'future/trade/v1/entrust/track-list-history': {'cost': 1},
-                            'future/trade/v1/order-entrust/list': {'cost': 1},
-                            'future/trade/v1/order/detail': {'cost': 1},
-                            'future/trade/v1/order/list': {'cost': 1},
-                            'future/trade/v1/order/list-history': {'cost': 1},
-                            'future/trade/v1/order/trade-history': {'cost': 1},
-                            'future/trade/v1/position/list-history': {'cost': 1},
-                            'future/trade/v1/position/cross-margin/{symbol}': {'cost': 1},
-                            'future/trade/v1/position/leverage/list': {'cost': 1},
-                            'future/trade/v1/position/list/active': {'cost': 1},
-                            'future/trade/v1/order/trade-list': {'cost': 1},
-                            'future/trade/v1/order/trade-list-all': {'cost': 1},
-                            'future/user/v1/account/info': {'cost': 1},
-                            'future/user/v1/auto-deleverage/history': {'cost': 1},
-                            'future/user/v1/balance/bills': {'cost': 1},
-                            'future/user/v1/balance/detail': {'cost': 1},
-                            'future/user/v1/balance/funding-rate-list': {'cost': 1},
-                            'future/user/v1/balance/list': {'cost': 1},
-                            'future/user/v1/compat/balance/{coin}': {'cost': 1},
-                            'future/user/v1/position/adl': {'cost': 1},
-                            'future/user/v1/position/break-list': {'cost': 1},
-                            'future/user/v1/position/list': {'cost': 1},
-                            'future/user/v1/taker-over/list': {'cost': 1},
-                            'future/user/v1/user/step-rate': {'cost': 1},
-                            'future/user/v1/user/collection/list': {'cost': 1},
-                            'future/user/v1/user/listen-key': {'cost': 1},
+                            'future/copytrade/user/v1/copy-trade/current-following-v2': {
+                                'cost': 1,
+                            },
+                            'future/copytrade/user/v1/copy-trade/follower-balance-bill': {
+                                'cost': 1,
+                            },
+                            'future/copytrade/user/v1/copy-trade/follower-position': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/plan-detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/plan-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/plan-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/profit-detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/profit-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/profit-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/reverse-plan-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/reverse-plan-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/track-detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/track-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/track-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order-entrust/list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/trade-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/cross-margin/{symbol}': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/leverage/list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/list/active': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/trade-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/trade-list-all': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/account/info': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/auto-deleverage/history': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/bills': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/detail': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/funding-rate-list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/compat/balance/{coin}': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/adl': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/break-list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/taker-over/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/step-rate': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/collection/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/listen-key': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'future/trade/v1/entrust/cancel-all-plan': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-all-profit-stop': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-all-track': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-plan': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-profit-stop': {'cost': 1},
-                            'future/trade/v1/entrust/create-plan': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-track': {'cost': 1},
-                            'future/trade/v1/entrust/create-profit': {'cost': 1},
-                            'future/trade/v1/entrust/create-track': {'cost': 1},
-                            'future/trade/v1/entrust/update-profit-stop': {'cost': 1},
-                            'future/trade/v1/order/cancel': {'cost': 1},
-                            'future/trade/v1/order/cancel-all': {'cost': 1},
-                            'future/trade/v1/order/create': {'cost': 1},
-                            'future/trade/v1/order/create-batch': {'cost': 1},
-                            'future/trade/v1/order/update': {'cost': 1},
-                            'future/user/v1/account/open': {'cost': 1},
-                            'future/user/v1/position/adjust-leverage': {'cost': 1},
-                            'future/user/v1/position/auto-margin': {'cost': 1},
-                            'future/user/v1/position/close-all': {'cost': 1},
-                            'future/user/v1/position/margin': {'cost': 1},
-                            'future/user/v1/user/collection/add': {'cost': 1},
-                            'future/user/v1/user/collection/cancel': {'cost': 1},
-                            'future/user/v1/position/change-type': {'cost': 1},
+                            'future/trade/v1/entrust/cancel-all-plan': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-all-profit-stop': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-all-track': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-plan': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-profit-stop': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/create-plan': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-track': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/create-profit': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/create-track': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/update-profit-stop': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/cancel': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/cancel-all': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/create': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/create-batch': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/update': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/account/open': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/adjust-leverage': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/auto-margin': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/close-all': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/margin': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/collection/add': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/collection/cancel': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/change-type': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'inverse': {
                         'get': {
-                            'future/trade/v1/entrust/plan-detail': {'cost': 1},
-                            'future/trade/v1/entrust/plan-list': {'cost': 1},
-                            'future/trade/v1/entrust/plan-list-history': {'cost': 1},
-                            'future/trade/v1/entrust/profit-detail': {'cost': 1},
-                            'future/trade/v1/entrust/profit-list': {'cost': 1},
-                            'future/trade/v1/entrust/profit-list-history': {'cost': 1},
-                            'future/trade/v1/entrust/reverse-plan-list': {'cost': 1},
-                            'future/trade/v1/entrust/reverse-plan-list-history': {'cost': 1},
-                            'future/trade/v1/entrust/track-detail': {'cost': 1},
-                            'future/trade/v1/entrust/track-list': {'cost': 1},
-                            'future/trade/v1/entrust/track-list-history': {'cost': 1},
-                            'future/trade/v1/order-entrust/list': {'cost': 1},
-                            'future/trade/v1/order/detail': {'cost': 1},
-                            'future/trade/v1/order/list': {'cost': 1},
-                            'future/trade/v1/order/list-history': {'cost': 1},
-                            'future/trade/v1/order/trade-history': {'cost': 1},
-                            'future/trade/v1/position/list-history': {'cost': 1},
-                            'future/trade/v1/position/cross-margin/{symbol}': {'cost': 1},
-                            'future/trade/v1/position/leverage/list': {'cost': 1},
-                            'future/trade/v1/position/list/active': {'cost': 1},
-                            'future/trade/v1/order/trade-list': {'cost': 1},
-                            'future/trade/v1/order/trade-list-all': {'cost': 1},
-                            'future/user/v1/account/info': {'cost': 1},
-                            'future/user/v1/auto-deleverage/history': {'cost': 1},
-                            'future/user/v1/balance/bills': {'cost': 1},
-                            'future/user/v1/balance/detail': {'cost': 1},
-                            'future/user/v1/balance/funding-rate-list': {'cost': 1},
-                            'future/user/v1/balance/list': {'cost': 1},
-                            'future/user/v1/compat/balance/{coin}': {'cost': 1},
-                            'future/user/v1/position/adl': {'cost': 1},
-                            'future/user/v1/position/break-list': {'cost': 1},
-                            'future/user/v1/position/list': {'cost': 1},
-                            'future/user/v1/taker-over/list': {'cost': 1},
-                            'future/user/v1/user/step-rate': {'cost': 1},
-                            'future/user/v1/user/collection/list': {'cost': 1},
-                            'future/user/v1/user/listen-key': {'cost': 1},
+                            'future/trade/v1/entrust/plan-detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/plan-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/plan-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/profit-detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/profit-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/profit-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/reverse-plan-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/reverse-plan-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/track-detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/track-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/track-list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order-entrust/list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/detail': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/trade-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/list-history': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/cross-margin/{symbol}': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/leverage/list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/position/list/active': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/trade-list': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/trade-list-all': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/account/info': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/auto-deleverage/history': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/bills': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/detail': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/funding-rate-list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/balance/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/compat/balance/{coin}': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/adl': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/break-list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/taker-over/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/step-rate': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/collection/list': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/listen-key': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'future/trade/v1/entrust/cancel-all-plan': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-all-profit-stop': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-all-track': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-plan': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-profit-stop': {'cost': 1},
-                            'future/trade/v1/entrust/create-plan': {'cost': 1},
-                            'future/trade/v1/entrust/cancel-track': {'cost': 1},
-                            'future/trade/v1/entrust/create-profit': {'cost': 1},
-                            'future/trade/v1/entrust/create-track': {'cost': 1},
-                            'future/trade/v1/entrust/update-profit-stop': {'cost': 1},
-                            'future/trade/v1/order/cancel': {'cost': 1},
-                            'future/trade/v1/order/cancel-all': {'cost': 1},
-                            'future/trade/v1/order/create': {'cost': 1},
-                            'future/trade/v1/order/create-batch': {'cost': 1},
-                            'future/trade/v1/order/update': {'cost': 1},
-                            'future/user/v1/account/open': {'cost': 1},
-                            'future/user/v1/position/adjust-leverage': {'cost': 1},
-                            'future/user/v1/position/auto-margin': {'cost': 1},
-                            'future/user/v1/position/close-all': {'cost': 1},
-                            'future/user/v1/position/margin': {'cost': 1},
-                            'future/user/v1/user/collection/add': {'cost': 1},
-                            'future/user/v1/user/collection/cancel': {'cost': 1},
-                            'future/user/v1/position/change-type': {'cost': 1},
+                            'future/trade/v1/entrust/cancel-all-plan': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-all-profit-stop': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-all-track': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-plan': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-profit-stop': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/create-plan': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/cancel-track': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/create-profit': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/create-track': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/entrust/update-profit-stop': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/cancel': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/cancel-all': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/create': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/create-batch': {
+                                'cost': 1,
+                            },
+                            'future/trade/v1/order/update': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/account/open': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/adjust-leverage': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/auto-margin': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/close-all': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/margin': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/collection/add': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/user/collection/cancel': {
+                                'cost': 1,
+                            },
+                            'future/user/v1/position/change-type': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'user': {
                         'get': {
-                            'user/account': {'cost': 1},
-                            'user/account/api-key': {'cost': 1},
+                            'user/account': {
+                                'cost': 1,
+                            },
+                            'user/account/api-key': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'user/account': {'cost': 1},
-                            'user/account/api-key': {'cost': 1},
+                            'user/account': {
+                                'cost': 1,
+                            },
+                            'user/account/api-key': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'user/account/api-key': {'cost': 1},
+                            'user/account/api-key': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'user/account/{apiKeyId}': {'cost': 1},
+                            'user/account/{apiKeyId}': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -485,118 +884,118 @@ class xt(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '400': NetworkError,  # {"returnCode":1,"msgInfo":"failure","error":{"code":"400","msg":"Connection refused: /10.0.26.71:8080"},"result":null}
-                    '404': ExchangeError,  # interface does not exist
-                    '429': RateLimitExceeded,  # The request is too frequent, please control the request rate according to the speed limit requirement
-                    '500': ExchangeError,  # Service exception
-                    '502': ExchangeError,  # Gateway exception
-                    '503': OnMaintenance,  # Service unavailable, please try again later
-                    'AUTH_001': AuthenticationError,  # missing request header xt-validate-appkey
-                    'AUTH_002': AuthenticationError,  # missing request header xt-validate-timestamp
-                    'AUTH_003': AuthenticationError,  # missing request header xt-validate-recvwindow
-                    'AUTH_004': AuthenticationError,  # bad request header xt-validate-recvwindow
-                    'AUTH_005': AuthenticationError,  # missing request header xt-validate-algorithms
-                    'AUTH_006': AuthenticationError,  # bad request header xt-validate-algorithms
-                    'AUTH_007': AuthenticationError,  # missing request header xt-validate-signature
-                    'AUTH_101': AuthenticationError,  # ApiKey does not exist
-                    'AUTH_102': AuthenticationError,  # ApiKey is not activated
-                    'AUTH_103': AuthenticationError,  # Signature error, {"rc":1,"mc":"AUTH_103","ma":[],"result":null}
-                    'AUTH_104': AuthenticationError,  # Unbound IP request
-                    'AUTH_105': AuthenticationError,  # outdated message
-                    'AUTH_106': PermissionDenied,  # Exceeded apikey permission
-                    'SYMBOL_001': BadSymbol,  # Symbol not exist
-                    'SYMBOL_002': BadSymbol,  # Symbol offline
-                    'SYMBOL_003': BadSymbol,  # Symbol suspend trading
-                    'SYMBOL_004': BadSymbol,  # Symbol country disallow trading
-                    'SYMBOL_005': BadSymbol,  # The symbol does not support trading via API
-                    'ORDER_001': InvalidOrder,  # Platform rejection
-                    'ORDER_002': InsufficientFunds,  # insufficient funds
-                    'ORDER_003': InvalidOrder,  # Trading Pair Suspended
-                    'ORDER_004': InvalidOrder,  # no transaction
-                    'ORDER_005': InvalidOrder,  # Order not exist
-                    'ORDER_006': InvalidOrder,  # Too many open orders
-                    'ORDER_007': PermissionDenied,  # The sub-account has no transaction authority
-                    'ORDER_F0101': InvalidOrder,  # Trigger Price Filter - Min
-                    'ORDER_F0102': InvalidOrder,  # Trigger Price Filter - Max
-                    'ORDER_F0103': InvalidOrder,  # Trigger Price Filter - Step Value
-                    'ORDER_F0201': InvalidOrder,  # Trigger Quantity Filter - Min
-                    'ORDER_F0202': InvalidOrder,  # Trigger Quantity Filter - Max
-                    'ORDER_F0203': InvalidOrder,  # Trigger Quantity Filter - Step Value
-                    'ORDER_F0301': InvalidOrder,  # Trigger QUOTE_QTY Filter - Min Value
-                    'ORDER_F0401': InvalidOrder,  # Trigger PROTECTION_ONLINE Filter
-                    'ORDER_F0501': InvalidOrder,  # Trigger PROTECTION_LIMIT Filter - Buy Max Deviation
-                    'ORDER_F0502': InvalidOrder,  # Trigger PROTECTION_LIMIT Filter - Sell Max Deviation
-                    'ORDER_F0601': InvalidOrder,  # Trigger PROTECTION_MARKET Filter
-                    'COMMON_001': ExchangeError,  # The user does not exist
-                    'COMMON_002': ExchangeError,  # System busy, please try it later
-                    'COMMON_003': BadRequest,  # Operation failed, please try it later
-                    'CURRENCY_001': BadRequest,  # Information of currency is abnormal
-                    'DEPOSIT_001': BadRequest,  # Deposit is not open
-                    'DEPOSIT_002': PermissionDenied,  # The current account security level is low, please bind any two security verifications in mobile phone/email/Google Authenticator before deposit
-                    'DEPOSIT_003': BadRequest,  # The format of address is incorrect, please enter again
-                    'DEPOSIT_004': BadRequest,  # The address is already exists, please enter again
-                    'DEPOSIT_005': BadRequest,  # Can not find the address of offline wallet
-                    'DEPOSIT_006': BadRequest,  # No deposit address, please try it later
-                    'DEPOSIT_007': BadRequest,  # Address is being generated, please try it later
-                    'DEPOSIT_008': BadRequest,  # Deposit is not available
-                    'WITHDRAW_001': BadRequest,  # Withdraw is not open
-                    'WITHDRAW_002': BadRequest,  # The withdrawal address is invalid
-                    'WITHDRAW_003': PermissionDenied,  # The current account security level is low, please bind any two security verifications in mobile phone/email/Google Authenticator before withdraw
-                    'WITHDRAW_004': BadRequest,  # The withdrawal address is not added
-                    'WITHDRAW_005': BadRequest,  # The withdrawal address cannot be empty
-                    'WITHDRAW_006': BadRequest,  # Memo cannot be empty
-                    'WITHDRAW_008': PermissionDenied,  # Risk control is triggered, withdraw of this currency is not currently supported
-                    'WITHDRAW_009': PermissionDenied,  # Withdraw failed, some assets in this withdraw are restricted by T+1 withdraw
-                    'WITHDRAW_010': BadRequest,  # The precision of withdrawal is invalid
-                    'WITHDRAW_011': InsufficientFunds,  # free balance is not enough
-                    'WITHDRAW_012': PermissionDenied,  # Withdraw failed, your remaining withdrawal limit today is not enough
-                    'WITHDRAW_013': PermissionDenied,  # Withdraw failed, your remaining withdrawal limit today is not enough, the withdrawal amount can be increased by completing a higher level of real-name authentication
-                    'WITHDRAW_014': BadRequest,  # This withdrawal address cannot be used in the internal transfer function, please cancel the internal transfer function before submitting
-                    'WITHDRAW_015': BadRequest,  # The withdrawal amount is not enough to deduct the handling fee
-                    'WITHDRAW_016': BadRequest,  # This withdrawal address is already exists
-                    'WITHDRAW_017': BadRequest,  # This withdrawal has been processed and cannot be canceled
-                    'WITHDRAW_018': BadRequest,  # Memo must be a number
-                    'WITHDRAW_019': BadRequest,  # Memo is incorrect, please enter again
-                    'WITHDRAW_020': PermissionDenied,  # Your withdrawal amount has reached the upper limit for today, please try it tomorrow
-                    'WITHDRAW_021': PermissionDenied,  # Your withdrawal amount has reached the upper limit for today, you can only withdraw up to {0} this time
-                    'WITHDRAW_022': BadRequest,  # Withdrawal amount must be greater than {0}
-                    'WITHDRAW_023': BadRequest,  # Withdrawal amount must be less than {0}
-                    'WITHDRAW_024': BadRequest,  # Withdraw is not supported
-                    'WITHDRAW_025': BadRequest,  # Please create a FIO address in the deposit page
-                    'FUND_001': BadRequest,  # Duplicate request (a bizId can only be requested once)
-                    'FUND_002': InsufficientFunds,  # Insufficient account balance
-                    'FUND_003': BadRequest,  # Transfer operations are not supported (for example, sub-accounts do not support financial transfers)
-                    'FUND_004': ExchangeError,  # Unfreeze failed
-                    'FUND_005': PermissionDenied,  # Transfer prohibited
-                    'FUND_014': BadRequest,  # The transfer-in account id and transfer-out account ID cannot be the same
-                    'FUND_015': BadRequest,  # From and to business types cannot be the same
-                    'FUND_016': BadRequest,  # Leverage transfer, symbol cannot be empty
-                    'FUND_017': BadRequest,  # Parameter error
-                    'FUND_018': BadRequest,  # Invalid freeze record
-                    'FUND_019': BadRequest,  # Freeze users not equal
-                    'FUND_020': BadRequest,  # Freeze currency are not equal
-                    'FUND_021': BadRequest,  # Operation not supported
-                    'FUND_022': BadRequest,  # Freeze record does not exist
-                    'FUND_044': BadRequest,  # The maximum length of the amount is 113 and cannot exceed the limit
-                    'TRANSFER_001': BadRequest,  # Duplicate request (a bizId can only be requested once)
-                    'TRANSFER_002': InsufficientFunds,  # Insufficient account balance
-                    'TRANSFER_003': BadRequest,  # User not registered
-                    'TRANSFER_004': PermissionDenied,  # The currency is not allowed to be transferred
-                    'TRANSFER_005': PermissionDenied,  # The user’s currency is not allowed to be transferred
-                    'TRANSFER_006': PermissionDenied,  # Transfer prohibited
-                    'TRANSFER_007': RequestTimeout,  # Request timed out
-                    'TRANSFER_008': BadRequest,  # Transferring to a leveraged account is abnormal
-                    'TRANSFER_009': BadRequest,  # Departing from a leveraged account is abnormal
-                    'TRANSFER_010': PermissionDenied,  # Leverage cleared, transfer prohibited
-                    'TRANSFER_011': PermissionDenied,  # Leverage with borrowing, transfer prohibited
-                    'TRANSFER_012': PermissionDenied,  # Currency transfer prohibited
-                    'symbol_not_support_trading_via_api': BadSymbol,  # {"returnCode":1,"msgInfo":"failure","error":{"code":"symbol_not_support_trading_via_api","msg":"The symbol does not support trading via API"},"result":null}
-                    'open_order_min_nominal_value_limit': InvalidOrder,  # {"returnCode":1,"msgInfo":"failure","error":{"code":"open_order_min_nominal_value_limit","msg":"Exceeds the minimum notional value of a single order"},"result":null}
+                    '400': NetworkError,
+                    '404': ExchangeError,
+                    '429': RateLimitExceeded,
+                    '500': ExchangeError,
+                    '502': ExchangeError,
+                    '503': OnMaintenance,
+                    'AUTH_001': AuthenticationError,
+                    'AUTH_002': AuthenticationError,
+                    'AUTH_003': AuthenticationError,
+                    'AUTH_004': AuthenticationError,
+                    'AUTH_005': AuthenticationError,
+                    'AUTH_006': AuthenticationError,
+                    'AUTH_007': AuthenticationError,
+                    'AUTH_101': AuthenticationError,
+                    'AUTH_102': AuthenticationError,
+                    'AUTH_103': AuthenticationError,
+                    'AUTH_104': AuthenticationError,
+                    'AUTH_105': AuthenticationError,
+                    'AUTH_106': PermissionDenied,
+                    'SYMBOL_001': BadSymbol,
+                    'SYMBOL_002': BadSymbol,
+                    'SYMBOL_003': BadSymbol,
+                    'SYMBOL_004': BadSymbol,
+                    'SYMBOL_005': BadSymbol,
+                    'ORDER_001': InvalidOrder,
+                    'ORDER_002': InsufficientFunds,
+                    'ORDER_003': InvalidOrder,
+                    'ORDER_004': InvalidOrder,
+                    'ORDER_005': InvalidOrder,
+                    'ORDER_006': InvalidOrder,
+                    'ORDER_007': PermissionDenied,
+                    'ORDER_F0101': InvalidOrder,
+                    'ORDER_F0102': InvalidOrder,
+                    'ORDER_F0103': InvalidOrder,
+                    'ORDER_F0201': InvalidOrder,
+                    'ORDER_F0202': InvalidOrder,
+                    'ORDER_F0203': InvalidOrder,
+                    'ORDER_F0301': InvalidOrder,
+                    'ORDER_F0401': InvalidOrder,
+                    'ORDER_F0501': InvalidOrder,
+                    'ORDER_F0502': InvalidOrder,
+                    'ORDER_F0601': InvalidOrder,
+                    'COMMON_001': ExchangeError,
+                    'COMMON_002': ExchangeError,
+                    'COMMON_003': BadRequest,
+                    'CURRENCY_001': BadRequest,
+                    'DEPOSIT_001': BadRequest,
+                    'DEPOSIT_002': PermissionDenied,
+                    'DEPOSIT_003': BadRequest,
+                    'DEPOSIT_004': BadRequest,
+                    'DEPOSIT_005': BadRequest,
+                    'DEPOSIT_006': BadRequest,
+                    'DEPOSIT_007': BadRequest,
+                    'DEPOSIT_008': BadRequest,
+                    'WITHDRAW_001': BadRequest,
+                    'WITHDRAW_002': BadRequest,
+                    'WITHDRAW_003': PermissionDenied,
+                    'WITHDRAW_004': BadRequest,
+                    'WITHDRAW_005': BadRequest,
+                    'WITHDRAW_006': BadRequest,
+                    'WITHDRAW_008': PermissionDenied,
+                    'WITHDRAW_009': PermissionDenied,
+                    'WITHDRAW_010': BadRequest,
+                    'WITHDRAW_011': InsufficientFunds,
+                    'WITHDRAW_012': PermissionDenied,
+                    'WITHDRAW_013': PermissionDenied,
+                    'WITHDRAW_014': BadRequest,
+                    'WITHDRAW_015': BadRequest,
+                    'WITHDRAW_016': BadRequest,
+                    'WITHDRAW_017': BadRequest,
+                    'WITHDRAW_018': BadRequest,
+                    'WITHDRAW_019': BadRequest,
+                    'WITHDRAW_020': PermissionDenied,
+                    'WITHDRAW_021': PermissionDenied,
+                    'WITHDRAW_022': BadRequest,
+                    'WITHDRAW_023': BadRequest,
+                    'WITHDRAW_024': BadRequest,
+                    'WITHDRAW_025': BadRequest,
+                    'FUND_001': BadRequest,
+                    'FUND_002': InsufficientFunds,
+                    'FUND_003': BadRequest,
+                    'FUND_004': ExchangeError,
+                    'FUND_005': PermissionDenied,
+                    'FUND_014': BadRequest,
+                    'FUND_015': BadRequest,
+                    'FUND_016': BadRequest,
+                    'FUND_017': BadRequest,
+                    'FUND_018': BadRequest,
+                    'FUND_019': BadRequest,
+                    'FUND_020': BadRequest,
+                    'FUND_021': BadRequest,
+                    'FUND_022': BadRequest,
+                    'FUND_044': BadRequest,
+                    'TRANSFER_001': BadRequest,
+                    'TRANSFER_002': InsufficientFunds,
+                    'TRANSFER_003': BadRequest,
+                    'TRANSFER_004': PermissionDenied,
+                    'TRANSFER_005': PermissionDenied,
+                    'TRANSFER_006': PermissionDenied,
+                    'TRANSFER_007': RequestTimeout,
+                    'TRANSFER_008': BadRequest,
+                    'TRANSFER_009': BadRequest,
+                    'TRANSFER_010': PermissionDenied,
+                    'TRANSFER_011': PermissionDenied,
+                    'TRANSFER_012': PermissionDenied,
+                    'symbol_not_support_trading_via_api': BadSymbol,
+                    'open_order_min_nominal_value_limit': InvalidOrder,
                     'insufficient_balance': InsufficientFunds,
                 },
                 'broad': {
-                    'The symbol does not support trading via API': BadSymbol,  # {"returnCode":1,"msgInfo":"failure","error":{"code":"symbol_not_support_trading_via_api","msg":"The symbol does not support trading via API"},"result":null}
-                    'Exceeds the minimum notional value of a single order': InvalidOrder,  # {"returnCode":1,"msgInfo":"failure","error":{"code":"open_order_min_nominal_value_limit","msg":"Exceeds the minimum notional value of a single order"},"result":null}
+                    'The symbol does not support trading via API': BadSymbol,
+                    'Exceeds the minimum notional value of a single order': InvalidOrder,
                     'insufficient balance': InsufficientFunds,
                 },
             },
@@ -605,15 +1004,15 @@ class xt(Exchange, ImplicitAPI):
                 '5m': '5m',
                 '15m': '15m',
                 '30m': '30m',
-                '1h': '1h',  # spot only
-                '2h': '2h',  # spot only
+                '1h': '1h',
+                '2h': '2h',
                 '4h': '4h',
-                '6h': '6h',  # spot only
-                '8h': '8h',  # spot only
+                '6h': '6h',
+                '8h': '8h',
                 '1d': '1d',
-                '3d': '3d',  # spot only
+                '3d': '3d',
                 '1w': '1w',
-                '1M': '1M',  # spot only
+                '1M': '1M',
             },
             'commonCurrencies': {},
             'options': {
@@ -745,7 +1144,7 @@ class xt(Exchange, ImplicitAPI):
                     'Zilliqa': 'ZIL',
                 },
                 'createMarketBuyOrderRequiresPrice': True,
-                'recvWindow': '5000',  # in milliseconds, spot only
+                'recvWindow': '5000',
             },
             'features': {
                 'default': {
@@ -776,15 +1175,15 @@ class xt(Exchange, ImplicitAPI):
                     'fetchMyTrades': {
                         'marginMode': True,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'marketType': True,
                         'subType': True,
                         'symbolRequired': False,
                     },
                     'fetchOrder': {
                         'marginMode': False,
-                        'trigger': True,  # todo TPSL kind
+                        'trigger': True,
                         'trailing': False,
                         'marketType': True,
                         'subType': True,
@@ -793,7 +1192,7 @@ class xt(Exchange, ImplicitAPI):
                     'fetchOpenOrders': {
                         'marginMode': True,
                         'limit': 100,
-                        'trigger': True,  # todo TPSL
+                        'trigger': True,
                         'trailing': False,
                         'marketType': True,
                         'subType': True,
@@ -802,9 +1201,9 @@ class xt(Exchange, ImplicitAPI):
                     'fetchOrders': {
                         'marginMode': True,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'untilDays': 100000,  # todo
-                        'trigger': True,  # todo TPSL
+                        'daysBack': 100000,
+                        'untilDays': 100000,
+                        'trigger': True,
                         'trailing': False,
                         'marketType': True,
                         'subType': True,
@@ -813,17 +1212,17 @@ class xt(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': True,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
-                        'daysBackCanceled': 1,  # todo
-                        'untilDays': 100000,  # todo
-                        'trigger': True,  # todo TPSL
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': 100000,
+                        'trigger': True,
                         'trailing': False,
                         'marketType': True,
                         'subType': True,
                         'symbolRequired': False,
                     },
                     'fetchOHLCV': {
-                        'limit': 1000,  # todo for derivatives
+                        'limit': 1000,
                     },
                 },
                 'spot': {
@@ -1066,14 +1465,9 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             self.load_time_difference()
-        promisesUnresolved = [
-            self.fetch_spot_markets(params),
-            self.fetch_swap_and_future_markets(params),
-        ]
-        promises = promisesUnresolved
-        spotMarkets = promises[0]
-        swapAndFutureMarkets = promises[1]
-        return self.array_concat(spotMarkets, swapAndFutureMarkets)
+        promisesUnresolved = [self.fetch_spot_markets(params), self.fetch_swap_and_future_markets(params)]
+        spotMarkets, swapAndFutureMarkets = promisesUnresolved
+        return (spotMarkets + swapAndFutureMarkets)
 
     def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         response = self.publicSpotGetSymbol(params)
@@ -1134,7 +1528,10 @@ class xt(Exchange, ImplicitAPI):
         return self.parse_markets(symbols)
 
     def fetch_swap_and_future_markets(self, params: dict = {}) -> list[Market]:
-        markets = [self.publicLinearGetFutureMarketV1PublicSymbolList(params), self.publicInverseGetFutureMarketV1PublicSymbolList(params)]
+        markets = [
+            self.publicLinearGetFutureMarketV1PublicSymbolList(params),
+            self.publicInverseGetFutureMarketV1PublicSymbolList(params),
+        ]
         #
         #     {
         #         "returnCode": 0,
@@ -1197,13 +1594,13 @@ class xt(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        swapAndFutureMarkets = self.array_concat(self.safe_list(markets[0], 'result', []), self.safe_list(markets[1], 'result', []))
+        swapAndFutureMarkets = (self.safe_list(markets[0], 'result', []) + self.safe_list(markets[1], 'result', []))
         return self.parse_markets(swapAndFutureMarkets)
 
-    def parse_markets(self, markets: object):
+    def parse_markets(self, markets: list) -> list[Market]:
         result = []
         for i in range(0, len(markets)):
-            parsed = self.parse_market(self.safe_value(markets, i))
+            parsed = self.parse_market(markets[i])
             if parsed is not None:
                 result.append(parsed)
         return result
@@ -1399,9 +1796,8 @@ class xt(Exchange, ImplicitAPI):
         isActive = False
         if contract:
             isActive = self.safe_bool(market, 'isOpenApi', False)
-        else:
-            if (state == 'ONLINE') and (self.safe_bool(market, 'tradingEnabled', False)) and (self.safe_bool(market, 'openapiEnabled', False)):
-                isActive = True
+        elif (state == 'ONLINE') and (self.safe_bool(market, 'tradingEnabled', False)) and (self.safe_bool(market, 'openapiEnabled', False)):
+            isActive = True
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -1468,7 +1864,7 @@ class xt(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict params: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1489,7 +1885,7 @@ class xt(Exchange, ImplicitAPI):
             request['startTime'] = self.parse_to_int(int(math.ceil(since / duration))) * duration
         limitResolved = limit
         if limit is not None:
-            maxLimit = 1000 if (self.safe_bool(market, 'spot', False)) else 1500  # spot : derivatives max limit
+            maxLimit = 1000 if (market['spot']) else 1500  # spot : derivatives max limit
             limitResolved = min(limit, maxLimit)
             request['limit'] = limitResolved
         else:
@@ -1498,13 +1894,7 @@ class xt(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(paramsPaginate, ['until'])
         if until is not None:
             request['endTime'] = until
-        response = None
-        if self.safe_bool(market, 'linear', False):
-            response = self.publicLinearGetFutureMarketV1PublicQKline(self.extend(request, paramsOmitted))
-        elif self.safe_bool(market, 'inverse', False):
-            response = self.publicInverseGetFutureMarketV1PublicQKline(self.extend(request, paramsOmitted))
-        else:
-            response = self.publicSpotGetKline(self.extend(request, paramsOmitted))
+        response = self.fetch_ohlcv_response(market, self.extend(request, paramsOmitted))
         #
         # spot
         #
@@ -1549,7 +1939,14 @@ class xt(Exchange, ImplicitAPI):
         ohlcvs = self.safe_list(response, 'result', [])
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def fetch_ohlcv_response(self, market: Market, request: dict) -> dict:
+        if self.safe_bool(market, 'linear', False):
+            return self.publicLinearGetFutureMarketV1PublicQKline(request)
+        if self.safe_bool(market, 'inverse', False):
+            return self.publicInverseGetFutureMarketV1PublicQKline(request)
+        return self.publicSpotGetKline(request)
+
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # spot
         #
@@ -1592,11 +1989,10 @@ class xt(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://doc.xt.com/docs/spot/Market/GetDepthData
         https://doc.xt.com/docs/futures/MarketData/get-depth-data-of-trading-pairs
 
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified market symbol to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict params: extra parameters specific to the exchange API endpoint
@@ -1608,20 +2004,14 @@ class xt(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             if limit is not None:
                 request['limit'] = min(limit, 500)
-            response = self.publicSpotGetDepth(self.extend(request, params))
+        elif limit is not None:
+            request['level'] = min(limit, 50)
         else:
-            if limit is not None:
-                request['level'] = min(limit, 50)
-            else:
-                request['level'] = 50
-            if self.safe_bool(market, 'linear', False):
-                response = self.publicLinearGetFutureMarketV1PublicQDepth(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.publicInverseGetFutureMarketV1PublicQDepth(self.extend(request, params))
+            request['level'] = 50
+        response = self.fetch_order_book_response(market, self.extend(request, params))
         #
         # spot
         #
@@ -1670,13 +2060,22 @@ class xt(Exchange, ImplicitAPI):
         #
         orderBook = self.safe_dict(response, 'result', {})
         timestamp = self.safe_integer_2(orderBook, 'timestamp', 't')
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             ob = self.parse_order_book(orderBook, symbol, timestamp)
             ob['nonce'] = self.safe_integer(orderBook, 'lastUpdateId')
             return ob
         swapOb = self.parse_order_book(orderBook, symbol, timestamp, 'b', 'a')
         swapOb['nonce'] = self.safe_integer_2(orderBook, 'u', 'lastUpdateId')
         return swapOb
+
+    def fetch_order_book_response(self, market: Market, request: dict) -> dict:
+        if self.safe_bool(market, 'spot', False):
+            return self.publicSpotGetDepth(request)
+        if self.safe_bool(market, 'linear', False):
+            return self.publicLinearGetFutureMarketV1PublicQDepth(request)
+        if self.safe_bool(market, 'inverse', False):
+            return self.publicInverseGetFutureMarketV1PublicQDepth(request)
+        return {}
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1695,13 +2094,7 @@ class xt(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'linear', False):
-            response = self.publicLinearGetFutureMarketV1PublicQAggTicker(self.extend(request, params))
-        elif self.safe_bool(market, 'inverse', False):
-            response = self.publicInverseGetFutureMarketV1PublicQAggTicker(self.extend(request, params))
-        else:
-            response = self.publicSpotGetTicker24h(self.extend(request, params))
+        response = self.fetch_ticker_response(market, self.extend(request, params))
         #
         # spot
         #
@@ -1748,11 +2141,18 @@ class xt(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             tickers = self.safe_list(response, 'result', [])
-            return self.parse_ticker(tickers[0], market)
+            return self.parse_ticker(self.safe_dict(tickers, 0, {}), market)
         ticker = self.safe_dict(response, 'result', {})
         return self.parse_ticker(ticker, market)
+
+    def fetch_ticker_response(self, market: Market, request: dict) -> dict:
+        if self.safe_bool(market, 'linear', False):
+            return self.publicLinearGetFutureMarketV1PublicQAggTicker(request)
+        if self.safe_bool(market, 'inverse', False):
+            return self.publicInverseGetFutureMarketV1PublicQAggTicker(request)
+        return self.publicSpotGetTicker24h(request)
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -1770,17 +2170,13 @@ class xt(Exchange, ImplicitAPI):
         market = None
         symbolsNormalized = self.market_symbols(symbols)
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         request = {}
-        response = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchTickers', market, paramsMarketType)
-        if subType == 'inverse':
-            response = self.publicInverseGetFutureMarketV1PublicQAggTickers(self.extend(request, paramsSubType))
-        elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = self.publicLinearGetFutureMarketV1PublicQAggTickers(self.extend(request, paramsSubType))
-        else:
-            response = self.publicSpotGetTicker24h(self.extend(request, paramsSubType))
+        response = self.fetch_tickers_response(type, subType, self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -1832,11 +2228,18 @@ class xt(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            ticker = self.parse_ticker(tickers[i], market)
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
             symbol = ticker['symbol']
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
+
+    def fetch_tickers_response(self, marketType: Str, subType: Str, request: dict) -> dict:
+        if subType == 'inverse':
+            return self.publicInverseGetFutureMarketV1PublicQAggTickers(request)
+        if (subType == 'linear') or (marketType == 'swap') or (marketType == 'future'):
+            return self.publicLinearGetFutureMarketV1PublicQAggTickers(request)
+        return self.publicSpotGetTicker24h(request)
 
     def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -1855,19 +2258,15 @@ class xt(Exchange, ImplicitAPI):
         request = {}
         market = None
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         type, paramsMarketType = self.handle_market_type_and_params('fetchBidsAsks', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchBidsAsks', market, paramsMarketType)
         isInverse = (subType == 'inverse')
         isLinear = (subType == 'linear') or (type == 'swap') or (type == 'future')
         isContract = isInverse or isLinear
-        response = None
-        if isInverse:
-            response = self.publicInverseGetFutureMarketV1PublicQTickerBooks(self.extend(request, paramsSubType))
-        elif isLinear:
-            response = self.publicLinearGetFutureMarketV1PublicQTickerBooks(self.extend(request, paramsSubType))
-        else:
-            response = self.publicSpotGetTickerBook(self.extend(request, paramsSubType))
+        response = self.fetch_bids_asks_response(isInverse, isLinear, self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -1908,19 +2307,25 @@ class xt(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            rawTicker = tickers[i]
             # the spot and contract payloads share the same field names, so
             # the market type cannot be inferred from the entry itself
-            marketId = self.safe_string(rawTicker, 's')
+            marketId = self.safe_string(tickers[i], 's')
             marketType = 'spot'
             if isContract:
                 marketType = 'contract'
             marketInner = self.safe_market(marketId, market, '_', marketType)
-            ticker = self.parse_ticker(rawTicker, marketInner)
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), marketInner)
             symbol = ticker['symbol']
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
+
+    def fetch_bids_asks_response(self, isInverse: bool, isLinear: bool, request: dict) -> dict:
+        if isInverse:
+            return self.publicInverseGetFutureMarketV1PublicQTickerBooks(request)
+        if isLinear:
+            return self.publicLinearGetFutureMarketV1PublicQTickerBooks(request)
+        return self.publicSpotGetTickerBook(request)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1974,7 +2379,7 @@ class xt(Exchange, ImplicitAPI):
         if marketType is None:
             marketType = 'spot' if hasSpotKeys else 'contract'
         marketResolved = self.safe_market(marketId, market, '_', marketType)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 't')
         open = self.safe_string(ticker, 'o')
         # spot 'cv' and 'cr' can lag 'o' and 'c', so safeTicker derives both from open and last
@@ -1986,10 +2391,10 @@ class xt(Exchange, ImplicitAPI):
         baseVolume = self.safe_string_2(ticker, 'a', 'q')
         quoteVolume = self.safe_string(ticker, 'v')
         contractSize = self.safe_string(marketResolved, 'contractSize')
-        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSize is not None):
+        if (marketResolved['contract']) and (contractSize is not None):
             # 'a' counts contracts, 'v' is in the settle currency
             contractVolume = Precise.string_mul(baseVolume, contractSize)
-            if self.safe_bool(marketResolved, 'inverse', False):
+            if marketResolved['inverse']:
                 baseVolume = quoteVolume
                 quoteVolume = contractVolume
             else:
@@ -2036,18 +2441,12 @@ class xt(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            if limit is not None:
+        if limit is not None:
+            if market['spot']:
                 request['limit'] = min(limit, 1000)
-            response = self.publicSpotGetTradeRecent(self.extend(request, params))
-        else:
-            if limit is not None:
+            else:
                 request['num'] = min(limit, 1000)
-            if self.safe_bool(market, 'linear', False):
-                response = self.publicLinearGetFutureMarketV1PublicQDeal(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.publicInverseGetFutureMarketV1PublicQDeal(self.extend(request, params))
+        response = self.fetch_trades_response(market, self.extend(request, params))
         #
         # spot
         #
@@ -2087,6 +2486,15 @@ class xt(Exchange, ImplicitAPI):
         trades = self.safe_list(response, 'result', [])
         return self.parse_trades(trades, market)
 
+    def fetch_trades_response(self, market: Market, request: dict) -> dict:
+        if self.safe_bool(market, 'spot', False):
+            return self.publicSpotGetTradeRecent(request)
+        if self.safe_bool(market, 'linear', False):
+            return self.publicLinearGetFutureMarketV1PublicQDeal(request)
+        if self.safe_bool(market, 'inverse', False):
+            return self.publicInverseGetFutureMarketV1PublicQDeal(request)
+        return {}
+
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
@@ -2109,25 +2517,7 @@ class xt(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         if since is not None:
             request['startTime'] = since
-        response = None
-        type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
-        subType, paramsSubType = self.handle_sub_type_and_params('fetchMyTrades', market, paramsMarketType)
-        if (subType is not None) or (type == 'swap') or (type == 'future'):
-            if limit is not None:
-                request['size'] = limit
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1OrderTradeList(self.extend(request, paramsSubType))
-            else:
-                response = self.privateLinearGetFutureTradeV1OrderTradeList(self.extend(request, paramsSubType))
-        else:
-            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMyTrades', paramsSubType)
-            marginOrSpotRequest = 'SPOT'
-            if marginMode is not None:
-                marginOrSpotRequest = 'LEVER'
-            request['bizType'] = marginOrSpotRequest
-            if limit is not None:
-                request['limit'] = limit
-            response = self.privateSpotGetTrade(self.extend(request, paramsMarginMode))
+        response = self.fetch_my_trades_response(market, request, limit, params)
         #
         # spot and margin
         #
@@ -2189,6 +2579,24 @@ class xt(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'result', {})
         trades = self.safe_list(data, 'items', [])
         return self.parse_trades(trades, market, since, limit)
+
+    def fetch_my_trades_response(self, market: Market, request: dict, limit: Int, params: dict = {}) -> dict:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchMyTrades', market, paramsMarketType)
+        if (subType is not None) or (type == 'swap') or (type == 'future'):
+            if limit is not None:
+                request['size'] = limit
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1OrderTradeList(self.extend(request, paramsSubType))
+            return self.privateLinearGetFutureTradeV1OrderTradeList(self.extend(request, paramsSubType))
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMyTrades', paramsSubType)
+        marginOrSpotRequest = 'SPOT'
+        if marginMode is not None:
+            marginOrSpotRequest = 'LEVER'
+        request['bizType'] = marginOrSpotRequest
+        if limit is not None:
+            request['limit'] = limit
+        return self.privateSpotGetTrade(self.extend(request, paramsMarginMode))
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -2330,11 +2738,10 @@ class xt(Exchange, ImplicitAPI):
         amount = None
         if marketType == 'spot':
             amount = quantity
+        elif quantity is None:
+            amount = Precise.string_mul(self.safe_string(trade, 'a'), self.number_to_string(marketResolved['contractSize']))
         else:
-            if quantity is None:
-                amount = Precise.string_mul(self.safe_string(trade, 'a'), self.number_to_string(marketResolved['contractSize']))
-            else:
-                amount = Precise.string_mul(quantity, self.number_to_string(marketResolved['contractSize']))
+            amount = Precise.string_mul(quantity, self.number_to_string(marketResolved['contractSize']))
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string_n(trade, ['i', 'tradeId', 'execId']),
@@ -2366,16 +2773,10 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        response = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchBalance', None, paramsMarketType)
         isContractWallet = ((type == 'swap') or (type == 'future'))
-        if subType == 'inverse':
-            response = self.privateInverseGetFutureUserV1BalanceList(paramsSubType)
-        elif (subType == 'linear') or isContractWallet:
-            response = self.privateLinearGetFutureUserV1BalanceList(paramsSubType)
-        else:
-            response = self.privateSpotGetBalances(paramsSubType)
+        response = self.fetch_balance_response(subType, isContractWallet, paramsSubType)
         #
         # spot
         #
@@ -2420,7 +2821,7 @@ class xt(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        balances = None
+        balances = []
         if (subType is not None) or isContractWallet:
             balances = self.safe_list(response, 'result', [])
         else:
@@ -2428,7 +2829,14 @@ class xt(Exchange, ImplicitAPI):
             balances = self.safe_list(data, 'assets', [])
         return self.parse_balance_list(balances)
 
-    def parse_balance_list(self, response: object) -> Balances:
+    def fetch_balance_response(self, subType: Str, isContractWallet: bool, params: dict = {}) -> dict:
+        if subType == 'inverse':
+            return self.privateInverseGetFutureUserV1BalanceList(params)
+        if (subType == 'linear') or isContractWallet:
+            return self.privateLinearGetFutureUserV1BalanceList(params)
+        return self.privateSpotGetBalances(params)
+
+    def parse_balance_list(self, response: list) -> Balances:
         #
         # spot
         #
@@ -2455,7 +2863,9 @@ class xt(Exchange, ImplicitAPI):
         #         "coupon":"0"
         #     }
         #
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(response)):
             balance = self.safe_dict(response, i)
             currencyId = self.safe_string_2(balance, 'currency', 'coin')
@@ -2476,7 +2886,6 @@ class xt(Exchange, ImplicitAPI):
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
         """
-
         https://doc.xt.com/docs/spot/Order/SubmitOrder
 
         create a market buy order by providing the symbol and cost
@@ -2488,7 +2897,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         return self.create_order(symbol, 'market', 'buy', cost, 1, params)
 
@@ -2526,7 +2935,7 @@ class xt(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             isTrailing = ('trailingPercent' in params) or ('trailingAmount' in params) or ('trailingTriggerPrice' in params)
             if isTrailing:
                 # do not silently place a regular spot order when a trailing order was requested
@@ -2535,7 +2944,7 @@ class xt(Exchange, ImplicitAPI):
         else:
             return self.create_contract_order(symbolValue, type, side, amount, price, params)
 
-    def create_spot_order(self, symbol: str, type: OrderType, side: OrderSide, amount: object, price: Num = None, params: dict = {}) -> Order:
+    def create_spot_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         if side is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
         if self.markets is None:
@@ -2559,7 +2968,7 @@ class xt(Exchange, ImplicitAPI):
                 createMarketBuyOrderRequiresPrice = self.safe_bool(self.options, 'createMarketBuyOrderRequiresPrice', True)
                 if createMarketBuyOrderRequiresPrice:
                     if price is None and (cost is None):
-                        raise InvalidOrder(self.id + ' createOrder() requires a price argument or cost in params for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option to False and pass in the cost to spend into the amount parameter')
+                        raise InvalidOrder(self.id + ' createOrder() requires a price argument or cost in params for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option to false and pass in the cost to spend into the amount parameter')
                     else:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
@@ -2600,7 +3009,7 @@ class xt(Exchange, ImplicitAPI):
         order = self.safe_dict(response, 'result', {})
         return self.parse_order(order, market)
 
-    def create_contract_order(self, symbol: str, type: OrderType, side: OrderSide, amount: object, price: Num = None, params: dict = {}) -> Order:
+    def create_contract_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
@@ -2608,8 +3017,20 @@ class xt(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'origQty': self.amount_to_precision(symbol, amount),
         }
+        response = self.create_contract_order_response(market, symbol, type, side, request, price, params)
+        #
+        #     {
+        #         "returnCode": 0,
+        #         "msgInfo": "success",
+        #         "error": null,
+        #         "result": "206410760006650176"
+        #     }
+        #
+        return self.parse_order(self.extend({}, response), market)
+
+    def create_contract_order_response(self, market: Market, symbol: str, orderType: OrderType, side: OrderSide, request: dict, price: Num, params: dict = {}) -> dict:
         timeInForce = self.safe_string_upper(params, 'timeInForce')
-        postOnly, paramsPostOnly = self.handle_post_only(type == 'market', timeInForce == 'GTX', params)
+        postOnly, paramsPostOnly = self.handle_post_only(orderType == 'market', timeInForce == 'GTX', params)
         if postOnly:
             timeInForce = 'GTX'
         paramsOmitted4 = self.omit(paramsPostOnly, ['timeInForce', 'postOnly'])
@@ -2626,7 +3047,6 @@ class xt(Exchange, ImplicitAPI):
             if reduceOnly:
                 requestType = 'LONG'
             request['positionSide'] = requestType
-        response = {}
         triggerPrice = self.safe_number_2(paramsOmitted4, 'triggerPrice', 'stopPrice')
         stopLoss = self.safe_number_2(paramsOmitted4, 'stopLoss', 'triggerStopPrice')
         takeProfit = self.safe_number_2(paramsOmitted4, 'takeProfit', 'triggerProfitPrice')
@@ -2660,23 +3080,23 @@ class xt(Exchange, ImplicitAPI):
                 request['activationPrice'] = self.price_to_precision(symbol, trailingTriggerPrice)
             paramsOmitted3 = self.omit(paramsMarginMode, ['trailingPercent', 'trailingAmount', 'trailingTriggerPrice'])
             if self.safe_bool(market, 'linear', False):
-                response = self.privateLinearPostFutureTradeV1EntrustCreateTrack(self.extend(request, paramsOmitted3))
+                return self.privateLinearPostFutureTradeV1EntrustCreateTrack(self.extend(request, paramsOmitted3))
             elif self.safe_bool(market, 'inverse', False):
-                response = self.privateInversePostFutureTradeV1EntrustCreateTrack(self.extend(request, paramsOmitted3))
+                return self.privateInversePostFutureTradeV1EntrustCreateTrack(self.extend(request, paramsOmitted3))
         elif isTrigger:
             request['timeInForce'] = 'GTC' if (timeInForce is None) else timeInForce
             request['triggerPriceType'] = self.safe_string(paramsOmitted4, 'triggerPriceType', 'LATEST_PRICE')
             request['orderSide'] = side.upper()
             request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
             entrustType = 'STOP'
-            if type == 'market':
+            if orderType == 'market':
                 entrustType = 'STOP_MARKET'
             request['entrustType'] = entrustType
             paramsOmitted2 = self.omit(paramsOmitted4, 'triggerPrice')
             if self.safe_bool(market, 'linear', False):
-                response = self.privateLinearPostFutureTradeV1EntrustCreatePlan(self.extend(request, paramsOmitted2))
+                return self.privateLinearPostFutureTradeV1EntrustCreatePlan(self.extend(request, paramsOmitted2))
             elif self.safe_bool(market, 'inverse', False):
-                response = self.privateInversePostFutureTradeV1EntrustCreatePlan(self.extend(request, paramsOmitted2))
+                return self.privateInversePostFutureTradeV1EntrustCreatePlan(self.extend(request, paramsOmitted2))
         elif isStopLoss or isTakeProfit:
             if isStopLoss:
                 request['triggerStopPrice'] = self.price_to_precision(symbol, stopLoss)
@@ -2684,25 +3104,17 @@ class xt(Exchange, ImplicitAPI):
                 request['triggerProfitPrice'] = self.price_to_precision(symbol, takeProfit)
             paramsOmitted = self.omit(paramsOmitted4, ['stopLoss', 'takeProfit'])
             if self.safe_bool(market, 'linear', False):
-                response = self.privateLinearPostFutureTradeV1EntrustCreateProfit(self.extend(request, paramsOmitted))
+                return self.privateLinearPostFutureTradeV1EntrustCreateProfit(self.extend(request, paramsOmitted))
             elif self.safe_bool(market, 'inverse', False):
-                response = self.privateInversePostFutureTradeV1EntrustCreateProfit(self.extend(request, paramsOmitted))
+                return self.privateInversePostFutureTradeV1EntrustCreateProfit(self.extend(request, paramsOmitted))
         else:
             request['orderSide'] = side.upper()
-            request['orderType'] = type.upper()
+            request['orderType'] = orderType.upper()
             if self.safe_bool(market, 'linear', False):
-                response = self.privateLinearPostFutureTradeV1OrderCreate(self.extend(request, paramsOmitted4))
+                return self.privateLinearPostFutureTradeV1OrderCreate(self.extend(request, paramsOmitted4))
             elif self.safe_bool(market, 'inverse', False):
-                response = self.privateInversePostFutureTradeV1OrderCreate(self.extend(request, paramsOmitted4))
-        #
-        #     {
-        #         "returnCode": 0,
-        #         "msgInfo": "success",
-        #         "error": null,
-        #         "result": "206410760006650176"
-        #     }
-        #
-        return self.parse_order(response, market)
+                return self.privateInversePostFutureTradeV1OrderCreate(self.extend(request, paramsOmitted4))
+        return {}
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2727,49 +3139,7 @@ class xt(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        request = {}
-        response = None
-        type, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
-        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrder', market, paramsMarketType)
-        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
-        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
-        trailing = self.safe_bool(paramsSubType, 'trailing', False)
-        if trailing:
-            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
-            if not isContract:
-                raise NotSupported(self.id + ' fetchOrder() trailing orders are only supported on swap and future markets')
-        if trigger is True:
-            request['entrustId'] = id
-        elif stopLossTakeProfit:
-            request['profitId'] = id
-        elif trailing:
-            request['trackId'] = id
-        else:
-            request['orderId'] = id
-        if trigger is True:
-            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustPlanDetail(self.extend(request, paramsOmitted3))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustPlanDetail(self.extend(request, paramsOmitted3))
-        elif stopLossTakeProfit:
-            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustProfitDetail(self.extend(request, paramsOmitted2))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustProfitDetail(self.extend(request, paramsOmitted2))
-        elif trailing:
-            paramsOmitted = self.omit(paramsSubType, 'trailing')
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustTrackDetail(self.extend(request, paramsOmitted))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustTrackDetail(self.extend(request, paramsOmitted))
-        elif subType == 'inverse':
-            response = self.privateInverseGetFutureTradeV1OrderDetail(self.extend(request, paramsSubType))
-        elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = self.privateLinearGetFutureTradeV1OrderDetail(self.extend(request, paramsSubType))
-        else:
-            response = self.privateSpotGetOrderOrderId(self.extend(request, paramsSubType))
+        response = self.fetch_order_response(id, market, params)
         #
         # spot
         #
@@ -2890,6 +3260,42 @@ class xt(Exchange, ImplicitAPI):
         order = self.safe_dict(response, 'result', {})
         return self.parse_order(order, market)
 
+    def fetch_order_response(self, orderId: str, market: Market, params: dict = {}) -> dict:
+        request = {}
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrder', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
+            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
+            if not isContract:
+                raise NotSupported(self.id + ' fetchOrder() trailing orders are only supported on swap and future markets')
+        if trigger is True:
+            request['entrustId'] = orderId
+            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustPlanDetail(self.extend(request, paramsOmitted3))
+            return self.privateLinearGetFutureTradeV1EntrustPlanDetail(self.extend(request, paramsOmitted3))
+        if stopLossTakeProfit:
+            request['profitId'] = orderId
+            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustProfitDetail(self.extend(request, paramsOmitted2))
+            return self.privateLinearGetFutureTradeV1EntrustProfitDetail(self.extend(request, paramsOmitted2))
+        if trailing:
+            request['trackId'] = orderId
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustTrackDetail(self.extend(request, paramsOmitted))
+            return self.privateLinearGetFutureTradeV1EntrustTrackDetail(self.extend(request, paramsOmitted))
+        request['orderId'] = orderId
+        if subType == 'inverse':
+            return self.privateInverseGetFutureTradeV1OrderDetail(self.extend(request, paramsSubType))
+        if (subType == 'linear') or (type == 'swap') or (type == 'future'):
+            return self.privateLinearGetFutureTradeV1OrderDetail(self.extend(request, paramsSubType))
+        return self.privateSpotGetOrderOrderId(self.extend(request, paramsSubType))
+
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple orders made by the user
@@ -2918,38 +3324,7 @@ class xt(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        response = None
-        type, paramsMarketType = self.handle_market_type_and_params('fetchOrders', market, params)
-        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrders', market, paramsMarketType)
-        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
-        trailing = self.safe_bool(paramsSubType, 'trailing', False)
-        if trailing:
-            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
-            if not isContract:
-                raise NotSupported(self.id + ' fetchOrders() trailing orders are only supported on swap and future markets')
-        if trigger is True:
-            paramsOmitted2 = self.omit(paramsSubType, ['trigger', 'stop'])
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustPlanListHistory(self.extend(request, paramsOmitted2))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustPlanListHistory(self.extend(request, paramsOmitted2))
-        elif trailing:
-            paramsOmitted = self.omit(paramsSubType, 'trailing')
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
-        elif subType == 'inverse':
-            response = self.privateInverseGetFutureTradeV1OrderListHistory(self.extend(request, paramsSubType))
-        elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = self.privateLinearGetFutureTradeV1OrderListHistory(self.extend(request, paramsSubType))
-        else:
-            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrders', paramsSubType)
-            marginOrSpotRequest = 'SPOT'
-            if marginMode is not None:
-                marginOrSpotRequest = 'LEVER'
-            request['bizType'] = marginOrSpotRequest
-            response = self.privateSpotGetHistoryOrder(self.extend(request, paramsMarginMode))
+        response = self.fetch_orders_response(market, request, params)
         #
         #  spot and margin
         #
@@ -3064,6 +3439,36 @@ class xt(Exchange, ImplicitAPI):
         orders = self.safe_list(data, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
+    def fetch_orders_response(self, market: Market, request: dict, params: dict = {}) -> dict:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrders', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrders', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
+            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
+            if not isContract:
+                raise NotSupported(self.id + ' fetchOrders() trailing orders are only supported on swap and future markets')
+        if trigger is True:
+            paramsOmitted2 = self.omit(paramsSubType, ['trigger', 'stop'])
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustPlanListHistory(self.extend(request, paramsOmitted2))
+            return self.privateLinearGetFutureTradeV1EntrustPlanListHistory(self.extend(request, paramsOmitted2))
+        if trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
+            return self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
+        if subType == 'inverse':
+            return self.privateInverseGetFutureTradeV1OrderListHistory(self.extend(request, paramsSubType))
+        if (subType == 'linear') or (type == 'swap') or (type == 'future'):
+            return self.privateLinearGetFutureTradeV1OrderListHistory(self.extend(request, paramsSubType))
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrders', paramsSubType)
+        marginOrSpotRequest = 'SPOT'
+        if marginMode is not None:
+            marginOrSpotRequest = 'LEVER'
+        request['bizType'] = marginOrSpotRequest
+        return self.privateSpotGetHistoryOrder(self.extend(request, paramsMarginMode))
+
     def fetch_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         if self.markets is None:
             self.load_markets()
@@ -3076,11 +3481,8 @@ class xt(Exchange, ImplicitAPI):
             request['size'] = limit
         if since is not None:
             request['startTime'] = since
-        response = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchOrdersByStatus', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOrdersByStatus', market, paramsMarketType)
-        trigger = self.safe_bool_2(paramsSubType, 'stop', 'trigger')
-        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
         trailing = self.safe_bool(paramsSubType, 'trailing', False)
         if trailing:
             isContract = (subType is not None) or (type == 'swap') or (type == 'future')
@@ -3090,72 +3492,7 @@ class xt(Exchange, ImplicitAPI):
             # size would truncate the mixed-state page before the local status
             # filter runs, so the limit is only applied locally after filtering
             request = self.omit(request, ['state', 'size'])
-        elif status == 'open':
-            if (trigger is True) or stopLossTakeProfit:
-                request['state'] = 'NOT_TRIGGERED'
-            elif type == 'swap':
-                request['state'] = 'UNFINISHED'  # NEW & PARTIALLY_FILLED
-        elif status == 'closed':
-            if (trigger is True) or stopLossTakeProfit:
-                request['state'] = 'TRIGGERED'
-            else:
-                request['state'] = 'FILLED'
-        elif status == 'canceled':
-            if (trigger is True) or stopLossTakeProfit:
-                request['state'] = 'USER_REVOCATION'
-            else:
-                request['state'] = 'CANCELED'
-        else:
-            request['state'] = status
-        if (trigger is True) or stopLossTakeProfit or (subType is not None) or (type == 'swap') or (type == 'future'):
-            if since is not None:
-                request['startTime'] = since
-            if (limit is not None) and not trailing:
-                request['size'] = limit
-        if trigger is True:
-            paramsOmitted3 = self.omit(paramsSubType, ['stop', 'trigger'])
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustPlanList(self.extend(request, paramsOmitted3))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustPlanList(self.extend(request, paramsOmitted3))
-        elif stopLossTakeProfit:
-            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1EntrustProfitList(self.extend(request, paramsOmitted2))
-            else:
-                response = self.privateLinearGetFutureTradeV1EntrustProfitList(self.extend(request, paramsOmitted2))
-        elif trailing:
-            paramsOmitted = self.omit(paramsSubType, 'trailing')
-            if status == 'open':
-                if subType == 'inverse':
-                    response = self.privateInverseGetFutureTradeV1EntrustTrackList(self.extend(request, paramsOmitted))
-                else:
-                    response = self.privateLinearGetFutureTradeV1EntrustTrackList(self.extend(request, paramsOmitted))
-            else:
-                if subType == 'inverse':
-                    response = self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
-                else:
-                    response = self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
-        elif (subType is not None) or (type == 'swap') or (type == 'future'):
-            if subType == 'inverse':
-                response = self.privateInverseGetFutureTradeV1OrderList(self.extend(request, paramsSubType))
-            else:
-                response = self.privateLinearGetFutureTradeV1OrderList(self.extend(request, paramsSubType))
-        else:
-            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrdersByStatus', paramsSubType)
-            marginOrSpotRequest = 'SPOT'
-            if marginMode is not None:
-                marginOrSpotRequest = 'LEVER'
-            request['bizType'] = marginOrSpotRequest
-            if status != 'open':
-                if since is not None:
-                    request['startTime'] = since
-                if limit is not None:
-                    request = self.omit(request, 'size')
-                    request['limit'] = limit
-                response = self.privateSpotGetHistoryOrder(self.extend(request, paramsMarginMode))
-            else:
-                response = self.privateSpotGetOpenOrder(self.extend(request, paramsMarginMode))
+        response = self.fetch_orders_by_status_response(status, type, subType, trailing, request, limit, paramsSubType)
         #
         # spot and margin
         #
@@ -3349,6 +3686,62 @@ class xt(Exchange, ImplicitAPI):
             return self.filter_by_since_limit(filteredOrders, since, limit)
         return self.parse_orders(orders, market, since, limit)
 
+    def fetch_orders_by_status_response(self, status: str, marketType: Str, subType: Str, trailing: bool, request: dict, limit: Int = None, params: dict = {}) -> dict:
+        trigger = self.safe_bool_2(params, 'stop', 'trigger')
+        stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit', False)
+        if not trailing:
+            if status == 'open':
+                if (trigger is True) or stopLossTakeProfit:
+                    request['state'] = 'NOT_TRIGGERED'
+                elif marketType == 'swap':
+                    request['state'] = 'UNFINISHED'  # NEW & PARTIALLY_FILLED
+            elif status == 'closed':
+                if (trigger is True) or stopLossTakeProfit:
+                    request['state'] = 'TRIGGERED'
+                else:
+                    request['state'] = 'FILLED'
+            elif status == 'canceled':
+                if (trigger is True) or stopLossTakeProfit:
+                    request['state'] = 'USER_REVOCATION'
+                else:
+                    request['state'] = 'CANCELED'
+            else:
+                request['state'] = status
+        if trigger is True:
+            paramsOmitted3 = self.omit(params, ['stop', 'trigger'])
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustPlanList(self.extend(request, paramsOmitted3))
+            return self.privateLinearGetFutureTradeV1EntrustPlanList(self.extend(request, paramsOmitted3))
+        if stopLossTakeProfit:
+            paramsOmitted2 = self.omit(params, 'stopLossTakeProfit')
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustProfitList(self.extend(request, paramsOmitted2))
+            return self.privateLinearGetFutureTradeV1EntrustProfitList(self.extend(request, paramsOmitted2))
+        if trailing:
+            paramsOmitted = self.omit(params, 'trailing')
+            if status == 'open':
+                if subType == 'inverse':
+                    return self.privateInverseGetFutureTradeV1EntrustTrackList(self.extend(request, paramsOmitted))
+                return self.privateLinearGetFutureTradeV1EntrustTrackList(self.extend(request, paramsOmitted))
+            if subType == 'inverse':
+                return self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
+            return self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
+        if subType == 'inverse':
+            return self.privateInverseGetFutureTradeV1OrderList(self.extend(request, params))
+        if (subType is not None) or (marketType == 'swap') or (marketType == 'future'):
+            return self.privateLinearGetFutureTradeV1OrderList(self.extend(request, params))
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrdersByStatus', params)
+        marginOrSpotRequest = 'SPOT'
+        if marginMode is not None:
+            marginOrSpotRequest = 'LEVER'
+        request['bizType'] = marginOrSpotRequest
+        if status == 'open':
+            return self.privateSpotGetOpenOrder(self.extend(request, paramsMarginMode))
+        historyRequest = self.omit(request, 'size')
+        if limit is not None:
+            historyRequest['limit'] = limit
+        return self.privateSpotGetHistoryOrder(self.extend(historyRequest, paramsMarginMode))
+
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
@@ -3435,49 +3828,9 @@ class xt(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        request = {}
-        response = None
         type, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('cancelOrder', market, paramsMarketType)
-        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
-        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
-        trailing = self.safe_bool(paramsSubType, 'trailing', False)
-        if trailing:
-            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
-            if not isContract:
-                raise NotSupported(self.id + ' cancelOrder() trailing orders are only supported on swap and future markets')
-        if trigger is True:
-            request['entrustId'] = id
-        elif stopLossTakeProfit:
-            request['profitId'] = id
-        elif trailing:
-            request['trackId'] = id
-        else:
-            request['orderId'] = id
-        if trigger is True:
-            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
-            if subType == 'inverse':
-                response = self.privateInversePostFutureTradeV1EntrustCancelPlan(self.extend(request, paramsOmitted3))
-            else:
-                response = self.privateLinearPostFutureTradeV1EntrustCancelPlan(self.extend(request, paramsOmitted3))
-        elif stopLossTakeProfit:
-            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
-            if subType == 'inverse':
-                response = self.privateInversePostFutureTradeV1EntrustCancelProfitStop(self.extend(request, paramsOmitted2))
-            else:
-                response = self.privateLinearPostFutureTradeV1EntrustCancelProfitStop(self.extend(request, paramsOmitted2))
-        elif trailing:
-            paramsOmitted = self.omit(paramsSubType, 'trailing')
-            if subType == 'inverse':
-                response = self.privateInversePostFutureTradeV1EntrustCancelTrack(self.extend(request, paramsOmitted))
-            else:
-                response = self.privateLinearPostFutureTradeV1EntrustCancelTrack(self.extend(request, paramsOmitted))
-        elif subType == 'inverse':
-            response = self.privateInversePostFutureTradeV1OrderCancel(self.extend(request, paramsSubType))
-        elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = self.privateLinearPostFutureTradeV1OrderCancel(self.extend(request, paramsSubType))
-        else:
-            response = self.privateSpotDeleteOrderOrderId(self.extend(request, paramsSubType))
+        response = self.cancel_order_response(id, type, subType, paramsSubType)
         #
         # spot
         #
@@ -3500,8 +3853,43 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         isContractResponse = ((subType is not None) or (type == 'swap') or (type == 'future'))
-        order = response if isContractResponse else self.safe_dict(response, 'result', {})
-        return self.parse_order(order, market)
+        if isContractResponse:
+            return self.parse_order(response, market)
+        return self.parse_order(self.safe_dict(response, 'result', {}), market)
+
+    def cancel_order_response(self, orderId: str, marketType: Str, subType: Str, params: dict = {}) -> dict:
+        request = {}
+        trigger = self.safe_bool_2(params, 'trigger', 'stop')
+        stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(params, 'trailing', False)
+        if trailing:
+            isContract = (subType is not None) or (marketType == 'swap') or (marketType == 'future')
+            if not isContract:
+                raise NotSupported(self.id + ' cancelOrder() trailing orders are only supported on swap and future markets')
+        if trigger is True:
+            request['entrustId'] = orderId
+            paramsOmitted3 = self.omit(params, ['trigger', 'stop'])
+            if subType == 'inverse':
+                return self.privateInversePostFutureTradeV1EntrustCancelPlan(self.extend(request, paramsOmitted3))
+            return self.privateLinearPostFutureTradeV1EntrustCancelPlan(self.extend(request, paramsOmitted3))
+        if stopLossTakeProfit:
+            request['profitId'] = orderId
+            paramsOmitted2 = self.omit(params, 'stopLossTakeProfit')
+            if subType == 'inverse':
+                return self.privateInversePostFutureTradeV1EntrustCancelProfitStop(self.extend(request, paramsOmitted2))
+            return self.privateLinearPostFutureTradeV1EntrustCancelProfitStop(self.extend(request, paramsOmitted2))
+        if trailing:
+            request['trackId'] = orderId
+            paramsOmitted = self.omit(params, 'trailing')
+            if subType == 'inverse':
+                return self.privateInversePostFutureTradeV1EntrustCancelTrack(self.extend(request, paramsOmitted))
+            return self.privateLinearPostFutureTradeV1EntrustCancelTrack(self.extend(request, paramsOmitted))
+        request['orderId'] = orderId
+        if subType == 'inverse':
+            return self.privateInversePostFutureTradeV1OrderCancel(self.extend(request, params))
+        if (subType == 'linear') or (marketType == 'swap') or (marketType == 'future'):
+            return self.privateLinearPostFutureTradeV1OrderCancel(self.extend(request, params))
+        return self.privateSpotDeleteOrderOrderId(self.extend(request, params))
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3527,45 +3915,7 @@ class xt(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response = None
-        type, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
-        subType, paramsSubType = self.handle_sub_type_and_params('cancelAllOrders', market, paramsMarketType)
-        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
-        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
-        trailing = self.safe_bool(paramsSubType, 'trailing', False)
-        if trailing:
-            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
-            if not isContract:
-                raise NotSupported(self.id + ' cancelAllOrders() trailing orders are only supported on swap and future markets')
-        if trigger is True:
-            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
-            if subType == 'inverse':
-                response = self.privateInversePostFutureTradeV1EntrustCancelAllPlan(self.extend(request, paramsOmitted3))
-            else:
-                response = self.privateLinearPostFutureTradeV1EntrustCancelAllPlan(self.extend(request, paramsOmitted3))
-        elif stopLossTakeProfit:
-            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
-            if subType == 'inverse':
-                response = self.privateInversePostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, paramsOmitted2))
-            else:
-                response = self.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, paramsOmitted2))
-        elif trailing:
-            paramsOmitted = self.omit(paramsSubType, 'trailing')
-            if subType == 'inverse':
-                response = self.privateInversePostFutureTradeV1EntrustCancelAllTrack(self.extend(request, paramsOmitted))
-            else:
-                response = self.privateLinearPostFutureTradeV1EntrustCancelAllTrack(self.extend(request, paramsOmitted))
-        elif subType == 'inverse':
-            response = self.privateInversePostFutureTradeV1OrderCancelAll(self.extend(request, paramsSubType))
-        elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = self.privateLinearPostFutureTradeV1OrderCancelAll(self.extend(request, paramsSubType))
-        else:
-            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelAllOrders', paramsSubType)
-            marginOrSpotRequest = 'SPOT'
-            if marginMode is not None:
-                marginOrSpotRequest = 'LEVER'
-            request['bizType'] = marginOrSpotRequest
-            response = self.privateSpotDeleteOpenOrder(self.extend(request, paramsMarginMode))
+        response = self.cancel_all_orders_response(market, request, params)
         #
         # spot and margin
         #
@@ -3585,9 +3935,43 @@ class xt(Exchange, ImplicitAPI):
         #         "result": true
         #     }
         #
-        return [
-            self.safe_order(response),
-        ]
+        return [self.safe_order(response)]
+
+    def cancel_all_orders_response(self, market: Market, request: dict, params: dict = {}) -> dict:
+        type, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('cancelAllOrders', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
+            isContract = (subType is not None) or (type == 'swap') or (type == 'future')
+            if not isContract:
+                raise NotSupported(self.id + ' cancelAllOrders() trailing orders are only supported on swap and future markets')
+        if trigger is True:
+            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
+            if subType == 'inverse':
+                return self.privateInversePostFutureTradeV1EntrustCancelAllPlan(self.extend(request, paramsOmitted3))
+            return self.privateLinearPostFutureTradeV1EntrustCancelAllPlan(self.extend(request, paramsOmitted3))
+        if stopLossTakeProfit:
+            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
+            if subType == 'inverse':
+                return self.privateInversePostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, paramsOmitted2))
+            return self.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, paramsOmitted2))
+        if trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
+            if subType == 'inverse':
+                return self.privateInversePostFutureTradeV1EntrustCancelAllTrack(self.extend(request, paramsOmitted))
+            return self.privateLinearPostFutureTradeV1EntrustCancelAllTrack(self.extend(request, paramsOmitted))
+        if subType == 'inverse':
+            return self.privateInversePostFutureTradeV1OrderCancelAll(self.extend(request, paramsSubType))
+        if (subType == 'linear') or (type == 'swap') or (type == 'future'):
+            return self.privateLinearPostFutureTradeV1OrderCancelAll(self.extend(request, paramsSubType))
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelAllOrders', paramsSubType)
+        marginOrSpotRequest = 'SPOT'
+        if marginMode is not None:
+            marginOrSpotRequest = 'LEVER'
+        request['bizType'] = marginOrSpotRequest
+        return self.privateSpotDeleteOpenOrder(self.extend(request, paramsMarginMode))
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3622,9 +4006,7 @@ class xt(Exchange, ImplicitAPI):
         #         "result": null
         #     }
         #
-        return [
-            self.safe_order(response),
-        ]
+        return [self.safe_order(response)]
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -3754,7 +4136,9 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(order, 'symbol')
-        marketType = ('result' in order) or 'contract' if ('positionSide' in order) else 'spot'
+        resultId = self.safe_string(order, 'result')
+        orderPositionSide = self.safe_string(order, 'positionSide')
+        marketType = 'contract' if ((resultId is not None) or (orderPositionSide is not None)) else 'spot'
         marketResolved = self.safe_market(marketId, market, None, marketType)
         symbol = self.safe_symbol(marketId, marketResolved, None, marketType)
         timestamp = self.safe_integer_2(order, 'time', 'createdTime')
@@ -3873,15 +4257,11 @@ class xt(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        response = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchLedger', None, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchLedger', None, paramsMarketType)
-        if subType == 'inverse':
-            response = self.privateInverseGetFutureUserV1BalanceBills(self.extend(request, paramsSubType))
-        elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = self.privateLinearGetFutureUserV1BalanceBills(self.extend(request, paramsSubType))
-        else:
+        if (subType != 'inverse') and (subType != 'linear') and (type != 'swap') and (type != 'future'):
             raise NotSupported(self.id + ' fetchLedger() does not support spot transactions, only swap and future wallet transactions are supported')
+        response = self.privateInverseGetFutureUserV1BalanceBills(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearGetFutureUserV1BalanceBills(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -3961,11 +4341,11 @@ class xt(Exchange, ImplicitAPI):
             'FEE': 'fee',
             'ADL': 'auto-deleveraging',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetDepositAddress
 
@@ -4134,6 +4514,7 @@ class xt(Exchange, ImplicitAPI):
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
         :param dict params: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/en/latest/manual.html#transaction-structure>`
         """
         if self.markets is None:
@@ -4142,7 +4523,7 @@ class xt(Exchange, ImplicitAPI):
         tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         self.check_address(address, code, tagWithdrawTag)
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
-        networkIdsByCodes = self.safe_dict(self.options, 'networks', {})
+        networkIdsByCodes = self.options['networks']
         networkId = self.safe_string_2(networkIdsByCodes, networkCode, code, code)
         request = {
             'currency': currency['id'],
@@ -4274,7 +4655,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise NotSupported(self.id + ' setLeverage() supports contract markets only')
         request = {
             'symbol': market['id'],
@@ -4282,11 +4663,7 @@ class xt(Exchange, ImplicitAPI):
             'leverage': leverage,
         }
         subType, paramsSubType = self.handle_sub_type_and_params('setLeverage', market, params)
-        response: dict
-        if subType == 'inverse':
-            response = self.privateInversePostFutureUserV1PositionAdjustLeverage(self.extend(request, paramsSubType))
-        else:
-            response = self.privateLinearPostFutureUserV1PositionAdjustLeverage(self.extend(request, paramsSubType))
+        response = self.privateInversePostFutureUserV1PositionAdjustLeverage(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearPostFutureUserV1PositionAdjustLeverage(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4325,7 +4702,7 @@ class xt(Exchange, ImplicitAPI):
         """
         return self.modify_margin_helper(symbol, amount, 'SUB', params)
 
-    def modify_margin_helper(self, symbol: str, amount: object, addOrReduce: str, params: dict = {}) -> MarginModification:
+    def modify_margin_helper(self, symbol: str, amount: float, addOrReduce: str, params: dict = {}) -> MarginModification:
         positionSide = self.safe_string(params, 'positionSide')
         methodName = 'reduceMargin'
         if addOrReduce == 'ADD':
@@ -4341,11 +4718,7 @@ class xt(Exchange, ImplicitAPI):
             'positionSide': positionSide,
         }
         subType, paramsSubType = self.handle_sub_type_and_params('modifyMarginHelper', market, params)
-        response = None
-        if subType == 'inverse':
-            response = self.privateInversePostFutureUserV1PositionMargin(self.extend(request, paramsSubType))
-        else:
-            response = self.privateLinearPostFutureUserV1PositionMargin(self.extend(request, paramsSubType))
+        response = self.privateInversePostFutureUserV1PositionMargin(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearPostFutureUserV1PositionMargin(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4383,11 +4756,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         subType, paramsSubType = self.handle_sub_type_and_params('fetchLeverageTiers', None, params)
-        response = None
-        if subType == 'inverse':
-            response = self.publicInverseGetFutureMarketV1PublicLeverageBracketList(paramsSubType)
-        else:
-            response = self.publicLinearGetFutureMarketV1PublicLeverageBracketList(paramsSubType)
+        response = self.publicInverseGetFutureMarketV1PublicLeverageBracketList(paramsSubType) if (subType == 'inverse') else self.publicLinearGetFutureMarketV1PublicLeverageBracketList(paramsSubType)
         #
         #     {
         #         "returnCode": 0,
@@ -4416,7 +4785,7 @@ class xt(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols)
         return self.parse_leverage_tiers(data, symbolsNormalized, 'symbol')
 
-    def parse_leverage_tiers(self, response: object, symbols: Strings = None, marketIdKey: Str = None) -> LeverageTiers:
+    def parse_leverage_tiers(self, response: list, symbols: Strings = None, marketIdKey: Str = None) -> LeverageTiers:
         #
         #     {
         #         "symbol": "rad_usdt",
@@ -4441,7 +4810,7 @@ class xt(Exchange, ImplicitAPI):
             market = self.safe_market(marketId, None, '_', 'contract')
             symbol = self.safe_symbol(marketId, market)
             if symbols is not None:
-                if self.in_array(symbol, symbols):
+                if (symbol in symbols):
                     result[symbol] = self.parse_market_leverage_tiers(entry, market)
             else:
                 result[symbol] = self.parse_market_leverage_tiers(entry, market)
@@ -4464,11 +4833,7 @@ class xt(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         subType, paramsSubType = self.handle_sub_type_and_params('fetchMarketLeverageTiers', market, params)
-        response = None
-        if subType == 'inverse':
-            response = self.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, paramsSubType))
-        else:
-            response = self.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, paramsSubType))
+        response = self.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4494,7 +4859,7 @@ class xt(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'result', {})
         return self.parse_market_leverage_tiers(data, market)
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
         #
         #     {
         #         "symbol": "rad_usdt",
@@ -4541,7 +4906,7 @@ class xt(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of [funding rate structures] to fetch
         :param dict params: extra parameters specific to the exchange API endpoint
-        :param bool params['paginate']: True/false whether to use the pagination helper to aumatically paginate through the results
+        :param bool params['paginate']: True/False whether to use the pagination helper to aumatically paginate through the results
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/en/latest/manual.html?#funding-rate-history-structure>`
         """
         if symbol is None:
@@ -4552,7 +4917,7 @@ class xt(Exchange, ImplicitAPI):
         if paginate:
             return self.fetch_paginated_call_cursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'id', 'id', 1, 200)
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -4562,11 +4927,7 @@ class xt(Exchange, ImplicitAPI):
         else:
             request['limit'] = 200  # max
         subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingRateHistory', market, paramsPaginate)
-        response = None
-        if subType == 'inverse':
-            response = self.publicInverseGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, paramsSubType))
-        else:
-            response = self.publicLinearGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, paramsSubType))
+        response = self.publicInverseGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.publicLinearGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4603,7 +4964,7 @@ class xt(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def fetch_funding_interval(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -4613,7 +4974,6 @@ class xt(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         return self.fetch_funding_rate(symbol, params)
@@ -4631,17 +4991,13 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'symbol': market['id'],
         }
         subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingRate', market, params)
-        response = None
-        if subType == 'inverse':
-            response = self.publicInverseGetFutureMarketV1PublicQFundingRate(self.extend(request, paramsSubType))
-        else:
-            response = self.publicLinearGetFutureMarketV1PublicQFundingRate(self.extend(request, paramsSubType))
+        response = self.publicInverseGetFutureMarketV1PublicQFundingRate(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.publicLinearGetFutureMarketV1PublicQFundingRate(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4658,7 +5014,7 @@ class xt(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_funding_rate(result, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "btc_usdt",
@@ -4705,17 +5061,13 @@ class xt(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' fetchOpenInterest() supports swap contracts only')
         request = {
             'symbol': market['id'],
         }
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenInterest', market, params)
-        response = None
-        if subType == 'inverse':
-            response = self.publicInverseGetFutureMarketV1PublicContractOpenInterest(self.extend(request, paramsSubType))
-        else:
-            response = self.publicLinearGetFutureMarketV1PublicContractOpenInterest(self.extend(request, paramsSubType))
+        response = self.publicInverseGetFutureMarketV1PublicContractOpenInterest(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.publicLinearGetFutureMarketV1PublicContractOpenInterest(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4765,14 +5117,10 @@ class xt(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise NotSupported(self.id + ' fetchTradingFee() supports contract markets only')
         subType, paramsSubType = self.handle_sub_type_and_params('fetchTradingFee', market, params)
-        response = None
-        if subType == 'inverse':
-            response = self.privateInverseGetFutureUserV1UserStepRate(paramsSubType)
-        else:
-            response = self.privateLinearGetFutureUserV1UserStepRate(paramsSubType)
+        response = self.privateInverseGetFutureUserV1UserStepRate(paramsSubType) if (subType == 'inverse') else self.privateLinearGetFutureUserV1UserStepRate(paramsSubType)
         #
         #     {
         #         "returnCode": 0,
@@ -4805,17 +5153,13 @@ class xt(Exchange, ImplicitAPI):
         https://doc.xt.com/docs/futures/User/Get%20User's%20Step%20Rate
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.subType]: 'linear'(default) or 'inverse'
+        :param str [params.subType]: 'linear' (default) or 'inverse'
         :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbol
         """
         self.load_markets()
         subType, paramsSubType = self.handle_sub_type_and_params('fetchTradingFees', None, params)
         isInverse = (subType == 'inverse')
-        response = None
-        if isInverse:
-            response = self.privateInverseGetFutureUserV1UserStepRate(paramsSubType)
-        else:
-            response = self.privateLinearGetFutureUserV1UserStepRate(paramsSubType)
+        response = self.privateInverseGetFutureUserV1UserStepRate(paramsSubType) if (isInverse) else self.privateLinearGetFutureUserV1UserStepRate(paramsSubType)
         #
         # same response as fetchTradingFee
         #
@@ -4826,12 +5170,12 @@ class xt(Exchange, ImplicitAPI):
             symbol = symbols[i]
             market = self.market(symbol)
             matchesSubType = market['inverse'] if (isInverse) else market['linear']
-            if (self.safe_bool(market, 'contract', False)) and (matchesSubType is True):
+            if (market['contract']) and (matchesSubType is True):
                 result[symbol] = self.parse_trading_fee(fee, market)
         return result
 
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
-        symbol = market['symbol'] if (market is not None) else None
+        symbol = self.safe_string(market, 'symbol')
         return {
             'info': fee,
             'symbol': symbol,
@@ -4856,7 +5200,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' fetchFundingHistory() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -4866,11 +5210,7 @@ class xt(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingHistory', market, params)
-        response = None
-        if subType == 'inverse':
-            response = self.privateInverseGetFutureUserV1BalanceFundingRateList(self.extend(request, paramsSubType))
-        else:
-            response = self.privateLinearGetFutureUserV1BalanceFundingRateList(self.extend(request, paramsSubType))
+        response = self.privateInverseGetFutureUserV1BalanceFundingRateList(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearGetFutureUserV1BalanceFundingRateList(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4901,7 +5241,7 @@ class xt(Exchange, ImplicitAPI):
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_since_limit(sorted, since, limit)
 
-    def parse_funding_history(self, contract: dict, market: Market = None):
+    def parse_funding_history(self, contract: dict, market: Market = None) -> dict:
         #
         #     {
         #         "id": "210804044057280512",
@@ -4929,7 +5269,7 @@ class xt(Exchange, ImplicitAPI):
 
     def index_position_break_list(self, breakList: list[dict]) -> dict:
         """
- @ignore
+        @ignore
         :param dict[] breakList: the "result" array of a position/break-list response
         """
         breakBySymbolSide = {}
@@ -4939,22 +5279,23 @@ class xt(Exchange, ImplicitAPI):
             # endpoint, including here and on position/list; there is no one-way/net
             # mode that would report 'BOTH', see setLeverage()/setMarginMode() which
             # both validate positionSide against exactly ['LONG', 'SHORT'])
-            breakBySymbolSide[self.safe_string(breakEntry, 'symbol', '') + '_' + self.safe_string(breakEntry, 'positionSide', '')] = breakEntry
+            breakKey = self.safe_string(breakEntry, 'symbol', '') + '_' + self.safe_string(breakEntry, 'positionSide', '')
+            breakBySymbolSide[breakKey] = breakEntry
         return breakBySymbolSide
 
     def merge_position_break_info(self, entry: dict, breakBySymbolSide: dict) -> dict:
         """
- @ignore
+        @ignore
         :param dict entry: a single entry from a position/list response
         :param dict breakBySymbolSide: the result of indexPositionBreakList()
         """
-        breakEntry = self.safe_dict(breakBySymbolSide, self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', ''))
-        if breakEntry is None:
-            return entry
-        return self.extend(entry, {
-            'breakPrice': self.safe_string(breakEntry, 'breakPrice'),
-            'calMarkPrice': self.safe_string(breakEntry, 'calMarkPrice'),
-        })
+        breakKey = self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', '')
+        breakEntry = self.safe_dict(breakBySymbolSide, breakKey)
+        extra = {}
+        if breakEntry is not None:
+            extra['breakPrice'] = self.safe_string(breakEntry, 'breakPrice')
+            extra['calMarkPrice'] = self.safe_string(breakEntry, 'calMarkPrice')
+        return self.extend(entry, extra)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -4981,7 +5322,9 @@ class xt(Exchange, ImplicitAPI):
         else:
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(self.extend(request, paramsSubType)))
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(self.extend(request, paramsSubType)))
-        response, breakResponse = promisesUnresolved
+        responses = promisesUnresolved
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5025,7 +5368,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         for i in range(0, len(positions)):
             entry = positions[i]
             marketId = self.safe_string(entry, 'symbol')
@@ -5057,7 +5401,9 @@ class xt(Exchange, ImplicitAPI):
         else:
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(paramsSubType))
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(paramsSubType))
-        response, breakResponse = promisesUnresolved
+        responses = promisesUnresolved
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5101,7 +5447,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         result = []
         for i in range(0, len(positions)):
             entry = positions[i]
@@ -5139,11 +5486,7 @@ class xt(Exchange, ImplicitAPI):
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchPositionsHistory', market, paramsUntil)
-        response = None
-        if subType == 'inverse':
-            response = self.privateInverseGetFutureTradeV1PositionListHistory(self.extend(requestUntil, paramsSubType))
-        else:
-            response = self.privateLinearGetFutureTradeV1PositionListHistory(self.extend(requestUntil, paramsSubType))
+        response = self.privateInverseGetFutureTradeV1PositionListHistory(self.extend(requestUntil, paramsSubType)) if (subType == 'inverse') else self.privateLinearGetFutureTradeV1PositionListHistory(self.extend(requestUntil, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -5295,7 +5638,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsById')
+        accountsByType = self.options['accountsById']
         fromAccountId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toAccountId = self.safe_string(accountsByType, toAccount, toAccount)
         amountString = self.currency_to_precision(code, amount)
@@ -5352,7 +5695,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             raise NotSupported(self.id + ' setMarginMode() supports contract markets only')
         marginModeLower = marginMode.lower()
         if marginModeLower != 'isolated' and marginModeLower != 'cross':
@@ -5367,11 +5710,7 @@ class xt(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         subType, paramsSubType = self.handle_sub_type_and_params('setMarginMode', market, paramsOmitted)
-        response: dict
-        if subType == 'inverse':
-            response = self.privateInversePostFutureUserV1PositionChangeType(self.extend(request, paramsSubType))
-        else:
-            response = self.privateLinearPostFutureUserV1PositionChangeType(self.extend(request, paramsSubType))
+        response = self.privateInversePostFutureUserV1PositionChangeType(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearPostFutureUserV1PositionChangeType(self.extend(request, paramsSubType))
         #
         # {
         #     "error": {
@@ -5420,8 +5759,7 @@ class xt(Exchange, ImplicitAPI):
         else:
             request['orderId'] = id
             request['price'] = self.price_to_precision(symbol, price)
-        response = None
-        if self.safe_bool(market, 'swap', False):
+        if market['swap']:
             if isStopLoss:
                 request['triggerStopPrice'] = self.price_to_precision(symbol, stopLoss)
             elif takeProfit is not None:
@@ -5429,32 +5767,19 @@ class xt(Exchange, ImplicitAPI):
             else:
                 request['origQty'] = self.amount_to_precision(symbol, amount)
             subType, paramsSubType = self.handle_sub_type_and_params('editOrder', market, paramsOmitted)
-            if subType == 'inverse':
-                if isStopLoss or isTakeProfit:
-                    response = self.privateInversePostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, paramsSubType))
-                else:
-                    response = self.privateInversePostFutureTradeV1OrderUpdate(self.extend(request, paramsSubType))
-                    #
-                    #     {
-                    #         "returnCode": 0,
-                    #         "msgInfo": "success",
-                    #         "error": null,
-                    #         "result": "483869474947826752"
-                    #     }
-                    #
-            else:
-                if isStopLoss or isTakeProfit:
-                    response = self.privateLinearPostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, paramsSubType))
-                else:
-                    response = self.privateLinearPostFutureTradeV1OrderUpdate(self.extend(request, paramsSubType))
-                    #
-                    #     {
-                    #         "returnCode": 0,
-                    #         "msgInfo": "success",
-                    #         "error": null,
-                    #         "result": "483869474947826752"
-                    #     }
-                    #
+            if isStopLoss or isTakeProfit:
+                profitResponse = self.privateInversePostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearPostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, paramsSubType))
+                return self.parse_order(profitResponse, market)
+            response = self.privateInversePostFutureTradeV1OrderUpdate(self.extend(request, paramsSubType)) if (subType == 'inverse') else self.privateLinearPostFutureTradeV1OrderUpdate(self.extend(request, paramsSubType))
+            #
+            #     {
+            #         "returnCode": 0,
+            #         "msgInfo": "success",
+            #         "error": null,
+            #         "result": "483869474947826752"
+            #     }
+            #
+            return self.parse_order(response, market)
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
             response = self.privateSpotPutOrderOrderId(self.extend(request, paramsOmitted))
@@ -5470,10 +5795,9 @@ class xt(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        result = response if (self.safe_bool(market, 'swap', False)) else self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+            return self.parse_order(self.safe_dict(response, 'result', {}), market)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         # spot: error
         #
@@ -5539,7 +5863,7 @@ class xt(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)
         return None
 
-    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
         signed = api[0] == 'private'
         endpoint = api[1]
         request = '/' + self.implode_params(path, params)
@@ -5553,7 +5877,7 @@ class xt(Exchange, ImplicitAPI):
             payload = request
         apiUrl = self.safe_string(self.urls['api'], endpoint)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + payload
         query = self.extend(self.omit(params, self.extract_params(path)))
         urlencoded = self.urlencode(self.keysort(query))
@@ -5577,8 +5901,9 @@ class xt(Exchange, ImplicitAPI):
             jsonBody = self.json(query)
             signedBody = None if isUndefinedBody else jsonBody
             payloadString = ''
+            timestampPart = '&xt-validate-t' + 'imestamp=' + timestamp  # we can't glue timestamp, breaks in php
             if (endpoint == 'spot') or (endpoint == 'user'):
-                spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + self.apiKey + '&xt-validate-recvwindow=' + recvWindow + '&xt-validate-t' + 'imestamp=' + timestamp
+                spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + self.apiKey + '&xt-validate-recvwindow=' + recvWindow + timestampPart
                 if isUndefinedBody:
                     if urlencoded != '':
                         url = apiUrl + payload + '?' + urlencoded
@@ -5590,7 +5915,7 @@ class xt(Exchange, ImplicitAPI):
                 headersValue['xt-validate-algorithms'] = 'HmacSHA256'
                 headersValue['xt-validate-recvwindow'] = recvWindow
             else:
-                futurePrefix = 'xt-validate-appkey=' + self.apiKey + '&xt-validate-t' + 'imestamp=' + timestamp  # we can't glue timestamp, breaks in php
+                futurePrefix = 'xt-validate-appkey=' + self.apiKey + timestampPart
                 if method == 'GET':
                     if urlencoded != '':
                         url = apiUrl + payload + '?' + urlencoded
@@ -5602,7 +5927,11 @@ class xt(Exchange, ImplicitAPI):
             headersValue['xt-validate-appkey'] = self.apiKey
             headersValue['xt-validate-timestamp'] = timestamp
             headersValue['xt-validate-signature'] = self.hmac(self.encode(payloadString), self.encode(self.secret), hashlib.sha256)
-        else:
-            if urlencoded != '':
-                url = apiUrl + payload + '?' + urlencoded
-        return {'url': url, 'method': method, 'body': signedBody, 'headers': headersValue}
+        elif urlencoded != '':
+            url = apiUrl + payload + '?' + urlencoded
+        return {
+            'url': url,
+            'method': method,
+            'body': signedBody,
+            'headers': headersValue,
+        }

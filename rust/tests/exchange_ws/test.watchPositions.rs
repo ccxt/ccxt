@@ -3,82 +3,65 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchPositions(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("watchPositions".into());
-    let mut now: Value = exchange.milliseconds();
-    let mut ends: Value = (match (&(now), &(Value::Int(15000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-    while now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN) {
-        let mut response: Value = Value::Null;
-        let mut success: Value = Value::Bool(true);
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::from(vec![symbol.clone()])]).await;
+    let mut method = Value::Str("watchPositions".into());
+    let mut now = Value::Int(exchange.milliseconds());
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
+    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
+        let mut response = Value::Null;
+        let mut success = Value::Bool(true);
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::Array(vec![symbol.clone()])]).await;
             if (response == Value::Null) {
-                panic!("{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), Value::Str(" watch returned undefined response".into())).into()));
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" watch returned undefined response".into()))));
             }
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", e);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                panic!("{}", Value::from(e.clone()));
             }
-            now = exchange.milliseconds();
-            // continue;
+            now = Value::Int(exchange.milliseconds());
             success = Value::Bool(false);
         }
-        if success.as_bool() == Some(true) {
+        if crate::test_helpers::Truthy::truthy(&success.clone()) {
             if (response == Value::Null) {
-                panic!("{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), Value::Str(" watch returned undefined response".into())).into()));
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" watch returned undefined response".into()))));
             }
-            crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
-            now = exchange.milliseconds();
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_1609: bool = true;
-                while { if !__for_first_1609 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                    } __for_first_1609 = false; i.as_f64().unwrap_or(f64::NAN) < get_array_length(&response).as_f64().unwrap_or(f64::NAN) } {
-                testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), get_value(&response, &i), Value::Null, now.clone());
+            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
+            now = Value::Int(exchange.milliseconds());
+            for i in 0i64..(response.len() as i64) {
+                testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&response, Value::Int(i), &[]), Value::Null, now.clone());
             }
-            }
-            crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), response.clone()]);
+            crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), response.clone()]);
         }
-        //
-        // Test with specific symbol
-        //
-        let mut positionsForSymbols: Value = Value::Null;
-        let mut success2: Value = Value::Bool(true);
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            positionsForSymbols = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::from(vec![symbol.clone()])]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", e);
+        let mut positionsForSymbols = Value::Null;
+        let mut success2 = Value::Bool(true);
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            positionsForSymbols = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::Array(vec![symbol.clone()])]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                panic!("{}", Value::from(e.clone()));
             }
-            now = exchange.milliseconds();
-            // continue;
+            now = Value::Int(exchange.milliseconds());
             success2 = Value::Bool(false);
         }
-        if success2.as_bool() == Some(true) {
-            assert!(ccxt::runtime::is_true(&((matches!(&positionsForSymbols, Value::Arr(_))))));
-            // max theoretical 4 positions: two for one-way-mode and two for two-way mode
-            assert!(ccxt::runtime::is_true(&((Value::Int(positionsForSymbols.len() as i64).as_f64().unwrap_or(f64::NAN) <= Value::Int(4).as_f64().unwrap_or(f64::NAN)))));
-            now = exchange.milliseconds();
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_1610: bool = true;
-                while { if !__for_first_1610 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                    } __for_first_1610 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(positionsForSymbols.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbols.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
+        if crate::test_helpers::Truthy::truthy(&success2.clone()) {
+            assert!(matches!(&positionsForSymbols, Value::Arr(_)));
+            assert!(((positionsForSymbols.len() as i64) <= 4i64));
+            now = Value::Int(exchange.milliseconds());
+            for i in 0i64..(positionsForSymbols.len() as i64) {
+                testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbols.read(&Value::Int(i)), symbol.clone(), now.clone());
             }
-            }
-            crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), positionsForSymbols.clone()]);
+            crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), positionsForSymbols.clone()]);
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }
