@@ -2227,7 +2227,7 @@ class kraken extends Exchange {
         }
         $flags = $this->safe_string($orderOmitted, 'oflags', '');
         $isPostOnly = mb_strpos($flags, 'post') !== false;
-        $average = $this->safe_number($orderOmitted, 'price');
+        $average = $this->safe_string($orderOmitted, 'price');
         if ($marketResolved !== null) {
             $symbol = $this->safe_string($marketResolved, 'symbol');
             $feeCost = $this->safe_string($orderOmitted, 'fee');
