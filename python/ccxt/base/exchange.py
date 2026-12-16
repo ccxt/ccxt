@@ -4216,10 +4216,11 @@ class BaseExchange(object):
 
     def safe_currency_structure(self, currency: dict):
         # derive data from networks: deposit, withdraw, active, fee, limits, precision
-        networks = self.safe_dict(currency, 'networks', {})
-        keys = list(networks.keys())
-        length = len(keys)
-        if length != 0:
+        # Skip dictionary checks and key enumeration when no networks were supplied.
+        if 'networks' in currency:
+            networks = self.safe_dict(currency, 'networks', {})
+            keys = list(networks.keys())
+            length = len(keys)
             for i in range(0, length):
                 key = keys[i]
                 network = self.safe_dict(networks, key, {})
@@ -4276,6 +4277,19 @@ class BaseExchange(object):
                     'deposit': self.extend(limitsDepositMain, limitsDepositNew),
                     'withdraw': self.extend(limitsWithdrawMain, limitsWithdrawNew),
                 })
+        # Avoid building nested limits when the exchange already supplied them.
+        defaultLimits = None
+        if not ('limits' in currency):
+            defaultLimits = {
+                'deposit': {
+                    'min': None,
+                    'max': None,
+                },
+                'withdraw': {
+                    'min': None,
+                    'max': None,
+                },
+            }
         return self.extend({
             'info': None,
             'id': None,
@@ -4290,16 +4304,7 @@ class BaseExchange(object):
             'fee': None,
             'fees': {},
             'networks': {},
-            'limits': {
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-            },
+            'limits': defaultLimits,
         }, currency)
 
     def safe_market_structure(self, market: dict = None):
@@ -4580,20 +4585,15 @@ class BaseExchange(object):
         shouldParseFees = parseFee or parseFees
         tradeFeeCopies = []
         trades = []
-        isTriggerOrSLTpOrder = ((self.safe_string(orderDict, 'triggerPrice') is not None or (self.safe_string(orderDict, 'stopLossPrice') is not None)) or (self.safe_string(orderDict, 'takeProfitPrice') is not None))
         if parseFilled or parseCost or shouldParseFees:
-            # const oldNumber = this.number;
-            # we parse trades as strings here!
-            # i don't think this is needed anymore
-            # (this as any).number = String;
-            firstTrade = self.safe_dict(self.safe_list(orderDict, 'trades'), 0)
-            # parse trades if they haven't already been parsed
-            tradesAreParsed = ((firstTrade is not None) and ('info' in firstTrade) and ('id' in firstTrade))
-            if not tradesAreParsed:
-                trades = self.parse_trades(self.safe_list(orderDict, 'trades', []), market)
-            else:
-                trades = self.safe_list(orderDict, 'trades', [])
-            # this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
+            trades = self.safe_list(orderDict, 'trades', [])
+            # Skip trade parsing for orders with no fills.
+            rawTradesLength = len(trades)
+            if rawTradesLength > 0:
+                firstTrade = self.safe_dict(trades, 0)
+                tradesAreParsed = ((firstTrade is not None) and ('info' in firstTrade) and ('id' in firstTrade))
+                if not tradesAreParsed:
+                    trades = self.parse_trades(trades, market)
             tradesLength = len(trades)
             if tradesLength > 0:
                 if parseFilled:
@@ -4636,7 +4636,11 @@ class BaseExchange(object):
                             tradeFee = self.safe_dict(trade, 'fee')
                             if tradeFee is not None:
                                 tradeFeeCopies.append(self.extend({}, tradeFee))
-        if shouldParseFees:
+        # Skip fee aggregation when neither the order nor its trades report fees.
+        tradeFeeCount = len(tradeFeeCopies)
+        if parseFee and parseFees and (tradeFeeCount == 0):
+            orderDict['fees'] = []
+        elif shouldParseFees:
             fees = (self.safe_list(orderDict, 'fees', []) + tradeFeeCopies)
             reducedFees = fees
             if self.reduceFees:
@@ -4668,44 +4672,21 @@ class BaseExchange(object):
                 remaining = Precise.string_sub(amount, filled)
             elif status == 'closed':
                 remaining = '0'
-        # ensure that the average field is calculated correctly
-        inverse = self.safe_bool(market, 'inverse', False)
-        contractSize = self.number_to_string(self.safe_value(market, 'contractSize', 1))
-        # inverse
-        # price = filled * contract size / cost
-        #
-        # linear
-        # price = cost / (filled * contract size)
-        if average is None:
-            if (filled is not None) and (cost is not None) and Precise.string_gt(filled, '0'):
-                filledTimesContractSize = Precise.string_mul(filled, contractSize)
-                if inverse:
-                    average = Precise.string_div(filledTimesContractSize, cost)
-                else:
-                    average = Precise.string_div(cost, filledTimesContractSize)
-        # similarly
-        # inverse
-        # cost = filled * contract size / price
-        #
-        # linear
-        # cost = filled * contract size * price
-        costPriceExists = (average is not None) or (price is not None)
-        if parseCost and (filled is not None) and costPriceExists:
-            multiplyPrice = None
-            if average is None:
-                multiplyPrice = price
-            else:
-                multiplyPrice = average
-            # contract trading
+        # Defer market lookups and decimal math until we need to derive average or cost.
+        calculateAverage = (average is None) and (filled is not None) and (cost is not None) and Precise.string_gt(filled, '0')
+        calculateCost = parseCost and (filled is not None) and ((average is not None) or (price is not None) or calculateAverage)
+        if calculateAverage or calculateCost:
+            inverse = self.safe_bool(market, 'inverse', False)
+            contractSize = self.number_to_string(self.safe_value(market, 'contractSize', 1))
             filledTimesContractSize = Precise.string_mul(filled, contractSize)
-            if inverse:
-                cost = Precise.string_div(filledTimesContractSize, multiplyPrice)
-            else:
-                cost = Precise.string_mul(filledTimesContractSize, multiplyPrice)
+            if calculateAverage:
+                average = Precise.string_div(filledTimesContractSize, cost) if (inverse) else Precise.string_div(cost, filledTimesContractSize)
+            if parseCost and ((average is not None) or (price is not None)):
+                multiplyPrice = price if (average is None) else average
+                cost = Precise.string_div(filledTimesContractSize, multiplyPrice) if (inverse) else Precise.string_mul(filledTimesContractSize, multiplyPrice)
         # support for market orders
         orderType = self.safe_string(orderDict, 'type')
-        emptyPrice = (price is None) or Precise.string_equals(price, '0')
-        if emptyPrice and (orderType == 'market'):
+        if (orderType == 'market') and ((price is None) or Precise.string_equals(price, '0')):
             price = average
         # we have trades with string values at this point so we will mutate them
         numericTrades = []
@@ -4732,9 +4713,9 @@ class BaseExchange(object):
         timeInForce = self.safe_string(orderDict, 'timeInForce')
         requestedPostOnly = self.safe_bool(orderDict, 'postOnly')
         postOnly = requestedPostOnly
-        # timeInForceHandling
+        # Only look up trigger prices for market orders missing timeInForce.
         if timeInForce is None:
-            if not isTriggerOrSLTpOrder and (self.safe_string(orderDict, 'type') == 'market'):
+            if (orderType == 'market') and (self.safe_string(orderDict, 'triggerPrice') is None) and (self.safe_string(orderDict, 'stopLossPrice') is None) and (self.safe_string(orderDict, 'takeProfitPrice') is None):
                 timeInForce = 'IOC'
             # allow postOnly override
             if requestedPostOnly is True:
@@ -4755,7 +4736,7 @@ class BaseExchange(object):
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': self.safe_string(orderDict, 'type'),
+            'type': orderType,
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -4890,19 +4871,27 @@ class BaseExchange(object):
         amount = self.safe_string(trade, 'amount')
         price = self.safe_string(trade, 'price')
         cost = self.safe_string(trade, 'cost')
-        if cost is None:
-            # contract trading
+        # Avoid contract lookups and decimal math unless we can derive cost.
+        if (cost is None) and (price is not None) and (amount is not None):
             contractSize = self.safe_string(market, 'contractSize')
-            multiplyPrice = price
-            if contractSize is not None:
+            if contractSize is None:
+                cost = Precise.string_mul(price, amount)
+            else:
                 inverse = self.safe_bool(market, 'inverse', False)
-                if inverse:
-                    multiplyPrice = Precise.string_div('1', price)
-                multiplyPrice = Precise.string_mul(multiplyPrice, contractSize)
-            cost = Precise.string_mul(multiplyPrice, amount)
-        resultFee, resultFees = self.parsed_fee_and_fees(trade)
-        trade['fee'] = resultFee
-        trade['fees'] = resultFees
+                multiplyPrice = Precise.string_div('1', price) if (inverse) else price
+                cost = Precise.string_mul(Precise.string_mul(multiplyPrice, contractSize), amount)
+        # Bypass fee parsing for public trades without fee data.
+        if (self.safe_dict(trade, 'fee') is None) and (self.safe_list(trade, 'fees') is None):
+            emptyFee = {
+                'cost': None,
+                'currency': None,
+            }
+            trade['fee'] = emptyFee
+            trade['fees'] = []
+        else:
+            resultFee, resultFees = self.parsed_fee_and_fees(trade)
+            trade['fee'] = resultFee
+            trade['fees'] = resultFees
         trade['amount'] = self.parse_number(amount)
         trade['price'] = self.parse_number(price)
         trade['cost'] = self.parse_number(cost)
@@ -5099,7 +5088,8 @@ class BaseExchange(object):
         vwap = self.safe_string(ticker, 'vwap')
         baseVolume = self.safe_string(ticker, 'baseVolume')
         quoteVolume = self.safe_string(ticker, 'quoteVolume')
-        if vwap is None:
+        # Skip decimal division when either volume is missing.
+        if (vwap is None) and (baseVolume is not None) and (quoteVolume is not None):
             vwap = Precise.string_div(self.omit_zero(quoteVolume), baseVolume)
         # calculate open
         if change is not None:
@@ -6107,10 +6097,31 @@ class BaseExchange(object):
                 return self.index_by(objectsValue, key)
             else:
                 return objectsValue
+        # Index large string filters once instead of scanning the values for every row.
+        rowsLength = len(objectsValue)
+        useLookup = False
+        lookup = {}
+        if (rowsLength >= 64) and isinstance(values, list):
+            valuesLength = len(values)
+            if valuesLength >= 16:
+                useLookup = True
+                filters = self.to_array(values)
+                for j in range(0, len(filters)):
+                    candidate = filters[j]
+                    if not isinstance(candidate, str):
+                        useLookup = False
+                        break
+                    # Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[':' + candidate] = True
         results = []
         for i in range(0, len(objectsValue)):
             item = objectsValue[i]
-            if (item[key] in values):
+            fieldValue = item[key]
+            if useLookup and (isinstance(fieldValue, str)):
+                lookupKey = ':' + fieldValue
+                if lookupKey in lookup:
+                    results.append(item)
+            elif (fieldValue in values):
                 results.append(item)
         # return indexed ? this.indexBy (results, key) : results;
         if indexed:
@@ -6305,9 +6316,11 @@ class BaseExchange(object):
     def safe_currency(self, currencyId: Str = None, currency: Currency = None):
         if (currencyId is None) and (currency is not None):
             return currency
-        if (currencyId is not None) and (self.currencies_by_id is not None) and (currencyId in self.currencies_by_id):
-            if self.currencies_by_id[currencyId] is not None:
-                return self.currencies_by_id[currencyId]
+        # Read a cached currency once instead of checking membership and indexing twice.
+        if (currencyId is not None) and (self.currencies_by_id is not None):
+            cached = self.safe_dict(self.currencies_by_id, currencyId)
+            if cached is not None:
+                return cached
         code = currencyId
         if currencyId is not None:
             upperId = currencyId.upper()
@@ -7103,8 +7116,15 @@ class BaseExchange(object):
         raise NotSupported(self.id + ' createSubAccount() is not supported yet')
 
     def safe_currency_code(self, currencyId: Str, currency: Currency = None):
-        currencyResolved = self.safe_currency(currencyId, currency)
-        return self.safe_string(currencyResolved, 'code')
+        # Code-only lookups do not need a full currency structure on a cache miss.
+        if currencyId is None:
+            return self.safe_string(currency, 'code')
+        if self.currencies_by_id is not None:
+            cached = self.safe_dict(self.currencies_by_id, currencyId)
+            if cached is not None:
+                return self.safe_string(cached, 'code')
+        code = self.common_currency_code(currencyId.upper())
+        return None if (code == '') else code
 
     def filter_by_symbol_since_limit(self, array: list[object] | None, symbol: Str = None, since: Int = None, limit: Int = None, tail: bool = False):
         return self.filter_by_value_since_limit(array, 'symbol', symbol, since, limit, 'timestamp', tail)
