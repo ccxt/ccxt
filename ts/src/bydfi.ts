@@ -137,7 +137,7 @@ export default class bydfi extends Exchange {
                 'withdraw': true,
             },
             'urls': {
-                'logo': 'https://static.corex-static.com/image-host/web/bydfi-light_100%C3%97100.c1409989d39b.png',
+                'logo': 'https://github.com/user-attachments/assets/5d07c09c-c383-4c75-89a5-25e0a9a459bc',
                 'api': {
                     'spot': {
                         'public': 'https://api.bydfi.com',
