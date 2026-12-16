@@ -6,7 +6,7 @@ export default class bullish extends bullishRest {
     requestId(): int;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    watchPublic(url: string, messageHash: string, request?: {}, params?: {}): Promise<any>;
+    watchPublic(url: string, messageHash: string, request?: Dict, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -20,9 +20,9 @@ export default class bullish extends bullishRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unsubscribePublic(url: string, topic: string, messageHash: string, symbol: string, request?: Dict, params?: Dict): Promise<any>;
+    unsubscribePublic(url: string, topic: string, messageHash: string, symbol: string, request?: Dict, params?: Dict): Promise<unknown>;
     handleUnSubscription(client: Client, subscription: Dict): void;
-    watchPrivate(messageHash: string, subscribeHash: string, request?: {}, params?: {}): Promise<any>;
+    watchPrivate(messageHash: string, subscribeHash: string, request?: Dict, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -35,7 +35,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    unsubscribePrivate(topic: string, subscribeHash: string, request?: Dict, params?: Dict): Promise<any>;
+    unsubscribePrivate(topic: string, subscribeHash: string, request?: Dict, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bullish#watchTrades
@@ -57,7 +57,7 @@ export default class bullish extends bullishRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -90,9 +90,9 @@ export default class bullish extends bullishRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     handleOrderBook(client: Client, message: Dict): void;
-    separateBidsOrAsks(entry: any[]): List;
+    separateBidsOrAsks(entry: List): List;
     /**
      * @method
      * @name bullish#watchOrders
@@ -116,7 +116,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
     handleOrders(client: Client, message: Dict): void;
     /**
      * @method
@@ -141,7 +141,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<unknown>;
     handleMyTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -176,7 +176,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    unWatchPositions(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchPositions(symbols?: Strings, params?: Dict): Promise<unknown>;
     handlePositions(client: Client, message: Dict): void;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleUnSubscriptionError(client: Client, message: Dict): void;

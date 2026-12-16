@@ -9,34 +9,33 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testWatchTicker(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("watchTicker".into());
-    let mut now: i64 = exchange.milliseconds();
-    let ends: i64 = (now + 15000);
-    let maxIdleTime: i64 = 5000;
-    let mut idle: bool = false;
-    while (now < ends) && !idle {
-        let mut response: Value = Value::Null;
-        let mut success: bool = true;
-        let startTime: i64 = exchange.milliseconds();
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    let mut method = Value::Str("watchTicker".into());
+    let mut now = Value::Int(exchange.milliseconds());
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
+    let mut maxIdleTime = 5000i64;
+    let mut idle = Value::Bool(false);
+    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&idle.clone()))) {
+        let mut response = Value::Null;
+        let mut success = Value::Bool(true);
+        let mut startTime = exchange.milliseconds();
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_ticker", vec![symbol.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
-                panic!("{}", e);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                panic!("{}", Value::from(e.clone()));
             }
-            success = false;
+            success = Value::Bool(false);
         }
-        now = exchange.milliseconds();
-        if success && (response != Value::Null) {
-            assert!((matches!(&response, Value::Dict(_))));
-            testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), response, symbol.clone());
-            if ((now - startTime)) > maxIdleTime {
-                idle = true;
+        now = Value::Int(exchange.milliseconds());
+        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
+            assert!(matches!(&response, Value::Dict(_)));
+            testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), symbol.clone());
+            if ((now.clone().as_f64().unwrap_or(f64::NAN) - (startTime as f64)) > (maxIdleTime as f64)) {
+                idle = Value::Bool(true);
             }
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

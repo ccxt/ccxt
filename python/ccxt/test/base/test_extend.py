@@ -21,19 +21,23 @@ def test_extend():
     obj1 = {
         'a': 1,
         'b': [1, 2],
-        'c': [{
-    'test1': 1,
-    'test2': 1,
-}],
+        'c': [
+            {
+                'test1': 1,
+                'test2': 1,
+            },
+        ],
         'd': None,
         'e': 'not_undefined',
         'sub': {
             'a': 1,
             'b': [1, 2],
-            'c': [{
-    'test1': 1,
-    'test2': 2,
-}],
+            'c': [
+                {
+                    'test1': 1,
+                    'test2': 2,
+                },
+            ],
             'd': None,
             'e': 'not_undefined',
             'other1': 'x',
@@ -43,19 +47,23 @@ def test_extend():
     obj2 = {
         'a': 2,
         'b': [3, 4],
-        'c': [{
-    'test1': 2,
-    'test3': 3,
-}],
+        'c': [
+            {
+                'test1': 2,
+                'test3': 3,
+            },
+        ],
         'd': 'not_undefined',
         'e': None,
         'sub': {
             'a': 2,
             'b': [3, 4],
-            'c': [{
-    'test1': 2,
-    'test3': 3,
-}],
+            'c': [
+                {
+                    'test1': 2,
+                    'test3': 3,
+                },
+            ],
             'd': 'not_undefined',
             'e': None,
             'other2': 'y',
@@ -91,10 +99,12 @@ def test_extend():
     obj3 = {
         'a': 3,
         'b': [5, 6],
-        'c': [{
-    'test1': 3,
-    'test4': 4,
-}],
+        'c': [
+            {
+                'test1': 3,
+                'test4': 4,
+            },
+        ],
         'd': 'step3',
         'e': 'back_to_string',
         'other3': 'z',
@@ -142,9 +152,9 @@ def test_extend():
     r3 = exchange.extend(r2, patch3)
     assert r3['x'] == 3, 'chain: r3[\'x\'] should be 3 after 3 patches'
     assert r3['keep'] == 'yes', 'chain: r3[\'keep\'] should be preserved'
-    assert r3['p1'], 'chain: r3[\'p1\'] should be present'
-    assert r3['p2'], 'chain: r3[\'p2\'] should be present'
-    assert r3['p3'], 'chain: r3[\'p3\'] should be present'
+    assert r3['p1'] is True, 'chain: r3[\'p1\'] should be present'
+    assert r3['p2'] is True, 'chain: r3[\'p2\'] should be present'
+    assert r3['p3'] is True, 'chain: r3[\'p3\'] should be present'
     # --- mutation check: each intermediate must be unaffected ---
     assert base['x'] == 0, 'base[\'x\'] was mutated during chain'
     assert r1['x'] == 1, 'r1[\'x\'] was mutated during chain'
@@ -169,7 +179,6 @@ def test_extend():
     # original must not be touched
     assert with_values['keep1'] == 'A', 'withValues[\'keep1\'] was mutated'
     assert with_values['keep2'] == 'B', 'withValues[\'keep2\'] was mutated'
-
 
 def tbfe_check_extended(extended, has_sub, extended_b, extended_c0):
     assert extended['a'] == 2

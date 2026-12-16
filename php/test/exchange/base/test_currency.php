@@ -18,7 +18,7 @@ function test_currency($exchange, $skipped_properties, $method, $entry) {
         'code' => 'BTC',
     );
     // todo: remove fee from empty
-    $empty_allowed_for = ['name', 'fee'];
+    $empty_allowed_for = array('name', 'fee');
     // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
     $is_native = ($exchange->has['fetchCurrencies'] !== null) && ($exchange->has['fetchCurrencies'] !== false) && ($exchange->has['fetchCurrencies'] !== 'emulated');
     $currency_type = $exchange->safe_string($entry, 'type');
@@ -41,7 +41,7 @@ function test_currency($exchange, $skipped_properties, $method, $entry) {
             ),
         );
         $format['type'] = 'crypto'; // crypto, fiat, leverage, other
-        assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', ['fiat', 'crypto', 'leveraged', 'other', null]); // todo: remove undefined
+        assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', array('fiat', 'crypto', 'leveraged', 'other', null)); // todo: remove undefined
         // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
         if ($currency_type !== 'crypto' && (is_array($skipped_properties) && array_key_exists('depositForNonCrypto', $skipped_properties))) {
             $empty_allowed_for[] = 'deposit';
@@ -57,7 +57,7 @@ function test_currency($exchange, $skipped_properties, $method, $entry) {
     assert_currency_code($exchange, $skipped_properties, $method, $entry, $entry['code']);
     // check if empty networks should be skipped
     $networks = $exchange->safe_dict($entry, 'networks', array());
-    $network_keys = is_array($networks) ? array_keys($networks) : array();
+    $network_keys = (is_array($networks) ? array_keys($networks) : array());
     $network_keys_length = count($network_keys);
     for ($i = 0; $i < $network_keys_length; $i++) {
         assert_unified_network_code($exchange, $skipped_properties, $method, $entry, $network_keys[$i]);
@@ -65,9 +65,10 @@ function test_currency($exchange, $skipped_properties, $method, $entry) {
     if ($network_keys_length === 0 && (is_array($skipped_properties) && array_key_exists('skipCurrenciesWithoutNetworks', $skipped_properties))) {
         return;
     }
+    //
     try {
         assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
-    } catch(\Throwable $e) {
+    } catch (\Throwable $e) {
         $message = $exchange->exception_message($e);
         // check structure if key is numeric, not string
         if (mb_strpos($message, '"id" key') !== false) {

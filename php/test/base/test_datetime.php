@@ -78,7 +78,6 @@ function test_iso8601() {
     assert($exchange->iso8601(1e+300) === null);
 }
 
-
 function test_parse8601() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -103,7 +102,6 @@ function test_parse8601() {
     assert($exchange->parse8601(33) === null);
 }
 
-
 function test_parse_date() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -112,7 +110,6 @@ function test_parse_date() {
     assert($exchange->parse_date('1986-04-26T01:23:47.000Z') === 514862627000);
     assert($exchange->parse_date('1986-13-13 00:00:00') === null);
 }
-
 
 function test_microseconds() {
     $exchange = new \ccxt\async\Exchange(array(
@@ -124,7 +121,6 @@ function test_microseconds() {
     assert(strlen($value_string) === 16);
 }
 
-
 function test_milliseconds() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -135,7 +131,6 @@ function test_milliseconds() {
     assert(strlen($value_string) === 13);
 }
 
-
 function test_seconds() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -145,7 +140,6 @@ function test_seconds() {
     assert($value > 0);
     assert(strlen($value_string) === 10);
 }
-
 
 function test_convert_expire_date() {
     $exchange = new \ccxt\async\Exchange(array(
@@ -163,7 +157,6 @@ function test_convert_expire_date() {
     assert($exchange->convert_expire_date(null) === null);
 }
 
-
 function test_yymmdd() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -177,7 +170,6 @@ function test_yymmdd() {
     $int_num = $exchange->parse_to_int($value2);
     assert($int_num > 260000 && $int_num < 360000); // date between 2026 and 2036
 }
-
 
 function test_yyyymmdd() {
     $exchange = new \ccxt\async\Exchange(array(
@@ -193,7 +185,6 @@ function test_yyyymmdd() {
     assert($int_num > 20260000 && $int_num < 20360000); // date between 2026 and 2036
 }
 
-
 function test_ymd() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -204,7 +195,6 @@ function test_ymd() {
     assert($value === '2025_06_17');
 }
 
-
 function test_ymdhms() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
@@ -214,7 +204,6 @@ function test_ymdhms() {
     $value = $exchange->ymdhms($test_ms, '_');
     assert($value === '2025-06-17_01:24:16' || $value === '2025-06-17_01:24:17'); // todo: php/py rounds up to 17
 }
-
 
 function test_datetime() {
     test_iso8601();

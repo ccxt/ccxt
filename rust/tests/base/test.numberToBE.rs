@@ -8,71 +8,55 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testNumberToBE() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // @SKIP_START_GO
-    // 1234567890 (decimal) = 0x499602D2 (hex)
-    // BE: 00 00 00 00 49 96 02 D2
-    let num1: i64 = 1234567890;
-    let padding1: Value = Value::Int(8);
-    let result1: ccxt::value::Bytes = exchange.number_to_be(Value::from(num1), &[padding1.clone()]);
-    assert!(exchange.is_binary_message(&result1, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result1, &[])).as_f64() == padding1.as_f64()));
-    let expectedBinary1: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("00000000499602d2".into()), &[]);
-    let resultBase64: String = exchange.binary_to_base64(&result1, &[]);
-    let expectedBase64: String = exchange.binary_to_base64(&expectedBinary1, &[]);
-    assert!((resultBase64 == expectedBase64));
-    // 0 with 1-byte padding => 0x00
-    let result2: ccxt::value::Bytes = exchange.number_to_be(Value::Int(0), &[Value::Int(1)]);
-    assert!(exchange.is_binary_message(&result2, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result2, &[])).as_f64() == Some(1.0)));
-    let expectedBinary2: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("00".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result2, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary2, &[])).as_str()));
-    // 1 with 1-byte padding => 0x01
-    let result3: ccxt::value::Bytes = exchange.number_to_be(Value::Int(1), &[Value::Int(1)]);
-    assert!(exchange.is_binary_message(&result3, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result3, &[])).as_f64() == Some(1.0)));
-    let expectedBinary3: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("01".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result3, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary3, &[])).as_str()));
-    // 255 with 1-byte padding => 0xFF (max single byte)
-    let result4: ccxt::value::Bytes = exchange.number_to_be(Value::Int(255), &[Value::Int(1)]);
-    assert!(exchange.is_binary_message(&result4, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result4, &[])).as_f64() == Some(1.0)));
-    let expectedBinary4: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("ff".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result4, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary4, &[])).as_str()));
-    // 256 with 2-byte padding => 0x01 0x00
-    let result5: ccxt::value::Bytes = exchange.number_to_be(Value::Int(256), &[Value::Int(2)]);
-    assert!(exchange.is_binary_message(&result5, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result5, &[])).as_f64() == Some(2.0)));
-    let expectedBinary5: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("0100".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result5, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary5, &[])).as_str()));
-    // 1 with 4-byte padding => 0x00 0x00 0x00 0x01
-    let result6: ccxt::value::Bytes = exchange.number_to_be(Value::Int(1), &[Value::Int(4)]);
-    assert!(exchange.is_binary_message(&result6, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result6, &[])).as_f64() == Some(4.0)));
-    let expectedBinary6: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("00000001".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result6, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary6, &[])).as_str()));
-    // 0 with 8-byte padding => all zeros
-    let result7: ccxt::value::Bytes = exchange.number_to_be(Value::Int(0), &[Value::Int(8)]);
-    assert!(exchange.is_binary_message(&result7, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result7, &[])).as_f64() == Some(8.0)));
-    let expectedBinary7: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("0000000000000000".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result7, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary7, &[])).as_str()));
-    // 4294967295 (0xFFFFFFFF) with 4-byte padding
-    let result8: ccxt::value::Bytes = exchange.number_to_be(Value::Int(4294967295), &[Value::Int(4)]);
-    assert!(exchange.is_binary_message(&result8, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result8, &[])).as_f64() == Some(4.0)));
-    let expectedBinary8: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("ffffffff".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result8, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary8, &[])).as_str()));
-    // 16909060 (0x01020304) with 4-byte padding
-    let result9: ccxt::value::Bytes = exchange.number_to_be(Value::Int(16909060), &[Value::Int(4)]);
-    assert!(exchange.is_binary_message(&result9, &[]).as_bool() == Some(true));
-    assert!((Value::Int(exchange.binary_length(&result9, &[])).as_f64() == Some(4.0)));
-    let expectedBinary9: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("01020304".into()), &[]);
-    assert!((Value::from(exchange.binary_to_base64(&result9, &[])).as_str() == Value::from(exchange.binary_to_base64(&expectedBinary9, &[])).as_str()));
-    // @SKIP_END_GO
-    exchange.describe(); // avoid unused var
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut num1 = 1234567890i64;
+    let mut padding1 = 8i64;
+    let mut result1 = Value::from(exchange.number_to_be(Value::Int(num1), &[Value::Int(padding1)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result1.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result1.clone(), &[])) == Value::Int(padding1)));
+    let mut expectedBinary1 = Value::from(exchange.base16_to_binary(Value::Str("00000000499602d2".into()), &[]));
+    let mut resultBase64 = exchange.binary_to_base64(result1.clone(), &[]);
+    let mut expectedBase64 = exchange.binary_to_base64(expectedBinary1.clone(), &[]);
+    assert!((Value::from(resultBase64.clone()) == Value::from(expectedBase64.clone())));
+    let mut result2 = Value::from(exchange.number_to_be(Value::Int(0i64), &[Value::Int(1i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result2.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result2.clone(), &[])) == Value::Int(1i64)));
+    let mut expectedBinary2 = Value::from(exchange.base16_to_binary(Value::Str("00".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result2.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary2.clone(), &[]))));
+    let mut result3 = Value::from(exchange.number_to_be(Value::Int(1i64), &[Value::Int(1i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result3.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result3.clone(), &[])) == Value::Int(1i64)));
+    let mut expectedBinary3 = Value::from(exchange.base16_to_binary(Value::Str("01".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result3.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary3.clone(), &[]))));
+    let mut result4 = Value::from(exchange.number_to_be(Value::Int(255i64), &[Value::Int(1i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result4.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result4.clone(), &[])) == Value::Int(1i64)));
+    let mut expectedBinary4 = Value::from(exchange.base16_to_binary(Value::Str("ff".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result4.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary4.clone(), &[]))));
+    let mut result5 = Value::from(exchange.number_to_be(Value::Int(256i64), &[Value::Int(2i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result5.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result5.clone(), &[])) == Value::Int(2i64)));
+    let mut expectedBinary5 = Value::from(exchange.base16_to_binary(Value::Str("0100".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result5.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary5.clone(), &[]))));
+    let mut result6 = Value::from(exchange.number_to_be(Value::Int(1i64), &[Value::Int(4i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result6.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result6.clone(), &[])) == Value::Int(4i64)));
+    let mut expectedBinary6 = Value::from(exchange.base16_to_binary(Value::Str("00000001".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result6.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary6.clone(), &[]))));
+    let mut result7 = Value::from(exchange.number_to_be(Value::Int(0i64), &[Value::Int(8i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result7.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result7.clone(), &[])) == Value::Int(8i64)));
+    let mut expectedBinary7 = Value::from(exchange.base16_to_binary(Value::Str("0000000000000000".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result7.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary7.clone(), &[]))));
+    let mut result8 = Value::from(exchange.number_to_be(Value::Int(4294967295i64), &[Value::Int(4i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result8.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result8.clone(), &[])) == Value::Int(4i64)));
+    let mut expectedBinary8 = Value::from(exchange.base16_to_binary(Value::Str("ffffffff".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result8.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary8.clone(), &[]))));
+    let mut result9 = Value::from(exchange.number_to_be(Value::Int(16909060i64), &[Value::Int(4i64)]));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_binary_message(result9.clone(), &[])));
+    assert!((Value::Int(exchange.binary_length(result9.clone(), &[])) == Value::Int(4i64)));
+    let mut expectedBinary9 = Value::from(exchange.base16_to_binary(Value::Str("01020304".into()), &[]));
+    assert!((Value::from(exchange.binary_to_base64(result9.clone(), &[])) == Value::from(exchange.binary_to_base64(expectedBinary9.clone(), &[]))));
+    Value::Dict(exchange.describe());
 }

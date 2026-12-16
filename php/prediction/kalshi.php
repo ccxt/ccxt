@@ -7,10 +7,10 @@ namespace ccxt\prediction;
 
 use Exception; // a common import
 use ccxt\abstract\prediction\kalshi as Exchange;
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\BadSymbol;
+use ccxt\ExchangeError;
+use ccxt\BadRequest;
+use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -20,7 +20,7 @@ class kalshi extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'kalshi',
             'name' => 'Kalshi',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'rateLimit' => 200,
             'certified' => false,
             'pro' => false,
@@ -77,137 +77,285 @@ class kalshi extends Exchange {
                     'elections' => 'https://api.elections.kalshi.com/v1',
                 ),
                 'www' => 'https://kalshi.com',
-                'doc' => array( 'https://trading-api.readme.io/reference/getting-started' ),
+                'doc' => array('https://trading-api.readme.io/reference/getting-started'),
             ),
             'api' => array(
                 'kalshi' => array(
                     'public' => array(
                         'get' => array(
-                            'events' => array( 'cost' => 1 ),
-                            'events/multivariate' => array( 'cost' => 1 ),
-                            'events/fee_changes' => array( 'cost' => 1 ),
-                            'events/{event_ticker}' => array( 'cost' => 1 ),
-                            'events/{event_ticker}/metadata' => array( 'cost' => 1 ),
-                            'series' => array( 'cost' => 1 ),
-                            'series/fee_changes' => array( 'cost' => 1 ),
-                            'series/{series_ticker}' => array( 'cost' => 1 ),
-                            'series/{series_ticker}/markets/{ticker}/candlesticks' => array( 'cost' => 1 ),
-                            'series/{series_ticker}/events/{ticker}/candlesticks' => array( 'cost' => 1 ),
-                            'series/{series_ticker}/events/{ticker}/forecast_percentile_history' => array( 'cost' => 1 ),
-                            'markets' => array( 'cost' => 1 ),
-                            'markets/trades' => array( 'cost' => 1 ),
-                            'markets/orderbooks' => array( 'cost' => 1 ),
-                            'markets/candlesticks' => array( 'cost' => 1 ),
-                            'markets/{ticker}' => array( 'cost' => 1 ),
-                            'markets/{ticker}/orderbook' => array( 'cost' => 1 ),
-                            'exchange/status' => array( 'cost' => 1 ),
-                            'exchange/schedule' => array( 'cost' => 1 ),
-                            'exchange/announcements' => array( 'cost' => 1 ),
-                            'exchange/user_data_timestamp' => array( 'cost' => 1 ),
-                            'milestones' => array( 'cost' => 1 ),
-                            'milestones/{milestone_id}' => array( 'cost' => 1 ),
-                            'structured_targets' => array( 'cost' => 1 ),
-                            'structured_targets/{structured_target_id}' => array( 'cost' => 1 ),
-                            'search/filters_by_sport' => array( 'cost' => 1 ),
-                            'search/tags_by_categories' => array( 'cost' => 1 ),
-                            'live_data/batch' => array( 'cost' => 1 ),
-                            'live_data/milestone/{milestone_id}' => array( 'cost' => 1 ),
-                            'historical/markets' => array( 'cost' => 1 ),
-                            'historical/markets/{ticker}/candlesticks' => array( 'cost' => 1 ),
-                            'historical/trades' => array( 'cost' => 1 ),
-                            'historical/cutoff_timestamps' => array( 'cost' => 1 ),
-                            'multivariate_event_collections' => array( 'cost' => 1 ),
-                            'multivariate_event_collections/{collection_ticker}' => array( 'cost' => 1 ),
-                            'multivariate_event_collections/{collection_ticker}/lookup' => array( 'cost' => 1 ),
-                            'incentive_programs' => array( 'cost' => 1 ),
+                            'events' => array(
+                                'cost' => 1,
+                            ),
+                            'events/multivariate' => array(
+                                'cost' => 1,
+                            ),
+                            'events/fee_changes' => array(
+                                'cost' => 1,
+                            ),
+                            'events/{event_ticker}' => array(
+                                'cost' => 1,
+                            ),
+                            'events/{event_ticker}/metadata' => array(
+                                'cost' => 1,
+                            ),
+                            'series' => array(
+                                'cost' => 1,
+                            ),
+                            'series/fee_changes' => array(
+                                'cost' => 1,
+                            ),
+                            'series/{series_ticker}' => array(
+                                'cost' => 1,
+                            ),
+                            'series/{series_ticker}/markets/{ticker}/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'series/{series_ticker}/events/{ticker}/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'series/{series_ticker}/events/{ticker}/forecast_percentile_history' => array(
+                                'cost' => 1,
+                            ),
+                            'markets' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/trades' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/orderbooks' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{ticker}' => array(
+                                'cost' => 1,
+                            ),
+                            'markets/{ticker}/orderbook' => array(
+                                'cost' => 1,
+                            ),
+                            'exchange/status' => array(
+                                'cost' => 1,
+                            ),
+                            'exchange/schedule' => array(
+                                'cost' => 1,
+                            ),
+                            'exchange/announcements' => array(
+                                'cost' => 1,
+                            ),
+                            'exchange/user_data_timestamp' => array(
+                                'cost' => 1,
+                            ),
+                            'milestones' => array(
+                                'cost' => 1,
+                            ),
+                            'milestones/{milestone_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'structured_targets' => array(
+                                'cost' => 1,
+                            ),
+                            'structured_targets/{structured_target_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'search/filters_by_sport' => array(
+                                'cost' => 1,
+                            ),
+                            'search/tags_by_categories' => array(
+                                'cost' => 1,
+                            ),
+                            'live_data/batch' => array(
+                                'cost' => 1,
+                            ),
+                            'live_data/milestone/{milestone_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'historical/markets' => array(
+                                'cost' => 1,
+                            ),
+                            'historical/markets/{ticker}/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'historical/trades' => array(
+                                'cost' => 1,
+                            ),
+                            'historical/cutoff_timestamps' => array(
+                                'cost' => 1,
+                            ),
+                            'multivariate_event_collections' => array(
+                                'cost' => 1,
+                            ),
+                            'multivariate_event_collections/{collection_ticker}' => array(
+                                'cost' => 1,
+                            ),
+                            'multivariate_event_collections/{collection_ticker}/lookup' => array(
+                                'cost' => 1,
+                            ),
+                            'incentive_programs' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'portfolio/balance' => array( 'cost' => 1 ),
-                            'portfolio/orders' => array( 'cost' => 1 ),
-                            'portfolio/orders/{order_id}' => array( 'cost' => 1 ),
-                            'portfolio/orders/{order_id}/queue_position' => array( 'cost' => 1 ),
-                            'portfolio/orders/queue_positions' => array( 'cost' => 1 ),
-                            'portfolio/positions' => array( 'cost' => 1 ),
-                            'portfolio/fills' => array( 'cost' => 1 ),
-                            'portfolio/settlements' => array( 'cost' => 1 ),
-                            'portfolio/deposits' => array( 'cost' => 1 ),
-                            'portfolio/withdrawals' => array( 'cost' => 1 ),
-                            'portfolio/order_groups' => array( 'cost' => 1 ),
-                            'portfolio/order_groups/{order_group_id}' => array( 'cost' => 1 ),
-                            'portfolio/summary/total_resting_order_value' => array( 'cost' => 1 ),
-                            'portfolio/subaccounts/balances' => array( 'cost' => 1 ),
-                            'portfolio/subaccounts/netting' => array( 'cost' => 1 ),
-                            'portfolio/subaccounts/transfers' => array( 'cost' => 1 ),
-                            'historical/fills' => array( 'cost' => 1 ),
-                            'historical/orders' => array( 'cost' => 1 ),
+                            'portfolio/balance' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/{order_id}/queue_position' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/queue_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/fills' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/settlements' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/deposits' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/withdrawals' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/order_groups' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/order_groups/{order_group_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/summary/total_resting_order_value' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/subaccounts/balances' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/subaccounts/netting' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/subaccounts/transfers' => array(
+                                'cost' => 1,
+                            ),
+                            'historical/fills' => array(
+                                'cost' => 1,
+                            ),
+                            'historical/orders' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'portfolio/orders' => array( 'cost' => 1 ),
-                            'portfolio/events/orders' => array( 'cost' => 1 ),
-                            'portfolio/orders/batched' => array( 'cost' => 1 ),
-                            'portfolio/orders/{order_id}/amend' => array( 'cost' => 1 ),
-                            'portfolio/orders/{order_id}/decrease' => array( 'cost' => 1 ),
-                            'portfolio/order_groups/create' => array( 'cost' => 1 ),
-                            'portfolio/subaccounts' => array( 'cost' => 1 ),
-                            'portfolio/subaccounts/transfer' => array( 'cost' => 1 ),
-                            'multivariate_event_collections/{collection_ticker}' => array( 'cost' => 1 ),
+                            'portfolio/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/events/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/batched' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/{order_id}/amend' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/{order_id}/decrease' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/order_groups/create' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/subaccounts' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/subaccounts/transfer' => array(
+                                'cost' => 1,
+                            ),
+                            'multivariate_event_collections/{collection_ticker}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'put' => array(
-                            'portfolio/order_groups/{order_group_id}/reset' => array( 'cost' => 1 ),
-                            'portfolio/order_groups/{order_group_id}/trigger' => array( 'cost' => 1 ),
-                            'portfolio/order_groups/{order_group_id}/limit' => array( 'cost' => 1 ),
-                            'portfolio/subaccounts/netting' => array( 'cost' => 1 ),
-                            'multivariate_event_collections/{collection_ticker}/lookup' => array( 'cost' => 1 ),
+                            'portfolio/order_groups/{order_group_id}/reset' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/order_groups/{order_group_id}/trigger' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/order_groups/{order_group_id}/limit' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/subaccounts/netting' => array(
+                                'cost' => 1,
+                            ),
+                            'multivariate_event_collections/{collection_ticker}/lookup' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'delete' => array(
-                            'portfolio/orders/{order_id}' => array( 'cost' => 1 ),
-                            'portfolio/orders/batched' => array( 'cost' => 1 ),
-                            'portfolio/events/orders/{order_id}' => array( 'cost' => 1 ), // v2 cancel (the non-v2 paths above are 410 Gone)
-                            'portfolio/order_groups/{order_group_id}' => array( 'cost' => 1 ),
+                            'portfolio/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/orders/batched' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/events/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'portfolio/order_groups/{order_group_id}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'elections' => array(
                     'public' => array(
                         'get' => array(
-                            'search/series' => array( 'cost' => 1 ),   // free-text series/event search — elections web host only
+                            'search/series' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
             ),
             'requiredCredentials' => array(
-                'apiKey' => true,   // KALSHI-ACCESS-KEY (UUID)
-                'secret' => false,   // not used — signing is RSA with privateKey, override base default
-                'privateKey' => true,   // RSA PEM private key for signing
+                'apiKey' => true,
+                'secret' => false,
+                'privateKey' => true,
             ),
             'fees' => array(
                 'trading' => array(
                     'tierBased' => false,
                     'percentage' => true,
-                    'maker' => 0.0,
-                    'taker' => 0.07,  // 7% fee on profit
+                    'maker' => 0,
+                    'taker' => 0.07,
                 ),
             ),
             'exceptions' => array(
                 'exact' => array(
-                    'not_found' => '\\ccxt\\BadSymbol',   // 404 for an unknown market/ticker id — distinguish from an outage
-                    'invalid_order' => '\\ccxt\\InvalidOrder',   // bad price/size/params on a 400
-                    'fill_or_kill_insufficient_resting_volume' => '\\ccxt\\OrderNotFillable',   // a killed FOK is a normal outcome, not an outage
+                    'not_found' => '\\ccxt\\BadSymbol',
+                    'invalid_order' => '\\ccxt\\InvalidOrder',
+                    'fill_or_kill_insufficient_resting_volume' => '\\ccxt\\OrderNotFillable',
                 ),
                 'broad' => array(),
             ),
             'options' => array(
-                'defaultFetchEventsLimit' => 200,   // events page size for the per-series /events cursor scan
-                'maxFetchMarketsLimit' => 1000,      // markets page size / max markets collected per unscoped listing
-                'searchSeriesLimit' => 25,           // page_size for the free-text series search endpoint (used when no limit is given)
-                'maxFetchEventsResults' => 100,      // default cap on events actually fetched when the caller gives no limit
-                'maxEventPagesPerSeries' => 20,      // safety cap on /events pages fetched per resolved series
-                'defaultEventStatus' => 'open',  // 'open' | 'closed' | 'settled'
+                'defaultFetchEventsLimit' => 200,
+                'maxFetchMarketsLimit' => 1000,
+                'searchSeriesLimit' => 25,
+                'maxFetchEventsResults' => 100,
+                'maxEventPagesPerSeries' => 20,
+                'defaultEventStatus' => 'open',
                 // venue-specific fetchEvents scope params accepted by requireEventQuery in
                 // addition to the unified query/queries/tags/eventId/slug
-                'eventScopeParams' => array( 'category', 'series_ticker' ),
+                'eventScopeParams' => array('category', 'series_ticker'),
             ),
         ));
     }
@@ -218,14 +366,14 @@ class kalshi extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * fetches kalshi markets; with a query it resolves the query via the $events endpoint and returns the matched events' markets, otherwise it pages the markets listing
+         * fetches kalshi markets; with a query it resolves the query via the events endpoint and returns the matched events' markets, otherwise it pages the markets listing
          *
          * @see https://trading-api.readme.io/reference/getmarkets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->query] a single search query; resolved against the $events endpoint (event title/ticker), then the matched events' markets are returned
-         * @param {string[]} [$params->queries] multiple search $queries (alternative to query); markets from any matching event are returned
-         * @param {int} [$params->limit] for an unscoped listing (no query), the max number of markets to collect (defaults to options.maxFetchMarketsLimit, 1000)
+         * @param {string} [$params.query] a single search query; resolved against the events endpoint (event title/ticker), then the matched events' markets are returned
+         * @param {string[]} [$params.queries] multiple search queries (alternative to query); markets from any matching event are returned
+         * @param {int} [$params.limit] for an unscoped listing (no query), the max number of markets to collect (defaults to options.maxFetchMarketsLimit, 1000)
          * @return {array[]} an array of objects representing market data
          */
         $queries = $this->parse_search_queries($params);
@@ -236,7 +384,7 @@ class kalshi extends Exchange {
         // maxPages, scoped server-side, supports multiple topics, and returns each event's parsed
         // markets — then flatten those markets.
         if ($queriesLength > 0) {
-            $eventParams = $this->omit($params, array( 'limit' ));
+            $eventParams = $this->omit($params, array('limit'));
             $events = Async\await($this->fetch_events($eventParams));
             $eventsLength = count($events);
             $queryMarkets = array();
@@ -249,7 +397,7 @@ class kalshi extends Exchange {
             }
             return $queryMarkets;
         }
-        $rest = $this->omit($params, array( 'query', 'queries', 'limit' ));
+        $rest = $this->omit($params, array('query', 'queries', 'limit'));
         // no query: page the markets listing directly. Cap the total collected so an unscoped
         // loadMarkets cannot run away through every kalshi market via the cursor.
         $maxMarkets = $this->safe_integer($params, 'limit', $this->safe_integer($this->options, 'maxFetchMarketsLimit', 1000));
@@ -267,7 +415,10 @@ class kalshi extends Exchange {
         // closed markets. Pass params.status (e.g. 'closed', 'settled', 'unopened') to override
         $status = $this->safe_string($rest, 'status', 'open');
         while (true) {
-            $request = array( 'limit' => $limit, 'status' => $status );
+            $request = array(
+                'limit' => $limit,
+                'status' => $status,
+            );
             if ($cursor !== null) {
                 $request['cursor'] = $cursor;
             }
@@ -312,13 +463,13 @@ class kalshi extends Exchange {
         $this->events = $eventsDict;
         $flatMarketsLength = count($flatMarkets);
         if ($flatMarketsLength > $maxMarkets) {
-            return $this->array_slice($flatMarkets, 0, $maxMarkets);
+            return array_slice($flatMarkets, 0, $maxMarkets);
         }
         return $flatMarkets;
     }
 
     public function parse_binary_market_to_outcomes(array $raw): array {
-        return array( $this->parse_market($raw) );
+        return array($this->parse_market($raw));
     }
 
     public function fetch_outcome(string $outcomeSymbol): PromiseInterface {
@@ -345,21 +496,22 @@ class kalshi extends Exchange {
             $isNo = str_ends_with($outcomeSymbol, '-NO');
             $baseTicker = $outcomeSymbol;
             if ($isNo) {
-                $baseTicker = mb_substr($outcomeSymbol, 0, -3 - 0);
+                $baseTicker = mb_substr($outcomeSymbol, 0, -3);
             }
-            $response = null;
+            $rawMarket = null;
             try {
-                $response = Async\await($this->kalshiPublicGetMarketsTicker(array( 'ticker' => $baseTicker )));
+                $response = Async\await($this->kalshiPublicGetMarketsTicker(array(
+                    'ticker' => $baseTicker,
+                )));
+                $nested = $this->safe_dict($response, 'market');
+                $rawMarket = ($nested !== null) ? $nested : $response;
             } catch (Exception $e) {
-                // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                // fall through to the search-driven base resolution; let network failures propagate
+                // An unknown ticker is a miss; let network failures propagate.
                 if (!($e instanceof BadSymbol)) {
                     throw $e;
                 }
-                $response = null;
             }
-            if ($response !== null) {
-                $rawMarket = $this->safe_dict($response, 'market', $response);
+            if ($rawMarket !== null) {
                 $parsed = $this->parse_market($rawMarket);
                 if ($this->markets === null) {
                     $this->markets = $this->create_safe_dictionary();
@@ -367,7 +519,7 @@ class kalshi extends Exchange {
                 if ($parsed === null) {
                     throw new ExchangeError($this->id . ' fetchOutcome() could not resolve parsed');
                 }
-                $this->markets[$parsed['market']] = $parsed;
+                $this->markets[$this->safe_string($parsed, 'market')] = $parsed;
                 // index only the market just fetched, not a full O(markets x outcomes) rebuild of the
                 // whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
                 $this->index_market_outcomes($parsed);
@@ -384,7 +536,9 @@ class kalshi extends Exchange {
             $seriesTicker = $this->safe_string($parts, 0);
             if (($seriesTicker !== null) && ($seriesTicker !== '')) {
                 try {
-                    Async\await($this->fetch_events(array( 'series_ticker' => $seriesTicker )));
+                    Async\await($this->fetch_events(array(
+                        'series_ticker' => $seriesTicker,
+                    )));
                 } catch (Exception $e) {
                     // an unknown series is a plain miss — the free-text fallback below still runs;
                     // let network failures propagate
@@ -410,11 +564,11 @@ class kalshi extends Exchange {
     private function do_fetch_outcomes(array $outcomeSymbols) {
         /**
          * @ignore
-         * resolves several uncached outcomes at once — ticker-shaped ids are batched through the markets listing's $tickers filter (100 per $request); anything left unresolved (handle-shaped symbols, unknown $tickers) falls back to the single fetch and its guidance-rich BadSymbol
+         * resolves several uncached outcomes at once — ticker-shaped ids are batched through the markets listing's tickers filter (100 per request); anything left unresolved (handle-shaped symbols, unknown tickers) falls back to the single fetch and its guidance-rich BadSymbol
          *
          * @see https://docs.kalshi.com/api-reference/market/get-markets
          *
-         * @param {string[]} $outcomeSymbols kalshi $tickers (optionally with a '-NO' suffix) or outcome handles
+         * @param {string[]} $outcomeSymbols kalshi tickers (optionally with a '-NO' suffix) or outcome handles
          * @return {array} the outcome cache
          */
         $tickers = array();
@@ -428,7 +582,7 @@ class kalshi extends Exchange {
             $tickerText = $this->safe_string($outcomeSymbols, $i, '');
             $baseTicker = $tickerText;
             if (str_ends_with($outcomeSymbol, '-NO')) {
-                $baseTicker = mb_substr($outcomeSymbol, 0, -3 - 0);
+                $baseTicker = mb_substr($outcomeSymbol, 0, -3);
             }
             if (!(is_array($seen) && array_key_exists($baseTicker ?? '', $seen))) {
                 $seen[$baseTicker] = true;
@@ -461,7 +615,7 @@ class kalshi extends Exchange {
                 if ($parsed === null) {
                     throw new ExchangeError($this->id . ' fetchOutcomes() could not resolve parsed');
                 }
-                $this->markets[$parsed['market']] = $parsed;
+                $this->markets[$this->safe_string($parsed, 'market')] = $parsed;
                 $this->index_market_outcomes($parsed);
             }
         }
@@ -498,7 +652,7 @@ class kalshi extends Exchange {
         return null;
     }
 
-    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, $takerOrMaker = 'taker', $params = array()) {
+    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, $takerOrMaker = 'taker', $params = array()): array {
         // kalshi's trading fee is NOT a flat 7% — it is 0.07 * contracts * price * (1 - price), which
         // peaks at price 0.5 and vanishes near 0 or 1. the describe() `taker: 0.07` is only the
         // coefficient; compute the real per-contract formula here so fee estimates are accurate
@@ -615,10 +769,11 @@ class kalshi extends Exchange {
             'price' => $pricePrecision,
         );
         // Build outcomes
-        $outcomeLabels = array( 'YES', 'NO' );
+        $outcomeLabels = array('YES', 'NO');
         $outcomes = array();
         $resolvedOutcome = null;
         $resultText = $this->safe_string_lower($raw, 'result', '');
+        $tickerStr = $this->safe_string($raw, 'ticker', '');
         for ($oi = 0; $oi < count($outcomeLabels); $oi++) {
             $label = $outcomeLabels[$oi];
             $outcomeHandle = $this->slug_to_outcome_symbol($eventTicker, $subtitleOrTicker, $label);
@@ -639,7 +794,7 @@ class kalshi extends Exchange {
             if ($oi > 0) {
                 $outcomeSuffix = '-NO';
             }
-            $outcomeId = $ticker . $outcomeSuffix;
+            $outcomeId = $tickerStr . $outcomeSuffix;
             $outcomes[] = array(
                 'id' => $outcomeId,
                 'outcomeId' => $outcomeId,
@@ -664,6 +819,7 @@ class kalshi extends Exchange {
         }
         // effectively-final copy for the market object literal below (reassigned in the loop)
         $marketResolvedOutcome = $resolvedOutcome;
+        $expiry = ($endDate !== null && $endDate !== '') ? $this->parse8601($endDate) : null;
         return array(
             'id' => $ticker,
             'market' => $marketSymbol,
@@ -689,21 +845,33 @@ class kalshi extends Exchange {
             'linear' => null,
             'inverse' => null,
             'contractSize' => null,
-            'expiry' => ($endDate !== null && $endDate !== '') ? $this->parse8601($endDate) : null,
+            'expiry' => $expiry,
             'expiryDatetime' => $endDate,
             'strike' => null,
             'optionType' => null,
             'taker' => 0.07,
-            'maker' => 0.0,
+            'maker' => 0,
             'percentage' => true,
             'tierBased' => false,
             'feeSide' => 'get',
             'precision' => $precision,
             'limits' => array(
-                'leverage' => array( 'min' => 1, 'max' => 1 ),
-                'amount' => array( 'min' => 1, 'max' => null ),
-                'price' => array( 'min' => 0.01, 'max' => 0.99 ),
-                'cost' => array( 'min' => null, 'max' => null ),
+                'leverage' => array(
+                    'min' => 1,
+                    'max' => 1,
+                ),
+                'amount' => array(
+                    'min' => 1,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => 0.01,
+                    'max' => 0.99,
+                ),
+                'cost' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
             ),
             'outcomes' => $outcomes,
             'info' => $this->extend($raw, array(
@@ -725,13 +893,13 @@ class kalshi extends Exchange {
 
     private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
-         * fetches the current market price and bid/ask for a single kalshi $outcome
+         * fetches the current market price and bid/ask for a single kalshi outcome
          *
          * @see https://docs.kalshi.com/api-reference/market/get-market
          *
-         * @param {string} $outcome the unified $outcome like TRUMP_BRING_BACK_MANUFACTURING:YES or outcomeId like KXGDPSHAREMANU-29
+         * @param {string} $outcome the unified outcome like TRUMP_BRING_BACK_MANUFACTURING:YES or outcomeId like KXGDPSHAREMANU-29
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $ticker structure](https://docs.ccxt.com/#/?id=prediction-$ticker-structure)
+         * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
@@ -817,8 +985,9 @@ class kalshi extends Exchange {
         //     { "exchange_active": true, "trading_active": true }
         //
         $tradingActive = $this->safe_bool($response, 'trading_active', false);
+        $status = ($tradingActive) ? 'ok' : 'maintenance';
         return array(
-            'status' => ($tradingActive) ? 'ok' : 'maintenance',
+            'status' => $status,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -832,18 +1001,20 @@ class kalshi extends Exchange {
 
     private function do_fetch_open_interest(string $outcome, $params = array()) {
         /**
-         * fetches the open interest of a prediction market $outcome
+         * fetches the open interest of a prediction market outcome
          *
          * @see https://docs.kalshi.com/api-reference/market/get-market
          *
-         * @param {string} $outcome unified $outcome or $outcome id
+         * @param {string} $outcome unified outcome or outcome id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
         $ticker = $this->safe_string($outcomeObj['info'], 'ticker');
-        $request = array( 'ticker' => $ticker );
+        $request = array(
+            'ticker' => $ticker,
+        );
         $response = Async\await($this->kalshiPublicGetMarketsTicker($this->extend($request, $params)));
         $raw = $this->safe_dict($response, 'market', $response);
         return $this->parse_prediction_open_interest($raw, $outcomeObj);
@@ -864,18 +1035,18 @@ class kalshi extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'info' => $interest,
         ), $market);
-        $openInterest['outcome'] = $this->safe_outcome_symbol(null, $market);
-        $openInterest['outcomeId'] = $this->safe_string($market, 'outcomeId');
-        unset($openInterest['symbol']);
-        return $openInterest;
+        return $this->extend($this->omit($openInterest, 'symbol'), array(
+            'outcome' => $this->safe_outcome_symbol(null, $market),
+            'outcomeId' => $this->safe_string($market, 'outcomeId'),
+        ));
     }
 
     public function parse_prediction_ticker(array $raw, ?array $market = null): array {
         /**
          * @ignore
-         * parses a $raw kalshi $market object into a unified ticker object
-         * @param {array} $raw the $raw $market object
-         * @param {array} [$market] the $outcome object the ticker belongs to
+         * parses a raw kalshi market object into a unified ticker object
+         * @param {array} $raw the raw market object
+         * @param {array} [$market] the outcome object the ticker belongs to
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         //
@@ -943,6 +1114,9 @@ class kalshi extends Exchange {
         $noAsk = $this->safe_number($raw, 'no_ask_dollars');
         $noBid = $this->safe_number($raw, 'no_bid_dollars');
         $last = $this->safe_number($raw, 'last_price_dollars');
+        $bid = null;
+        $ask = null;
+        $close = null;
         if ($isNo) {
             $bid = $noBid;
             $ask = $noAsk;
@@ -1000,7 +1174,7 @@ class kalshi extends Exchange {
             'change' => null,
             'percentage' => null,
             'average' => $average,
-            'baseVolume' => $this->safe_number_n($raw, array( 'volume_24h_fp', 'volume_24h', 'volume' )), // 24h volume in contracts
+            'baseVolume' => $this->safe_number_n($raw, array('volume_24h_fp', 'volume_24h', 'volume')),
             'quoteVolume' => null,
             'info' => $raw,
         ), $market);
@@ -1012,13 +1186,13 @@ class kalshi extends Exchange {
 
     private function do_fetch_tickers(?array $outcomes = null, $params = array()) {
         /**
-         * fetches $tickers for multiple $outcomes at once, batching their market $tickers through the markets endpoint (100 per $request)
+         * fetches tickers for multiple outcomes at once, batching their market tickers through the markets endpoint (100 per request)
          *
          * @see https://docs.kalshi.com/api-reference/market/get-markets
          *
-         * @param {string[]} $outcomes unified $outcomes — required => kalshi has tens of thousands of markets and no endpoint returning all $tickers at once, so an unscoped call is not supported
+         * @param {string[]} $outcomes unified outcomes — required: kalshi has tens of thousands of markets and no endpoint returning all tickers at once, so an unscoped call is not supported
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of [prediction $ticker structures](https://docs.ccxt.com/#/?id=prediction-$ticker-structure) indexed by outcome
+         * @return {array} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
          */
         if ($outcomes === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())');
@@ -1087,14 +1261,14 @@ class kalshi extends Exchange {
 
     private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * fetches the order $book for a single kalshi $outcome
+         * fetches the order book for a single kalshi outcome
          *
          * @see https://docs.kalshi.com/api-reference/market/get-market-orderbook
          *
-         * @param {string} $outcome unified $outcome or $outcome id
+         * @param {string} $outcome unified outcome or outcome id
          * @param {int} [$limit] the maximum number of bids/asks to return (not enforced by kalshis API, reserved for future client-side trimming)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction order $book structure](https://docs.ccxt.com/#/?id=prediction-order-$book-structure)
+         * @return {array} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
@@ -1127,23 +1301,23 @@ class kalshi extends Exchange {
             // NO perspective: NO bids come from rawNo, NO asks invert rawYes (NO ask = 1 - YES bid)
             for ($bi = 0; $bi < count($rawNo); $bi++) {
                 $price = $this->safe_number($rawNo[$bi], 0);
-                $bids[] = array( $price, $this->safe_number($rawNo[$bi], 1) );
+                $bids[] = array($price, $this->safe_number($rawNo[$bi], 1));
             }
             for ($ai = 0; $ai < count($rawYes); $ai++) {
                 $yesPrice = $this->safe_number($rawYes[$ai], 0);
                 $price = ($yesPrice !== null) ? $this->parse_number(Precise::string_sub('1', $this->number_to_string($yesPrice))) : null;
-                $asks[] = array( $price, $this->safe_number($rawYes[$ai], 1) );
+                $asks[] = array($price, $this->safe_number($rawYes[$ai], 1));
             }
         } else {
             // YES perspective: YES bids from rawYes, YES asks invert rawNo (YES ask = 1 - NO bid)
             for ($bi = 0; $bi < count($rawYes); $bi++) {
                 $price = $this->safe_number($rawYes[$bi], 0);
-                $bids[] = array( $price, $this->safe_number($rawYes[$bi], 1) );
+                $bids[] = array($price, $this->safe_number($rawYes[$bi], 1));
             }
             for ($ai = 0; $ai < count($rawNo); $ai++) {
                 $noPrice = $this->safe_number($rawNo[$ai], 0);
                 $price = ($noPrice !== null) ? $this->parse_number(Precise::string_sub('1', $this->number_to_string($noPrice))) : null;
-                $asks[] = array( $price, $this->safe_number($rawNo[$ai], 1) );
+                $asks[] = array($price, $this->safe_number($rawNo[$ai], 1));
             }
         }
         return $this->safe_prediction_order_book($this->sorted_orders($this->safe_string($outcomeObj, 'outcome', $outcome), null, $bids, $asks), $outcomeObj);
@@ -1152,8 +1326,8 @@ class kalshi extends Exchange {
     public function sorted_orders(?string $outcome, ?int $timestamp, array $bids, array $asks): array {
         /**
          * @ignore
-         * sorts $bids descending and $asks ascending, then returns a CCXT-shaped order book object
-         * @param {string} $outcome unified $outcome
+         * sorts bids descending and asks ascending, then returns a CCXT-shaped order book object
+         * @param {string} $outcome unified outcome
          * @param {int} $timestamp timestamp in ms
          * @param {array[]} $bids array of [price, size] bid levels
          * @param {array[]} $asks array of [price, size] ask levels
@@ -1178,16 +1352,16 @@ class kalshi extends Exchange {
 
     private function do_fetch_ohlcv(string $outcome, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches OHLCV candlesticks for a single kalshi $outcome from the candlesticks endpoint
+         * fetches OHLCV candlesticks for a single kalshi outcome from the candlesticks endpoint
          *
          * @see https://docs.kalshi.com/api-reference/market/get-market-candlesticks
          *
-         * @param {string} $outcome unified $outcome
-         * @param {string} $timeframe the length of time each $candle represents
-         * @param {int} [$since] timestamp in ms of the earliest $candle to fetch
-         * @param {int} [$limit] the maximum number of $candles to fetch
+         * @param {string} $outcome unified outcome
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum number of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} a list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
@@ -1197,9 +1371,10 @@ class kalshi extends Exchange {
         if ($periodMin === null) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            $tfKeys = is_array($this->timeframes) ? array_keys($this->timeframes) : array();
+            $timeframes = $this->extend(array(), $this->timeframes);
+            $tfKeys = (is_array($timeframes) ? array_keys($timeframes) : array());
             $supported = implode(', ', $tfKeys);
-            throw new BadRequest($this->id . ' fetchOHLCV() does not support the ' . $timeframe . ' timeframe (supported => ' . $supported . ')');
+            throw new BadRequest($this->id . ' fetchOHLCV() does not support the ' . $timeframe . ' timeframe (supported: ' . $supported . ')');
         }
         $request = array(
             'series_ticker' => $seriesTicker,
@@ -1212,7 +1387,7 @@ class kalshi extends Exchange {
             $sinceS = $this->parse_to_int($since / 1000);
             $request['start_ts'] = $sinceS;
             if ($limit !== null) {
-                $end = $this->sum($sinceS, $limit * $tf);
+                $end = $this->parse_to_int(($sinceS + ($limit * $tf)));
                 $request['end_ts'] = ($end < $now) ? $end : $now;
             } else {
                 // the candlesticks endpoint requires end_ts - default to now
@@ -1227,9 +1402,7 @@ class kalshi extends Exchange {
             $request['end_ts'] = $now;
             $request['start_ts'] = $now - ($candlesCount * $tf);
         }
-        $response = Async\await($this->kalshiPublicGetSeriesSeriesTickerMarketsTickerCandlesticks(
-            $this->extend($request, $params)
-        ));
+        $response = Async\await($this->kalshiPublicGetSeriesSeriesTickerMarketsTickerCandlesticks($this->extend($request, $params)));
         //
         //     {
         //         "candlesticks": [
@@ -1287,7 +1460,7 @@ class kalshi extends Exchange {
          * parses a single kalshi candlestick object into a CCXT OHLCV tuple, converting cent prices to decimals
          * @param {array} $ohlcv the raw candlestick object
          * @param {array} [$market] the outcome object the candle belongs to
-         * @return {int[]} a candle ordered as $timestamp, open, high, low, close, volume
+         * @return {int[]} a candle ordered as timestamp, open, high, low, close, volume
          */
         //
         //     {
@@ -1345,20 +1518,22 @@ class kalshi extends Exchange {
 
     private function do_fetch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches public $trade history for a single kalshi market $ticker
+         * fetches public trade history for a single kalshi market ticker
          *
-         * @see https://docs.kalshi.com/api-reference/market/get-$trades
+         * @see https://docs.kalshi.com/api-reference/market/get-trades
          *
-         * @param {string} $outcome unified $outcome
-         * @param {int} [$since] timestamp in ms of the earliest $trade to fetch
-         * @param {int} [$limit] the maximum number of $trades to fetch
+         * @param {string} $outcome unified outcome
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $trade structures](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
         $ticker = $this->safe_string($outcomeObj['info'], 'ticker');
-        $request = array( 'ticker' => $ticker );
+        $request = array(
+            'ticker' => $ticker,
+        );
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
@@ -1378,10 +1553,10 @@ class kalshi extends Exchange {
     public function parse_prediction_trade(array $trade, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw kalshi $trade object into a unified $trade object
-         * @param {array} $trade the raw $trade object
-         * @param {array} [$market] the outcome object the $trade belongs to
-         * @return {array} a [prediction $trade structure](https://docs.ccxt.com/#/?$id=prediction-$trade-structure)
+         * parses a raw kalshi trade object into a unified trade object
+         * @param {array} $trade the raw trade object
+         * @param {array} [$market] the outcome object the trade belongs to
+         * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $id = $this->safe_string($trade, 'trade_id');
         $ts = $this->parse8601($this->safe_string($trade, 'created_time'));
@@ -1437,15 +1612,15 @@ class kalshi extends Exchange {
 
     private function do_fetch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch the $fills (executed $trades) of the authenticated kalshi user
+         * fetch the fills (executed trades) of the authenticated kalshi user
          *
          * @see https://trading-api.readme.io/reference/getfills
          *
-         * @param {string} [$outcome] filter to a single unified $outcome
+         * @param {string} [$outcome] filter to a single unified outcome
          * @param {int} [$since] the earliest fill timestamp (ms) to fetch
-         * @param {int} [$limit] the maximum number of $fills to fetch
+         * @param {int} [$limit] the maximum number of fills to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $trade structures](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
@@ -1486,8 +1661,8 @@ class kalshi extends Exchange {
     public function parse_my_trade(array $fill, ?array $market = null): array {
         /**
          * @ignore
-         * parses one raw kalshi $fill into the unified trade shape
-         * @param {array} $fill the raw kalshi $fill
+         * parses one raw kalshi fill into the unified trade shape
+         * @param {array} $fill the raw kalshi fill
          * @param {array} [$market] a resolved outcome/market hint
          * @return {array} a unified trade structure
          */
@@ -1579,18 +1754,24 @@ class kalshi extends Exchange {
     public function parse_balance(array $response): array {
         /**
          * @ignore
-         * parses a kalshi balance $response (cents) into a unified balances object with a USD entry
-         * @param {array} $response the raw balance $response
+         * parses a kalshi balance response (cents) into a unified balances object with a USD entry
+         * @param {array} $response the raw balance response
          * @return {array} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
          */
         // Kalshi balance in cents → divide by 100
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $balanceCents = $this->safe_number($response, 'balance');
         $total = null;
         if ($balanceCents !== null) {
             $total = $balanceCents / 100;
         }
-        $result['USD'] = array( 'free' => $total, 'used' => 0, 'total' => $total );
+        $result['USD'] = array(
+            'free' => $total,
+            'used' => 0,
+            'total' => $total,
+        );
         return $this->safe_balance($result);
     }
 
@@ -1600,13 +1781,13 @@ class kalshi extends Exchange {
 
     private function do_fetch_positions(?array $outcomes = null, $params = array()) {
         /**
-         * fetches open market $positions for the authenticated kalshi user
+         * fetches open market positions for the authenticated kalshi user
          *
          * @see https://trading-api.readme.io/reference/getportfoliopositions
          *
-         * @param {string[]} [$outcomes] filter by outcome ids or $outcomes
+         * @param {string[]} [$outcomes] filter by outcome ids or outcomes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $position structures](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         $outcomesLength = 0;
         if ($outcomes !== null) {
@@ -1659,11 +1840,11 @@ class kalshi extends Exchange {
          *
          * @see https://trading-api.readme.io/reference/getportfoliosettlements
          *
-         * @param {string} [$outcome] filter to a single unified $outcome
-         * @param {int} [$since] timestamp in ms of the earliest $settlement to fetch
+         * @param {string} [$outcome] filter to a single unified outcome
+         * @param {int} [$since] timestamp in ms of the earliest settlement to fetch
          * @param {int} [$limit] the maximum number of settlements to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of prediction $settlement structures
+         * @return {array[]} a list of prediction settlement structures
          */
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
@@ -1694,10 +1875,10 @@ class kalshi extends Exchange {
     public function parse_settlement(array $settlement, ?array $market = null): array {
         /**
          * @ignore
-         * parses one raw kalshi $settlement into the unified prediction $settlement shape
-         * @param {array} $settlement the raw kalshi $settlement
+         * parses one raw kalshi settlement into the unified prediction settlement shape
+         * @param {array} $settlement the raw kalshi settlement
          * @param {array} [$market] a resolved outcome/market hint
-         * @return {array} a prediction $settlement structure
+         * @return {array} a prediction settlement structure
          */
         $ticker = $this->safe_string($settlement, 'ticker');
         // the leg the user actually held (kalshi reports separate yes/no counts + costs)
@@ -1744,6 +1925,8 @@ class kalshi extends Exchange {
             $pnl = $payout - $cost;
         }
         $ts = $this->parse8601($this->safe_string($settlement, 'settled_time'));
+        $amount = ($heldYes) ? $yesCount : $noCount;
+        $price = ($won) ? 1 : 0;
         return array(
             'info' => $settlement,
             'id' => $ticker,
@@ -1755,8 +1938,8 @@ class kalshi extends Exchange {
             'event' => null,
             'result' => $marketResult,
             'won' => $won,
-            'amount' => ($heldYes) ? $yesCount : $noCount,
-            'price' => ($won) ? 1 : 0,
+            'amount' => $amount,
+            'price' => $price,
             'cost' => $cost,
             'payout' => $payout,
             'pnl' => $pnl,
@@ -1766,14 +1949,14 @@ class kalshi extends Exchange {
     public function parse_prediction_position(array $position, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw kalshi portfolio $position into a unified $position object
-         * @param {array} $position the raw $position object
-         * @param {array} [$market] the outcome object the $position belongs to
-         * @return {array} a [prediction $position structure](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * parses a raw kalshi portfolio position into a unified position object
+         * @param {array} $position the raw position object
+         * @param {array} [$market] the outcome object the position belongs to
+         * @return {array} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         $ticker = $this->safe_string($position, 'ticker');
         $outcomeObj = $this->safe_outcome($ticker, $market);
-        $yesContracts = $this->safe_number($position, 'position');  // positive = long YES
+        $yesContracts = $this->safe_number($position, 'position'); // positive = long YES
         $positionSide = null;
         $contractsValue = null;
         if ($yesContracts !== null) {
@@ -1818,20 +2001,22 @@ class kalshi extends Exchange {
 
     private function do_fetch_open_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches resting (open) $orders for the authenticated kalshi user, optionally filtered by ticker
+         * fetches resting (open) orders for the authenticated kalshi user, optionally filtered by ticker
          *
          * @see https://trading-api.readme.io/reference/getorders
          *
-         * @param {string} [$outcome] filter by unified $outcome
+         * @param {string} [$outcome] filter by unified outcome
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
         }
-        $request = array( 'status' => 'resting' );
+        $request = array(
+            'status' => 'resting',
+        );
         $outcomeObj = null;
         if ($outcome !== null) {
             $outcomeObj = $this->outcome($outcome);
@@ -1851,13 +2036,13 @@ class kalshi extends Exchange {
 
     private function do_fetch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches all $orders (resting, executed and canceled) for the authenticated kalshi user
+         * fetches all orders (resting, executed and canceled) for the authenticated kalshi user
          *
          * @see https://trading-api.readme.io/reference/getorders
          *
-         * @param {string} [$outcome] filter by unified $outcome
+         * @param {string} [$outcome] filter by unified outcome
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
@@ -1885,15 +2070,15 @@ class kalshi extends Exchange {
 
     private function do_fetch_closed_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the closed (executed or canceled) $orders for the authenticated kalshi user
+         * fetches the closed (executed or canceled) orders for the authenticated kalshi user
          *
          * @see https://trading-api.readme.io/reference/getorders
          *
-         * @param {string} [$outcome] filter by unified $outcome
-         * @param {int} [$since] timestamp in ms of the earliest $order to fetch
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {string} [$outcome] filter by unified outcome
+         * @param {int} [$since] timestamp in ms of the earliest order to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $order structures](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         // kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
         // both executed and canceled, so fetch every order and keep the non-open ones client-side
@@ -1915,31 +2100,33 @@ class kalshi extends Exchange {
 
     private function do_fetch_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * fetches a single order by $id from the kalshi portfolio endpoint
+         * fetches a single order by id from the kalshi portfolio endpoint
          *
          * @see https://trading-api.readme.io/reference/getorder
          *
-         * @param {string} $id order $id
-         * @param {string} [$outcome] unified $outcome
+         * @param {string} $id order id
+         * @param {string} [$outcome] unified outcome
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         // outcome is only a labelling hint here — the request needs just the id, and
         // parsePredictionOrder resolves identity cache-only, so don't force a full market scan
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
         }
-        $response = Async\await($this->kalshiPrivateGetPortfolioOrdersOrderId($this->extend(array( 'order_id' => $id ), $params)));
+        $response = Async\await($this->kalshiPrivateGetPortfolioOrdersOrderId($this->extend(array(
+            'order_id' => $id,
+        ), $params)));
         return $this->parse_prediction_order($this->extend(array(), $this->safe_dict($response, 'order', $response)));
     }
 
     public function parse_prediction_order(array $order, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw kalshi $order object into a unified $order object
-         * @param {array} $order the raw $order object
-         * @param {array} [$market] the outcome object the $order belongs to
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?$id=prediction-$order-structure)
+         * parses a raw kalshi order object into a unified order object
+         * @param {array} $order the raw order object
+         * @param {array} [$market] the outcome object the order belongs to
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $id = $this->safe_string($order, 'order_id');
         $ticker = $this->safe_string($order, 'ticker');
@@ -2019,9 +2206,9 @@ class kalshi extends Exchange {
     public function parse_order_status(?string $status): ?string {
         /**
          * @ignore
-         * maps a kalshi order $status string to the CCXT unified $status vocabulary
-         * @param {string} $status the raw kalshi order $status
-         * @return {string} the unified order $status
+         * maps a kalshi order status string to the CCXT unified status vocabulary
+         * @param {string} $status the raw kalshi order status
+         * @return {string} the unified order status
          */
         $statuses = array(
             'resting' => 'open',
@@ -2038,21 +2225,21 @@ class kalshi extends Exchange {
 
     private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * places a limit or market $order on kalshi for the given $outcome token
+         * places a limit or market order on kalshi for the given outcome token
          *
          * @see https://trading-api.readme.io/reference/createorder
          *
-         * @param {string} $outcome unified $outcome
+         * @param {string} $outcome unified outcome
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount number of contracts
-         * @param {float} [$price] limit $price in dollars (0–1 range)
+         * @param {float} [$price] limit price in dollars (0–1 range)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         // kalshi has no market orders — every order is a limit order and the price is required
         if ($price === null) {
-            throw new ArgumentsRequired($this->id . " createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params array( 'time_in_force' => 'immediate_or_cancel' )");
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params { \'time_in_force\': \'immediate_or_cancel\' }');
         }
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
@@ -2122,7 +2309,7 @@ class kalshi extends Exchange {
         }
         if ($this->safe_string($order, 'status') === null) {
             $resolvedStatus = 'open';
-            if (($remainingCount !== null) && ($remainingCount === 0)) {
+            if (($remainingCount !== null) && (in_array($remainingCount, array(0, 0.0), true))) {
                 $resolvedStatus = 'closed';
             }
             $order['status'] = $resolvedStatus;
@@ -2140,14 +2327,14 @@ class kalshi extends Exchange {
          *
          * @see https://trading-api.readme.io/reference/createorder
          *
-         * @param {string} $id the $id of the order to edit
-         * @param {string} $outcome unified $outcome
+         * @param {string} $id the id of the order to edit
+         * @param {string} $outcome unified outcome
          * @param {string} $type 'limit' (kalshi has only limit orders)
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] the new number of contracts
-         * @param {float} [$price] the new $price(0..1)
+         * @param {float} [$price] the new price (0..1)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         // kalshi has no live amend endpoint (the V1 /amend path is 410 Gone with no V2 replacement),
         // so edit = cancel the resting order then place a fresh one with the new terms. validate the
@@ -2170,22 +2357,25 @@ class kalshi extends Exchange {
 
     private function do_cancel_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * cancels a single open $order by $id on kalshi
+         * cancels a single open order by id on kalshi
          *
          * @see https://trading-api.readme.io/reference/cancelorder
          *
-         * @param {string} $id $order $id
-         * @param {string} [$outcome] unified $outcome
+         * @param {string} $id order id
+         * @param {string} [$outcome] unified outcome
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?$id=prediction-$order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $outcomeObj = null;
         if ($outcome !== null) {
-            $outcomeObj = Async\await($this->load_outcome($outcome));
+            Async\await($this->load_outcome($outcome));
+            $outcomeObj = $this->outcome($outcome);
         }
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
-        $response = Async\await($this->kalshiPrivateDeletePortfolioEventsOrdersOrderId($this->extend(array( 'order_id' => $id ), $params)));
+        $response = Async\await($this->kalshiPrivateDeletePortfolioEventsOrdersOrderId($this->extend(array(
+            'order_id' => $id,
+        ), $params)));
         // the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
         // the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
         $order = $this->parse_prediction_order($this->extend(array(), $this->safe_dict($response, 'order', $response)), $outcomeObj);
@@ -2204,11 +2394,11 @@ class kalshi extends Exchange {
 
     private function do_cancel_all_orders(?string $outcome = null, $params = array()) {
         /**
-         * cancels all open orders on kalshi, optionally scoped to one $outcome ticker
+         * cancels all open orders on kalshi, optionally scoped to one outcome ticker
          *
          * @see https://trading-api.readme.io/reference/cancelorders
          *
-         * @param {string} [$outcome] unified $outcome to scope the cancellation to
+         * @param {string} [$outcome] unified outcome to scope the cancellation to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
@@ -2218,7 +2408,9 @@ class kalshi extends Exchange {
         // kalshi has no "cancel all" / batch-cancel endpoint (the v1 DELETE /portfolio/orders
         // and /portfolio/orders/batched paths are 410 Gone) — fetch the resting orders and
         // cancel them one by one via the v2 DELETE /portfolio/events/orders/{order_id}
-        $request = array( 'status' => 'resting' );
+        $request = array(
+            'status' => 'resting',
+        );
         if ($outcome !== null) {
             $outcomeObj = $this->outcome($outcome);
             $request['ticker'] = $this->safe_string($outcomeObj['info'], 'ticker');
@@ -2230,7 +2422,9 @@ class kalshi extends Exchange {
         for ($i = 0; $i < $restingOrdersLength; $i++) {
             $orderId = $this->safe_string($restingOrders[$i], 'order_id');
             if ($orderId !== null) {
-                Async\await($this->kalshiPrivateDeletePortfolioEventsOrdersOrderId($this->extend(array( 'order_id' => $orderId ), $params)));
+                Async\await($this->kalshiPrivateDeletePortfolioEventsOrdersOrderId($this->extend(array(
+                    'order_id' => $orderId,
+                ), $params)));
                 // the DELETE body is minimal — parse the already-fetched resting order instead, which
                 // carries the true side/outcome/price/count, then mark it canceled
                 $parsed = $this->parse_prediction_order($this->safe_dict($restingOrders, $i, array()));
@@ -2247,18 +2441,18 @@ class kalshi extends Exchange {
 
     private function do_fetch_events($params = array()) {
         /**
-         * fetches kalshi events scoped by a search query, tag, category or series ticker — always live from the API, never from the local cache (it POPULATES the cache for later event()/outcome lookups). the scope decides the endpoint => a free-text `query` hits kalshi's ranked search endpoint and the top `limit` matches are fetched canonically; `tags`/`category` resolve to series via the /series listing then fetch their events; `series_ticker` is used verbatim. `limit` bounds how many events are actually fetched (broad scopes stop early), and any other param is forwarded straight to the /events endpoint.
+         * fetches kalshi events scoped by a search query, tag, category or series ticker — always live from the API, never from the local cache (it POPULATES the cache for later event()/outcome lookups). the scope decides the endpoint: a free-text `query` hits kalshi's ranked search endpoint and the top `limit` matches are fetched canonically; `tags`/`category` resolve to series via the /series listing then fetch their events; `series_ticker` is used verbatim. `limit` bounds how many events are actually fetched (broad scopes stop early), and any other param is forwarded straight to the /events endpoint.
          *
          * @see https://docs.kalshi.com/api-reference/events/get-events
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint (unrecognised keys are forwarded to GET /events)
-         * @param {string} [$params->query] free-text search resolved server-side via kalshi's series search endpoint
-         * @param {string[]} [$params->queries] multiple free-text searches (alternative to query, unioned)
-         * @param {string} [$params->series_ticker] one or more comma-separated kalshi series tickers (e.g. 'KXBTC') — used verbatim, no search
-         * @param {string[]} [$params->tags] kalshi series tags (e.g. ['BTC']) — resolved to series via the /series listing
-         * @param {string} [$params->category] a kalshi series category (e.g. 'Crypto') — resolved to series via the /series listing
-         * @param {string} [$params->status] 'active' | 'inactive' | 'closed', defaults to options.defaultEventStatus
-         * @param {int} [$params->limit] max number of events to return
+         * @param {string} [$params.query] free-text search resolved server-side via kalshi's series search endpoint
+         * @param {string[]} [$params.queries] multiple free-text searches (alternative to query, unioned)
+         * @param {string} [$params.series_ticker] one or more comma-separated kalshi series tickers (e.g. 'KXBTC') — used verbatim, no search
+         * @param {string[]} [$params.tags] kalshi series tags (e.g. ['BTC']) — resolved to series via the /series listing
+         * @param {string} [$params.category] a kalshi series category (e.g. 'Crypto') — resolved to series via the /series listing
+         * @param {string} [$params.status] 'active' | 'inactive' | 'closed', defaults to options.defaultEventStatus
+         * @param {int} [$params.limit] max number of events to return
          * @return {array[]} an array of event structures
          */
         $queries = $this->parse_search_queries($params);
@@ -2266,7 +2460,7 @@ class kalshi extends Exchange {
             throw new ExchangeError($this->id . ' fetchEvents() missing queries');
         }
         $queriesLength = count($queries);
-        $paramsOmitted = $this->omit($params, array( 'query', 'queries' ));
+        $paramsOmitted = $this->omit($params, array('query', 'queries'));
         $userLimit = $this->safe_integer($paramsOmitted, 'limit');
         // bound how many events are actually FETCHED (not just returned) so a broad scope like
         // category='Crypto' (hundreds of series) doesn't page every one of them
@@ -2287,7 +2481,18 @@ class kalshi extends Exchange {
             $status = 'settled';
         }
         // anything beyond the unified keys is forwarded verbatim to the events endpoint (kalshi filters)
-        $rest = $this->omit($paramsOmitted, array( 'status', 'limit', 'maxPages', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'category', 'series_ticker' ));
+        $rest = $this->omit($paramsOmitted, array(
+            'status',
+            'limit',
+            'maxPages',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'tags',
+            'category',
+            'series_ticker',
+        ));
         if ($this->markets === null) {
             $this->markets = $this->create_safe_dictionary();
         }
@@ -2295,11 +2500,14 @@ class kalshi extends Exchange {
         $rawEvents = array();
         if ($queriesLength > 0) {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            $rawEvents = Async\await($this->fetch_events_by_query($queries, $fetchCap, $rest));
+            $matches = Async\await($this->fetch_events_by_query($queries, $fetchCap, $rest));
+            for ($i = 0; $i < count($matches); $i++) {
+                $rawEvents[] = $matches[$i];
+            }
         } elseif ($eventId !== null) {
             // kalshi's event id (and slug) is the event_ticker — fetch it directly
             $fullEvent = Async\await($this->fetch_raw_event_by_ticker($eventId, $rest));
-            $rawEvents = array( $fullEvent );
+            $rawEvents[] = $fullEvent;
         } else {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
             $seriesTickers = Async\await($this->resolve_event_series_tickers($paramsOmitted));
@@ -2307,7 +2515,10 @@ class kalshi extends Exchange {
             if ($seriesTickersLength === 0) {
                 $this->require_event_query($paramsOmitted);
             }
-            $rawEvents = Async\await($this->fetch_series_events($seriesTickers, $status, $fetchCap, $rest));
+            $seriesEvents = Async\await($this->fetch_series_events($seriesTickers, $status, $fetchCap, $rest));
+            for ($i = 0; $i < count($seriesEvents); $i++) {
+                $rawEvents[] = $seriesEvents[$i];
+            }
         }
         $rawEventsLength = count($rawEvents);
         $result = array();
@@ -2328,7 +2539,7 @@ class kalshi extends Exchange {
         // scoping already happened server-side, so strip the resolved scopes before the client-side
         // pass: applyEventFetchParams' tag filter needs an event-level `tags` field kalshi events lack,
         // and its query filter would drop a "bitcoin"-searched event whose title only says "BTC"
-        $postParams = $this->omit($paramsOmitted, array( 'tags', 'category', 'series_ticker' ));
+        $postParams = $this->omit($paramsOmitted, array('tags', 'category', 'series_ticker'));
         return $this->apply_event_fetch_params($result, $postParams, array());
     }
 
@@ -2339,7 +2550,7 @@ class kalshi extends Exchange {
     private function do_fetch_events_by_query(array $queries, ?int $limit, array $rest = array()) {
         /**
          * @ignore
-         * resolves free-text $queries to ranked event tickers via kalshi's search endpoint, then fetches the top `$limit` events canonically (with nested markets)
+         * resolves free-text queries to ranked event tickers via kalshi's search endpoint, then fetches the top `limit` events canonically (with nested markets)
          * @param {string[]} $queries free-text search strings
          * @param {int} [$limit] max number of events to fetch
          * @param {array} [$rest] extra params forwarded verbatim to the events endpoint
@@ -2400,12 +2611,15 @@ class kalshi extends Exchange {
     private function do_fetch_raw_event_by_ticker(string $ticker, $params = array()) {
         /**
          * @ignore
-         * fetches a single raw kalshi event object (with nested markets) by its event $ticker
-         * @param {string} $ticker the kalshi event $ticker
-         * @param {array} [$params] extra $params forwarded verbatim to the events endpoint
+         * fetches a single raw kalshi event object (with nested markets) by its event ticker
+         * @param {string} $ticker the kalshi event ticker
+         * @param {array} [$params] extra params forwarded verbatim to the events endpoint
          * @return {array} the raw kalshi event object with nested markets
          */
-        $request = array( 'event_ticker' => $ticker, 'with_nested_markets' => true );
+        $request = array(
+            'event_ticker' => $ticker,
+            'with_nested_markets' => true,
+        );
         $response = Async\await($this->kalshiPublicGetEventsEventTicker($this->extend($request, $params)));
         // a typed copy of the event row: the caller-facing dict is never the raw response
         $fullEvent = $this->extend(array(), $this->safe_dict($response, 'event', $response));
@@ -2423,8 +2637,8 @@ class kalshi extends Exchange {
     private function do_resolve_event_series_tickers($params = array()) {
         /**
          * @ignore
-         * resolves a fetchEvents scope ($tags, $category or series_ticker) to a deduplicated list of kalshi series tickers, preserving discovery order
-         * @param {array} [$params] the fetchEvents $params carrying $tags / $category / series_ticker
+         * resolves a fetchEvents scope (tags, category or series_ticker) to a deduplicated list of kalshi series tickers, preserving discovery order
+         * @param {array} [$params] the fetchEvents params carrying tags / category / series_ticker
          * @return {string[]} deduplicated series tickers
          */
         $collected = array();
@@ -2432,7 +2646,9 @@ class kalshi extends Exchange {
         $tags = $this->safe_list($params, 'tags', array());
         $tagsLength = count($tags);
         for ($ti = 0; $ti < $tagsLength; $ti++) {
-            $seriesResponse = Async\await($this->kalshiPublicGetSeries(array( 'tags' => $tags[$ti] )));
+            $seriesResponse = Async\await($this->kalshiPublicGetSeries(array(
+                'tags' => $tags[$ti],
+            )));
             $seriesList = $this->safe_list($seriesResponse, 'series', array());
             $seriesListLength = count($seriesList);
             for ($si = 0; $si < $seriesListLength; $si++) {
@@ -2444,7 +2660,9 @@ class kalshi extends Exchange {
         }
         $category = $this->safe_string($params, 'category');
         if ($category !== null) {
-            $seriesResponse = Async\await($this->kalshiPublicGetSeries(array( 'category' => $category )));
+            $seriesResponse = Async\await($this->kalshiPublicGetSeries(array(
+                'category' => $category,
+            )));
             $seriesList = $this->safe_list($seriesResponse, 'series', array());
             $seriesListLength = count($seriesList);
             for ($si = 0; $si < $seriesListLength; $si++) {
@@ -2485,9 +2703,9 @@ class kalshi extends Exchange {
     private function do_fetch_series_events(array $seriesTickers, ?string $status, ?int $limit, array $rest = array()) {
         /**
          * @ignore
-         * fetches the canonical events (with nested markets) of the given kalshi series, $cursor-paginated per series and stopping once `$limit` events are gathered
+         * fetches the canonical events (with nested markets) of the given kalshi series, cursor-paginated per series and stopping once `limit` events are gathered
          * @param {string[]} $seriesTickers the series to fetch events for
-         * @param {string} $status the kalshi event $status ('open' | 'closed')
+         * @param {string} $status the kalshi event status ('open' | 'closed')
          * @param {int} [$limit] stop fetching once this many events are gathered
          * @param {array} [$rest] extra params forwarded verbatim to the events endpoint
          * @return {array[]} raw kalshi event objects with nested markets
@@ -2551,13 +2769,13 @@ class kalshi extends Exchange {
 
     private function do_fetch_event(string $id, $params = array()) {
         /**
-         * fetches a single prediction-market $event by its $event ticker
+         * fetches a single prediction-market event by its event ticker
          *
          * @see https://trading-api.readme.io/reference/getevent
          *
-         * @param {string} $id the $event ticker
+         * @param {string} $id the event ticker
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $event structure](https://docs.ccxt.com/#/?$id=prediction-$event-structure)
+         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
         $fullEvent = Async\await($this->fetch_raw_event_by_ticker($id, $params));
         $event = $this->parse_event($this->extend(array(), $fullEvent));
@@ -2653,8 +2871,8 @@ class kalshi extends Exchange {
             $rawMarket = $rawMarkets[$i];
             $parsed = $this->parse_market($rawMarket);
             $marketsList[] = $parsed;
-            $totalVolume = $this->sum($totalVolume, $this->safe_number_2($rawMarket, 'volume_fp', 'volume', 0));
-            $totalLiquidity = $this->sum($totalLiquidity, $this->safe_number_2($rawMarket, 'liquidity_dollars', 'liquidity', 0));
+            $totalVolume = ($totalVolume + $this->safe_number_2($rawMarket, 'volume_fp', 'volume', 0));
+            $totalLiquidity = ($totalLiquidity + $this->safe_number_2($rawMarket, 'liquidity_dollars', 'liquidity', 0));
             $marketCreated = $this->parse8601($this->safe_string($rawMarket, 'open_time'));
             if (($marketCreated !== null) && (($earliestCreated === null) || ($marketCreated < $earliestCreated))) {
                 $earliestCreated = $marketCreated;
@@ -2722,15 +2940,15 @@ class kalshi extends Exchange {
         ));
     }
 
-    public function sign(string $path, array $api = array('kalshi'), string $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('kalshi'), string $method = 'GET', $params = array()): array {
         /**
          * @ignore
          * builds the request URL and attaches RSA-PSS SHA-256 authentication headers for private endpoints
-         * @param {string} $path the endpoint $path
-         * @param {string|string[]} [$api] the $api group and $access level
-         * @param {string} [$method] HTTP $method
+         * @param {string} $path the endpoint path
+         * @param {string|string[]} [$api] the api group and access level
+         * @param {string} [$method] HTTP method
          * @param {array} [$params] request parameters
-         * @return {array} a dictionary with $url, $method, body and headers
+         * @return {array} a dictionary with url, method, body and headers
          */
         $apiGroup = $api[0];
         $access = $api[1];
@@ -2752,7 +2970,7 @@ class kalshi extends Exchange {
         $bodyValue = null;
         if ($access === 'private') {
             $this->check_required_credentials();
-            $timestamp = (string) $this->milliseconds();
+            $timestamp = ((string) $this->milliseconds());
             // Signing payload: {timestamp}{METHOD}{path}, where path is the full request path
             // INCLUDING the /trade-api/v2 prefix and any path params substituted in, but NOT
             // the query string (e.g. /trade-api/v2/portfolio/orders/{order_id})
@@ -2762,7 +2980,7 @@ class kalshi extends Exchange {
             $payload = $timestamp . $method . $pathForSigning;
             // RSA-PSS SHA-256 signature with the private key PEM
             $keyParts = explode('\\n', $this->privateKey);
-            $cleanPrivateKey = implode('\n', $keyParts);
+            $cleanPrivateKey = implode("\n", $keyParts);
             $signature = $this->rsa($payload, $cleanPrivateKey, 'sha256', 'pss');
             $headersValue = $this->extend($headersValue, array(
                 'KALSHI-ACCESS-KEY' => $this->apiKey,
@@ -2774,6 +2992,11 @@ class kalshi extends Exchange {
                 $bodyValue = $this->json($query);
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyValue,
+            'headers' => $headersValue,
+        );
     }
 }

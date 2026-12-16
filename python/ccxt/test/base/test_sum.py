@@ -19,6 +19,6 @@ def test_sum():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    # testSharedMethods.assertDeepEqual (exchange, undefined, 'testSum', exchange.sum (), undefined); # todo: bugs in py
+    # testSharedMethods.assertDeepEqual (exchange, undefined, 'testSum', exchange.sum (), undefined); // todo: bugs in py
     test_shared_methods.assert_deep_equal(exchange, None, 'testSum', exchange.sum(2), 2)
     test_shared_methods.assert_deep_equal(exchange, None, 'testSum', exchange.sum(2, 30, 400), 432)

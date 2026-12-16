@@ -9,51 +9,29 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchMarkets(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchMarkets".into());
-    let markets: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_markets", vec![]).await;
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), markets.clone()]);
-    let marketValues: Value = Value::Array(if let Some(__m) = markets.as_map() { __m.values().cloned().collect() } else { Vec::new() });
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marketValues.clone()]);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let marketItem: Value = exchange.safe_dict(&marketValues, i.clone(), &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
-        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketItem);
+    let mut method = Value::Str("fetchMarkets".into());
+    let mut markets = crate::live_dispatch::dispatch(&mut exchange, "fetch_markets", vec![]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[method.clone(), markets.clone()]);
+    let mut marketValues = markets.as_map().into_iter().flat_map(indexmap::IndexMap::values).cloned().collect::<Vec<Value>>();
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), Value::Array(marketValues.clone())]);
+    for i in 0i64..(marketValues.len() as i64) {
+        let mut marketItem = exchange.safe_dict(&Value::Array(marketValues.clone()), Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
+        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketItem.clone());
     }
-    }
-    detectMarketConflicts(exchange, markets);
+    detectMarketConflicts(exchange.clone(), markets.clone());
     return Value::Bool(true);
-
-    Value::Null
 }
 fn detectMarketConflicts(mut exchange: Value, mut marketValues: Value) -> Value {
-    // detect if there are markets with different ids for the same symbol
-    let mut ids: Value = Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    });
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_1 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let market: Value = exchange.safe_dict(&marketValues, i.clone(), &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
-        let symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        if !(ids.as_map().is_some_and(|__m| symbol.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(symbol.to_string(), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
-        }  else {
-            let isDifferent: bool = (ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) != market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
-            assert!(!isDifferent);
+    let mut ids = Value::Map(indexmap::IndexMap::new());
+    for i in 0i64..(marketValues.len() as i64) {
+        let mut market = exchange.safe_dict(&marketValues, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
+        let mut symbol = market.key_read("symbol");
+        if !(ids.as_map().is_some_and(|d| d.contains_key(&symbol.to_string()))) {
+            { let __k = symbol.to_string(); let __v = market.key_read("id"); if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+        } else {
+            let mut isDifferent = (ids.read(&symbol) != market.key_read("id"));
+            assert!(!(isDifferent));
         }
     }
-    }
     return Value::Bool(true);
-
-    Value::Null
 }

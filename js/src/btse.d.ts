@@ -1,5 +1,5 @@
 import Exchange from './abstract/btse.js';
-import type { NullableDict, Balances, Dict, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
+import type { NullableDict, Balances, Dict, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
 /**
  * @class btse
  * @augments Exchange
@@ -40,7 +40,7 @@ export default class btse extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name btse#fetchOrderBook
@@ -191,6 +191,7 @@ export default class btse extends Exchange {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    parseResponseRows(response: Dict | List): List;
     /**
      * @method
      * @name btse#fetchOrderTrades
@@ -325,6 +326,7 @@ export default class btse extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOpenOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    parseOpenOrderResponse(response: Dict | List, market: Market): Order;
     /**
      * @method
      * @name btse#editOrder
@@ -411,6 +413,7 @@ export default class btse extends Exchange {
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
+    fetchTradingFeeRows(spot: boolean, request: Dict): Promise<List>;
     requestWalletHistoryRows(methodName: string, historyTypes: string[], code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
     /**
      * @method
@@ -578,6 +581,7 @@ export default class btse extends Exchange {
      * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
     fetchLeverage(symbol: string, params?: Dict): Promise<Leverage>;
+    parseLeverageResponse(response: Dict | List, symbol: string): Leverage;
     /**
      * @method
      * @name btse#setLeverage
@@ -592,19 +596,8 @@ export default class btse extends Exchange {
      * @returns {object} response from the exchange
      */
     setLeverage(leverage: int, symbol?: Str, params?: Dict): Promise<Dict>;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
-    sign(path: string, api?: string[], method?: string, params?: {}): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: {
-            'request-api': string;
-            'request-nonce': string;
-            'request-sign': string;
-            'Content-Type': string;
-            'BROKER-ID': string;
-        } | undefined;
-    };
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     futuresRequestId(market: Market): Str;
     cleanPath(path: string): string;
     nonce(): int;

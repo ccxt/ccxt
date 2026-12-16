@@ -15,7 +15,7 @@ function test_urlencode_with_array_repeat() {
     ));
     $dict2 = array(
         'a' => 1,
-        'product_ids' => ['AA', 'BB'],
+        'product_ids' => array('AA', 'BB'),
     );
     $expected2a = 'a=1&product_ids=AA&product_ids=BB';
     $expected2b = 'product_ids=AA&product_ids=BB&a=1';

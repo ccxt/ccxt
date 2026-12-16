@@ -9,7 +9,6 @@ namespace ccxt;
 // -----------------------------------------------------------------------------
 use React\Async;
 use React\Promise;
-use \ccxt\Precise;
 include_once __DIR__ . '/test_aggregate.php';
 include_once __DIR__ . '/test_decimal_to_precision.php';
 include_once __DIR__ . '/test_binary_to_base16.php';
@@ -81,7 +80,7 @@ include_once __DIR__ . '/test_mod_pow.php';
 
 function base_tests_init() {
     return Async\async(function () {
-        \React\Async\await(test_language_specific());
+        Async\await(test_language_specific());
         test_constants();
         test_after_constructor();
         test_aggregate();
@@ -138,13 +137,13 @@ function base_tests_init() {
         test_array_concat();
         test_arrays_concat();
         test_uuid();
-        \React\Async\await(test_set_markets_from_exchange());
+        Async\await(test_set_markets_from_exchange());
         test_eth_methods();
         test_keysort();
         test_implode_params();
         test_unique();
         test_urlencode_nested();
-        \React\Async\await(test_fetch_history());
+        Async\await(test_fetch_history());
         test_io();
         test_is_json_encoded_object();
         test_encode_decode();

@@ -7,55 +7,6 @@ public partial class gateeu : gate
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "gateeu" },
-            { "name", "Gate EU" },
-            { "countries", new List<object>() {"EU"} },
-            { "version", "v4" },
-            { "rateLimit", 20 },
-            { "pro", true },
-            { "certified", false },
-            { "urls", new Dictionary<string, object>() {
-                { "api", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "wallet", "https://api.gateeu.com/api/v4" },
-                        { "margin", "https://api.gateeu.com/api/v4" },
-                        { "spot", "https://api.gateeu.com/api/v4" },
-                        { "sub_accounts", "https://api.gateeu.com/api/v4" },
-                        { "earn", "https://api.gateeu.com/api/v4" },
-                    } },
-                    { "private", new Dictionary<string, object>() {
-                        { "withdrawals", "https://api.gateeu.com/api/v4" },
-                        { "wallet", "https://api.gateeu.com/api/v4" },
-                        { "margin", "https://api.gateeu.com/api/v4" },
-                        { "spot", "https://api.gateeu.com/api/v4" },
-                        { "subAccounts", "https://api.gateeu.com/api/v4" },
-                        { "unified", "https://api.gateeu.com/api/v4" },
-                        { "rebate", "https://api.gateeu.com/api/v4" },
-                        { "earn", "https://api.gateeu.com/api/v4" },
-                        { "account", "https://api.gateeu.com/api/v4" },
-                        { "loan", "https://api.gateeu.com/api/v4" },
-                        { "otc", "https://api.gateeu.com/api/v4" },
-                    } },
-                } },
-            } },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", true },
-                { "spot", true },
-                { "margin", true },
-                { "swap", false },
-                { "future", false },
-                { "option", null },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "fetchMarkets", new Dictionary<string, object>() {
-                    { "types", new List<object>() {"spot"} },
-                } },
-                { "fetchOrderBook", new Dictionary<string, object>() {
-                    { "maxSpotLimit", 100 },
-                } },
-                { "mica", true },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "gateeu" }, { "name", "Gate EU" }, { "countries", new List<object>() { "EU" } }, { "version", "v4" }, { "rateLimit", 20 }, { "pro", true }, { "certified", false }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "wallet", "https://api.gateeu.com/api/v4" }, { "margin", "https://api.gateeu.com/api/v4" }, { "spot", "https://api.gateeu.com/api/v4" }, { "sub_accounts", "https://api.gateeu.com/api/v4" }, { "earn", "https://api.gateeu.com/api/v4" } } }, { "private", new Dictionary<string, object>() { { "withdrawals", "https://api.gateeu.com/api/v4" }, { "wallet", "https://api.gateeu.com/api/v4" }, { "margin", "https://api.gateeu.com/api/v4" }, { "spot", "https://api.gateeu.com/api/v4" }, { "subAccounts", "https://api.gateeu.com/api/v4" }, { "unified", "https://api.gateeu.com/api/v4" }, { "rebate", "https://api.gateeu.com/api/v4" }, { "earn", "https://api.gateeu.com/api/v4" }, { "account", "https://api.gateeu.com/api/v4" }, { "loan", "https://api.gateeu.com/api/v4" }, { "otc", "https://api.gateeu.com/api/v4" } } } } } } }, { "has", new Dictionary<string, object>() { { "CORS", true }, { "spot", true }, { "margin", true }, { "swap", false }, { "future", false }, { "option", null } } }, { "options", new Dictionary<string, object>() { { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "spot" } } } }, { "fetchOrderBook", new Dictionary<string, object>() { { "maxSpotLimit", 100 } } }, { "mica", true } } } });
     }
 }

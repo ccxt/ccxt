@@ -6,20 +6,20 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.blofin import ImplicitAPI
 import hashlib
-from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Leverage, Leverages, LeverageTier, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, DepositAddress, DepositWithdrawFees, FundingRate, FundingRateHistory, Int, LedgerEntry, Leverage, LeverageTier, Leverages, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import InvalidAddress
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NullResponse
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
@@ -31,9 +31,9 @@ class blofin(Exchange, ImplicitAPI):
         return self.deep_extend(super(blofin, self).describe(), {
             'id': 'blofin',
             'name': 'BloFin',
-            'countries': ['MH'],  # Marshall Islands
+            'countries': ['MH'],
             'version': 'v1',
-            'rateLimit': 200,  # 1500 requests per 5 minutes per IP is the binding budget => 200ms per request (500/min allows 120ms, but 1500/5min does not)
+            'rateLimit': 200,
             'pro': True,
             'has': {
                 'CORS': None,
@@ -188,128 +188,336 @@ class blofin(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'market/instruments': {'cost': 1},
-                        'market/instruments-history': {'cost': 1},
-                        'market/tickers': {'cost': 1},
-                        'market/books': {'cost': 1},
-                        'market/trades': {'cost': 1},
-                        'market/mark-price': {'cost': 1},
-                        'market/funding-rate': {'cost': 1},
-                        'market/funding-rate-history': {'cost': 1},
-                        'market/candles': {'cost': 1},
-                        'market/index-candles': {'cost': 1},
-                        'market/mark-price-candles': {'cost': 1},
-                        'market/position-tiers': {'cost': 1},
+                        'market/instruments': {
+                            'cost': 1,
+                        },
+                        'market/instruments-history': {
+                            'cost': 1,
+                        },
+                        'market/tickers': {
+                            'cost': 1,
+                        },
+                        'market/books': {
+                            'cost': 1,
+                        },
+                        'market/trades': {
+                            'cost': 1,
+                        },
+                        'market/mark-price': {
+                            'cost': 1,
+                        },
+                        'market/funding-rate': {
+                            'cost': 1,
+                        },
+                        'market/funding-rate-history': {
+                            'cost': 1,
+                        },
+                        'market/candles': {
+                            'cost': 1,
+                        },
+                        'market/index-candles': {
+                            'cost': 1,
+                        },
+                        'market/mark-price-candles': {
+                            'cost': 1,
+                        },
+                        'market/position-tiers': {
+                            'cost': 1,
+                        },
                         # spot
-                        'spot/market/instruments': {'cost': 1},
-                        'spot/market/tickers': {'cost': 1},
-                        'spot/market/books': {'cost': 1},
-                        'spot/market/trades': {'cost': 1},
-                        'spot/market/candles': {'cost': 1},
+                        'spot/market/instruments': {
+                            'cost': 1,
+                        },
+                        'spot/market/tickers': {
+                            'cost': 1,
+                        },
+                        'spot/market/books': {
+                            'cost': 1,
+                        },
+                        'spot/market/trades': {
+                            'cost': 1,
+                        },
+                        'spot/market/candles': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
                         # account
-                        'asset/balances': {'cost': 1},
-                        'asset/bills': {'cost': 1},
-                        'asset/withdrawal-history': {'cost': 1},
-                        'asset/deposit-history': {'cost': 1},
-                        'asset/deposit-address': {'cost': 1},
-                        'account/config': {'cost': 1},
-                        'asset/currencies': {'cost': 1},
+                        'asset/balances': {
+                            'cost': 1,
+                        },
+                        'asset/bills': {
+                            'cost': 1,
+                        },
+                        'asset/withdrawal-history': {
+                            'cost': 1,
+                        },
+                        'asset/deposit-history': {
+                            'cost': 1,
+                        },
+                        'asset/deposit-address': {
+                            'cost': 1,
+                        },
+                        'account/config': {
+                            'cost': 1,
+                        },
+                        'asset/currencies': {
+                            'cost': 1,
+                        },
                         # trading
-                        'account/balance': {'cost': 1},
-                        'account/positions': {'cost': 1},
-                        'account/positions-history': {'cost': 1},
-                        'account/funding-fees': {'cost': 1},
-                        'account/margin-mode': {'cost': 1},
-                        'account/position-mode': {'cost': 1},
-                        'account/leverage-info': {'cost': 1},
-                        'account/batch-leverage-info': {'cost': 1},
-                        'trade/orders-pending': {'cost': 1.67},
-                        'trade/order-detail': {'cost': 1.67},
-                        'trade/orders-tpsl-pending': {'cost': 1.67},
-                        'trade/order-tpsl-detail': {'cost': 1.67},
-                        'trade/orders-algo-pending': {'cost': 1.67},
-                        'trade/orders-history': {'cost': 1.67},
-                        'trade/orders-tpsl-history': {'cost': 1.67},
-                        'trade/orders-algo-history': {'cost': 1.67},  # todo new
-                        'trade/fills-history': {'cost': 1.67},
-                        'trade/order/price-range': {'cost': 1.67},
+                        'account/balance': {
+                            'cost': 1,
+                        },
+                        'account/positions': {
+                            'cost': 1,
+                        },
+                        'account/positions-history': {
+                            'cost': 1,
+                        },
+                        'account/funding-fees': {
+                            'cost': 1,
+                        },
+                        'account/margin-mode': {
+                            'cost': 1,
+                        },
+                        'account/position-mode': {
+                            'cost': 1,
+                        },
+                        'account/leverage-info': {
+                            'cost': 1,
+                        },
+                        'account/batch-leverage-info': {
+                            'cost': 1,
+                        },
+                        'trade/orders-pending': {
+                            'cost': 1.67,
+                        },
+                        'trade/order-detail': {
+                            'cost': 1.67,
+                        },
+                        'trade/orders-tpsl-pending': {
+                            'cost': 1.67,
+                        },
+                        'trade/order-tpsl-detail': {
+                            'cost': 1.67,
+                        },
+                        'trade/orders-algo-pending': {
+                            'cost': 1.67,
+                        },
+                        'trade/orders-history': {
+                            'cost': 1.67,
+                        },
+                        'trade/orders-tpsl-history': {
+                            'cost': 1.67,
+                        },
+                        'trade/orders-algo-history': {
+                            'cost': 1.67,
+                        },
+                        'trade/fills-history': {
+                            'cost': 1.67,
+                        },
+                        'trade/order/price-range': {
+                            'cost': 1.67,
+                        },
                         # affiliate
-                        'affiliate/basic': {'cost': 1},
-                        'affiliate/referral-code': {'cost': 1},
-                        'affiliate/invitees': {'cost': 1},
-                        'affiliate/sub-invitees': {'cost': 1},
-                        'affiliate/sub-affiliates': {'cost': 1},
-                        'affiliate/invitees/daily/info': {'cost': 1},
+                        'affiliate/basic': {
+                            'cost': 1,
+                        },
+                        'affiliate/referral-code': {
+                            'cost': 1,
+                        },
+                        'affiliate/invitees': {
+                            'cost': 1,
+                        },
+                        'affiliate/sub-invitees': {
+                            'cost': 1,
+                        },
+                        'affiliate/sub-affiliates': {
+                            'cost': 1,
+                        },
+                        'affiliate/invitees/daily/info': {
+                            'cost': 1,
+                        },
                         # copy trading
-                        'copytrading/instruments': {'cost': 1},
-                        'copytrading/config': {'cost': 1},
-                        'copytrading/account/balance': {'cost': 1},
-                        'copytrading/account/positions-by-order': {'cost': 1},
-                        'copytrading/account/positions-details-by-order': {'cost': 1},
-                        'copytrading/account/positions-by-contract': {'cost': 1},
-                        'copytrading/account/position-mode': {'cost': 1},
-                        'copytrading/account/leverage-info': {'cost': 1},
-                        'copytrading/trade/orders-pending': {'cost': 1.67},
-                        'copytrading/trade/pending-tpsl-by-contract': {'cost': 1.67},
-                        'copytrading/trade/position-history-by-order': {'cost': 1.67},
-                        'copytrading/trade/orders-history': {'cost': 1.67},
-                        'copytrading/trade/pending-tpsl-by-order': {'cost': 1.67},
+                        'copytrading/instruments': {
+                            'cost': 1,
+                        },
+                        'copytrading/config': {
+                            'cost': 1,
+                        },
+                        'copytrading/account/balance': {
+                            'cost': 1,
+                        },
+                        'copytrading/account/positions-by-order': {
+                            'cost': 1,
+                        },
+                        'copytrading/account/positions-details-by-order': {
+                            'cost': 1,
+                        },
+                        'copytrading/account/positions-by-contract': {
+                            'cost': 1,
+                        },
+                        'copytrading/account/position-mode': {
+                            'cost': 1,
+                        },
+                        'copytrading/account/leverage-info': {
+                            'cost': 1,
+                        },
+                        'copytrading/trade/orders-pending': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/pending-tpsl-by-contract': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/position-history-by-order': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/orders-history': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/pending-tpsl-by-order': {
+                            'cost': 1.67,
+                        },
                         # user
-                        'user/query-apikey': {'cost': 1},
+                        'user/query-apikey': {
+                            'cost': 1,
+                        },
                         # tax
-                        'spot/trade/fills-history': {'cost': 1},
+                        'spot/trade/fills-history': {
+                            'cost': 1,
+                        },
                         # spot
-                        'spot/trade/orders-pending': {'cost': 1.67},
-                        'spot/trade/order-detail': {'cost': 1.67},
-                        'spot/trade/orders-algo-pending': {'cost': 1.67},
-                        'spot/trade/orders-history': {'cost': 1.67},
-                        'spot/trade/orders-algo-history': {'cost': 1.67},
-                        'spot/trade/order/price-range': {'cost': 1.67},
+                        'spot/trade/orders-pending': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/order-detail': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/orders-algo-pending': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/orders-history': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/orders-algo-history': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/order/price-range': {
+                            'cost': 1.67,
+                        },
                     },
                     'post': {
                         # account
-                        'asset/transfer': {'cost': 1},
-                        'asset/demo-apply-money': {'cost': 1},
-                        'asset/withdrawal-apply': {'cost': 1},
+                        'asset/transfer': {
+                            'cost': 1,
+                        },
+                        'asset/demo-apply-money': {
+                            'cost': 1,
+                        },
+                        'asset/withdrawal-apply': {
+                            'cost': 1,
+                        },
                         # trading
-                        'account/set-margin-mode': {'cost': 1.67},
-                        'account/set-position-mode': {'cost': 1.67},
-                        'account/set-leverage': {'cost': 1.67},
-                        'trade/order': {'cost': 1.67},
-                        'trade/batch-orders': {'cost': 1.67},
-                        'trade/order-tpsl': {'cost': 1.67},
-                        'trade/order-algo': {'cost': 1.67},
-                        'trade/cancel-order': {'cost': 1.67},
-                        'trade/cancel-batch-orders': {'cost': 1.67},
-                        'trade/cancel-tpsl': {'cost': 1.67},
-                        'trade/cancel-algo': {'cost': 1.67},
-                        'trade/amend-order': {'cost': 1.67},
-                        'trade/amend-batch-orders': {'cost': 1.67},
-                        'trade/amend-tpsl': {'cost': 1.67},
-                        'trade/amend-algo': {'cost': 1.67},
-                        'trade/close-position': {'cost': 1.67},
+                        'account/set-margin-mode': {
+                            'cost': 1.67,
+                        },
+                        'account/set-position-mode': {
+                            'cost': 1.67,
+                        },
+                        'account/set-leverage': {
+                            'cost': 1.67,
+                        },
+                        'trade/order': {
+                            'cost': 1.67,
+                        },
+                        'trade/batch-orders': {
+                            'cost': 1.67,
+                        },
+                        'trade/order-tpsl': {
+                            'cost': 1.67,
+                        },
+                        'trade/order-algo': {
+                            'cost': 1.67,
+                        },
+                        'trade/cancel-order': {
+                            'cost': 1.67,
+                        },
+                        'trade/cancel-batch-orders': {
+                            'cost': 1.67,
+                        },
+                        'trade/cancel-tpsl': {
+                            'cost': 1.67,
+                        },
+                        'trade/cancel-algo': {
+                            'cost': 1.67,
+                        },
+                        'trade/amend-order': {
+                            'cost': 1.67,
+                        },
+                        'trade/amend-batch-orders': {
+                            'cost': 1.67,
+                        },
+                        'trade/amend-tpsl': {
+                            'cost': 1.67,
+                        },
+                        'trade/amend-algo': {
+                            'cost': 1.67,
+                        },
+                        'trade/close-position': {
+                            'cost': 1.67,
+                        },
                         # spot
-                        'spot/trade/order': {'cost': 1.67},
-                        'spot/trade/batch-orders': {'cost': 1.67},
-                        'spot/trade/order-algo': {'cost': 1.67},
-                        'spot/trade/cancel-order': {'cost': 1.67},
-                        'spot/trade/cancel-batch-orders': {'cost': 1.67},
-                        'spot/trade/cancel-algo': {'cost': 1.67},
+                        'spot/trade/order': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/batch-orders': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/order-algo': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/cancel-order': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/cancel-batch-orders': {
+                            'cost': 1.67,
+                        },
+                        'spot/trade/cancel-algo': {
+                            'cost': 1.67,
+                        },
                         # copy trading
-                        'copytrading/account/set-position-mode': {'cost': 1.67},
-                        'copytrading/account/set-leverage': {'cost': 1.67},
-                        'copytrading/trade/place-order': {'cost': 1.67},
-                        'copytrading/trade/cancel-order': {'cost': 1.67},
-                        'copytrading/trade/place-tpsl-by-contract': {'cost': 1.67},
-                        'copytrading/trade/cancel-tpsl-by-contract': {'cost': 1.67},
-                        'copytrading/trade/place-tpsl-by-order': {'cost': 1.67},
-                        'copytrading/trade/cancel-tpsl-by-order': {'cost': 1.67},
-                        'copytrading/trade/close-position-by-order': {'cost': 1.67},
-                        'copytrading/trade/close-position-by-contract': {'cost': 1.67},
+                        'copytrading/account/set-position-mode': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/account/set-leverage': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/place-order': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/cancel-order': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/place-tpsl-by-contract': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/cancel-tpsl-by-contract': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/place-tpsl-by-order': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/cancel-tpsl-by-order': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/close-position-by-order': {
+                            'cost': 1.67,
+                        },
+                        'copytrading/trade/close-position-by-contract': {
+                            'cost': 1.67,
+                        },
                     },
                 },
             },
@@ -399,7 +607,7 @@ class blofin(Exchange, ImplicitAPI):
                     'extends': 'default',
                     'createOrder': {
                         'marginMode': True,
-                        'triggerPrice': False,  # todo
+                        'triggerPrice': False,
                         'triggerPriceType': None,
                         'triggerDirection': False,
                         'stopLossPrice': True,
@@ -426,96 +634,96 @@ class blofin(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '400': BadRequest,  # Body can not be empty
-                    '401': AuthenticationError,  # Invalid signature
-                    '500': ExchangeError,  # Internal Server Error
-                    '404': BadRequest,  # not found
-                    '405': BadRequest,  # Method Not Allowed
-                    '406': BadRequest,  # Not Acceptable
-                    '429': RateLimitExceeded,  # Too Many Requests
-                    '152001': BadRequest,  # Parameter {} cannot be empty - verified live 2026-09-14 (withdrawal-apply without addrType)
-                    '152002': BadRequest,  # Parameter {} error - verified live 2026-09-14 (short-form chain id in withdrawal-apply; NOTE the live message omits the field name)
-                    '152003': BadRequest,  # Either parameter {} or {} is required
-                    '152004': BadRequest,  # JSON syntax error
-                    '152005': BadRequest,  # Parameter error: wrong or empty
-                    '152006': InvalidOrder,  # Batch orders can be placed for up to 20 at once
-                    '152007': InvalidOrder,  # Batch orders can only be placed with the same instId and marginMode
-                    '152008': InvalidOrder,  # Only the same field is allowed for bulk cancellation of orders, orderId is preferred
-                    '152009': InvalidOrder,  # {} must be a combination of numbers, letters, or underscores, and the maximum length of characters is 32
-                    '150003': InvalidOrder,  # clientId already exist
-                    '150004': InvalidOrder,  # Insufficient balance. please adjust the amount and try again
-                    '542': InvalidOrder,  # Exceeded the maximum order size limit
-                    '102002': InvalidOrder,  # Duplicate customized order ID
-                    '102005': InvalidOrder,  # Position had been closed
-                    '102014': InvalidOrder,  # Limit order exceeds maximum order size limit
-                    '102015': InvalidOrder,  # Market order exceeds maximum order size limit
-                    '102022': InvalidOrder,  # Failed to place order. You don’t have any positions of this contract. Turn off Reduce-only to continue.
-                    '102037': InvalidOrder,  # TP trigger price should be higher than the latest trading price
-                    '102038': InvalidOrder,  # SL trigger price should be lower than the latest trading price
-                    '102039': InvalidOrder,  # TP trigger price should be lower than the latest trading price
-                    '102040': InvalidOrder,  # SL trigger price should be higher than the latest trading price
-                    '102047': InvalidOrder,  # Stop loss trigger price should be higher than the order price
-                    '102048': InvalidOrder,  # stop loss trigger price must be higher than the best bid price
-                    '102049': InvalidOrder,  # Take profit trigger price should be lower than the order price
-                    '102050': InvalidOrder,  # stop loss trigger price must be lower than the best ask price
-                    '102051': InvalidOrder,  # stop loss trigger price should be lower than the order price
-                    '102052': InvalidOrder,  # take profit trigger price should be higher than the order price
-                    '102053': InvalidOrder,  # take profit trigger price should be lower than the best bid price
-                    '102054': InvalidOrder,  # take profit trigger price should be higher than the best ask price
-                    '102055': InvalidOrder,  # stop loss trigger price should be lower than the best ask price
-                    '102064': BadRequest,  # Buy price is not within the price limit (Minimum: 310.40; Maximum:1,629.40)
-                    '102065': BadRequest,  # Sell price is not within the price limit
-                    '102068': BadRequest,  # Cancel failed as the order has been filled, triggered, canceled or does not exist
-                    '103013': ExchangeError,  # Internal error; unable to process your request. Please try again.
-                    '102067': OrderNotFound,  # Order modification failed as the order has been filled, triggered, canceled or does not exist.
-                    '102089': BadRequest,  # Position mode mismatch
-                    '102148': DuplicateOrderId,  # Duplicate requestId, request ignored.
-                    '103003': InsufficientFunds,  # Order failed. Insufficient USDT margin in account
-                    '110006': InvalidOrder,  # You have pending cross orders. Please cancel them before adjusting your leverage.
-                    '110019': InvalidOrder,  # Setting failed. Cancel any open orders, and close positions first.
-                    '148082': BadRequest,  # Callback percentage range 0.1% - 100%
-                    '148083': BadRequest,  # Callback constant range
-                    '152011': PermissionDenied,  # Transaction API Key does not support brokerId
-                    '152012': BadRequest,  # BrokerId is required
-                    '152013': PermissionDenied,  # Unmatched brokerId, please check your API key's bound broker
-                    '152014': BadRequest,  # Instrument ID does not exist
-                    '152015': BadRequest,  # Number of instId values exceeds the maximum limit of 20
-                    '152020': InvalidAddress,  # Address binding not found.
-                    '152022': BadRequest,  # Current network is not available.
-                    '152023': PermissionDenied,  # This address is still within the 24-hour withdrawal lock period.
-                    '152024': PermissionDenied,  # Your account now can only withdraw to whitelist addresses.
-                    '152025': PermissionDenied,  # Deposits not supported yet, contact customer support for details.
-                    '152026': BadRequest,  # Amount precision error.
-                    '152027': BadRequest,  # The withdrawal must exceed the minimum limit.
-                    '152028': InsufficientFunds,  # Insufficient balance.
-                    '152029': PermissionDenied,  # The maximum daily withdrawal amount has been reached.
-                    '152030': DuplicateOrderId,  # Duplicated clientId.
-                    '152031': InvalidAddress,  # This address is not marked as verification-free. - verified live 2026-09-14 (account-policy rejection, address must carry the verification-free flag for api withdrawals)
-                    '152032': PermissionDenied,  # Quick withdrawal daily limit exceeded. Please complete 2FA verification.
-                    '152401': AuthenticationError,  # Access key does not exist
-                    '152402': AuthenticationError,  # Access key has expired
-                    '152404': PermissionDenied,  # This operation is not supported, Please check the requestPath or API key permissions. - verified live 2026-09-14 (api key without the withdrawal permission)
-                    '152405': InvalidNonce,  # Timestamp in header or signature has expired, need to be within 60s
-                    '152406': PermissionDenied,  # Your IP is not included in your API key's IP whitelist
-                    '152407': InvalidNonce,  # Repeated nonce, Reusing within 60 seconds is not allowed.
-                    '152408': AuthenticationError,  # Passphrase error
-                    '152409': AuthenticationError,  # Signature verification failed
-                    '152410': InvalidNonce,  # The value of ACCESS-TIMESTAMP needs to be a millisecond timestamp
-                    '152420': DuplicateOrderId,  # Duplicate order in batch request
-                    '152421': DuplicateOrderId,  # requestId already exists, please try again later
-                    '152422': BadRequest,  # Exactly one of callbackRatio and callbackSpread must be provided
-                    '152423': InvalidOrder,  # New size cannot be less than filled size
-                    '152428': BadRequest,  # Invalid trigger price type
-                    '152429': BadRequest,  # Request expired, ttl exceeded
-                    'Order failed. Insufficient USDT margin in account': InsufficientFunds,  # Insufficient USDT margin in account
+                    '400': BadRequest,
+                    '401': AuthenticationError,
+                    '500': ExchangeError,
+                    '404': BadRequest,
+                    '405': BadRequest,
+                    '406': BadRequest,
+                    '429': RateLimitExceeded,
+                    '152001': BadRequest,
+                    '152002': BadRequest,
+                    '152003': BadRequest,
+                    '152004': BadRequest,
+                    '152005': BadRequest,
+                    '152006': InvalidOrder,
+                    '152007': InvalidOrder,
+                    '152008': InvalidOrder,
+                    '152009': InvalidOrder,
+                    '150003': InvalidOrder,
+                    '150004': InvalidOrder,
+                    '542': InvalidOrder,
+                    '102002': InvalidOrder,
+                    '102005': InvalidOrder,
+                    '102014': InvalidOrder,
+                    '102015': InvalidOrder,
+                    '102022': InvalidOrder,
+                    '102037': InvalidOrder,
+                    '102038': InvalidOrder,
+                    '102039': InvalidOrder,
+                    '102040': InvalidOrder,
+                    '102047': InvalidOrder,
+                    '102048': InvalidOrder,
+                    '102049': InvalidOrder,
+                    '102050': InvalidOrder,
+                    '102051': InvalidOrder,
+                    '102052': InvalidOrder,
+                    '102053': InvalidOrder,
+                    '102054': InvalidOrder,
+                    '102055': InvalidOrder,
+                    '102064': BadRequest,
+                    '102065': BadRequest,
+                    '102068': BadRequest,
+                    '103013': ExchangeError,
+                    '102067': OrderNotFound,
+                    '102089': BadRequest,
+                    '102148': DuplicateOrderId,
+                    '103003': InsufficientFunds,
+                    '110006': InvalidOrder,
+                    '110019': InvalidOrder,
+                    '148082': BadRequest,
+                    '148083': BadRequest,
+                    '152011': PermissionDenied,
+                    '152012': BadRequest,
+                    '152013': PermissionDenied,
+                    '152014': BadRequest,
+                    '152015': BadRequest,
+                    '152020': InvalidAddress,
+                    '152022': BadRequest,
+                    '152023': PermissionDenied,
+                    '152024': PermissionDenied,
+                    '152025': PermissionDenied,
+                    '152026': BadRequest,
+                    '152027': BadRequest,
+                    '152028': InsufficientFunds,
+                    '152029': PermissionDenied,
+                    '152030': DuplicateOrderId,
+                    '152031': InvalidAddress,
+                    '152032': PermissionDenied,
+                    '152401': AuthenticationError,
+                    '152402': AuthenticationError,
+                    '152404': PermissionDenied,
+                    '152405': InvalidNonce,
+                    '152406': PermissionDenied,
+                    '152407': InvalidNonce,
+                    '152408': AuthenticationError,
+                    '152409': AuthenticationError,
+                    '152410': InvalidNonce,
+                    '152420': DuplicateOrderId,
+                    '152421': DuplicateOrderId,
+                    '152422': BadRequest,
+                    '152423': InvalidOrder,
+                    '152428': BadRequest,
+                    '152429': BadRequest,
+                    'Order failed. Insufficient USDT margin in account': InsufficientFunds,
                 },
                 'broad': {
-                    'Internal Server Error': ExchangeNotAvailable,  # {"code":500,"data":{},"detailMsg":"","error_code":"500","error_message":"Internal Server Error","msg":"Internal Server Error"}
-                    'server error': ExchangeNotAvailable,  # {"code":500,"data":{},"detailMsg":"","error_code":"500","error_message":"server error 1236805249","msg":"server error 1236805249"}
+                    'Internal Server Error': ExchangeNotAvailable,
+                    'server error': ExchangeNotAvailable,
                 },
             },
             'httpExceptions': {
-                '429': ExchangeNotAvailable,  # https://github.com/ccxt/ccxt/issues/9612
+                '429': ExchangeNotAvailable,
             },
             'precisionMode': TICK_SIZE,
             'options': {
@@ -612,13 +820,13 @@ class blofin(Exchange, ImplicitAPI):
                     'method': 'privatePostTradeCancelBatchOrders',
                 },
                 'fetchClosedOrders': {
-                    'method': 'privateGetTradeOrdersHistory',  # privateGetTradeOrdersTpslHistory
+                    'method': 'privateGetTradeOrdersHistory',
                 },
                 'withdraw': {
                     # a funding password credential is required by the exchange for the
                     # withdraw call (not to be confused with the api password credential)
                     'password': None,
-                    'pwd': None,  # password or pwd both work
+                    'pwd': None,
                 },
                 'exchangeType': {
                     'spot': 'SPOT',
@@ -659,7 +867,7 @@ class blofin(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         symbol = base + '/' + quote
-        if swap:
+        if swap and (settle is not None):
             symbol = base + '/' + quote + ':' + settle
         tickSize = self.safe_string(market, 'tickSize')
         fees = self.safe_dict_2(self.fees, type, 'trading', {})
@@ -677,6 +885,10 @@ class blofin(Exchange, ImplicitAPI):
         }
         if contract:
             costLimits['max'] = None
+        margin = spot and Precise.string_gt(maxLeverage, '1')
+        linear = (contractType == 'linear') if contract else None
+        inverse = (contractType == 'inverse') if contract else None
+        contractSize = self.safe_number(market, 'contractValue') if contract else None
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -689,16 +901,16 @@ class blofin(Exchange, ImplicitAPI):
             'type': type,
             'spot': spot,
             'option': option,
-            'margin': (spot and Precise.string_gt(maxLeverage, '1')),
+            'margin': margin,
             'swap': swap,
             'future': future,
             'active': isActive,
             'taker': taker,
             'maker': maker,
             'contract': contract,
-            'linear': (contractType == 'linear') if contract else None,
-            'inverse': (contractType == 'inverse') if contract else None,
-            'contractSize': self.safe_number(market, 'contractValue') if contract else None,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': None,
             'expiryDatetime': None,
             'strike': None,
@@ -728,7 +940,7 @@ class blofin(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://blofin.com/docs#get-order-book
 
@@ -798,7 +1010,7 @@ class blofin(Exchange, ImplicitAPI):
         symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open24h')
-        spot = self.safe_bool(marketResolved, 'spot', False)
+        spot = marketResolved['spot']
         linear = self.safe_bool(marketResolved, 'linear', False)
         quoteVolume = self.safe_string(ticker, 'volCurrency24h') if (spot) else None
         # vol24h is in contracts for swaps, volCurrency24h is in base currency
@@ -1018,16 +1230,16 @@ class blofin(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
         }
-        response = None
         if limit is not None:
             request['limit'] = limit  # default 100
         method, paramsMethod = self.handle_option_string_and_params(paramsNoPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades')
-        if method == 'publicGetMarketTrades':
-            response = self.publicGetMarketTrades(self.extend(request, paramsMethod))
+        if method != 'publicGetMarketTrades':
+            return self.parse_trades([], market, since, limit)
+        response = self.publicGetMarketTrades(self.extend(request, paramsMethod))
         data = self.safe_list(response, 'data', [])
         return self.parse_trades(data, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "1678928760000", // timestamp
@@ -1062,14 +1274,14 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
         paginate = False
-        query = None
+        query = {}
         paginate, query = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, query, 100)
@@ -1082,7 +1294,7 @@ class blofin(Exchange, ImplicitAPI):
         if since is not None:
             durationInMilliseconds = self.parse_timeframe(timeframe) * 1000
             request['before'] = max(since - 1, 0)
-            request['after'] = self.sum(since, durationInMilliseconds * limitResolved)
+            request['after'] = (since + (durationInMilliseconds * limitResolved))
         until = self.safe_integer(query, 'until')
         if until is not None:
             request['after'] = until
@@ -1101,7 +1313,7 @@ class blofin(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: timestamp in ms of the latest funding rate to fetch
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
@@ -1110,7 +1322,7 @@ class blofin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         paginate = False
-        query = None
+        query = {}
         paginate, query = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, query, 100)
@@ -1140,7 +1352,7 @@ class blofin(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
@@ -1197,7 +1409,7 @@ class blofin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise ExchangeError(self.id + ' fetchFundingRate() is only valid for swap markets')
         request = {
             'instId': market['id'],
@@ -1258,14 +1470,15 @@ class blofin(Exchange, ImplicitAPI):
         #     }
         # }
         #
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_dict(response, 'data', {})
         timestamp = self.safe_integer(data, 'ts')
         details = self.safe_list(data, 'details', [])
         for i in range(0, len(details)):
             balance = self.safe_dict(details, i)
-            currencyId = self.safe_string(balance, 'currency')
-            code = self.safe_currency_code(currencyId)
+            code = self.safe_currency_code(self.safe_string(balance, 'currency'))
             account = self.account()
             # it may be incorrect to use total, free and used for swap accounts
             eq = self.safe_string(balance, 'equity')
@@ -1297,12 +1510,13 @@ class blofin(Exchange, ImplicitAPI):
         #      ]
         #  }
         #
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
             balance = self.safe_dict(data, i)
-            currencyId = self.safe_string(balance, 'currency')
-            code = self.safe_currency_code(currencyId)
+            code = self.safe_currency_code(self.safe_string(balance, 'currency'))
             account = self.account()
             # it may be incorrect to use total, free and used for swap accounts
             account['total'] = self.safe_string(balance, 'balance')
@@ -1336,15 +1550,13 @@ class blofin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         accountType, paramsAccountType = self.handle_option_string_and_params_2(params, 'fetchBalance', 'accountType', 'type')
-        request = {
-        }
-        response: dict
+        request = {}
         if accountType is not None and accountType != 'swap':
             parsedAccountType = self.safe_string(self.options['accountsByType'], accountType, accountType)
             request['accountType'] = parsedAccountType
-            response = self.privateGetAssetBalances(self.extend(request, paramsAccountType))
-        else:
-            response = self.privateGetAccountBalance(self.extend(request, paramsAccountType))
+            assets = self.privateGetAssetBalances(self.extend(request, paramsAccountType))
+            return self.parse_balance_by_type(assets)
+        response = self.privateGetAccountBalance(self.extend(request, paramsAccountType))
         return self.parse_balance_by_type(response)
 
     def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
@@ -1361,7 +1573,7 @@ class blofin(Exchange, ImplicitAPI):
             'brokerId': self.safe_string(self.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         }
         marginMode = None
-        query = None
+        query = {}
         marginMode, query = self.handle_margin_mode_and_params('createOrder', params, 'cross')
         request['marginMode'] = marginMode
         triggerPriceAny = self.safe_string_n(query, ['triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
@@ -1488,8 +1700,7 @@ class blofin(Exchange, ImplicitAPI):
         status = self.parse_order_status(self.safe_string(order, 'state'))
         feeCostString = self.safe_string(order, 'fee')
         amount = self.safe_string(order, 'size')
-        contractSize = self.safe_string(marketResolved, 'contractSize')
-        baseAmount = Precise.string_mul(contractSize, filled)
+        baseAmount = Precise.string_mul(self.safe_string(marketResolved, 'contractSize'), filled)
         cost = None
         if average is not None:
             cost = Precise.string_mul(average, baseAmount)
@@ -1497,8 +1708,7 @@ class blofin(Exchange, ImplicitAPI):
         fee = None
         if feeCostString is not None:
             feeCostSigned = Precise.string_abs(feeCostString)
-            feeCurrencyId = self.safe_string(order, 'feeCcy')
-            feeCurrencyCode = self.safe_currency_code(feeCurrencyId)
+            feeCurrencyCode = self.safe_currency_code(self.safe_string(order, 'feeCcy'))
             if feeCurrencyCode is None:
                 feeCurrencyCode = self.safe_string(marketResolved, 'settle')
             fee = {
@@ -1558,17 +1768,17 @@ class blofin(Exchange, ImplicitAPI):
         :param bool [params.reduceOnly]: a mark to reduce the position size for margin, swap and future orders
         :param bool [params.postOnly]: True to place a post only order
         :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross'
-        :param float [params.stopLossPrice]: stop loss trigger price(will use privatePostTradeOrderTpsl)
-        :param float [params.takeProfitPrice]: take profit trigger price(will use privatePostTradeOrderTpsl)
+        :param float [params.stopLossPrice]: stop loss trigger price (will use privatePostTradeOrderTpsl)
+        :param float [params.takeProfitPrice]: take profit trigger price (will use privatePostTradeOrderTpsl)
         :param str [params.positionSide]: *stopLossPrice/takeProfitPrice orders only* 'long' or 'short' or 'net' default is 'net'
         :param boolean [params.hedged]: if True, the positionSide will be set to long/short instead of net, default is False
         :param str [params.clientOrderId]: a unique id for the order
         :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param float [params.takeProfit.price]: take profit order price(if not provided the order will be a market order)
+        :param float [params.takeProfit.price]: take profit order price (if not provided the order will be a market order)
         :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
-        :param float [params.stopLoss.price]: stop loss order price(if not provided the order will be a market order)
+        :param float [params.stopLoss.price]: stop loss order price (if not provided the order will be a market order)
         :param float [params.tpsl]: whether to force to send the order to the combined TPSL oco order endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1581,22 +1791,20 @@ class blofin(Exchange, ImplicitAPI):
         isTpslEndpoint, paramsTpsl = self.handle_option_bool_and_params(params, 'createOrder', 'tpsl', False)
         isCombinedSlTp = (isStopLossPriceDefined and isTakeProfitPriceDefined) or isTpslEndpoint
         isSlOrTp = isStopLossPriceDefined or isTakeProfitPriceDefined
-        response: dict
         reduceOnly = self.safe_bool(paramsTpsl, 'reduceOnly')
         if reduceOnly is not None:
             paramsTpsl['reduceOnly'] = 'true' if reduceOnly else 'false'
         if isCombinedSlTp:
             tpslRequest = self.create_tpsl_order_request(symbol, type, side, amount, price, paramsTpsl)
-            response = self.privatePostTradeOrderTpsl(tpslRequest)
-        elif isTriggerOrder or isSlOrTp:
-            triggerRequest = self.create_order_request(symbol, type, side, amount, price, paramsTpsl)
-            response = self.privatePostTradeOrderAlgo(triggerRequest)
-        else:
-            request = self.create_order_request(symbol, type, side, amount, price, paramsTpsl)
-            response = self.privatePostTradeOrder(request)
-        if isCombinedSlTp or isSlOrTp or isTriggerOrder:
-            dataDict = self.safe_dict(response, 'data', {})
-            return self.parse_order(self.extend({}, dataDict), market)
+            tpslResponse = self.privatePostTradeOrderTpsl(tpslRequest)
+            tpslData = self.safe_dict(tpslResponse, 'data', {})
+            return self.parse_order(self.extend({}, tpslData), market)
+        request = self.create_order_request(symbol, type, side, amount, price, paramsTpsl)
+        if isTriggerOrder or isSlOrTp:
+            algoResponse = self.privatePostTradeOrderAlgo(request)
+            algoData = self.safe_dict(algoResponse, 'data', {})
+            return self.parse_order(self.extend({}, algoData), market)
+        response = self.privatePostTradeOrder(request)
         data = self.safe_list(response, 'data', [])
         first = self.safe_dict(data, 0)
         order = self.parse_order(self.extend({}, first), market)
@@ -1615,7 +1823,7 @@ class blofin(Exchange, ImplicitAPI):
             'side': side,
             'positionSide': positionSide,
             'brokerId': self.safe_string(self.options, 'brokerId', 'ec6dd3a7dd982d0b'),
-            'reduceOnly': self.safe_bool(params, 'reduceOnly', True),  # this is TP &  SL protective order, so it should be reduceOnly by default
+            'reduceOnly': self.safe_bool(params, 'reduceOnly', True),
         }
         if amount is not None:
             request['size'] = self.amount_to_precision(symbol, amount)
@@ -1678,13 +1886,12 @@ class blofin(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string(params, 'clientOrderId')
         if clientOrderId is not None:
             request['clientOrderId'] = clientOrderId
-        else:
-            if (not isTrigger) and (not isTpsl):
-                request['orderId'] = self.number_to_string(id)
-            elif isTpsl:
-                request['tpslId'] = self.number_to_string(id)
-            elif isTrigger:
-                request['algoId'] = self.number_to_string(id)
+        elif (not isTrigger) and (not isTpsl):
+            request['orderId'] = self.number_to_string(id)
+        elif isTpsl:
+            request['tpslId'] = self.number_to_string(id)
+        elif isTrigger:
+            request['algoId'] = self.number_to_string(id)
         query = self.omit(params, ['orderId', 'clientOrderId', 'stop', 'trigger', 'tpsl'])
         if isTpsl:
             tpslResponse = self.cancel_orders([id], symbol, params)
@@ -1771,7 +1978,17 @@ class blofin(Exchange, ImplicitAPI):
             request['orderId'] = id
         if amount is not None:
             request['newSize'] = self.amount_to_precision(symbol, amount)
-        query = self.omit(params, ['clientOrderId', 'trigger', 'tpsl', 'TPSL', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLossLimitPrice', 'takeProfitLimitPrice'])
+        query = self.omit(params, [
+            'clientOrderId',
+            'trigger',
+            'tpsl',
+            'TPSL',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLossLimitPrice',
+            'takeProfitLimitPrice',
+        ])
         #
         #     {
         #         "code": "0",
@@ -1840,8 +2057,15 @@ class blofin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        response = self.request_order_detail(id, market['id'], params)
+        data = self.safe_dict(response, 'data')
+        if data is None:
+            raise OrderNotFound(self.id + ' fetchOrder() could not find order ' + id)
+        return self.parse_order(data, market)
+
+    def request_order_detail(self, id: str, marketId: Str, params: dict = {}) -> dict:
         request = {
-            'instId': market['id'],
+            'instId': marketId,
         }
         isTpsl = self.safe_bool_2(params, 'tpsl', 'TPSL', False)
         clientOrderId = self.safe_string(params, 'clientOrderId')
@@ -1852,15 +2076,9 @@ class blofin(Exchange, ImplicitAPI):
         else:
             request['orderId'] = id
         query = self.omit(params, ['clientOrderId', 'tpsl', 'TPSL'])
-        response: dict
         if isTpsl:
-            response = self.privateGetTradeOrderTpslDetail(self.extend(request, query))
-        else:
-            response = self.privateGetTradeOrderDetail(self.extend(request, query))
-        data = self.safe_dict(response, 'data')
-        if data is None:
-            raise OrderNotFound(self.id + ' fetchOrder() could not find order ' + id)
-        return self.parse_order(data, market)
+            return self.privateGetTradeOrderTpslDetail(self.extend(request, query))
+        return self.privateGetTradeOrderDetail(self.extend(request, query))
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1875,7 +2093,7 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of  open orders structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.trigger]: True if fetching trigger or conditional orders
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1883,8 +2101,7 @@ class blofin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenOrders', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsPaginate)
-        request = {
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1895,16 +2112,15 @@ class blofin(Exchange, ImplicitAPI):
         isTpSl = self.safe_bool_2(paramsPaginate, 'tpsl', 'TPSL', False)
         method, paramsMethod = self.handle_option_string_and_params(paramsPaginate, 'fetchOpenOrders', 'method', 'privateGetTradeOrdersPending')
         query = self.omit(paramsMethod, ['method', 'stop', 'trigger', 'tpsl', 'TPSL'])
-        response: dict
         if (isTpSl) or (method == 'privateGetTradeOrdersTpslPending'):
-            response = self.privateGetTradeOrdersTpslPending(self.extend(request, query))
+            tpslResponse = self.privateGetTradeOrdersTpslPending(self.extend(request, query))
+            return self.parse_orders(self.safe_list(tpslResponse, 'data', []), market, since, limit)
         elif (isTrigger) or (method == 'privateGetTradeOrdersAlgoPending'):
             request['orderType'] = 'trigger'
-            response = self.privateGetTradeOrdersAlgoPending(self.extend(request, query))
-        else:
-            response = self.privateGetTradeOrdersPending(self.extend(request, query))
-        data = self.safe_list(response, 'data', [])
-        return self.parse_orders(data, market, since, limit)
+            algoResponse = self.privateGetTradeOrdersAlgoPending(self.extend(request, query))
+            return self.parse_orders(self.safe_list(algoResponse, 'data', []), market, since, limit)
+        response = self.privateGetTradeOrdersPending(self.extend(request, query))
+        return self.parse_orders(self.safe_list(response, 'data', []), market, since, limit)
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1917,9 +2133,9 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: Timestamp in ms of the latest time to retrieve trades for
-        :param str [params.type]: 'swap' or 'spot'(defaults to 'swap'), required to fetch spot trade history
-        :param str [params.instId]: *spot markets only* the market id of the spot market to fetch the trade history for(e.g. 'BTC-USDT')
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.type]: 'swap' or 'spot' (defaults to 'swap'), required to fetch spot trade history
+        :param str [params.instId]: *spot markets only* the market id of the spot market to fetch the trade history for (e.g. 'BTC-USDT')
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -1927,8 +2143,7 @@ class blofin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
-        request = {
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1940,7 +2155,6 @@ class blofin(Exchange, ImplicitAPI):
             requestUntil['limit'] = limit  # default 100, max 100
         type = 'swap'
         typeMarketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, paramsUntil, type)
-        response: dict
         if typeMarketType == 'spot':
             requestUntil['instType'] = 'SPOT'
             #
@@ -1964,9 +2178,9 @@ class blofin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = self.privateGetSpotTradeFillsHistory(self.extend(requestUntil, paramsMarketType))
-        else:
-            response = self.privateGetTradeFillsHistory(self.extend(requestUntil, paramsMarketType))
+            spotResponse = self.privateGetSpotTradeFillsHistory(self.extend(requestUntil, paramsMarketType))
+            return self.parse_trades(self.safe_list(spotResponse, 'data', []), market, since, limit)
+        response = self.privateGetTradeFillsHistory(self.extend(requestUntil, paramsMarketType))
         data = self.safe_list(response, 'data', [])
         return self.parse_trades(data, market, since, limit)
 
@@ -1981,7 +2195,7 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -1989,8 +2203,7 @@ class blofin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchDeposits', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, paramsPaginate)
-        request = {
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2015,7 +2228,7 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -2023,8 +2236,7 @@ class blofin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, paramsPaginate)
-        request = {
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2079,7 +2291,7 @@ class blofin(Exchange, ImplicitAPI):
             suffixCode = self.safe_string(self.options['networkCodesBySuffix'], suffix)
             if suffixCode is not None:
                 return suffixCode
-            prefixes = self.safe_dict(self.options, 'networkPrefixes', {})
+            prefixes = self.options['networkPrefixes']
             if (suffix is not None) and (suffix in prefixes):
                 return suffix
             # the suffix is not always a chain: 'Optimism (USDT0)' carries
@@ -2138,8 +2350,7 @@ class blofin(Exchange, ImplicitAPI):
         for i in range(0, len(keys)):
             key = keys[i]
             chains = dataByCurrencyId[key]
-            firstChain = self.safe_dict(chains, 0, {})
-            currencyId = self.safe_string(firstChain, 'currency')
+            currencyId = self.safe_string(self.safe_dict(chains, 0, {}), 'currency')
             code = self.safe_currency_code(currencyId)
             networks = {}
             chainsLength = len(chains)
@@ -2193,7 +2404,7 @@ class blofin(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.blofin.com/index.html#get-deposit-address
 
@@ -2244,7 +2455,8 @@ class blofin(Exchange, ImplicitAPI):
         first = self.safe_dict(data, 0, {})
         numAddresses = len(data)
         if numAddresses == 0:
-            raise InvalidAddress(self.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + self.safe_string(request, 'chain', chain))
+            chainId = chain if (chain is not None) else self.safe_string(request, 'chain', '')
+            raise InvalidAddress(self.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + chainId)
         return self.parse_deposit_address(first, currency)
 
     def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
@@ -2284,7 +2496,7 @@ class blofin(Exchange, ImplicitAPI):
             currencyId = keys[i]
             currency = self.safe_currency(currencyId)
             code = self.safe_string(currency, 'code')
-            if (codesValue is None) or (self.in_array(code, codesValue)):
+            if (codesValue is None) or ((code in codesValue)):
                 chains = dataByCurrencyId[currencyId]
                 chainsLength = len(chains)
                 networkFees = {}
@@ -2406,7 +2618,7 @@ class blofin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param str [params.network]: the unified network code for on-chain withdrawals, mapped to the exchange's chain name
-        :param str [params.dest]: 'onchain'(default) or 'internal' for an internal transfer
+        :param str [params.dest]: 'onchain' (default) or 'internal' for an internal transfer
         :param str [params.addrType]: address type, 1: wallet address, 2: UID, 3: email, 4: mobile phone
         :param str [params.areaCode]: area code for the phone number, required when address is a phone number
         :param str [params.clientId]: a client-supplied id of up to 32 case-sensitive alphanumerics
@@ -2423,7 +2635,7 @@ class blofin(Exchange, ImplicitAPI):
         # - 152002 responses omit the offending field name even though the
         #   error table documents the message as "Parameter {} error"
         tagValue = None
-        query = None
+        query = {}
         tagValue, query = self.handle_param_string(params, 'tag')
         self.load_markets()
         currency = self.currency(code)
@@ -2486,7 +2698,7 @@ class blofin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'cross' or 'isolated'
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -2494,8 +2706,7 @@ class blofin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLedger', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsPaginate)
-        request = {
-        }
+        request = {}
         if limit is not None:
             request['limit'] = limit
         currency = None
@@ -2625,19 +2836,19 @@ class blofin(Exchange, ImplicitAPI):
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            '1': 'transfer',  # transfer
-            '2': 'trade',  # trade
-            '3': 'trade',  # delivery
-            '4': 'rebate',  # auto token conversion
-            '5': 'trade',  # liquidation
-            '6': 'transfer',  # margin transfer
-            '7': 'trade',  # interest deduction
-            '8': 'fee',  # funding rate
-            '9': 'trade',  # adl
-            '10': 'trade',  # clawback
-            '11': 'trade',  # system token conversion
+            '1': 'transfer',
+            '2': 'trade',
+            '3': 'trade',
+            '4': 'rebate',
+            '5': 'trade',
+            '6': 'transfer',
+            '7': 'trade',
+            '8': 'fee',
+            '9': 'trade',
+            '10': 'trade',
+            '11': 'trade',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         currencyId = self.safe_string(item, 'currency')
@@ -2662,12 +2873,14 @@ class blofin(Exchange, ImplicitAPI):
             'fee': None,
         }, currencyResolved)
 
-    def parse_ids(self, ids: object) -> Strings:
-        """
- @ignore
-        :param string[]|str ids: order ids
-        :returns str[]: list of order ids
-        """
+    def parse_ids(self, ids: str | Strings) -> Strings:
+        # *
+        # @ignore
+        # @method
+        # @name blofin#parseIds
+        # @param {string[]|string} ids order ids
+        # @returns {string[]} list of order ids
+        #
         if isinstance(ids, str):
             return ids.split(',')
         else:
@@ -2693,8 +2906,10 @@ class blofin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = []
         method = self.handle_option('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders')
-        clientOrderIds = self.parse_ids(self.safe_value(params, 'clientOrderId'))
-        tpslIds = self.parse_ids(self.safe_value(params, 'tpslId'))
+        clientOrderId = self.safe_string(params, 'clientOrderId')
+        tpslId = self.safe_string(params, 'tpslId')
+        clientOrderIds = self.safe_list(params, 'clientOrderId') if (clientOrderId is None) else self.parse_ids(clientOrderId)
+        tpslIds = self.safe_list(params, 'tpslId') if (tpslId is None) else self.parse_ids(tpslId)
         trigger = self.safe_bool_n(params, ['stop', 'trigger', 'tpsl'])
         if trigger is True:
             method = 'privatePostTradeCancelTpsl'
@@ -2722,13 +2937,12 @@ class blofin(Exchange, ImplicitAPI):
                     'instId': market['id'],
                     'clientOrderId': self.safe_string(clientOrderIds, i),
                 })
-        response: dict
+        # Do not extend request with params, otherwise the array will be turned into an object.
         if method == 'privatePostTradeCancelTpsl':
-            response = self.privatePostTradeCancelTpsl(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        else:
-            response = self.privatePostTradeCancelBatchOrders(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        ordersData = self.safe_list(response, 'data', [])
-        return self.parse_orders(ordersData, market, None, None, params)
+            tpslResponse = self.privatePostTradeCancelTpsl(request)
+            return self.parse_orders(self.safe_list(tpslResponse, 'data', []), market, None, None, params)
+        response = self.privatePostTradeCancelBatchOrders(request)
+        return self.parse_orders(self.safe_list(response, 'data', []), market, None, None, params)
 
     def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -2738,8 +2952,8 @@ class blofin(Exchange, ImplicitAPI):
 
         :param str code: unified currency code
         :param float amount: amount to transfer
-        :param str fromAccount: account to transfer from(funding, swap, copy_trading, earn)
-        :param str toAccount: account to transfer to(funding, swap, copy_trading, earn)
+        :param str fromAccount: account to transfer from (funding, swap, copy_trading, earn)
+        :param str toAccount: account to transfer to (funding, swap, copy_trading, earn)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
@@ -2827,8 +3041,8 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of records to fetch, default=20, max=100
         :param dict params: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest position to fetch, max range for params["until"] - since is 3 months
-        :param str [params.productType]: USDT-FUTURES(default), COIN-FUTURES, USDC-FUTURES, SUSDT-FUTURES, SCOIN-FUTURES, or SUSDC-FUTURES
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param str [params.productType]: USDT-FUTURES (default), COIN-FUTURES, USDC-FUTURES, SUSDT-FUTURES, SCOIN-FUTURES, or SUSDC-FUTURES
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -2947,7 +3161,7 @@ class blofin(Exchange, ImplicitAPI):
         contractSizeString = self.number_to_string(contractSize)
         markPriceString = self.safe_string(position, 'markPrice')
         notionalString = self.safe_string(position, 'notionalUsd')
-        if self.safe_bool(marketResolved, 'inverse', False):
+        if marketResolved['inverse']:
             notionalString = Precise.string_div(Precise.string_mul(contractsAbs, contractSizeString), markPriceString)
         elif notionalString is None:
             notionalString = Precise.string_mul(Precise.string_mul(contractsAbs, contractSizeString), markPriceString)
@@ -3066,13 +3280,13 @@ class blofin(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_market_leverage_tiers(data, market)
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
         tiers = []
         for i in range(0, len(info)):
             tier = self.safe_dict(info, i)
             marketId = self.safe_string(tier, 'symbol')
             tiers.append({
-                'tier': self.sum(i, 1),
+                'tier': (i + 1),
                 'symbol': self.safe_symbol(marketId, market),
                 'currency': self.safe_string(market, 'quote'),
                 'minNotional': self.safe_number(tier, 'minSize'),
@@ -3098,11 +3312,7 @@ class blofin(Exchange, ImplicitAPI):
             self.load_markets()
         if symbols is None:
             raise ArgumentsRequired(self.id + ' fetchLeverages() requires a symbols argument')
-        marginMode = None
-        query = None
-        marginMode, query = self.handle_margin_mode_and_params('fetchLeverages', params)
-        if marginMode is None:
-            marginMode = self.safe_string(query, 'marginMode', 'cross')  # cross as default marginMode
+        marginMode, query = self.handle_margin_mode_and_params('fetchLeverages', params, 'cross')
         if (marginMode != 'cross') and (marginMode != 'isolated'):
             raise BadRequest(self.id + ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated')
         symbolsNormalized = self.market_symbols(symbols)
@@ -3141,11 +3351,7 @@ class blofin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        marginMode = None
-        query = None
-        marginMode, query = self.handle_margin_mode_and_params('fetchLeverage', params)
-        if marginMode is None:
-            marginMode = self.safe_string(query, 'marginMode', 'cross')  # cross as default marginMode
+        marginMode, query = self.handle_margin_mode_and_params('fetchLeverage', params, 'cross')
         if (marginMode != 'cross') and (marginMode != 'isolated'):
             raise BadRequest(self.id + ' fetchLeverage() requires a marginMode parameter that must be either cross or isolated')
         market = self.market(symbol)
@@ -3179,7 +3385,7 @@ class blofin(Exchange, ImplicitAPI):
             'shortLeverage': leverageValue,
         }
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3222,10 +3428,10 @@ class blofin(Exchange, ImplicitAPI):
         :param str [side]: 'buy' or 'sell', leave as None in net mode
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: a unique identifier for the order
-        :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross
+        :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross;
         :param str [params.code]: *required in the case of closing cross MARGIN position for Single-currency margin* margin currency
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param boolean [params.autoCxl]: whether any pending orders for closing out needs to be automatically canceled when close position via a market order. False or True, the default is False
         :param str [params.tag]: order tag a combination of case-sensitive alphanumerics, all numbers, or all letters of up to 16 characters
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -3257,7 +3463,7 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of  orde structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.trigger]: True if fetching trigger or conditional orders
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -3265,8 +3471,7 @@ class blofin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate)
-        request = {
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -3278,13 +3483,11 @@ class blofin(Exchange, ImplicitAPI):
         isTrigger = self.safe_bool_n(paramsPaginate, ['stop', 'trigger', 'tpsl', 'TPSL'], False)
         method, paramsMethod = self.handle_option_string_and_params(paramsPaginate, 'fetchClosedOrders', 'method', 'privateGetTradeOrdersHistory')
         query = self.omit(paramsMethod, ['method', 'stop', 'trigger', 'tpsl', 'TPSL'])
-        response: dict
         if (isTrigger) or (method == 'privateGetTradeOrdersTpslHistory'):
-            response = self.privateGetTradeOrdersTpslHistory(self.extend(request, query))
-        else:
-            response = self.privateGetTradeOrdersHistory(self.extend(request, query))
-        data = self.safe_list(response, 'data', [])
-        return self.parse_orders(data, market, since, limit)
+            tpslResponse = self.privateGetTradeOrdersTpslHistory(self.extend(request, query))
+            return self.parse_orders(self.safe_list(tpslResponse, 'data', []), market, since, limit)
+        response = self.privateGetTradeOrdersHistory(self.extend(request, query))
+        return self.parse_orders(self.safe_list(response, 'data', []), market, since, limit)
 
     def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
         """
@@ -3319,14 +3522,14 @@ class blofin(Exchange, ImplicitAPI):
             'marginMode': self.safe_string(marginMode, 'marginMode'),
         }
 
-    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
         https://docs.blofin.com/index.html#set-margin-mode
 
         :param str marginMode: 'cross' or 'isolated'
-        :param str [symbol]: unified market symbol(not used in blofin setMarginMode)
+        :param str [symbol]: unified market symbol (not used in blofin setMarginMode)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
@@ -3358,7 +3561,7 @@ class blofin(Exchange, ImplicitAPI):
 
         https://docs.blofin.com/index.html#get-position-mode
 
-        :param str [symbol]: unified symbol of the market to fetch the position mode for(not used in blofin fetchPositionMode)
+        :param str [symbol]: unified symbol of the market to fetch the position mode for (not used in blofin fetchPositionMode)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an object detailing whether the market is in hedged or one-way mode
         """
@@ -3386,12 +3589,13 @@ class blofin(Exchange, ImplicitAPI):
         https://docs.blofin.com/index.html#set-position-mode
 
         :param bool hedged: set to True to use hedged mode, False for one-way mode
-        :param str [symbol]: not used by setPositionMode()
+        :param str [symbol]: not used by setPositionMode ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
+        positionMode = 'long_short_mode' if hedged else 'net_mode'
         request = {
-            'positionMode': 'long_short_mode' if hedged else 'net_mode',
+            'positionMode': positionMode,
         }
         #
         #     {
@@ -3488,7 +3692,7 @@ class blofin(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -3524,9 +3728,9 @@ class blofin(Exchange, ImplicitAPI):
         apiName = api[0]
         request = '/api/' + self.version + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + request
         # const type = this.getPathAuthenticationType (path);
         if apiName == 'public':
@@ -3557,5 +3761,15 @@ class blofin(Exchange, ImplicitAPI):
             signature = self.string_to_base64(self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256))
             signedHeaders['ACCESS-SIGN'] = signature
             bodyResolved = signedBody
-            return {'url': url, 'method': method, 'body': bodyResolved, 'headers': signedHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodyResolved,
+                'headers': signedHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }

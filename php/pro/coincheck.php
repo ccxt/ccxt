@@ -57,10 +57,10 @@ class coincheck extends \ccxt\async\coincheck {
          *
          * @see https://coincheck.com/documents/exchange/api#websocket-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -77,7 +77,7 @@ class coincheck extends \ccxt\async\coincheck {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     [
         //         "btc_jpy",
@@ -114,15 +114,15 @@ class coincheck extends \ccxt\async\coincheck {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
-         * @see https://coincheck.com/documents/exchange/api#websocket-$trades
+         * @see https://coincheck.com/documents/exchange/api#websocket-trades
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -143,7 +143,7 @@ class coincheck extends \ccxt\async\coincheck {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     [
         //         [
@@ -160,14 +160,14 @@ class coincheck extends \ccxt\async\coincheck {
         //
         $first = $this->safe_list($message, 0, array());
         $symbol = $this->safe_string($this->market($this->safe_string($first, 2)), 'symbol', '');
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        $tradesBySymbol = $this->extend(array(), $this->trades);
+        if (!(is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         for ($i = 0; $i < count($message); $i++) {
-            $data = $this->safe_value($message, $i);
+            $data = $this->safe_list($message, $i, array());
             $trade = $this->parse_ws_trade($data);
             $stored->append($trade);
         }
@@ -210,9 +210,9 @@ class coincheck extends \ccxt\async\coincheck {
         ), $market);
     }
 
-    public function handle_list_message(Client $client, array $message) {
+    public function handle_list_message(Client $client, array $message): void {
         $data = $this->safe_list($message, 0);
-        if ((gettype($data) !== 'array' || array_keys($data) !== array_keys(array_keys($data)))) {
+        if ($data === null) {
             $this->handle_order_book($client, $message);
         } else {
             $this->handle_trades($client, $message);

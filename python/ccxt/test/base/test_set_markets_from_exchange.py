@@ -42,7 +42,7 @@ async def test_set_markets_from_exchange():
     exchange2 = ccxt.Exchange({
         'id': 'primaryEx',
     })
-    assert (exchange1.markets is not None) and (len(list(exchange1.markets.keys())) > 0), 'Markets should be loaded in exchange1'
+    assert (exchange1.markets is not None) and (len(exchange1.markets) > 0), 'Markets should be loaded in exchange1'
     # Test error case: exchanges are different
     different_exchange = ccxt.Exchange({
         'id': 'secondaryEx',
@@ -64,7 +64,17 @@ async def test_set_markets_from_exchange():
     # Test the new setMarketsFromExchange method
     exchange2.set_markets_from_exchange(exchange1)
     # Verify shared markets work
-    needed_props = ['symbols', 'currencies', 'codes', 'markets', 'ids', 'markets_by_id', 'currencies_by_id', 'baseCurrencies', 'quoteCurrencies']
+    needed_props = [
+        'symbols',
+        'currencies',
+        'codes',
+        'markets',
+        'ids',
+        'markets_by_id',
+        'currencies_by_id',
+        'baseCurrencies',
+        'quoteCurrencies',
+    ]
     for i in range(0, len(needed_props)):
         test_shared_methods.assert_deep_equal(empty_exchange, {}, method_name, empty_exchange.get_property(exchange1, needed_props[i]), empty_exchange.get_property(exchange2, needed_props[i]))
     # Verify that modifying one exchange's markets modifies the other

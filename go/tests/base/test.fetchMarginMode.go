@@ -7,24 +7,18 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchMarginModeAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchMarginModeBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchMarginMode"
+		outcome1 := <-exchange.FetchMarginModeAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		marginMode := ccxt.StructResultMap(outcome1.Value, ccxt.MarginModeToMap)
+		TestMarginMode(exchange, skippedProperties, method, marginMode)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchMarginModeBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchMarginMode"
-
-	r := <-exchange.FetchMarginModeAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var marginMode any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		marginMode = ccxt.StructBox(r.Value, ccxt.MarginModeToMap)
-	}
-	TestMarginMode(exchange, skippedProperties, method, marginMode)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }
