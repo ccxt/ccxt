@@ -1667,7 +1667,7 @@ public class Kraken extends KrakenApi {
         }
         String flags = this.safeString(orderOmitted, "oflags", "");
         Boolean isPostOnly = (((long) ((flags) == null ? -1 : (flags).indexOf("post"))) > ((-(1L))));
-        Double average = this.safeNumber(orderOmitted, "price", null);
+        String average = this.safeString(orderOmitted, "price");
         if (((marketResolved) != null)) {
             symbol = this.safeString(marketResolved, "symbol");
             String feeCost = this.safeString(orderOmitted, "fee");
