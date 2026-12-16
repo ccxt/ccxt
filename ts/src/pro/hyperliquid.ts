@@ -1837,19 +1837,25 @@ export default class hyperliquid extends hyperliquidRest {
         const status = this.safeString (payload, 'status');
         if (status !== undefined && status !== 'ok') {
             const error = new ExchangeError (this.id + ' ' + this.json (payload));
-            client.reject (error, id);
+            if (id !== undefined) {
+                client.reject (error, 'post:' + id);
+            }
             return true;
         }
         const type = this.safeString (payload, 'type');
         if (type === 'error') {
             const error = new ExchangeError (this.id + ' ' + this.json (payload));
-            client.reject (error, id);
+            if (id !== undefined) {
+                client.reject (error, 'post:' + id);
+            }
             return true;
         }
         try {
             this.handleErrors (0, '', '', '', {}, this.json (payload), payload, {}, undefined);
         } catch (e) {
-            client.reject (e, id);
+            if (id !== undefined) {
+                client.reject (e, 'post:' + id);
+            }
             return true;
         }
         return false;
