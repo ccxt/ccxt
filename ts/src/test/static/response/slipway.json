@@ -1,0 +1,1342 @@
+{
+    "exchange": "slipway",
+    "skipKeys": [],
+    "walletAddress": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+    "privateKey": "143e108e29ad5aafa635c7c30e24bb2c97222f5d62c9aa428824b0d7ad3fa0a4",
+    "options": {
+        "chainInfo": {
+            "chain_id": "slipway-1",
+            "fee": {
+                "denom": "uusdc",
+                "amount": "800",
+                "gas_limit": "160000"
+            }
+        },
+        "signerAccount": {
+            "address": "slip12l8n45xr450dypmezslcvluzu2h3a376hxmx7n",
+            "account_number": "42",
+            "sequence": "7"
+        }
+    },
+    "methods": {
+        "fetchMarkets": [
+            {
+                "description": "markets",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "markets": [
+                        {
+                            "id": 1,
+                            "symbol": "ATOM",
+                            "base_denom": "uatom",
+                            "last_price": "1.243000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        },
+                        {
+                            "id": 2,
+                            "symbol": "OSMO",
+                            "base_denom": "uosmo",
+                            "last_price": "0.420000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1",
+                        "lowercaseId": null,
+                        "symbol": "ATOM/USDC",
+                        "base": "ATOM",
+                        "quote": "USDC",
+                        "settle": null,
+                        "baseId": "uatom",
+                        "quoteId": "uusdc",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "index": false,
+                        "active": true,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "subType": null,
+                        "taker": 0.0004,
+                        "maker": 0.00015,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.000001
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": 0.000001,
+                                "max": null
+                            },
+                            "price": {
+                                "min": 0.000001,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": 1,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "id": 1,
+                            "symbol": "ATOM",
+                            "base_denom": "uatom",
+                            "last_price": "1.243000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        }
+                    },
+                    {
+                        "id": "2",
+                        "lowercaseId": null,
+                        "symbol": "OSMO/USDC",
+                        "base": "OSMO",
+                        "quote": "USDC",
+                        "settle": null,
+                        "baseId": "uosmo",
+                        "quoteId": "uusdc",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "index": false,
+                        "active": true,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "subType": null,
+                        "taker": 0.0004,
+                        "maker": 0.00015,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.000001
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": 0.000001,
+                                "max": null
+                            },
+                            "price": {
+                                "min": 0.000001,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": 1,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "id": 2,
+                            "symbol": "OSMO",
+                            "base_denom": "uosmo",
+                            "last_price": "0.420000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        }
+                    }
+                ]
+            }
+        ],
+        "fetchCurrencies": [
+            {
+                "description": "USDC plus each market base, 6 decimals",
+                "method": "fetchCurrencies",
+                "input": [],
+                "httpResponse": {
+                    "markets": [
+                        {
+                            "id": 1,
+                            "symbol": "ATOM",
+                            "base_denom": "uatom",
+                            "last_price": "1.243000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        },
+                        {
+                            "id": 2,
+                            "symbol": "OSMO",
+                            "base_denom": "uosmo",
+                            "last_price": "0.420000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "USDC": {
+                        "info": {
+                            "symbol": "USDC",
+                            "base_denom": "uusdc"
+                        },
+                        "id": "uusdc",
+                        "numericId": null,
+                        "code": "USDC",
+                        "precision": 0.000001,
+                        "type": "crypto",
+                        "name": "USDC",
+                        "active": null,
+                        "deposit": null,
+                        "withdraw": null,
+                        "fee": null,
+                        "fees": {},
+                        "networks": {},
+                        "limits": {
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "withdraw": {
+                                "min": null,
+                                "max": null
+                            }
+                        }
+                    },
+                    "ATOM": {
+                        "info": {
+                            "id": 1,
+                            "symbol": "ATOM",
+                            "base_denom": "uatom",
+                            "last_price": "1.243000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        },
+                        "id": "uatom",
+                        "numericId": null,
+                        "code": "ATOM",
+                        "precision": 0.000001,
+                        "type": "crypto",
+                        "name": "ATOM",
+                        "active": null,
+                        "deposit": null,
+                        "withdraw": null,
+                        "fee": null,
+                        "fees": {},
+                        "networks": {},
+                        "limits": {
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "withdraw": {
+                                "min": null,
+                                "max": null
+                            }
+                        }
+                    },
+                    "OSMO": {
+                        "info": {
+                            "id": 2,
+                            "symbol": "OSMO",
+                            "base_denom": "uosmo",
+                            "last_price": "0.420000000000000000",
+                            "category": "crypto",
+                            "status": "open"
+                        },
+                        "id": "uosmo",
+                        "numericId": null,
+                        "code": "OSMO",
+                        "precision": 0.000001,
+                        "type": "crypto",
+                        "name": "OSMO",
+                        "active": null,
+                        "deposit": null,
+                        "withdraw": null,
+                        "fee": null,
+                        "fees": {},
+                        "networks": {},
+                        "limits": {
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "withdraw": {
+                                "min": null,
+                                "max": null
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "order book in tokens, best first",
+                "method": "fetchOrderBook",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "httpResponse": {
+                    "market": 2,
+                    "bids": [
+                        {
+                            "price": "0.990000000000000000",
+                            "quantity": "120000000",
+                            "orders": 3
+                        },
+                        {
+                            "price": "0.980000000000000000",
+                            "quantity": "50000000",
+                            "orders": 1
+                        }
+                    ],
+                    "asks": [
+                        {
+                            "price": "1.010000000000000000",
+                            "quantity": "80000000",
+                            "orders": 2
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "OSMO/USDC",
+                    "bids": [
+                        [
+                            0.99,
+                            120
+                        ],
+                        [
+                            0.98,
+                            50
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            1.01,
+                            80
+                        ]
+                    ],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "1m candles from the recent trades, oldest first",
+                "method": "fetchOHLCV",
+                "input": [
+                    "OSMO/USDC",
+                    "1m"
+                ],
+                "httpResponse": {
+                    "market": 2,
+                    "trades": [
+                        {
+                            "height": 9040,
+                            "time": "2026-12-01T15:01:20.5Z",
+                            "market": 2,
+                            "price": "1.010000000000000000",
+                            "volume": "1000000"
+                        },
+                        {
+                            "height": 9031,
+                            "time": "2026-12-01T15:01:02.5Z",
+                            "market": 2,
+                            "price": "0.990000000000000000",
+                            "volume": "4000000"
+                        },
+                        {
+                            "height": 9003,
+                            "time": "2026-12-01T15:00:06.123456789Z",
+                            "market": 2,
+                            "price": "1.000000000000000000",
+                            "volume": "3000000"
+                        },
+                        {
+                            "height": 9002,
+                            "time": "2026-12-01T15:00:04.001Z",
+                            "market": 2,
+                            "price": "1.020000000000000000",
+                            "volume": "2000000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796137200000,
+                        1.02,
+                        1.02,
+                        1,
+                        1,
+                        5
+                    ],
+                    [
+                        1796137260000,
+                        0.99,
+                        1.01,
+                        0.99,
+                        1.01,
+                        5
+                    ]
+                ]
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "one trade per block, no side",
+                "method": "fetchTrades",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "httpResponse": {
+                    "market": 2,
+                    "trades": [
+                        {
+                            "height": 9003,
+                            "time": "2026-12-01T15:00:06.123456789Z",
+                            "market": 2,
+                            "price": "1.000000000000000000",
+                            "volume": "3000000"
+                        },
+                        {
+                            "height": 9002,
+                            "time": "2026-12-01T15:00:04.001Z",
+                            "market": 2,
+                            "price": "1.020000000000000000",
+                            "volume": "2000000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "9002",
+                        "order": null,
+                        "info": {
+                            "height": 9002,
+                            "time": "2026-12-01T15:00:04.001Z",
+                            "market": 2,
+                            "price": "1.020000000000000000",
+                            "volume": "2000000"
+                        },
+                        "timestamp": 1796137204001,
+                        "datetime": "2026-12-01T15:00:04.001Z",
+                        "symbol": "OSMO/USDC",
+                        "type": null,
+                        "side": null,
+                        "takerOrMaker": null,
+                        "price": 1.02,
+                        "amount": 2,
+                        "cost": 2.04,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "9003",
+                        "order": null,
+                        "info": {
+                            "height": 9003,
+                            "time": "2026-12-01T15:00:06.123456789Z",
+                            "market": 2,
+                            "price": "1.000000000000000000",
+                            "volume": "3000000"
+                        },
+                        "timestamp": 1796137206123,
+                        "datetime": "2026-12-01T15:00:06.123Z",
+                        "symbol": "OSMO/USDC",
+                        "type": null,
+                        "side": null,
+                        "takerOrMaker": null,
+                        "price": 1,
+                        "amount": 3,
+                        "cost": 3,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "last price from markets, bid and ask from the book",
+                "method": "fetchTicker",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "httpResponseByUrl": {
+                    "v1/markets": {
+                        "markets": [
+                            {
+                                "id": 1,
+                                "symbol": "ATOM",
+                                "base_denom": "uatom",
+                                "last_price": "1.243000000000000000",
+                                "category": "crypto",
+                                "status": "open"
+                            },
+                            {
+                                "id": 2,
+                                "symbol": "OSMO",
+                                "base_denom": "uosmo",
+                                "last_price": "0.420000000000000000",
+                                "category": "crypto",
+                                "status": "open"
+                            }
+                        ]
+                    },
+                    "v1/book": {
+                        "market": 2,
+                        "bids": [
+                            {
+                                "price": "0.990000000000000000",
+                                "quantity": "120000000",
+                                "orders": 3
+                            },
+                            {
+                                "price": "0.980000000000000000",
+                                "quantity": "50000000",
+                                "orders": 1
+                            }
+                        ],
+                        "asks": [
+                            {
+                                "price": "1.010000000000000000",
+                                "quantity": "80000000",
+                                "orders": 2
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "OSMO/USDC",
+                    "timestamp": null,
+                    "datetime": null,
+                    "high": null,
+                    "low": null,
+                    "bid": 0.99,
+                    "bidVolume": 120,
+                    "ask": 1.01,
+                    "askVolume": 80,
+                    "vwap": null,
+                    "open": null,
+                    "close": 0.42,
+                    "last": 0.42,
+                    "previousClose": null,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "baseVolume": null,
+                    "quoteVolume": null,
+                    "info": {
+                        "id": 2,
+                        "symbol": "OSMO",
+                        "base_denom": "uosmo",
+                        "last_price": "0.420000000000000000",
+                        "category": "crypto",
+                        "status": "open",
+                        "best_bid": "0.990000000000000000",
+                        "best_bid_size": "120",
+                        "best_ask": "1.010000000000000000",
+                        "best_ask_size": "80"
+                    },
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "wallet coins are free, funds held by open orders are used",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponseByUrl": {
+                    "v1/balances": {
+                        "address": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "balances": {
+                            "uusdc": "500000000",
+                            "uosmo": "40000000"
+                        }
+                    },
+                    "v1/orders": {
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "orders": [
+                            {
+                                "id": 11,
+                                "market": 2,
+                                "side": "buy",
+                                "price": "0.950000000000000000",
+                                "quantity": "10000000",
+                                "placed_height": 8000
+                            },
+                            {
+                                "id": 12,
+                                "market": 1,
+                                "side": "sell",
+                                "price": "1.300000000000000000",
+                                "quantity": "5000000",
+                                "placed_height": 8001
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "balances": {
+                            "address": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                            "balances": {
+                                "uusdc": "500000000",
+                                "uosmo": "40000000"
+                            }
+                        },
+                        "orders": {
+                            "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                            "orders": [
+                                {
+                                    "id": 11,
+                                    "market": 2,
+                                    "side": "buy",
+                                    "price": "0.950000000000000000",
+                                    "quantity": "10000000",
+                                    "placed_height": 8000
+                                },
+                                {
+                                    "id": 12,
+                                    "market": 1,
+                                    "side": "sell",
+                                    "price": "1.300000000000000000",
+                                    "quantity": "5000000",
+                                    "placed_height": 8001
+                                }
+                            ]
+                        }
+                    },
+                    "USDC": {
+                        "free": 500,
+                        "used": 9.5038,
+                        "total": 509.5038
+                    },
+                    "OSMO": {
+                        "free": 40,
+                        "used": 0,
+                        "total": 40
+                    },
+                    "ATOM": {
+                        "free": 0,
+                        "used": 5,
+                        "total": 5
+                    },
+                    "free": {
+                        "USDC": 500,
+                        "OSMO": 40,
+                        "ATOM": 0
+                    },
+                    "used": {
+                        "USDC": 9.5038,
+                        "OSMO": 0,
+                        "ATOM": 5
+                    },
+                    "total": {
+                        "USDC": 509.5038,
+                        "OSMO": 40,
+                        "ATOM": 5
+                    }
+                }
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "open orders",
+                "method": "fetchOpenOrders",
+                "input": [],
+                "httpResponse": {
+                    "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                    "orders": [
+                        {
+                            "id": 11,
+                            "market": 2,
+                            "side": "buy",
+                            "price": "0.950000000000000000",
+                            "quantity": "10000000",
+                            "placed_height": 8000
+                        },
+                        {
+                            "id": 12,
+                            "market": 1,
+                            "side": "sell",
+                            "price": "1.300000000000000000",
+                            "quantity": "5000000",
+                            "placed_height": 8001
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "11",
+                        "clientOrderId": null,
+                        "info": {
+                            "id": 11,
+                            "market": 2,
+                            "side": "buy",
+                            "price": "0.950000000000000000",
+                            "quantity": "10000000",
+                            "placed_height": 8000,
+                            "status": "open",
+                            "remaining": "10000000"
+                        },
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "status": "open",
+                        "symbol": "OSMO/USDC",
+                        "type": "limit",
+                        "timeInForce": null,
+                        "postOnly": false,
+                        "reduceOnly": false,
+                        "side": "buy",
+                        "price": 0.95,
+                        "triggerPrice": null,
+                        "amount": null,
+                        "filled": null,
+                        "remaining": 10,
+                        "cost": null,
+                        "average": null,
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null
+                    },
+                    {
+                        "id": "12",
+                        "clientOrderId": null,
+                        "info": {
+                            "id": 12,
+                            "market": 1,
+                            "side": "sell",
+                            "price": "1.300000000000000000",
+                            "quantity": "5000000",
+                            "placed_height": 8001,
+                            "status": "open",
+                            "remaining": "5000000"
+                        },
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "status": "open",
+                        "symbol": "ATOM/USDC",
+                        "type": "limit",
+                        "timeInForce": null,
+                        "postOnly": false,
+                        "reduceOnly": false,
+                        "side": "sell",
+                        "price": 1.3,
+                        "triggerPrice": null,
+                        "amount": null,
+                        "filled": null,
+                        "remaining": 5,
+                        "cost": null,
+                        "average": null,
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null
+                    }
+                ]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "filled order is closed",
+                "method": "fetchOrder",
+                "input": [
+                    "57"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "id": 57,
+                        "market": 2,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "sell",
+                        "price": "1.000000000000000000",
+                        "amount": "3000000",
+                        "status": "filled",
+                        "placed_height": 1201,
+                        "placed_time": "2026-12-01T15:00:00.5Z",
+                        "closed_height": 1202
+                    },
+                    "filled": "3000000",
+                    "remaining": "0"
+                },
+                "parsedResponse": {
+                    "id": "57",
+                    "clientOrderId": null,
+                    "info": {
+                        "id": 57,
+                        "market": 2,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "sell",
+                        "price": "1.000000000000000000",
+                        "amount": "3000000",
+                        "status": "filled",
+                        "placed_height": 1201,
+                        "placed_time": "2026-12-01T15:00:00.5Z",
+                        "closed_height": 1202,
+                        "filled": "3000000",
+                        "remaining": "0"
+                    },
+                    "timestamp": 1796137200500,
+                    "datetime": "2026-12-01T15:00:00.500Z",
+                    "lastTradeTimestamp": null,
+                    "status": "closed",
+                    "symbol": "OSMO/USDC",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "sell",
+                    "price": 1,
+                    "triggerPrice": null,
+                    "amount": 3,
+                    "filled": 3,
+                    "remaining": 0,
+                    "cost": 3,
+                    "average": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "partly filled order is open",
+                "method": "fetchOrder",
+                "input": [
+                    "60"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "id": 60,
+                        "market": 2,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "buy",
+                        "price": "0.950000000000000000",
+                        "amount": "5000000",
+                        "status": "open",
+                        "placed_height": 1220,
+                        "placed_time": "2026-12-01T15:00:38.5Z"
+                    },
+                    "filled": "2000000",
+                    "remaining": "3000000"
+                },
+                "parsedResponse": {
+                    "id": "60",
+                    "clientOrderId": null,
+                    "info": {
+                        "id": 60,
+                        "market": 2,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "buy",
+                        "price": "0.950000000000000000",
+                        "amount": "5000000",
+                        "status": "open",
+                        "placed_height": 1220,
+                        "placed_time": "2026-12-01T15:00:38.5Z",
+                        "filled": "2000000",
+                        "remaining": "3000000"
+                    },
+                    "timestamp": 1796137238500,
+                    "datetime": "2026-12-01T15:00:38.500Z",
+                    "lastTradeTimestamp": null,
+                    "status": "open",
+                    "symbol": "OSMO/USDC",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 0.95,
+                    "triggerPrice": null,
+                    "amount": 5,
+                    "filled": 2,
+                    "remaining": 3,
+                    "cost": 1.9,
+                    "average": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "canceled order",
+                "method": "fetchOrder",
+                "input": [
+                    "61"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "id": 61,
+                        "market": 1,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "buy",
+                        "price": "1.200000000000000000",
+                        "amount": "4000000",
+                        "status": "canceled",
+                        "placed_height": 1230,
+                        "placed_time": "2026-12-01T15:00:58.5Z",
+                        "closed_height": 1240
+                    },
+                    "filled": "0",
+                    "remaining": "0"
+                },
+                "parsedResponse": {
+                    "id": "61",
+                    "clientOrderId": null,
+                    "info": {
+                        "id": 61,
+                        "market": 1,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "buy",
+                        "price": "1.200000000000000000",
+                        "amount": "4000000",
+                        "status": "canceled",
+                        "placed_height": 1230,
+                        "placed_time": "2026-12-01T15:00:58.5Z",
+                        "closed_height": 1240,
+                        "filled": "0",
+                        "remaining": "0"
+                    },
+                    "timestamp": 1796137258500,
+                    "datetime": "2026-12-01T15:00:58.500Z",
+                    "lastTradeTimestamp": null,
+                    "status": "canceled",
+                    "symbol": "ATOM/USDC",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 1.2,
+                    "triggerPrice": null,
+                    "amount": 4,
+                    "filled": 0,
+                    "remaining": 4,
+                    "cost": 0,
+                    "average": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "immediate order with its rest returned is canceled",
+                "method": "fetchOrder",
+                "input": [
+                    "62"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "id": 62,
+                        "market": 2,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "sell",
+                        "price": "0.950000000000000000",
+                        "amount": "1500000",
+                        "status": "expired",
+                        "placed_height": 1250,
+                        "placed_time": "2026-12-01T15:01:38.5Z",
+                        "closed_height": 1250
+                    },
+                    "filled": "1000000",
+                    "remaining": "0"
+                },
+                "parsedResponse": {
+                    "id": "62",
+                    "clientOrderId": null,
+                    "info": {
+                        "id": 62,
+                        "market": 2,
+                        "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "side": "sell",
+                        "price": "0.950000000000000000",
+                        "amount": "1500000",
+                        "status": "expired",
+                        "placed_height": 1250,
+                        "placed_time": "2026-12-01T15:01:38.5Z",
+                        "closed_height": 1250,
+                        "filled": "1000000",
+                        "remaining": "0"
+                    },
+                    "timestamp": 1796137298500,
+                    "datetime": "2026-12-01T15:01:38.500Z",
+                    "lastTradeTimestamp": null,
+                    "status": "canceled",
+                    "symbol": "OSMO/USDC",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "sell",
+                    "price": 0.95,
+                    "triggerPrice": null,
+                    "amount": 1.5,
+                    "filled": 1,
+                    "remaining": 0.5,
+                    "cost": 0.95,
+                    "average": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "fills with maker flag, fees in USDC or SLIP",
+                "method": "fetchMyTrades",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "httpResponse": {
+                    "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                    "history_from_height": 300,
+                    "fills": [
+                        {
+                            "order": "57",
+                            "market": 2,
+                            "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                            "side": "sell",
+                            "quantity": "3000000",
+                            "price": "1.000000000000000000",
+                            "fee": "450",
+                            "maker": true,
+                            "height": 1202,
+                            "time": "2026-12-01T15:00:02.5Z"
+                        },
+                        {
+                            "order": "58",
+                            "market": 2,
+                            "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                            "side": "buy",
+                            "quantity": "1500000",
+                            "price": "0.970000000000000000",
+                            "fee": "0",
+                            "fee_slip": "437",
+                            "maker": false,
+                            "height": 1210,
+                            "time": "2026-12-01T15:00:18.5Z"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1202-57",
+                        "order": "57",
+                        "info": {
+                            "order": "57",
+                            "market": 2,
+                            "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                            "side": "sell",
+                            "quantity": "3000000",
+                            "price": "1.000000000000000000",
+                            "fee": "450",
+                            "maker": true,
+                            "height": 1202,
+                            "time": "2026-12-01T15:00:02.5Z"
+                        },
+                        "timestamp": 1796137202500,
+                        "datetime": "2026-12-01T15:00:02.500Z",
+                        "symbol": "OSMO/USDC",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": "maker",
+                        "price": 1,
+                        "amount": 3,
+                        "cost": 3,
+                        "fee": {
+                            "currency": "USDC",
+                            "cost": 0.00045
+                        },
+                        "fees": [
+                            {
+                                "currency": "USDC",
+                                "cost": 0.00045
+                            }
+                        ]
+                    },
+                    {
+                        "id": "1210-58",
+                        "order": "58",
+                        "info": {
+                            "order": "58",
+                            "market": 2,
+                            "owner": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                            "side": "buy",
+                            "quantity": "1500000",
+                            "price": "0.970000000000000000",
+                            "fee": "0",
+                            "fee_slip": "437",
+                            "maker": false,
+                            "height": 1210,
+                            "time": "2026-12-01T15:00:18.5Z"
+                        },
+                        "timestamp": 1796137218500,
+                        "datetime": "2026-12-01T15:00:18.500Z",
+                        "symbol": "OSMO/USDC",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": "taker",
+                        "price": 0.97,
+                        "amount": 1.5,
+                        "cost": 1.455,
+                        "fee": {
+                            "currency": "SLIP",
+                            "cost": 0.000437
+                        },
+                        "fees": [
+                            {
+                                "currency": "SLIP",
+                                "cost": 0.000437
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "fetchTradingFees": [
+            {
+                "description": "fee tier",
+                "method": "fetchTradingFees",
+                "input": [],
+                "httpResponse": {
+                    "tiers": [],
+                    "yours": {
+                        "address": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                        "tier": 1,
+                        "volume_14d": "5200000",
+                        "taker": "0.035%",
+                        "maker": "0.01%",
+                        "market_maker": false
+                    }
+                },
+                "parsedResponse": {
+                    "ATOM/USDC": {
+                        "info": {
+                            "tiers": [],
+                            "yours": {
+                                "address": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                                "tier": 1,
+                                "volume_14d": "5200000",
+                                "taker": "0.035%",
+                                "maker": "0.01%",
+                                "market_maker": false
+                            }
+                        },
+                        "symbol": "ATOM/USDC",
+                        "maker": 0.0001,
+                        "taker": 0.00035,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "OSMO/USDC": {
+                        "info": {
+                            "tiers": [],
+                            "yours": {
+                                "address": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                                "tier": 1,
+                                "volume_14d": "5200000",
+                                "taker": "0.035%",
+                                "maker": "0.01%",
+                                "market_maker": false
+                            }
+                        },
+                        "symbol": "OSMO/USDC",
+                        "maker": 0.0001,
+                        "taker": 0.00035,
+                        "percentage": true,
+                        "tierBased": true
+                    }
+                }
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "a new order is open with nothing filled (batch auction)",
+                "method": "createOrder",
+                "input": [
+                    "OSMO/USDC",
+                    "limit",
+                    "sell",
+                    3,
+                    1
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "hash": "6A1F0C",
+                    "height": 1201,
+                    "gas_wanted": "160000",
+                    "gas_used": "91234",
+                    "order_ids": [
+                        57
+                    ]
+                },
+                "parsedResponse": {
+                    "id": "57",
+                    "clientOrderId": null,
+                    "info": {
+                        "ok": true,
+                        "hash": "6A1F0C",
+                        "height": 1201,
+                        "gas_wanted": "160000",
+                        "gas_used": "91234",
+                        "order_ids": [
+                            57
+                        ]
+                    },
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "status": "open",
+                    "symbol": "OSMO/USDC",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "sell",
+                    "price": 1,
+                    "triggerPrice": null,
+                    "amount": 3,
+                    "filled": 0,
+                    "remaining": 3,
+                    "cost": 0,
+                    "average": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "canceled",
+                "method": "cancelOrder",
+                "input": [
+                    "57",
+                    "OSMO/USDC"
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "hash": "9B2C11",
+                    "height": 1203,
+                    "gas_wanted": "160000",
+                    "gas_used": "71021"
+                },
+                "parsedResponse": {
+                    "id": "57",
+                    "info": {
+                        "ok": true,
+                        "hash": "9B2C11",
+                        "height": 1203,
+                        "gas_wanted": "160000",
+                        "gas_used": "71021"
+                    },
+                    "status": "canceled",
+                    "fees": [],
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "symbol": null,
+                    "type": null,
+                    "side": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "price": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "trades": [],
+                    "reduceOnly": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "fee": null
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            }
+        ]
+    }
+}
