@@ -903,7 +903,7 @@ impl Exchange {
 
     /// `safe_bool_n` without the box: `Some` only for an actual boolean, else `None`.
     #[inline]
-    pub fn safe_bool_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, _optional_args: &[Value]) -> Option<bool> {
+    pub fn safe_bool_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, _optional_args: &[Value]) -> Option<bool> {
         match self.safe_value_n(obj, keys, &[]) {
             Value::Bool(b) => Some(b),
             _ => None,
@@ -922,12 +922,10 @@ impl Exchange {
     /// `safe_string_n` without the box: first key whose `safe_string` is non-null, then the
     /// default; `None` where the boxed helper yields `Value::Null`.
     #[inline]
-    pub fn safe_string_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                if let Some(s) = self.safe_string_opt(&obj, k, &[]) {
-                    return Some(s);
-                }
+    pub fn safe_string_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Option<String> {
+        for k in keys.lookup_keys() {
+            if let Some(s) = self.safe_string_opt(&obj, k, &[]) {
+                return Some(s);
             }
         }
         match arg_default(optional_args) {
@@ -1029,13 +1027,11 @@ impl Exchange {
         }
     }
 
-    pub fn safe_value_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_value(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_value_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_value(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1068,13 +1064,11 @@ impl Exchange {
         }
     }
 
-    pub fn safe_string_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_string(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_string_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_string(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1117,31 +1111,27 @@ impl Exchange {
         cased_or_default(self.safe_string_k_opt(obj, key, &[]), true, optional_args)
     }
 
-    pub fn safe_string_lower_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_string(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    if let Value::Str(s) = v {
-                        return Value::Str(s.to_lowercase().into());
-                    }
-                    return v;
+    pub fn safe_string_lower_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_string(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                if let Value::Str(s) = v {
+                    return Value::Str(s.to_lowercase().into());
                 }
+                return v;
             }
         }
         arg_default(optional_args)
     }
 
-    pub fn safe_string_upper_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_string(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    if let Value::Str(s) = v {
-                        return Value::Str(s.to_uppercase().into());
-                    }
-                    return v;
+    pub fn safe_string_upper_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_string(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                if let Value::Str(s) = v {
+                    return Value::Str(s.to_uppercase().into());
                 }
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1239,13 +1229,13 @@ impl Exchange {
 
     /// `safe_string_lower_n` without the box: see `cased_or_default`.
     #[inline]
-    pub fn safe_string_lower_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+    pub fn safe_string_lower_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Option<String> {
         cased_or_default(self.safe_string_n_opt(obj, keys, &[]), false, optional_args)
     }
 
     /// `safe_string_upper_n` without the box: see `cased_or_default`.
     #[inline]
-    pub fn safe_string_upper_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+    pub fn safe_string_upper_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Option<String> {
         cased_or_default(self.safe_string_n_opt(obj, keys, &[]), true, optional_args)
     }
 
@@ -1886,13 +1876,11 @@ impl Exchange {
         }
     }
 
-    pub fn safe_integer_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_integer(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_integer_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_integer(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1977,16 +1965,14 @@ impl Exchange {
     pub fn safe_integer_product_n(
         &self,
         obj: impl crate::value::KeyRead,
-        keys: Value,
+        keys: impl crate::value::LookupKeys,
         factor: Value,
         optional_args: &[Value],
     ) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_integer_product(&obj, k, factor.clone(), &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+        for k in keys.lookup_keys() {
+            let v = self.safe_integer_product(&obj, k, factor.clone(), &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -2002,7 +1988,7 @@ impl Exchange {
         self.safe_integer_product2(obj, k1, k2, Value::Int(1000), optional_args)
     }
 
-    pub fn safe_timestamp_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_timestamp_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
         self.safe_integer_product_n(obj, keys, Value::Int(1000), optional_args)
     }
 
@@ -2053,17 +2039,64 @@ impl Exchange {
 
     // ── extend / deep_extend / omit ─────────────────────────────────────────
 
+    // Borrow scalar metadata directly when resolution requires no disambiguation.
+    pub(crate) fn cached_single_symbol(&self, id: Option<&str>) -> Option<Value> {
+        let [market] = self.markets_by_id.as_ref()?.get(id?)?.as_array()?.as_slice() else { return None };
+        let symbol = market.as_map()?.get("symbol")?;
+        symbol.as_str().map(|_| symbol.clone())
+    }
+
+    pub(crate) fn cached_currency_code(&self, id: Option<&str>) -> Option<String> {
+        let currency = self.currencies_by_id.as_ref()?.get(id?)?;
+        currency.as_map()?.get("code")?.as_str().map(str::to_owned)
+    }
+
+    // Only build a set for large string filters. Mixed values need in_array's comparison rules.
+    pub(crate) fn filter_string_rows(&self, rows: &[Value], key: &Value, values: &Value) -> Option<crate::value::List> {
+        let key = key.as_str()?;
+        let values = values.as_array()?;
+        if rows.len() < 64 || values.len() < 16 || values.len() > rows.len() * 4 {
+            return None;
+        }
+        let wanted = values.iter().map(Value::as_str).collect::<Option<std::collections::HashSet<_>>>()?;
+        let mut matches = Vec::with_capacity(rows.len().min(wanted.len()));
+        for row in rows {
+            let field = row.as_map()?.get(key)?.as_str()?;
+            if wanted.contains(field) {
+                matches.push(row.clone());
+            }
+        }
+        Some(Arc::new(matches))
+    }
+
+    pub(crate) fn extend_parsed(&self, parsed: impl crate::value::ExtendHead, params: &Value) -> crate::value::Dict {
+        if params.as_map().is_some_and(|m| m.is_empty()) {
+            return Self::detach_subscription(parsed.into_dict_head());
+        }
+        self.extend_t(parsed, &[params])
+    }
+
     pub fn extend(&self, a: impl crate::value::ExtendHead, optional_args: impl crate::value::MergeOperands) -> Value {
-        let mut out = a.into_head();
+        let mut out = a.into_dict_head();
         optional_args.for_each_map(|m| {
-            for (k, v) in m.iter() {
-                out.insert(k.clone(), v.clone());
+            if !m.is_empty() {
+                let target = Arc::make_mut(&mut out);
+                for (k, v) in m.iter() {
+                    target.insert(k.clone(), v.clone());
+                }
             }
         });
-        // The result is a fresh map, not the live ws entry an operand was read from: its back-reference tags stay behind.
-        out.shift_remove("__ws_sub_ref");
-        out.shift_remove("__ws_subs_url");
-        Value::Map(out)
+        Value::Dict(Self::detach_subscription(out))
+    }
+
+    fn detach_subscription(mut out: crate::value::Dict) -> crate::value::Dict {
+        // Even an empty merge must detach WebSocket subscription references.
+        for tag in ["__ws_sub_ref", "__ws_subs_url"] {
+            if out.contains_key(tag) {
+                Arc::make_mut(&mut out).shift_remove(tag);
+            }
+        }
+        out
     }
 
     pub fn deep_extend(&self, a: impl Into<Value>, optional_args: impl crate::value::MergeOperands) -> Value {
@@ -2191,7 +2224,13 @@ impl Exchange {
         if matches!(values, Value::Null) || num == Some(0.0) || values.as_str() == Some("") {
             return rows;
         }
-        Arc::new(rows.iter().filter(|row| values.any_item(&mut |x| crate::value::KeyRead::read(*row, key).needle_eq(x))).cloned().collect())
+        if let Some(matches) = self.filter_string_rows(&rows, key, values) {
+            return matches;
+        }
+        Arc::new(rows.iter().filter(|row| {
+            let field = crate::value::KeyRead::read(*row, key);
+            values.any_item(&mut |x| field.needle_eq(x))
+        }).cloned().collect())
     }
 
     pub fn array_slice(&self, v: impl crate::value::Rows, start: Value, optional_args: &[Value]) -> crate::value::List {
@@ -2871,13 +2910,11 @@ impl Exchange {
             self.yyyymmdd(ts, optional_args)
         }
     }
-    pub fn safe_float_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_float(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_float_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_float(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -3666,8 +3703,86 @@ mod built_list_sort_parity_tests {
 }
 
 #[cfg(test)]
+mod batch_lookup_tests {
+    use super::*;
+    use crate::exchange::BaseCore;
+    use crate::exchange_generated::ExchangeBase;
+    use serde_json::json;
+
+    #[test]
+    fn cached_names_preserve_disambiguation_and_currency_aliases() {
+        let mut ex = BaseCore::new(Exchange::default());
+        let Value::Dict(markets) = Value::from(json!({
+            "AB": [{"symbol":"A/B"}],
+            "XY": [{"symbol":"X/Y","spot":true},{"symbol":"X/Y:Y","swap":true}]
+        })) else { unreachable!() };
+        ex.markets_by_id = Some(markets);
+        let Value::Dict(currencies) = Value::from(json!({"XBT":{"code":"BTC"}})) else { unreachable!() };
+        ex.currencies_by_id = Some(currencies);
+        assert_eq!(ex.safe_currency_code(Some("XBT"), None).as_deref(), Some("BTC"));
+        assert_eq!(ex.safe_symbol(Some("AB"), None, &[]).as_str(), Some("A/B"));
+        assert_eq!(ex.safe_symbol(Some("XY"), None, &[Value::Null, Value::from("swap")]).as_str(), Some("X/Y:Y"));
+        assert_eq!(ex.safe_symbol(Some("A:B"), None, &[Value::from(":")]).as_str(), Some("A/B"));
+    }
+
+    #[test]
+    fn full_limit_is_copy_on_write_and_shorter_limits_still_slice() {
+        let ex = BaseCore::new(Exchange::default());
+        let Value::Arr(rows) = Value::from(json!([{"timestamp":1},{"timestamp":2}])) else { unreachable!() };
+        let mut result = ex.filter_by_limit(rows.clone(), &[Value::Int(2)]);
+        assert!(Arc::ptr_eq(&rows, &result));
+        Arc::make_mut(&mut result).clear();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(ex.filter_by_limit(rows.clone(), &[Value::Int(1)])[0], rows[1]);
+    }
+
+    #[test]
+    fn large_filters_keep_order_duplicates_and_numeric_matches() {
+        let ex = BaseCore::new(Exchange::default());
+        let values = Value::Array((0..64).map(|i| Value::from(i.to_string())).collect());
+        let rows = Value::Array((0..128).map(|i| Value::from(json!({"k":(i%80).to_string()}))).collect());
+        let key = Value::from("k");
+        let typed = ex.filter_by_array_list(&rows, key.clone(), values.clone());
+        let filtered = ex.filter_by_array(rows, key.clone(), values.clone(), &[Value::Bool(false)]);
+        let matched = filtered.as_array().unwrap();
+        assert_eq!(matched.len(), 112);
+        assert_eq!(typed.as_ref(), matched);
+        assert_eq!(matched[64].at("k").as_str(), Some("0"));
+        let mixed = Value::Array(vec![Value::from(json!({"k":1})); 128]);
+        let filtered = ex.filter_by_array(mixed, key, values, &[Value::Bool(false)]);
+        assert!(filtered.as_array().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
 mod extend_copy_tests {
     use super::*;
+
+    #[test]
+    fn empty_merge_reuses_storage_but_nonempty_merge_is_isolated() {
+        let ex = Exchange::default();
+        let original = Value::from(serde_json::json!({"id": 7}));
+        let Value::Dict(ref map) = original else { panic!() };
+        let empty = Value::Map(indexmap::IndexMap::new());
+        let mut copy = ex.extend_t(original.clone(), &[&empty]);
+        assert!(Arc::ptr_eq(map, &copy));
+        Arc::make_mut(&mut copy).clear();
+        let extra = Value::from(serde_json::json!({"id": 8, "__ws_subs_url": "hidden"}));
+        let merged = ex.extend_t(&original, &[&extra]);
+        assert_eq!(merged["id"], Value::Int(8));
+        assert_eq!(merged.len(), 1);
+        assert_eq!(map["id"], Value::Int(7));
+    }
+
+    #[test]
+    fn static_keys_match_dynamic_keys_and_defaults() {
+        let ex = Exchange::default();
+        let row = Value::from(serde_json::json!({"a": null, "b": "invalid", "c": 42}));
+        let keys = Value::from(serde_json::json!(["a", "b", "c"]));
+        assert_eq!(ex.safe_integer_n(&row, ["a", "b", "c"], &[]), ex.safe_integer_n(&row, keys.clone(), &[]));
+        assert_eq!(ex.safe_string_n_opt(&row, ["a", "b", "c"], &[]), ex.safe_string_n_opt(&row, keys, &[]));
+        assert_eq!(ex.safe_value_n(&row, ["missing"], &[Value::Int(7)]), Value::Int(7));
+    }
 
     // A copy of a ws subscription entry lists the entry's own keys only.
     #[test]
@@ -3679,6 +3794,9 @@ mod extend_copy_tests {
         let tagged = Value::Dict(Arc::new(m));
         let copy = ex.extend_t(Value::Map(indexmap::IndexMap::new()), &[&tagged]);
         assert_eq!(copy.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
+        let empty = Value::Map(Default::default());
+        let parsed = ex.extend_parsed(tagged.clone(), &empty);
+        assert_eq!(parsed, copy);
         let head = ex.extend_t(&tagged, &[Value::Null]);
         assert_eq!(head.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
     }

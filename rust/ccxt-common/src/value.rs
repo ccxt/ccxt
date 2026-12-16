@@ -670,12 +670,72 @@ impl MergeOperands for &[&Option<Dict>; 1] {
     fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::from(self[0])) }
 }
 
+/// Apply normalized fields in order, preserving unknown keys and detaching
+/// shared inputs. Reuse existing key storage when overwriting a field.
+pub fn with_fields<const N: usize>(fields: [(&str, Value); N], input: impl ExtendHead) -> Dict {
+    let mut result = input.into_dict_head();
+    let map = Arc::make_mut(&mut result);
+    for (key, value) in fields {
+        if let Some(slot) = map.get_mut(key) {
+            *slot = value;
+        } else {
+            map.insert(key.to_owned(), value);
+        }
+    }
+    map.shift_remove("__ws_sub_ref");
+    map.shift_remove("__ws_subs_url");
+    result
+}
+
+#[cfg(test)]
+#[test]
+fn normalized_fields_preserve_order_and_detach_shared_input() {
+    let input = Value::from(serde_json::json!({"extra": 1, "last": 2, "__ws_sub_ref": "x"}));
+    let fields = [("last", Value::Int(3)), ("open", Value::Int(4))];
+    let updated = with_fields(fields, &input);
+    assert_eq!(updated.keys().map(String::as_str).collect::<Vec<_>>(), ["extra", "last", "open"]);
+    assert_eq!(updated["last"], Value::Int(3));
+    assert_eq!(input.at("last"), &Value::Int(2));
+    assert!(input.as_map().unwrap().contains_key("__ws_sub_ref"));
+}
+
+/// Static key lists borrow their strings and never allocate a Vec or Arc.
+/// Runtime key lists can also contain numeric indices and other boxed keys.
+pub trait LookupKeys {
+    fn lookup_keys(&self) -> impl Iterator<Item = Value> + '_;
+}
+impl LookupKeys for Value {
+    fn lookup_keys(&self) -> impl Iterator<Item = Value> + '_ {
+        self.as_array().into_iter().flatten().cloned()
+    }
+}
+impl<const N: usize> LookupKeys for [&'static str; N] {
+    fn lookup_keys(&self) -> impl Iterator<Item = Value> + '_ {
+        self.iter().map(|&s| Value::Str(s.into()))
+    }
+}
+
 /// The first operand of `extend`: a `Value` or a dict local (owned or lent); the map is copied only when shared.
-pub trait ExtendHead { fn into_head(self) -> HashMap<String, Value>; }
-impl ExtendHead for Value { fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone()) } else { HashMap::new() } } }
-impl ExtendHead for &Value { fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { (**m).clone() } else { HashMap::new() } } }
-impl ExtendHead for Dict { fn into_head(self) -> HashMap<String, Value> { Arc::try_unwrap(self).unwrap_or_else(|x| (*x).clone()) } }
-impl ExtendHead for &Dict { fn into_head(self) -> HashMap<String, Value> { (**self).clone() } }
+pub trait ExtendHead {
+    fn into_head(self) -> HashMap<String, Value>;
+    fn into_dict_head(self) -> Dict where Self: Sized { Arc::new(self.into_head()) }
+}
+impl ExtendHead for Value {
+    fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone()) } else { HashMap::new() } }
+    fn into_dict_head(self) -> Dict { if let Value::Dict(m) = self { m } else { Dict::default() } }
+}
+impl ExtendHead for &Value {
+    fn into_head(self) -> HashMap<String, Value> { if let Value::Dict(m) = self { (**m).clone() } else { HashMap::new() } }
+    fn into_dict_head(self) -> Dict { if let Value::Dict(m) = self { Arc::clone(m) } else { Dict::default() } }
+}
+impl ExtendHead for Dict {
+    fn into_head(self) -> HashMap<String, Value> { Arc::try_unwrap(self).unwrap_or_else(|x| (*x).clone()) }
+    fn into_dict_head(self) -> Dict { self }
+}
+impl ExtendHead for &Dict {
+    fn into_head(self) -> HashMap<String, Value> { (**self).clone() }
+    fn into_dict_head(self) -> Dict { Arc::clone(self) }
+}
 /// ral-43c: an optional map (`safeDict` with no default, a nil-declared endpoint answer): `None` merges onto an empty map,
 /// exactly as the boxed `Value::Null` head did.
 impl ExtendHead for Option<Dict> { fn into_head(self) -> HashMap<String, Value> { self.map(ExtendHead::into_head).unwrap_or_default() } }
@@ -765,9 +825,18 @@ fn get_value_boxed(obj: &Value, key: &Value) -> Value {
 // ── safeXxx helpers (mirrors Exchange.ts safe helpers) ─────────────────────
 
 pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<String> {
-    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
+    string_or_default(get_value_boxed(obj, &Value::Str(key.to_owned().into())), default)
+}
+
+// Typed structures use literal field names. Keep the same cache/live lookup
+// semantics without allocating the key or copying an already owned string.
+pub(crate) fn safe_string_static(obj: &Value, key: &'static str, default: Option<&str>) -> Option<String> {
+    string_or_default(get_value_boxed(obj, &Value::Str(key.into())), default)
+}
+
+fn string_or_default(v: Value, default: Option<&str>) -> Option<String> {
     match v {
-        Value::Str(s)  => Some(s.to_string()),
+        Value::Str(s)  => Some(s.into_owned()),
         Value::Int(n)  => Some(n.to_string()),
         Value::Float(f)=> Some(f.to_string()),
         // Booleans are not strings/finite numbers → TS `safeString` returns the

@@ -394,6 +394,18 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
         }
         ctx.vars.set(stmt.name, ty);
+        // Reuse immutable empty fees and size the output for one trade per input.
+        if (ctx.base && ctx.method.name === 'safeTrade' && rn === 'emptyFee' && ty === 'Dict'
+            && stmt.init?.kind === 'dictLit' && stmt.init.entries.every(e => !e.spread && e.key.kind === 'strLit' && isNullLit(e.value))) {
+            lines.push(`${pad}static EMPTY_FEE: std::sync::LazyLock<crate::value::Dict> = std::sync::LazyLock::new(|| ${initExpr!.code});`,
+                `${pad}let emptyFee = EMPTY_FEE.clone();`);
+            return;
+        }
+        if (ctx.base && ctx.method.name === 'parseTradesHelper' && rn === 'result' && ty === 'List'
+            && stmt.init?.kind === 'arrayLit' && !stmt.init.elements.length && ctx.vars.has('tradesArray')) {
+            lines.push(`${pad}let mut result: crate::value::List = std::sync::Arc::new(Vec::with_capacity(tradesArray.len()));`);
+            return;
+        }
         const rhs = initExpr ? coerce(initExpr, ty) : defaultInitForTy(ty);
         const mutKw = (stmt.isMutated || !isCopyTy(ty)) ? 'mut ' : '';
         const syntax = ty === 'RestInstance' && stmt.init?.kind === 'newExpr'
@@ -490,6 +502,22 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         return;
     }
     case 'returnStmt': {
+        // Evaluate normalized fields before moving the original map into the result.
+        const call = stmt.value;
+        if (ctx.base && (ctx.method.name === 'safeOrder' || ctx.method.name === 'safeTicker')
+            && call?.kind === 'methodCall' && call.receiver.kind === 'thisRef' && call.method === 'extend' && call.args.length === 2) {
+            const [head, fields] = call.args;
+            if (head.kind === 'varRef' && fields.kind === 'dictLit' && fields.entries.every(e => !e.spread && e.key.kind === 'strLit')) {
+                lines.push(`${pad}return crate::value::with_fields([`);
+                for (const entry of fields.entries) {
+                    if (!entry.spread && entry.key.kind === 'strLit') {
+                        lines.push(`${pad}    (${escapeRustString(entry.key.value)}, ${coerce(printExpr(ctx, entry.value), 'Value')}),`);
+                    }
+                }
+                lines.push(`${pad}], ${rustIdent(head.name)});`);
+                return;
+            }
+        }
         if (ctx.isDescribe) {
             const valExpr = stmt.value ? coerce(printExpr(ctx, stmt.value), 'Dict') : 'crate::value::Dict::default()';
             lines.push(`${pad}return ${valExpr};`);

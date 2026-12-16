@@ -793,6 +793,9 @@ export class RustTestPrinter {
         case 'convert_expire_date': return expr(`${recv}.${method}(${this.optStr(a)})`);
         case 'safe_market': return expr(`ccxt::types::IntoRaw::into_raw(${recv}.safe_market(${this.optStr(a)}, None, &[]))`);
         case 'safe_position': return expr(`Value::Dict(${recv}.safe_position(${this.dict(a)}))`);
+        case 'filter_by_array': return expr(`${recv}.filter_by_array(${this.value(a)}, ${this.value(b)}, ${this.value(c)}, &[${d ? this.value(d) : ''}])`);
+        case 'safe_order':
+        case 'safe_trade': return expr(`Value::Dict(${recv}.${method}(${this.dict(a)}, None))`);
         case 'safe_ticker': return expr(`Value::Dict(${recv}.safe_ticker(${this.value(a)}, None))`);
         case 'merge_balance_account': return expr(`Value::Dict(${recv}.${method}(${this.dict(a)}, ${this.value(b)}, ${this.value(c)}))`);
         case 'set_sandbox_mode': return expr(`${recv}.${method}(${this.bool(a)}).unwrap_or_else(|e| panic!("{}", e))`, '()');

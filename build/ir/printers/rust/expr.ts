@@ -1343,6 +1343,14 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
 // Typed `this.safe*` / `this.extend` / `this.deepExtend` / `this.omit` calls
 // ---------------------------------------------------------------------------
 
+// The runtime accepts static fallback keys without allocating a Value list.
+function lookupKeys(ctx: RustMethodContext, keys: IRExpr): string {
+    if (keys.kind === 'arrayLit' && keys.elements.every(e => !e.spread && e.expr.kind === 'strLit')) {
+        return '[' + keys.elements.map(e => printExpr(ctx, e.expr).code).join(', ') + ']';
+    }
+    return coerce(printExpr(ctx, keys), 'Value');
+}
+
 function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'methodCall' }>): TypedExpr | null {
     const m = expr.method;
     const rawIrArgs = expr.args;
@@ -1350,6 +1358,11 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
     // ---- extend / deepExtend / omit ----
     if (m === 'extend' || m === 'deepExtend') {
         if (rawIrArgs.length === 0) return typed('crate::value::Dict::default()', 'Dict');
+        if (ctx.base && m === 'extend' && (ctx.method.name === 'parseTradesHelper' || ctx.method.name === 'parseOrders')
+            && rawIrArgs.length === 2 && rawIrArgs[0].kind === 'varRef' && rawIrArgs[0].name === 'parsed'
+            && rawIrArgs[1].kind === 'varRef' && rawIrArgs[1].name === 'params') {
+            return typed('self.extend_parsed(parsed, &params)', 'Dict');
+        }
         const args = rawIrArgs.map((a) => printExpr(ctx, a));
         const head = m === 'extend' ? toExtendHeadArg(args[0]) : toIntoValueArg(args[0]);
         const fnName = m === 'extend' ? 'extend_t' : 'deep_extend_t';
@@ -1424,7 +1437,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
     }
     if (m === 'safeStringN') {
         const obj = printExpr(ctx, rawIrArgs[0]);
-        const keys = coerce(printExpr(ctx, rawIrArgs[1]), 'Value');
+        const keys = lookupKeys(ctx, rawIrArgs[1]);
         const defIr = rawIrArgs[2];
         const def = defIr && !isNullLit(defIr) ? printExpr(ctx, defIr) : null;
         if (!def) return typed(`self.safe_string_n_opt(${toKeyReadArg(obj)}, ${keys}, &[])`, 'OptString');
@@ -1600,7 +1613,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
             call = `self.safe_integer2(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value')}, ${coerce(printExpr(ctx, rawIrArgs[2]), 'Value')}, &[])`;
         } else if (m === 'safeIntegerN') {
             defIdx = 2;
-            call = `self.safe_integer_n(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value')}, &[])`;
+            call = `self.safe_integer_n(${toKeyReadArg(obj)}, ${lookupKeys(ctx, rawIrArgs[1])}, &[])`;
         } else if (m === 'safeIntegerProduct') {
             defIdx = 3;
             const factor = coerce(printExpr(ctx, rawIrArgs[2]), 'Value');
@@ -1625,7 +1638,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
             call = `self.safe_timestamp2(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value')}, ${coerce(printExpr(ctx, rawIrArgs[2]), 'Value')}, &[])`;
         } else {
             defIdx = 2;
-            call = `self.safe_timestamp_n(${toKeyReadArg(obj)}, ${coerce(printExpr(ctx, rawIrArgs[1]), 'Value')}, &[])`;
+            call = `self.safe_timestamp_n(${toKeyReadArg(obj)}, ${lookupKeys(ctx, rawIrArgs[1])}, &[])`;
         }
         const defIr = rawIrArgs[defIdx];
         if (!defIr || isNullLit(defIr)) {
@@ -1752,7 +1765,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
             const def = rawIrArgs[3] ? `&[${coerce(printExpr(ctx, rawIrArgs[3]), 'Value')}]` : '&[]';
             return typed(`self.safe_value2(${toKeyReadArg(obj)}, ${k1}, ${k2}, ${def})`, 'Value');
         }
-        const keys = coerce(printExpr(ctx, rawIrArgs[1]), 'Value');
+        const keys = lookupKeys(ctx, rawIrArgs[1]);
         const def = rawIrArgs[2] ? `&[${coerce(printExpr(ctx, rawIrArgs[2]), 'Value')}]` : '&[]';
         return typed(`self.safe_value_n(${toKeyReadArg(obj)}, ${keys}, ${def})`, 'Value');
     }

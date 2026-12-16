@@ -353,6 +353,25 @@ export class RustBasePrinter implements IRPrinter {
             const fallback = def ? coerce(def, 'Value') : 'Value::Null';
             lines.push(`        let mut ${id} = get_arg(optional_args, ${i}, ${fallback});`);
         });
+        // Keep the normal resolution path for ambiguous IDs and missing metadata.
+        if (!ctx.isPrediction) {
+            switch (method.name) {
+            case 'safeSymbol':
+                lines.push('        if let Some(symbol) = self.cached_single_symbol(marketId) { return symbol; }');
+                break;
+            case 'safeCurrencyCode':
+                lines.push('        if let Some(code) = self.cached_currency_code(currencyId) { return Some(code); }');
+                break;
+            case 'safeMarket':
+                lines.push('        if let Some(id) = marketId {',
+                    '            if let Some([market]) = self.markets_by_id_typed().records_by_id(id) { return market.clone(); }',
+                    '        }');
+                break;
+            case 'filterByLimit':
+                lines.push('        if matches!(limit, Value::Int(n) if n > 0 && n >= array.len() as i64) { return array; }');
+                break;
+            }
+        }
         printStmts(ctx, lines, method.body, 2);
         if (retTy !== 'Void' && !endsWithReturn(method)) lines.push(`        ${ctx.base?.fallible ? 'Ok(Default::default())' : 'Default::default()'}`);
         lines.push(boxed ? '    }) }' : isAsync ? '    } }' : '    }');

@@ -166,6 +166,8 @@ export class CSharpBasePrinter extends CSharpPrinter {
             }
             if ((this.genericRows || method === 'filterByArray') && init?.kind === 'methodCall' && init.method === 'toArray') {
                 const src = this.printExpr(init.args[0]);
+                // The filter array is guarded by Array.isArray and is distinct from the row cache.
+                if (method === 'filterByArray' && src === 'values') return bind('IList<object>', '(IList<object>)values');
                 const row = this.genericRows ? 'T' : 'object';
                 return bind(`IList<${row}>`, `${src} is ccxt.pro.SlimConcurrentList<${row}> live ? live.ToArray() : ${src}`);
             }
