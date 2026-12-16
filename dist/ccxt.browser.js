@@ -408188,6 +408188,71 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const response = await this.privatePostExchange(this.extend(request, params));
         return response;
     }
+    /**
+     * @method
+     * @name hyperliquid#setFundingPremiumFormulas
+     * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+     * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a response object
+     */ async setFundingPremiumFormulas(formulas, params = {}) {
+        await this.loadMarkets();
+        const formulaIds = {
+            'impactMid': 'm',
+            'impactSpread': 's',
+            'm': 'm',
+            's': 's'
+        };
+        const keys = Object.keys(formulas);
+        const formulasByAsset = {};
+        for(let i = 0; i < keys.length; i++){
+            const key = keys[i];
+            const formula = this.safeString(formulas, key, '');
+            const formulaId = this.safeString(formulaIds, formula);
+            if (formulaId === undefined) {
+                throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ' + formula + ' for ' + key);
+            }
+            const market = this.safeDict(this.markets, key);
+            const asset = this.safeString(market, 'baseName', key);
+            formulasByAsset[asset] = formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        const assets = this.sort(Object.keys(formulasByAsset));
+        const assetsLength = assets.length;
+        if (assetsLength === 0) {
+            throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' setFundingPremiumFormulas() requires at least one asset in the formulas argument');
+        }
+        const sortedFormulas = [];
+        for(let i = 0; i < assetsLength; i++){
+            const asset = assets[i];
+            sortedFormulas.push([
+                asset,
+                this.safeString(formulasByAsset, asset)
+            ]);
+        }
+        const nonce = this.incrementingNonce();
+        const request = {
+            'nonce': nonce
+        };
+        const action = {
+            'type': 'perpDeploy',
+            'setFundingPremiumFormulas': sortedFormulas
+        };
+        const signature = this.signL1Action(action, nonce);
+        request['action'] = action;
+        request['signature'] = signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
+        const response = await this.privatePostExchange(this.extend(request, params));
+        return response;
+    }
     buildApproveAgentSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:ApproveAgent': [
