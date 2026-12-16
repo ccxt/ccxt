@@ -7,25 +7,23 @@ from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.sxbet import ImplicitAPI
 import json
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
-from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition, PredictionSettlement
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import DuplicateOrderId
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import AccountNotEnabled
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import MarketClosed
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import OrderNotFillable
-from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import MarketClosed
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import NotSupported
-from ccxt.base.decimal_to_precision import ROUND
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, ROUND, TICK_SIZE
 from ccxt.base.precise import Precise
 
 
@@ -36,7 +34,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
             'id': 'sxbet',
             'name': 'SX Bet',
             'countries': [],
-            'rateLimit': 120,  # 500 req/min baseline; /orders is 5500/min, /trades is 200/min
+            'rateLimit': 120,
             'certified': False,
             'pro': True,
             'has': {
@@ -91,10 +89,18 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 'sxbet': {
                     'public': {
                         'get': {
-                            'metadata/obv3': {'cost': 1},
-                            'orderbook-v3/snapshot': {'cost': 1},
-                            'trades-v3/public': {'cost': 1},
-                            'markets/active': {'cost': 1},
+                            'metadata/obv3': {
+                                'cost': 1,
+                            },
+                            'orderbook-v3/snapshot': {
+                                'cost': 1,
+                            },
+                            'trades-v3/public': {
+                                'cost': 1,
+                            },
+                            'markets/active': {
+                                'cost': 1,
+                            },
                             'markets/find': 1,
                             'markets/popular': 1,
                             'trades/consolidated': 1,
@@ -111,27 +117,55 @@ class sxbet(PredictionExchange, ImplicitAPI):
                     },
                     'private': {
                         'get': {
-                            'user/realtime-token-v3/api-key': {'cost': 1},
-                            'user/proxy': {'cost': 1},
-                            'user/balance-v3': {'cost': 1},
+                            'user/realtime-token-v3/api-key': {
+                                'cost': 1,
+                            },
+                            'user/proxy': {
+                                'cost': 1,
+                            },
+                            'user/balance-v3': {
+                                'cost': 1,
+                            },
                             'user/transfer-to-proxy/pending': 1,
                             'user/transfer-to-proxy/status': 1,
-                            'orders-v3': {'cost': 1},
-                            'orders-v3/{orderId}': {'cost': 1},
-                            'orders-v3/odds/best': {'cost': 1},
-                            'trades-v3': {'cost': 1},
-                            'fills-v3': {'cost': 1},
-                            'positions-v3': {'cost': 1},
+                            'orders-v3': {
+                                'cost': 1,
+                            },
+                            'orders-v3/{orderId}': {
+                                'cost': 1,
+                            },
+                            'orders-v3/odds/best': {
+                                'cost': 1,
+                            },
+                            'trades-v3': {
+                                'cost': 1,
+                            },
+                            'fills-v3': {
+                                'cost': 1,
+                            },
+                            'positions-v3': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'orders-v3': {'cost': 1},
-                            'orders-v3/event': {'cost': 1},
-                            'orders-v3/all': {'cost': 1},
+                            'orders-v3': {
+                                'cost': 1,
+                            },
+                            'orders-v3/event': {
+                                'cost': 1,
+                            },
+                            'orders-v3/all': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'orders-v3': {'cost': 1},
+                            'orders-v3': {
+                                'cost': 1,
+                            },
                             'user/deploy-proxy': 1,
-                            'user/transfer-to-proxy': {'cost': 1},
+                            'user/transfer-to-proxy': {
+                                'cost': 1,
+                            },
                             'heartbeat/v3': 1,
                         },
                     },
@@ -151,55 +185,59 @@ class sxbet(PredictionExchange, ImplicitAPI):
                     'percentage': True,
                     # per-account fee rates live behind GET /user/fees-v3 and default to zero;
                     # there is no public venue-wide maker/taker schedule to mirror here
-                    'maker': 0.0,
-                    'taker': 0.0,
+                    'maker': 0,
+                    'taker': 0,
                 },
             },
             'exceptions': {
                 # sx.bet errors come as { "error": "Bad Request", "message": <CODE or [strings]>, "statusCode": 4xx };
                 # per-order statuses inside a 200 createOrder response reuse the same codes
                 'exact': {
-                    'INSUFFICIENT_BALANCE': InsufficientFunds,   # maker token balance too low
-                    'INVALID_MARKET': BadRequest,   # non-unique marketHashes in one request
+                    'INSUFFICIENT_BALANCE': InsufficientFunds,
+                    'INVALID_MARKET': BadRequest,
                     'ORDERS_ALREADY_EXIST': DuplicateOrderId,
-                    'TOO_MANY_DIFFERENT_MARKETS': BadRequest,   # more than 3 markets in a single request
+                    'TOO_MANY_DIFFERENT_MARKETS': BadRequest,
                     'ORDERS_MUST_HAVE_IDENTICAL_MARKET': BadRequest,
-                    'BAD_BASE_TOKEN': BadRequest,   # all orders must share one base token
+                    'BAD_BASE_TOKEN': BadRequest,
                     'INSUFFICIENT_KYC': PermissionDenied,
-                    'PROXY_NOT_DEPLOYED': AccountNotEnabled,   # live-verified v3: the account's obv3 proxy wallet is not deployed yet - call approve() (deploys and funds it)
-                    'INVALID_USER': AuthenticationError,   # live-verified v3: the x-sx-api-key does not belong to a registered user on the target network
-                    'BAD_AUTH': AuthenticationError,   # live-verified v3: missing or malformed x-sx-api-key
-                    'ERC20_PERMIT_BAD_SPENDER': BadRequest,   # live-verified v3: transfer-to-proxy permit signed for the wrong executor
+                    'PROXY_NOT_DEPLOYED': AccountNotEnabled,
+                    'INVALID_USER': AuthenticationError,
+                    'BAD_AUTH': AuthenticationError,
+                    'ERC20_PERMIT_BAD_SPENDER': BadRequest,
                     'BASE_TOKENS_NOT_SAME': BadRequest,
                     'MARKETS_NOT_SAME': BadRequest,
                     'DIRECTIONS_NOT_SAME': BadRequest,
-                    'INVALID_ORDERS': OrderNotFillable,   # a targeted order is no longer active
-                    'INVALID_ODDS': InvalidOrder,   # desiredOdds must be below 10^20
-                    'PERCENTAGEODDS_UNDEFINED_OR_MALFORMED': InvalidOrder,   # live-verified: maker percentageOdds above the 10^20 cap (price > 1) or malformed
-                    'TOTAL_BET_SIZE_TOO_LOW': InvalidOrder,   # live-verified: stake below the venue's minimum bet size
-                    'MATCH_STATE_INVALID': MarketClosed,   # fixture not available for betting
+                    'INVALID_ORDERS': OrderNotFillable,
+                    'INVALID_ODDS': InvalidOrder,
+                    'PERCENTAGEODDS_UNDEFINED_OR_MALFORMED': InvalidOrder,
+                    'TOTAL_BET_SIZE_TOO_LOW': InvalidOrder,
+                    'MATCH_STATE_INVALID': MarketClosed,
                     'PROXY_ACCOUNT_INVALID': BadRequest,
-                    'RATE_LIMIT_ORDER_REQUEST_MARKET_COUNT': BadRequest,   # more than 1000 marketHashes queried
+                    'RATE_LIMIT_ORDER_REQUEST_MARKET_COUNT': BadRequest,
                     'BOTH_SPORTXEVENTID_MARKETHASHES_PRESENT': BadRequest,
-                    'BAD_MARKET_HASHES': BadRequest,   # invalid or more than 30 hashes on /markets/find
-                    'Order not found': OrderNotFound,   # live-verified v3: GET /orders-v3/{orderId} 404s for a missing or foreign id
+                    'BAD_MARKET_HASHES': BadRequest,
+                    'Order not found': OrderNotFound,
                 },
                 'broad': {
-                    'no longer supported': NotSupported,   # e.g. "OrderBook V2 is no longer supported" (testnet V3 canary gate)
-                    'must be': BadRequest,   # request validation messages like "orders must be an array"
-                    'Insufficient available balance': InsufficientFunds,   # live-verified v3: the proxy wallet holds less than the order size
+                    'no longer supported': NotSupported,
+                    'must be': BadRequest,
+                    'Insufficient available balance': InsufficientFunds,
                 },
             },
             'options': {
-                'marketsPageSize': 100,   # markets per GET /markets/active page (cursor pagination)
-                'maxMarketsPages': 50,    # safety cap on pages fetched per markets scan (100 * 50 = 5000 markets)
+                'marketsPageSize': 100,
+                'maxMarketsPages': 50,
                 # venue-specific fetchEvents scope params accepted by requireEventQuery
                 'eventScopeParams': ['leagueId', 'sportId'],
                 # per-chain RPC endpoint for the on-chain reads approve() needs (ERC20 name()/nonces());
                 # sx.bet's own REST API has no RPC proxy, and /metadata carries no rpcUrl field
                 'chains': {
-                    '4162': {'rpcUrl': 'https://rpc-rollup.sx.technology'},
-                    '79479957': {'rpcUrl': 'https://rpc-rollup.toronto.sx.technology'},
+                    '4162': {
+                        'rpcUrl': 'https://rpc-rollup.sx.technology',
+                    },
+                    '79479957': {
+                        'rpcUrl': 'https://rpc-rollup.toronto.sx.technology',
+                    },
                 },
                 'approveDeadlineSeconds': 7200,
                 # the venue rejects expiry 0 and past values - default resting orders to one day
@@ -226,7 +264,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/get-markets-active
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.limit]: max number of markets to collect(defaults to options.marketsPageSize * options.maxMarketsPages, 5000)
+        :param int [params.limit]: max number of markets to collect (defaults to options.marketsPageSize * options.maxMarketsPages, 5000)
         :returns dict[]: an array of objects representing market data
         """
         rest = self.omit(params, ['limit'])
@@ -238,25 +276,29 @@ class sxbet(PredictionExchange, ImplicitAPI):
             markets.append(self.parse_sxbet_market(rawMarkets[i]))
         marketsLength = len(markets)
         if (userLimit is not None) and (marketsLength > userLimit):
-            return self.array_slice(markets, 0, userLimit)
+            return markets[0:userLimit]
         return markets
 
     async def fetch_raw_markets_paged(self, extra: dict = {}, userLimit: Int = None) -> list[dict]:
         """
- @ignore
-        pages through GET /markets/active(cursor-based via paginationKey/nextKey), stopping once options.maxMarketsPages pages or userLimit raw markets have been collected
-        :param dict [extra]: extra request params merged into every page(e.g. leagueId, sportId, sportXeventId)
-        :param int [userLimit]: stop collecting once self many raw markets have been gathered
-        :returns dict[]: the raw(unparsed) sx.bet market objects
+        @ignore
+        pages through GET /markets/active (cursor-based via paginationKey/nextKey), stopping once options.maxMarketsPages pages or userLimit raw markets have been collected
+        :param dict [extra]: extra request params merged into every page (e.g. leagueId, sportId, sportXeventId)
+        :param int [userLimit]: stop collecting once this many raw markets have been gathered
+        :returns dict[]: the raw (unparsed) sx.bet market objects
         """
         pageSize = self.safe_integer(self.options, 'marketsPageSize', 100)
         maxPages = self.safe_integer(self.options, 'maxMarketsPages', 50)
         rawMarkets = []
-        collectCap = self.safe_integer({'limit': userLimit}, 'limit')
+        collectCap = self.safe_integer({
+            'limit': userLimit,
+        }, 'limit')
         paginationKey = None
         page = 0
-        while(True):
-            request = {'pageSize': pageSize}
+        while True:
+            request = {
+                'pageSize': pageSize,
+            }
             if paginationKey is not None:
                 request['paginationKey'] = paginationKey
             response = await self.sxbetPublicGetMarketsActive(self.extend(request, extra))
@@ -275,7 +317,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def filter_raw_markets_by_fixture(self, rawMarkets: list[dict], sportXeventId: str) -> list[dict]:
         """
- @ignore
+        @ignore
         keeps only the raw markets belonging to one fixture — the venue's own sportXeventId filter on /markets/active is unreliable (observed live returning every fixture), so the scope is enforced client-side
         :param dict[] rawMarkets: the raw sx.bet market objects
         :param str sportXeventId: the fixture id to keep
@@ -291,7 +333,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_market(self, raw: dict) -> Market:
         """
- @ignore
+        @ignore
         converts a single raw sx.bet market into one ccxt market whose two sides become the outcomes
         :param dict raw: the raw sx.bet market object
         :returns dict: a [market structure](https://docs.ccxt.com/#/?id=market-structure)
@@ -401,12 +443,24 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 'price': 0.00125,
             },
             'limits': {
-                'leverage': {'min': 1, 'max': 1},
+                'leverage': {
+                    'min': 1,
+                    'max': 1,
+                },
                 # /metadata/obv3 publishes limits.orderSizeMinimum '1' (1 USDC, 1000000 base units)
                 # on both networks - the stake and its cost share the same floor
-                'amount': {'min': 1, 'max': None},
-                'price': {'min': 0, 'max': 1},
-                'cost': {'min': 1, 'max': None},
+                'amount': {
+                    'min': 1,
+                    'max': None,
+                },
+                'price': {
+                    'min': 0,
+                    'max': 1,
+                },
+                'cost': {
+                    'min': 1,
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': raw,
@@ -415,17 +469,17 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         """
-        fetches sx.bet fixtures(one fixture = one event, its markets are every moneyline/spread/total line on that fixture) scoped by eventId, leagueId, sportId or a free-text query/tags match against team and league names — always live from the API, never the local cache(it POPULATES the cache for later event()/outcome lookups). query/queries/tags are matched client-side over a bounded scan of /markets/active — the venue's GET /search covers team names only (not league or sport labels) and is not wired here yet
+        fetches sx.bet fixtures (one fixture = one event, its markets are every moneyline/spread/total line on that fixture) scoped by eventId, leagueId, sportId or a free-text query/tags match against team and league names — always live from the API, never the local cache (it POPULATES the cache for later event()/outcome lookups). query/queries/tags are matched client-side over a bounded scan of /markets/active — the venue's GET /search covers team names only (not league or sport labels) and is not wired here yet
 
         https://docs.sx.bet/api-reference/get-markets-active
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.eventId]: direct lookup by unified event id(the sx.bet sportXeventId, e.g. 'L18870109')
+        :param str [params.eventId]: direct lookup by unified event id (the sx.bet sportXeventId, e.g. 'L18870109')
         :param str [params.query]: free-text search matched against team and league names
-        :param str[] [params.queries]: multiple free-text searches(alternative to query, unioned)
-        :param str[] [params.tags]: matched identically to query/queries(sx.bet has no tag taxonomy)
-        :param int [params.leagueId]: sx.bet league id(e.g. 243 for NFL) — fetched server-side
-        :param int [params.sportId]: sx.bet sport id(e.g. 8 for Football) — fetched server-side
+        :param str[] [params.queries]: multiple free-text searches (alternative to query, unioned)
+        :param str[] [params.tags]: matched identically to query/queries (sx.bet has no tag taxonomy)
+        :param int [params.leagueId]: sx.bet league id (e.g. 243 for NFL) — fetched server-side
+        :param int [params.sportId]: sx.bet sport id (e.g. 8 for Football) — fetched server-side
         :param str [params.status]: 'active' | 'inactive' | 'closed' | 'all'
         :param int [params.limit]: max number of events to return
         :returns dict[]: an array of event structures
@@ -439,21 +493,41 @@ class sxbet(PredictionExchange, ImplicitAPI):
         tagsLength = len(tags)
         for i in range(0, tagsLength):
             queries.append(self.safe_string(tags, i, ''))
-        rest = self.omit(params, ['eventId', 'slug', 'leagueId', 'sportId', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit'])
-        rawMarkets = []
+        rest = self.omit(params, [
+            'eventId',
+            'slug',
+            'leagueId',
+            'sportId',
+            'query',
+            'queries',
+            'tags',
+            'status',
+            'sort',
+            'searchIn',
+            'limit',
+        ])
+        # With only query/tags we scan up to the fetchMarkets bound and filter client-side.
+        request = rest
         if eventId is not None:
-            rawMarkets = await self.fetch_raw_markets_paged(self.extend({'sportXeventId': eventId}, rest), None)
+            request = self.extend({
+                'sportXeventId': eventId,
+            }, rest)
+        elif leagueId is not None:
+            request = self.extend({
+                'leagueId': leagueId,
+            }, rest)
+        elif sportId is not None:
+            request = self.extend({
+                'sportId': sportId,
+            }, rest)
+        page = await self.fetch_raw_markets_paged(request, None)
+        rawMarkets = []
+        for i in range(0, len(page)):
+            rawMarkets.append(page[i])
+        if eventId is not None:
             # the venue's sportXeventId filter on /markets/active is unreliable (observed live
             # returning every fixture) — enforce the scope client-side
             rawMarkets = self.filter_raw_markets_by_fixture(rawMarkets, eventId)
-        elif leagueId is not None:
-            rawMarkets = await self.fetch_raw_markets_paged(self.extend({'leagueId': leagueId}, rest), None)
-        elif sportId is not None:
-            rawMarkets = await self.fetch_raw_markets_paged(self.extend({'sportId': sportId}, rest), None)
-        else:
-            # no server-side scope left, only query/tags — full scan honoring the fetchMarkets
-            # bound, then filter client-side (the venue's /search covers team names only)
-            rawMarkets = await self.fetch_raw_markets_paged(rest, None)
         queriesLength = len(queries)
         if queriesLength > 0:
             filtered = []
@@ -495,7 +569,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_event(self, id: str, params: dict = {}) -> PredictionEvent:
         """
-        fetches a single sx.bet fixture(event) by its sportXeventId
+        fetches a single sx.bet fixture (event) by its sportXeventId
 
         https://docs.sx.bet/api-reference/get-markets-active
 
@@ -503,10 +577,15 @@ class sxbet(PredictionExchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
         """
-        rawMarkets = []
-        rawMarkets = await self.fetch_raw_markets_paged(self.extend({'sportXeventId': id}, params), None)
+        page = await self.fetch_raw_markets_paged(self.extend({
+            'sportXeventId': id,
+        }, params), None)
         # enforce the fixture scope client-side — see filterRawMarketsByFixture
-        rawMarkets = self.filter_raw_markets_by_fixture(rawMarkets, id)
+        rawMarkets = []
+        for i in range(0, len(page)):
+            raw = self.safe_dict(page, i, {})
+            if self.safe_string(raw, 'sportXeventId') == id:
+                rawMarkets.append(raw)
         rawMarketsLength = len(rawMarkets)
         if rawMarketsLength == 0:
             raise BadSymbol(self.id + ' fetchEvent() could not find an active fixture ' + id)
@@ -517,7 +596,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def matches_event_query(self, raw: dict, queries: list[str]) -> bool:
         """
- @ignore
+        @ignore
         checks a raw market's team/league names against a list of free-text queries, matching in either direction (a short user query inside a long name, or — since fetchEvents derives its fallback test query from an already-slugified handle — a long joined query containing a short name)
         :param dict raw: the raw sx.bet market object
         :param str[] queries: lowercase-insensitive free-text queries
@@ -547,10 +626,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_event(self, fixtureId: str, rawMarkets: list[dict]) -> PredictionEvent:
         """
- @ignore
+        @ignore
         groups a fixture's raw markets (all sharing one sportXeventId) into one unified event structure
         :param str fixtureId: the sx.bet sportXeventId
-        :param dict[] rawMarkets: the raw sx.bet market objects belonging to self fixture
+        :param dict[] rawMarkets: the raw sx.bet market objects belonging to this fixture
         :returns dict: an event structure
         """
         marketsList = []
@@ -576,7 +655,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
             # skip the zero sentinel for "no scheduled game time" so it can't become the epoch
             if (gameTime is not None) and (gameTime != 0) and ((earliestGameTime is None) or (gameTime < earliestGameTime)):
                 earliestGameTime = gameTime
-        end = self.safe_timestamp({'gameTime': earliestGameTime}, 'gameTime')
+        end = self.safe_timestamp({
+            'gameTime': earliestGameTime,
+        }, 'gameTime')
         # some fixtures carry no team names on their market rows - fall back to the fixture id
         # so the unified event handle is never empty or built from stringified nulls
         title = None
@@ -612,7 +693,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def load_sx_obv3_metadata(self) -> dict:
         """
- @ignore
+        @ignore
         fetches and caches GET /metadata/obv3 - the v3 orderbook metadata carrying the ready-made EIP-712 domain, the active base asset and the order size limits
 
         https://docs.sx.bet/api-reference/get-metadata-obv3
@@ -629,31 +710,31 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def round_odds_to_ladder(self, probability: Str, oddsLadderStepSize: str) -> str:
         """
- @ignore
-        rounds an implied probability(0-1) to sx.bet's odds ladder (oddsLadderStepSize is in units of 1e-5, e.g. 125 -> a 0.125% step) — a maker's percentageOdds is rejected unless it lands exactly on the ladder
-        :param str probability: the implied probability in decimal-string form(0-1)
-        :param str oddsLadderStepSize: the raw oddsLadderStepSize from /metadata/obv3(e.g. '125')
+        @ignore
+        rounds an implied probability (0-1) to sx.bet's odds ladder (oddsLadderStepSize is in units of 1e-5, e.g. 125 -> a 0.125% step) — a maker's percentageOdds is rejected unless it lands exactly on the ladder
+        :param str probability: the implied probability in decimal-string form (0-1)
+        :param str oddsLadderStepSize: the raw oddsLadderStepSize from /metadata/obv3 (e.g. '125')
         :returns str: the probability rounded to the nearest ladder step, in decimal-string form
         """
         tickSize = Precise.string_div(oddsLadderStepSize, '100000', 10)
         return self.decimal_to_precision(probability, ROUND, tickSize, TICK_SIZE)
 
-    def hash_eip712_digest(self, encoded: object) -> str:
+    def hash_eip712_digest(self, encoded: bytes) -> str:
         """
- @ignore
-        hashes an EIP-712 encoded payload(domainSeparator‖structHash, prefixed with 0x1901 by ethEncodeStructuredData) down to the final 32-byte digest to sign, used by sx.bet's taker-fill and cancel signatures
- @param {Uint8Array} encoded the output of self.eth_encode_structured_data(domain, types, message)
+        @ignore
+        hashes an EIP-712 encoded payload (domainSeparator‖structHash, prefixed with 0x1901 by ethEncodeStructuredData) down to the final 32-byte digest to sign, used by sx.bet's taker-fill and cancel signatures
+        :param Uint8Array encoded: the output of this.ethEncodeStructuredData (domain, types, message)
         :returns str: the 32-byte digest to ecdsa-sign, in '0x'-prefixed hex form
         """
         return '0x' + self.hash(encoded, 'keccak', 'hex')
 
     def sign_digest(self, digest: str, privateKey: str) -> str:
         """
- @ignore
+        @ignore
         ecdsa-signs a 32-byte digest and assembles the r‖s‖v hex signature sx.bet expects
         :param str digest: the '0x'-prefixed 32-byte digest to sign
         :param str privateKey: the signer's private key
-        :returns str: a '0x'-prefixed 65-byte hex signature(r‖s‖v)
+        :returns str: a '0x'-prefixed 65-byte hex signature (r‖s‖v)
         """
         signature = self.ecdsa(digest[-64:], privateKey[-64:], 'secp256k1', None)
         # assign to bare locals before padStart — the php transpiler's str_pad regex only
@@ -662,31 +743,37 @@ class sxbet(PredictionExchange, ImplicitAPI):
         sRaw = self.safe_string(signature, 's', '')
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float))))
         return '0x' + r + s + v
 
     async def fetch_erc20_name(self, rpcUrl: Str, tokenAddress: str) -> str:
         """
- @ignore
+        @ignore
         reads an ERC20 token's name() via eth_call (needed for the Permit EIP-712 domain — must match the token's real on-chain name or the signature fails verification)
         :param str rpcUrl: the RPC endpoint to call
         :param str tokenAddress: the token contract address
         :returns str: the token's on-chain name
         """
         nameCallData = '0x06fdde03'  # name()
-        result = await self.eth_rpc(rpcUrl, 'eth_call', [{'to': tokenAddress, 'data': nameCallData}, 'latest'])
+        result = await self.eth_rpc(rpcUrl, 'eth_call', [
+            {
+                'to': tokenAddress,
+                'data': nameCallData,
+            },
+            'latest',
+        ])
         hex = self.remove0x_prefix(result)
         # dynamic ABI string return: [32-byte offset][32-byte length][utf8 bytes, right-padded]
         lengthHex = hex[64:128]
         length = self.parse_to_int(self.hex_to_int(lengthHex))
-        dataEnd = self.sum(128, length * 2)
+        dataEnd = (128 + (length * 2))
         dataHex = hex[128:dataEnd]
         return self.decode(self.base16_to_binary(dataHex))
 
     def hex_to_int(self, hex: str) -> int:
         """
- @ignore
-        parses a hex string(no '0x' prefix) into an integer — plain digit-by-digit, since JS's int (hex, 16) two-argument form has no portable equivalent across languages/transpilers. Only used for small values (byte lengths, permit nonces), safe well within the float-precision range
+        @ignore
+        parses a hex string (no '0x' prefix) into an integer — plain digit-by-digit, since JS's parseInt (hex, 16) two-argument form has no portable equivalent across languages/transpilers. Only used for small values (byte lengths, permit nonces), safe well within the float-precision range
         :param str hex: the hex string, no '0x' prefix
         :returns int: the parsed integer
         """
@@ -695,26 +782,26 @@ class sxbet(PredictionExchange, ImplicitAPI):
         hexLength = len(lowerHex)
         result = 0
         for i in range(0, hexLength):
-            ch = lowerHex[i]
+            ch = lowerHex[i:i + 1]
             digitValue = self.parse_to_int(digits.find(ch))
             shifted = result * 16
-            result = self.parse_to_int(self.sum(shifted, digitValue))
+            result = self.parse_to_int((shifted + digitValue))
         return result
 
     async def fetch_sxbet_proxy(self) -> dict:
         """
- @ignore
+        @ignore
         fetches the account's obv3 proxy wallet state
 
         https://docs.sx.bet/api-reference/get-user-proxy
 
-        :returns dict} the raw proxy data({obv3ProxyWalletAddress, deployed, multisigSafeAddress:)
+        :returns dict: the raw proxy data ({obv3ProxyWalletAddress, deployed, multisigSafeAddress})
         """
         response = await self.sxbetPrivateGetUserProxy()
         data = self.safe_dict(response, 'data', {})
         return data
 
-    async def approve(self, params: dict = {}) -> object:
+    async def approve(self, params: dict = {}) -> dict:
         """
         funds the account's obv3 proxy wallet - v3 trading capital must sit inside the proxy. Deploys the proxy first when absent, then moves USDC from the wallet into it via a gasless EIP-2612 Permit signature (POST /user/transfer-to-proxy)
 
@@ -722,7 +809,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/post-user-deploy-proxy
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param float [params.amount]: the USDC amount to move into the proxy(required)
+        :param float [params.amount]: the USDC amount to move into the proxy (required)
         :param str [params.tokenAddress]: the token to transfer, defaults to the active base token
         :param str [params.spender]: the transfer executor granted the permit, defaults to options.transferToProxySpender or the obv3 transferToProxyExecutorAddress
         :param int [params.deadline]: unix seconds the permit signature expires at, defaults to options.approveDeadlineSeconds from now
@@ -755,32 +842,66 @@ class sxbet(PredictionExchange, ImplicitAPI):
         spender, paramsSpender = self.handle_option_string_and_params_2(params, 'approve', 'spender', 'transferToProxySpender', executorAddress)
         if spender is None:
             raise BadRequest(self.id + ' approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender')
-        chains = self.safe_dict(self.options, 'chains', {})
-        chainConfig = self.safe_dict(chains, self.number_to_string(chainId), {})
+        chains = self.options['chains']
+        chainIdString = self.number_to_string(chainId)
+        chainConfig = self.safe_dict(chains, chainIdString, {})
         rpcUrl = self.safe_string(paramsSpender, 'rpcUrl', self.safe_string(chainConfig, 'rpcUrl'))
         if rpcUrl is None:
-            raise ArgumentsRequired(self.id + ' approve() has no RPC endpoint configured for chainId ' + self.number_to_string(chainId) + ' - pass params.rpcUrl')
+            chainIdDisplay = chainIdString if (chainIdString is not None) else ''
+            raise ArgumentsRequired(self.id + ' approve() has no RPC endpoint configured for chainId ' + chainIdDisplay + ' - pass params.rpcUrl')
         owner = self.walletAddress
         nonceCallData = '0x7ecebe00' + self.pad_hex_address(owner)  # nonces(address)
-        nonceResult = await self.eth_rpc(rpcUrl, 'eth_call', [{'to': tokenAddress, 'data': nonceCallData}, 'latest'])
+        nonceResult = await self.eth_rpc(rpcUrl, 'eth_call', [
+            {
+                'to': tokenAddress,
+                'data': nonceCallData,
+            },
+            'latest',
+        ])
         nonceResultHex = self.safe_string([nonceResult], 0)
         nonceHex = self.hex_to_rlp_bytes(nonceResultHex)
         nonce = '0' if (nonceHex == '') else self.number_to_string(self.hex_to_int(nonceHex))
         tokenName = await self.fetch_erc20_name(rpcUrl, tokenAddress)
         defaultDeadlineSeconds = self.safe_integer(self.options, 'approveDeadlineSeconds', 7200)
-        deadline = self.safe_integer(paramsSpender, 'deadline', self.sum(self.seconds(), defaultDeadlineSeconds))
+        deadline = self.safe_integer(paramsSpender, 'deadline', (self.seconds() + defaultDeadlineSeconds))
         value = self.decimal_to_precision(Precise.string_mul(self.number_to_string(amount), '1000000'), ROUND, 0, DECIMAL_PLACES)
-        domain = {'name': tokenName, 'version': '1', 'chainId': chainId, 'verifyingContract': tokenAddress}
+        domain = {
+            'name': tokenName,
+            'version': '1',
+            'chainId': chainId,
+            'verifyingContract': tokenAddress,
+        }
         messageTypes = {
             'Permit': [
-                {'name': 'owner', 'type': 'address'},
-                {'name': 'spender', 'type': 'address'},
-                {'name': 'value', 'type': 'uint256'},
-                {'name': 'nonce', 'type': 'uint256'},
-                {'name': 'deadline', 'type': 'uint256'},
+                {
+                    'name': 'owner',
+                    'type': 'address',
+                },
+                {
+                    'name': 'spender',
+                    'type': 'address',
+                },
+                {
+                    'name': 'value',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'deadline',
+                    'type': 'uint256',
+                },
             ],
         }
-        messageData = {'owner': owner, 'spender': spender, 'value': value, 'nonce': nonce, 'deadline': deadline}
+        messageData = {
+            'owner': owner,
+            'spender': spender,
+            'value': value,
+            'nonce': nonce,
+            'deadline': deadline,
+        }
         encoded = self.eth_encode_structured_data(domain, messageTypes, messageData)
         digest = self.hash_eip712_digest(encoded)
         signature = self.sign_digest(digest, self.privateKey)
@@ -807,17 +928,17 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/post-orders-v3
 
         :param str outcome: unified outcome or outcome token id
-        :param str type: 'limit'(GTC resting order) or 'market'(IOC immediate fill)
+        :param str type: 'limit' (GTC resting order) or 'market' (IOC immediate fill)
         :param str side: 'buy' backs the requested outcome, 'sell' backs the complementary one
         :param float amount: the USDC amount to stake/risk
-        :param float [price]: implied probability(0-1) of the requested outcome; required for both order types
+        :param float [price]: implied probability (0-1) of the requested outcome; required for both order types
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: overrides the derived value - 'GTC', 'IOC' or 'FOK'
-        :param int [params.expiry]: unix seconds the order expires at; must be in the future(zero and past values are rejected, so is anything inside the fixture's betting-delay window - /metadata/obv3 resolves the delay per sport/league, live vs pregame), defaults to options.defaultOrderExpirySeconds from now
-        :param str [params.salt]: overrides the random salt differentiating self order
-        :param str [params.clientOrderId]: caller-chosen id echoed back on reads(max 64 chars)
-        :param boolean [params.waitForOutcome]: wait for the matching outcome inline(default True)
-        :param boolean [params.useBetCredits]: fund the stake from bet credits instead of the proxy balance(IOC/FOK only)
+        :param int [params.expiry]: unix seconds the order expires at; must be in the future (zero and past values are rejected, so is anything inside the fixture's betting-delay window - /metadata/obv3 resolves the delay per sport/league, live vs pregame), defaults to options.defaultOrderExpirySeconds from now
+        :param str [params.salt]: overrides the random salt differentiating this order
+        :param str [params.clientOrderId]: caller-chosen id echoed back on reads (max 64 chars)
+        :param boolean [params.waitForOutcome]: wait for the matching outcome inline (default True)
+        :param boolean [params.useBetCredits]: fund the stake from bet credits instead of the proxy balance (IOC/FOK only)
         :param str [params.externalUserId]: partner attribution id echoed back on order, fill and trade reads
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -825,7 +946,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
         if (type != 'limit') and (type != 'market'):
-            raise InvalidOrder(self.id + " createOrder() type must be 'limit' or 'market', got " + type)
+            raise InvalidOrder(self.id + ' createOrder() type must be \'limit\' or \'market\', got ' + type)
         if price is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a price - the implied probability of the requested outcome')
         # the venue has no post-only or trigger mechanics - reject the unified params instead
@@ -862,7 +983,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         saltHexPadded = saltHexRaw.rjust(64, '0')
         saltHex = '0x' + saltHexPadded
         defaultExpirySeconds = self.safe_integer(self.options, 'defaultOrderExpirySeconds', 86400)
-        expiry = self.safe_integer(params, 'expiry', self.sum(self.seconds(), defaultExpirySeconds))
+        expiry = self.safe_integer(params, 'expiry', (self.seconds() + defaultExpirySeconds))
         defaultTif = 'IOC'
         if type == 'limit':
             defaultTif = 'GTC'
@@ -871,18 +992,42 @@ class sxbet(PredictionExchange, ImplicitAPI):
         # that time-in-force. only GTC on a 'market' order is refused: it would silently rest,
         # contradicting the immediate-fill semantics the type promises
         if (type == 'market') and (timeInForce == 'GTC'):
-            raise InvalidOrder(self.id + " createOrder() market orders cannot be GTC - use type 'limit' for a resting order")
+            raise InvalidOrder(self.id + ' createOrder() market orders cannot be GTC - use type \'limit\' for a resting order')
         maker = self.walletAddress
         messageTypes = {
             'Order': [
-                {'name': 'marketHash', 'type': 'bytes32'},
-                {'name': 'baseToken', 'type': 'address'},
-                {'name': 'totalBetSize', 'type': 'uint256'},
-                {'name': 'percentageOdds', 'type': 'uint256'},
-                {'name': 'salt', 'type': 'uint256'},
-                {'name': 'expiry', 'type': 'uint256'},
-                {'name': 'maker', 'type': 'address'},
-                {'name': 'isMakerBettingOutcomeOne', 'type': 'bool'},
+                {
+                    'name': 'marketHash',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'baseToken',
+                    'type': 'address',
+                },
+                {
+                    'name': 'totalBetSize',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'percentageOdds',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'salt',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'expiry',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'maker',
+                    'type': 'address',
+                },
+                {
+                    'name': 'isMakerBettingOutcomeOne',
+                    'type': 'bool',
+                },
             ],
         }
         messageData = {
@@ -923,7 +1068,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
             orderItem['externalUserId'] = externalUserId
         waitForOutcome = self.safe_bool(paramsTimeInForce, 'waitForOutcome', True)
         rest = self.omit(paramsTimeInForce, ['salt', 'expiry', 'clientOrderId', 'waitForOutcome', 'useBetCredits', 'externalUserId'])
-        request = {'orders': [orderItem], 'waitForOutcome': waitForOutcome}
+        request = {
+            'orders': [orderItem],
+            'waitForOutcome': waitForOutcome,
+        }
         response = await self.sxbetPrivatePostOrdersV3(self.extend(request, rest))
         data = self.safe_dict(response, 'data', {})
         results = self.safe_list(data, 'orders', [])
@@ -962,7 +1110,6 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 # the documented field is cancelReason; 'reason' is kept for older responses
                 reason = self.safe_string_upper_2(matchOutcome, 'cancelReason', 'reason')
                 orderStatus = 'expired' if (reason == 'EXPIRED') else 'canceled'
-            # TIMEOUT: the wait elapsed before matching resolved - the order state is unknown here
         now = self.milliseconds()
         return self.safe_prediction_order({
             'id': self.safe_string_2(first, 'orderId', 'orderHash'),
@@ -989,8 +1136,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_cancel_response(self, response: dict) -> list[PredictionOrder]:
         """
- @ignore
-        parses the shared v3 cancel response({cancelled, notCancelled, unconfirmed}) into order structures
+        @ignore
+        parses the shared v3 cancel response ({cancelled, notCancelled, unconfirmed}) into order structures
         :param dict response: the raw DELETE /orders-v3 response
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1037,7 +1184,13 @@ class sxbet(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         self.check_required_credentials()
-        request = {'orders': [{'orderId': id}]}
+        request = {
+            'orders': [
+                {
+                    'orderId': id,
+                },
+            ],
+        }
         response = await self.sxbetPrivateDeleteOrdersV3(self.extend(request, params))
         orders = self.parse_sxbet_cancel_response(response)
         first = self.safe_dict(orders, 0)
@@ -1061,7 +1214,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
         # the venue caps one cancel request at maxCancelOrders ids (100, see /metadata/obv3) -
         # chunk larger batches instead of letting the whole request 400
         chunkSize = self.safe_integer(self.options, 'cancelOrdersBatchSize', 100)
-        chunkCount = self.parse_to_int(self.sum(idsLength, chunkSize - 1) / chunkSize)
+        paddedLength = self.parse_to_int((idsLength + (chunkSize - 1)))
+        chunkCount = self.parse_to_int(paddedLength / chunkSize)
         result = []
         for c in range(0, chunkCount):
             chunkIndex = self.parse_to_int(c)
@@ -1073,13 +1227,17 @@ class sxbet(PredictionExchange, ImplicitAPI):
             if chunkEnd > idsLength:
                 end = self.parse_to_int(idsLength)
             orderItems = []
-            chunkIds = self.array_slice(ids, start, end)
+            chunkIds = ids[start:end]
             chunkIdsLength = len(chunkIds)
             for i in range(0, chunkIdsLength):
-                orderItems.append({'orderId': chunkIds[i]})
-            request = {'orders': orderItems}
+                orderItems.append({
+                    'orderId': chunkIds[i],
+                })
+            request = {
+                'orders': orderItems,
+            }
             response = await self.sxbetPrivateDeleteOrdersV3(self.extend(request, params))
-            result = self.array_concat(result, self.parse_sxbet_cancel_response(response))
+            result = (result + self.parse_sxbet_cancel_response(response))
         return result
 
     async def cancel_all_orders(self, outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
@@ -1091,44 +1249,40 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
         :param str [outcome]: not used by sxbet.cancelAllOrders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.eventId]: cancels every order across every market of self fixture instead of the account-wide path(params.sportXeventId is accepted too)
+        :param str [params.eventId]: cancels every order across every market of this fixture instead of the account-wide path (params.sportXeventId is accepted too)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         self.check_required_credentials()
         eventId = self.safe_string_2(params, 'eventId', 'sportXeventId')
         rest = self.omit(params, ['eventId', 'sportXeventId'])
-        isEventScoped = (eventId is not None)
-        response = None
-        if isEventScoped:
-            # the event route takes eventId in the QUERY string, not the body - sign() urlencodes
-            # body-less DELETE params
-            request = {'eventId': eventId}
-            response = await self.sxbetPrivateDeleteOrdersV3Event(self.extend(request, rest))
-        else:
-            response = await self.sxbetPrivateDeleteOrdersV3All(rest)
         result = []
-        result = self.array_concat(result, self.parse_sxbet_cancel_response(response))
-        # both paths paginate their async submission - keep going on the SAME route while more remain
-        hasMore = self.safe_bool(self.safe_dict(response, 'data', {}), 'hasMore', False)
-        for guard in range(0, 50):
+        # Both routes paginate their async submissions. Allow the initial request plus 50 more.
+        for guard in range(0, 51):
+            response = await self.cancel_sxbet_orders_page(eventId, rest)
+            result = (result + self.parse_sxbet_cancel_response(response))
+            hasMore = self.safe_bool(self.safe_dict(response, 'data', {}), 'hasMore', False)
             if not hasMore:
                 break
-            nextResponse = None
-            if isEventScoped:
-                nextRequest = {'eventId': eventId}
-                nextResponse = await self.sxbetPrivateDeleteOrdersV3Event(self.extend(nextRequest, rest))
-            else:
-                nextResponse = await self.sxbetPrivateDeleteOrdersV3All(rest)
-            result = self.array_concat(result, self.parse_sxbet_cancel_response(nextResponse))
-            hasMore = self.safe_bool(self.safe_dict(nextResponse, 'data', {}), 'hasMore', False)
         return result
+
+    async def cancel_sxbet_orders_page(self, eventId: Str, rest: dict) -> dict:
+        if eventId is not None:
+            # the event route takes eventId in the QUERY string, not the body - sign() urlencodes
+            # body-less DELETE params
+            request = {
+                'eventId': eventId,
+            }
+            scoped = await self.sxbetPrivateDeleteOrdersV3Event(self.extend(request, rest))
+            return scoped
+        all = await self.sxbetPrivateDeleteOrdersV3All(rest)
+        return all
 
     def parse_prediction_order(self, order: dict, market: Market = None) -> PredictionOrder:
         """
- @ignore
-        parses one raw GET /orders row into a unified prediction order. every sx.bet maker order is a 'buy' of the outcome it bets on(isMakerBettingOutcomeOne selects the side), priced at the maker's own implied probability
+        @ignore
+        parses one raw GET /orders row into a unified prediction order. every sx.bet maker order is a 'buy' of the outcome it bets on (isMakerBettingOutcomeOne selects the side), priced at the maker's own implied probability
         :param dict order: the raw sx.bet order object
-        :param dict [market]: the outcome object the order belongs to(resolved from the cache by outcomeId when omitted)
+        :param dict [market]: the outcome object the order belongs to (resolved from the cache by outcomeId when omitted)
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         #
@@ -1209,7 +1363,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def clamp_sxbet_per_page(self, limit: Int) -> Int:
         """
- @ignore
+        @ignore
         clamps a user limit to the venue's hard perPage ceiling - every v3 listing route rejects perPage above 100, and deeper history is reachable through the nextKey cursor instead
         :param int limit: the user-requested limit
         :returns int: the limit clamped to at most 100
@@ -1228,9 +1382,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/get-orders-v3
 
         :param str [outcome]: unified outcome or outcomeId — narrows to that outcome's market
-        :param int [since]: applied client-side(the route has no date filter; rows carry createdAt)
-        :param int [limit]: the maximum number of orders to return(server-side perPage, max 100, default 50)
-        :param dict [params]: extra parameters specific to the exchange API endpoint(e.g. eventId, sortBy, sortAsc, nextKey)
+        :param int [since]: applied client-side (the route has no date filter; rows carry createdAt)
+        :param int [limit]: the maximum number of orders to return (server-side perPage, max 100, default 50)
+        :param dict [params]: extra parameters specific to the exchange API endpoint (e.g. eventId, sortBy, sortAsc, nextKey)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         request = {}
@@ -1248,14 +1402,14 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        fetches the account's maker orders. sx.bet's GET /orders-v3 listing is hardcoded to ACTIVE orders — filled/cancelled/expired orders leave the listing permanently(their history is only reconstructable from fills), so self returns the same set that fetchOpenOrders returns
+        fetches the account's maker orders. sx.bet's GET /orders-v3 listing is hardcoded to ACTIVE orders — filled/cancelled/expired orders leave the listing permanently (their history is only reconstructable from fills), so this returns the same set that fetchOpenOrders returns
 
         https://docs.sx.bet/api-reference/get-orders-v3
 
         :param str [outcome]: unified outcome or outcomeId — narrows to that outcome's market
-        :param int [since]: applied client-side(the route has no date filter; rows carry createdAt)
-        :param int [limit]: the maximum number of orders to return(server-side perPage, max 100, default 50)
-        :param dict [params]: extra parameters specific to the exchange API endpoint(e.g. eventId, sortBy, sortAsc, nextKey)
+        :param int [since]: applied client-side (the route has no date filter; rows carry createdAt)
+        :param int [limit]: the maximum number of orders to return (server-side perPage, max 100, default 50)
+        :param dict [params]: extra parameters specific to the exchange API endpoint (e.g. eventId, sortBy, sortAsc, nextKey)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         return await self.fetch_open_orders(outcome, since, limit, params)
@@ -1267,7 +1421,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/get-order-v3
 
         :param str id: the order hash
-        :param str [outcome]: unified outcome or outcomeId(labelling hint only, the request needs just the id)
+        :param str [outcome]: unified outcome or outcomeId (labelling hint only, the request needs just the id)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1278,7 +1432,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
         if outcome is not None:
             await self.load_outcome(outcome)
             outcomeObj = self.outcome(outcome)
-        request = {'orderId': id}
+        request = {
+            'orderId': id,
+        }
         response = await self.sxbetPrivateGetOrdersV3OrderId(self.extend(request, params))
         data = self.safe_dict(response, 'data', {})
         row = self.safe_dict(data, 'order', data)
@@ -1291,16 +1447,18 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/get-trades-v3-public
 
         :param str outcome: unified outcome or outcomeId
-        :param int [since]: timestamp in ms of the earliest trade to return — applied client-side over the newest page(the public tape serves newest-first and has no date filter; older pages are reachable through params.nextKey)
-        :param int [limit]: the maximum number of trades to return(server-side perPage, max 100, default 50)
-        :param dict [params]: extra parameters specific to the exchange API endpoint(e.g. eventId, nextKey)
+        :param int [since]: timestamp in ms of the earliest trade to return — applied client-side over the newest page (the public tape serves newest-first and has no date filter; older pages are reachable through params.nextKey)
+        :param int [limit]: the maximum number of trades to return (server-side perPage, max 100, default 50)
+        :param dict [params]: extra parameters specific to the exchange API endpoint (e.g. eventId, nextKey)
         :returns dict[]: a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
         """
         if outcome is None:
             raise ArgumentsRequired(self.id + ' fetchTrades() requires an outcome argument - the venue requires the trades listing to be scoped')
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
-        request = {'marketHash': self.safe_string(outcomeObj['info'], 'marketHash')}
+        request = {
+            'marketHash': self.safe_string(outcomeObj['info'], 'marketHash'),
+        }
         if limit is not None:
             request['perPage'] = self.clamp_sxbet_per_page(limit)
         response = await self.sxbetPublicGetTradesV3Public(self.extend(request, params))
@@ -1322,9 +1480,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/get-fills-v3
 
         :param str [outcome]: unified outcome or outcomeId — narrows to that outcome's market and drops the opposite side's legs
-        :param int [since]: timestamp in ms of the earliest fill to fetch(server-side startDate)
-        :param int [limit]: the maximum number of fills to return(server-side perPage, max 100, default 50)
-        :param dict [params]: extra parameters specific to the exchange API endpoint(e.g. tradeId, orderId, endDate, sortAsc, nextKey)
+        :param int [since]: timestamp in ms of the earliest fill to fetch (server-side startDate)
+        :param int [limit]: the maximum number of fills to return (server-side perPage, max 100, default 50)
+        :param dict [params]: extra parameters specific to the exchange API endpoint (e.g. tradeId, orderId, endDate, sortAsc, nextKey)
         :returns dict[]: a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
         """
         self.check_required_credentials()
@@ -1352,7 +1510,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_v3_fill(self, fill: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses one GET /fills-v3 row into a unified trade - each fill is one maker/taker match of the wallet's own order
         :param dict fill: the raw fill row
         :param dict [market]: the outcome object labelling hint
@@ -1432,7 +1590,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         balances = self.safe_list(data, 'balances', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         usdcDecimals = '1000000'
         balancesLength = len(balances)
         for i in range(0, balancesLength):
@@ -1454,7 +1614,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_positions(self, outcomes: Strings = None, params: dict = {}) -> list[PredictionPosition]:
         """
-        fetches the account's open positions from the venue's per-market aggregates(GET /positions-v3, MATCHED and LOCKED bets by default; override with params.status - the enum is MATCHED, LOCKED, SETTLED, FAILED, and pnl is populated only when the filter is exclusively SETTLED). contracts is the total stake at risk, entryPrice the blended implied probability of the market's best-case outcome
+        fetches the account's open positions from the venue's per-market aggregates (GET /positions-v3, MATCHED and LOCKED bets by default; override with params.status - the enum is MATCHED, LOCKED, SETTLED, FAILED, and pnl is populated only when the filter is exclusively SETTLED). contracts is the total stake at risk, entryPrice the blended implied probability of the market's best-case outcome
 
         https://docs.sx.bet/api-reference/get-positions-v3
 
@@ -1475,7 +1635,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 wantedMarkets[hash] = True
         # open exposure lives in MATCHED and LOCKED bets - the venue requires an explicit status
         # list drawn from MATCHED, LOCKED, SETTLED, FAILED
-        request = {'status': self.safe_string(params, 'status', 'MATCHED,LOCKED')}
+        request = {
+            'status': self.safe_string(params, 'status', 'MATCHED,LOCKED'),
+        }
         rest = self.omit(params, ['status'])
         response = await self.sxbetPrivateGetPositionsV3(self.extend(request, rest))
         data = self.safe_dict(response, 'data', {})
@@ -1493,8 +1655,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_v3_position(self, raw: dict) -> PredictionPosition:
         """
- @ignore
-        parses one GET /positions-v3 row(per-market aggregate) into a unified position on the market's best-case outcome
+        @ignore
+        parses one GET /positions-v3 row (per-market aggregate) into a unified position on the market's best-case outcome
         :param dict raw: the raw position row
         :returns dict: a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
         """
@@ -1527,19 +1689,27 @@ class sxbet(PredictionExchange, ImplicitAPI):
         totalStake = self.safe_string(raw, 'totalStake', '0')
         pnl = self.safe_string(raw, 'pnl')
         timestamp = self.parse8601(self.safe_string(raw, 'betTime'))
+        outcome = self.safe_string(outcomeObj, 'outcome')
+        resolvedOutcomeId = self.safe_string(outcomeObj, 'outcomeId', outcomeId)
+        label = self.safe_string(outcomeObj, 'label')
+        market = self.safe_string(outcomeObj, 'market')
+        datetime = self.iso8601(timestamp)
+        lastUpdateTimestamp = self.parse8601(self.safe_string(raw, 'updatedAt'))
+        contracts = self.parse_number(Precise.string_div(totalStake, usdcDecimals, 6))
+        realizedPnl = self.parse_number(Precise.string_div(pnl, usdcDecimals, 6)) if (pnl is not None) else None
         return self.safe_prediction_position({
-            'outcome': self.safe_string(outcomeObj, 'outcome'),
-            'outcomeId': self.safe_string(outcomeObj, 'outcomeId', outcomeId),
-            'label': self.safe_string(outcomeObj, 'label'),
-            'market': self.safe_string(outcomeObj, 'market'),
+            'outcome': outcome,
+            'outcomeId': resolvedOutcomeId,
+            'label': label,
+            'market': market,
             'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
-            'lastUpdateTimestamp': self.parse8601(self.safe_string(raw, 'updatedAt')),
-            'contracts': self.parse_number(Precise.string_div(totalStake, usdcDecimals, 6)),
+            'datetime': datetime,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
+            'contracts': contracts,
             'entryPrice': entryPrice,
             'markPrice': None,
             'unrealizedPnl': None,
-            'realizedPnl': self.parse_number(Precise.string_div(pnl, usdcDecimals, 6)) if (pnl is not None) else None,
+            'realizedPnl': realizedPnl,
             'side': 'long',
             'info': raw,
         })
@@ -1551,13 +1721,15 @@ class sxbet(PredictionExchange, ImplicitAPI):
         https://docs.sx.bet/api-reference/get-trades-v3
 
         :param str [outcome]: filter to a single unified outcome or outcomeId
-        :param int [since]: timestamp in ms of the earliest settlement to fetch(server-side startDate on the bet time)
-        :param int [limit]: the maximum number of settlements to fetch(server-side perPage, max 100, default 50)
-        :param dict [params]: extra parameters specific to the exchange API endpoint(e.g. eventId, endDate, sortAsc, nextKey)
+        :param int [since]: timestamp in ms of the earliest settlement to fetch (server-side startDate on the bet time)
+        :param int [limit]: the maximum number of settlements to fetch (server-side perPage, max 100, default 50)
+        :param dict [params]: extra parameters specific to the exchange API endpoint (e.g. eventId, endDate, sortAsc, nextKey)
         :returns dict[]: a list of prediction settlement structures
         """
         self.check_required_credentials()
-        request = {'status': 'SETTLED'}
+        request = {
+            'status': 'SETTLED',
+        }
         outcomeObj = None
         if outcome is not None:
             await self.load_outcome(outcome)
@@ -1581,10 +1753,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 result.append(settlement)
         return result
 
-    def parse_settlement(self, trade: dict, market: Market = None) -> object:
+    def parse_settlement(self, trade: dict, market: Market = None) -> PredictionSettlement:
         """
- @ignore
-        parses one settled GET /trades-v3 row into the unified prediction settlement shape. the raw `outcome` field carries the winner, 1 or 2, with 0 for a voided market, and the full payout of a winning bet is stake / odds(the implied probability the bettor received)
+        @ignore
+        parses one settled GET /trades-v3 row into the unified prediction settlement shape. the raw `outcome` field carries the winner, 1 or 2, with 0 for a voided market, and the full payout of a winning bet is stake / odds (the implied probability the bettor received)
         :param dict trade: the raw settled sx.bet trade
         :param dict [market]: a resolved outcome/market hint
         :returns dict: a prediction settlement structure
@@ -1651,26 +1823,28 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_sxbet_book_snapshot(self, marketHash: Str) -> dict:
         """
- @ignore
-        fetches the v3 aggregated order book snapshot of one market({outcomeOne, outcomeTwo, version} price levels)
+        @ignore
+        fetches the v3 aggregated order book snapshot of one market ({outcomeOne, outcomeTwo, version} price levels)
 
         https://docs.sx.bet/api-reference/get-orderbook-snapshot
 
         :param str marketHash: the market hash
         :returns dict: the raw snapshot data
         """
-        request = {'marketHash': marketHash}
+        request = {
+            'marketHash': marketHash,
+        }
         response = await self.sxbetPublicGetOrderbookV3Snapshot(request)
         data = self.safe_dict(response, 'data', {})
         return data
 
     async def fetch_ticker(self, outcome: str, params: dict = {}) -> PredictionTicker:
         """
-        fetches the current best resting odds for a single sx.bet outcome. sx.bet is a peer-to-peer odds book(no matched-trade tape or candles), so bid/ask are the best(highest) percentageOdds resting on self outcome's own side and its mirror (1 - best percentageOdds resting on the opposite outcome)
+        fetches the current best resting odds for a single sx.bet outcome. sx.bet is a peer-to-peer odds book (no matched-trade tape or candles), so bid/ask are the best (highest) percentageOdds resting on this outcome's own side and its mirror (1 - best percentageOdds resting on the opposite outcome)
 
         https://docs.sx.bet/api-reference/get-orderbook-snapshot
 
-        :param str outcome: unified outcome handle or outcomeId(marketHash or marketHash + '-2')
+        :param str outcome: unified outcome handle or outcomeId (marketHash or marketHash + '-2')
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
@@ -1685,24 +1859,26 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_sxbet_best_odds(self, marketHashes: list[str], params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches the best resting level of both sides for a set of markets in one request
 
         https://docs.sx.bet/api-reference/get-best-odds-v3
 
         :param str[] marketHashes: the market hashes to query, at most 100 per call
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]} the raw bestOdds rows({marketHash, outcomeOne, outcomeTwo:)
+        :returns dict[]: the raw bestOdds rows ({marketHash, outcomeOne, outcomeTwo})
         """
-        request = {'marketHashes': ','.join(marketHashes)}
+        request = {
+            'marketHashes': ','.join(marketHashes),
+        }
         response = await self.sxbetPrivateGetOrdersV3OddsBest(self.extend(request, params))
         data = self.safe_dict(response, 'data', {})
         return self.safe_list(data, 'bestOdds', [])
 
     def parse_sxbet_snapshot_best_odds(self, snapshot: dict) -> dict:
         """
- @ignore
-        reduces a v3 book snapshot to the legacy best-odds shape the ticker parser consumes({marketHash, outcomeOne: {percentageOdds}, outcomeTwo: {percentageOdds}})
+        @ignore
+        reduces a v3 book snapshot to the legacy best-odds shape the ticker parser consumes ({marketHash, outcomeOne: {percentageOdds}, outcomeTwo: {percentageOdds}})
         :param dict snapshot: the raw snapshot data
         :returns dict: the best-odds shaped dict
         """
@@ -1713,8 +1889,12 @@ class sxbet(PredictionExchange, ImplicitAPI):
         bestTwo = self.safe_dict(twoLevels, 0, {})
         return {
             'marketHash': self.safe_string(snapshot, 'marketHash'),
-            'outcomeOne': {'percentageOdds': self.safe_string(bestOne, 'percentageOdds')},
-            'outcomeTwo': {'percentageOdds': self.safe_string(bestTwo, 'percentageOdds')},
+            'outcomeOne': {
+                'percentageOdds': self.safe_string(bestOne, 'percentageOdds'),
+            },
+            'outcomeTwo': {
+                'percentageOdds': self.safe_string(bestTwo, 'percentageOdds'),
+            },
         }
 
     async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
@@ -1755,7 +1935,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 rowsByHash[marketHash] = self.parse_sxbet_snapshot_best_odds(snapshot)
             return self.parse_sxbet_tickers_by_hash(outcomesList, rowsByHash)
         chunkSize = self.safe_integer(self.options, 'bestOddsBatchSize', 100)
-        chunkCount = self.parse_to_int(self.sum(hashesLength, chunkSize - 1) / chunkSize)
+        paddedLength = self.parse_to_int((hashesLength + (chunkSize - 1)))
+        chunkCount = self.parse_to_int(paddedLength / chunkSize)
         for c in range(0, chunkCount):
             chunkIndex = self.parse_to_int(c)
             chunkWidth = self.parse_to_int(chunkSize)
@@ -1765,7 +1946,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
             end = chunkEnd
             if chunkEnd > hashesLength:
                 end = self.parse_to_int(hashesLength)
-            chunk = self.array_slice(hashesOrder, start, end)
+            chunk = hashesOrder[start:end]
             rows = await self.fetch_sxbet_best_odds(chunk, params)
             rowsLength = len(rows)
             for j in range(0, rowsLength):
@@ -1777,7 +1958,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_tickers_by_hash(self, outcomesList: list[str], rowsByHash: dict) -> PredictionTickers:
         """
- @ignore
+        @ignore
         assembles the unified tickers dict from best-odds shaped rows keyed by market hash
         :param str[] outcomesList: the requested unified outcomes
         :param dict rowsByHash: best-odds rows indexed by market hash
@@ -1799,9 +1980,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_ticker(self, raw: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
+        @ignore
         parses one /orders/odds/best entry into a unified ticker for one side of the market
-        :param dict raw: one bestOdds entry({marketHash, baseToken, outcomeOne: {percentageOdds, updatedAt}, outcomeTwo: {...}})
+        :param dict raw: one bestOdds entry ({ marketHash, baseToken, outcomeOne: { percentageOdds, updatedAt }, outcomeTwo: {...} })
         :param dict [market]: the outcome object the ticker belongs to
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
@@ -1864,7 +2045,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     async def fetch_order_book(self, outcome: str, limit: Int = None, params: dict = {}) -> PredictionOrderBook:
         """
-        fetches the resting maker order book for a single sx.bet outcome. bids are maker orders already betting on self outcome(priced at each maker's own implied probability, sized by their remaining stake); asks mirror the opposite outcome's maker orders(price = 1 - their implied probability, sized by how much a taker could bet against them, per sx.bet's remaining-taker-space formula) — the same YES/NO-style mirrored construction used across self codebase's other binary prediction venues
+        fetches the resting maker order book for a single sx.bet outcome. bids are maker orders already betting on this outcome (priced at each maker's own implied probability, sized by their remaining stake); asks mirror the opposite outcome's maker orders (price = 1 - their implied probability, sized by how much a taker could bet against them, per sx.bet's remaining-taker-space formula) — the same YES/NO-style mirrored construction used across this codebase's other binary prediction venues
 
         https://docs.sx.bet/api-reference/get-orderbook-snapshot
 
@@ -1875,10 +2056,12 @@ class sxbet(PredictionExchange, ImplicitAPI):
         """
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
-        marketHash = self.safe_string(outcomeObj['info'], 'marketHash')
+        marketHash = self.safe_string(self.safe_dict(outcomeObj, 'info'), 'marketHash')
         outcomeId = self.safe_string(outcomeObj, 'outcomeId')
         isOutcomeOne = (outcomeId == marketHash)
-        request = {'marketHash': marketHash}
+        request = {
+            'marketHash': marketHash,
+        }
         response = await self.sxbetPublicGetOrderbookV3Snapshot(self.extend(request, params))
         snapshot = self.safe_dict(response, 'data', {})
         sides = self.parse_sxbet_v3_book_sides(snapshot, isOutcomeOne)
@@ -1887,10 +2070,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
         if limit is not None:
             bidsLength = len(sortedBids)
             if limit < bidsLength:
-                sortedBids = self.array_slice(sortedBids, 0, limit)
+                sortedBids = sortedBids[0:limit]
             asksLength = len(sortedAsks)
             if limit < asksLength:
-                sortedAsks = self.array_slice(sortedAsks, 0, limit)
+                sortedAsks = sortedAsks[0:limit]
         timestamp = self.milliseconds()
         return self.safe_prediction_order_book({
             'outcome': self.safe_string(outcomeObj, 'outcome', outcome),
@@ -1903,9 +2086,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_v3_book_sides(self, snapshot: dict, isOutcomeOne: bool) -> dict:
         """
- @ignore
+        @ignore
         converts a v3 aggregated book snapshot into sorted [price, amount] bid/ask levels for one outcome; shared by fetchOrderBook and the websocket book handler
-        :param dict snapshot: the raw snapshot({outcomeOne, outcomeTwo} level lists of {percentageOdds, size})
+        :param dict snapshot: the raw snapshot ({outcomeOne, outcomeTwo} level lists of {percentageOdds, size})
         :param boolean isOutcomeOne: whether the book is built for the market's outcome one
         :returns dict: a dict with sorted 'bids' and 'asks' lists
         """
@@ -1946,32 +2129,32 @@ class sxbet(PredictionExchange, ImplicitAPI):
         self.options[group] = self.extend(self.safe_dict(self.options, group, {}), entry)
 
     def request_id(self, url: Str) -> int:
-        existing = self.safe_value(self.options, 'requestId')
-        if existing is None:
-            self.options['requestId'] = self.create_safe_dictionary()
         options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
-        newValue = self.sum(previousValue, 1)
+        newValue = (previousValue + 1)
         if url is not None:
             options[url] = newValue
-            self.options['requestId'] = options
+        self.options['requestId'] = options
         return newValue
 
-    def register_sxbet_ws_request(self, requestId: float, messageHash: str, subscription: str):
+    def register_sxbet_ws_request(self, requestId: int, messageHash: str, subscription: str):
         """
- @ignore
-        tracks an outgoing Centrifugo connect/subscribe command by its request id, so an error reply can be correlated back to the awaiting future and its registered subscription hash(see handleCentrifugoFrame)
+        @ignore
+        tracks an outgoing Centrifugo connect/subscribe command by its request id, so an error reply can be correlated back to the awaiting future and its registered subscription hash (see handleCentrifugoFrame)
         :param int requestId: the id sent with the command
         :param str messageHash: the future hash the caller awaits
-        :param str subscription: the subscription hash registered by watch()('connect' or the channel name)
+        :param str subscription: the subscription hash registered by watch() ('connect' or the channel name)
         """
         requestIdString = self.number_to_string(requestId)
-        self.set_ws_option('wsPendingRequests', requestIdString, {'messageHash': messageHash, 'subscription': subscription})
+        self.set_ws_option('wsPendingRequests', requestIdString, {
+            'messageHash': messageHash,
+            'subscription': subscription,
+        })
 
     async def fetch_sxbet_realtime_token(self) -> Str:
         """
- @ignore
-        fetches the short-lived Centrifugo connection token from the relayer; requires the apiKey credential(X-Api-Key header)
+        @ignore
+        fetches the short-lived Centrifugo connection token from the relayer; requires the apiKey credential (X-Api-Key header)
 
         https://docs.sx.bet/developers/realtime-initialization
 
@@ -1983,18 +2166,23 @@ class sxbet(PredictionExchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.safe_string_2(data, 'token', 'realtimeToken', self.safe_string(response, 'token'))
 
-    async def connect_sxbet_centrifugo(self, url: Str) -> object:
+    async def connect_sxbet_centrifugo(self, url: Str) -> Bool:
         # Centrifugo requires a token-carrying connect command before any subscribe. This sends it once
         # per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         # clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
         client = self.client(url)
-        connectSent = self.safe_value(client.subscriptions, 'connect')
-        if connectSent is None:
+        if self.safe_bool(client.subscriptions, 'connect') is None:
             self.options['wsConnected'] = False
             token = await self.fetch_sxbet_realtime_token()
             requestId = self.request_id(url)
             self.register_sxbet_ws_request(requestId, 'centrifugoConnected', 'connect')
-            connectMsg = {'connect': {'token': token, 'name': 'ccxt'}, 'id': requestId}
+            connectMsg = {
+                'connect': {
+                    'token': token,
+                    'name': 'ccxt',
+                },
+                'id': requestId,
+            }
             return await self.watch(url, 'centrifugoConnected', connectMsg, 'connect')
         if self.safe_bool(self.options, 'wsConnected', False):
             # the connect reply already arrived on the current connection - safe to subscribe immediately
@@ -2006,13 +2194,18 @@ class sxbet(PredictionExchange, ImplicitAPI):
         # Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         await client.send('{}')
 
-    async def subscribe_sxbet_channel(self, messageHash: str, channel: str) -> object:
+    async def subscribe_sxbet_channel(self, messageHash: str, channel: str) -> ArrayCache:
         url = self.safe_string(self.urls['api'], 'ws')
         # finish the connect handshake first so the subscribe frame follows the connect reply
         await self.connect_sxbet_centrifugo(url)
         requestId = self.request_id(url)
         self.register_sxbet_ws_request(requestId, messageHash, channel)
-        subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+        subscribeMsg = {
+            'subscribe': {
+                'channel': channel,
+            },
+            'id': requestId,
+        }
         return await self.watch(url, messageHash, subscribeMsg, channel)
 
     def handle_text_message(self, client: Client, message: str):
@@ -2037,6 +2230,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
         requestIdString = self.safe_string(msg, 'id')
         pendingRequests = self.safe_dict(self.options, 'wsPendingRequests', {})
         pendingEntry = self.safe_dict(pendingRequests, requestIdString)
+        if pendingEntry is not None:
+            # Both a success and an error reply complete this pending request.
+            self.options['wsPendingRequests'] = self.omit(pendingRequests, requestIdString)
         errorReply = self.safe_dict(msg, 'error')
         if errorReply is not None:
             # a rejected connect (bad or expired realtime token) or subscribe (unauthorized or
@@ -2049,17 +2245,13 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 subscription = self.safe_string(pendingEntry, 'subscription')
                 if subscription == 'connect':
                     self.options['wsConnected'] = False
-                if (subscription is not None) and (subscription in client.subscriptions):
+                if (subscription is not None) and (self.safe_bool(client.subscriptions, subscription) is not None):
                     del client.subscriptions[subscription]
-                self.options['wsPendingRequests'] = self.omit(pendingRequests, requestIdString)
                 client.reject(error, failedHash)
             else:
                 # an error that cannot be correlated to one command fails the whole connection
                 client.reject(error)
             return
-        if pendingEntry is not None:
-            # a successful command ack - the tracked request has served its purpose
-            self.options['wsPendingRequests'] = self.omit(pendingRequests, requestIdString)
         connectReply = self.safe_dict(msg, 'connect')
         if connectReply is not None:
             # connect acknowledged - unblock connectSxbetCentrifugo so channel subscribes can be sent
@@ -2073,15 +2265,16 @@ class sxbet(PredictionExchange, ImplicitAPI):
         if channel is None:
             return
         pub = self.safe_dict(push, 'pub', {})
-        data = self.safe_value(pub, 'data')
-        if data is None:
-            return
         # rows arrive either shaped like one object or like an array of objects - normalize to a list
+        batch = self.safe_list(pub, 'data')
         rows = []
-        if isinstance(data, list):
-            rows = data
+        if batch is not None:
+            rows = batch
         else:
-            rows = [data]
+            data = self.safe_dict(pub, 'data')
+            if data is None:
+                return
+            rows.append(data)
         parts = channel.split(':')
         channelType = self.safe_string(parts, 0)
         if channelType == 'orderbook_v3':
@@ -2111,35 +2304,40 @@ class sxbet(PredictionExchange, ImplicitAPI):
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
         sym = self.safe_string(outcomeObj, 'outcome', '')
-        marketHash = self.safe_string(outcomeObj['info'], 'marketHash', '')
+        marketHash = self.safe_string(self.safe_dict(outcomeObj, 'info'), 'marketHash', '')
         channel = 'orderbook_v3:' + marketHash
         messageHash = 'orderbook::' + sym
         url = self.safe_string(self.urls['api'], 'ws')
         await self.connect_sxbet_centrifugo(url)
         client = self.client(url)
-        isNewSubscription = self.safe_value(client.subscriptions, channel) is None
-        if self.safe_value(self.orderbooks, sym) is None:
+        isNewSubscription = self.safe_bool(client.subscriptions, channel) is None
+        if not (sym in self.orderbooks):
             # seed from the REST snapshot so the book is served before the first publication
             self.set_ws_option('wsWatchedBooks', sym, marketHash)
             snapshot = await self.fetch_sxbet_book_snapshot(marketHash)
             self.apply_sxbet_ws_snapshot(snapshot)
-            if self.safe_value(self.orderbooks, sym) is None:
+            if not (sym in self.orderbooks):
                 emptyBook = self.order_book({})
                 self.orderbooks[sym] = emptyBook
         requestId = self.request_id(url)
         self.register_sxbet_ws_request(requestId, messageHash, channel)
-        subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+        subscribeMsg = {
+            'subscribe': {
+                'channel': channel,
+            },
+            'id': requestId,
+        }
         future = self.watch(url, messageHash, subscribeMsg, channel)
         if isNewSubscription:
             # return the freshly-seeded book immediately instead of blocking until the next publication
-            client.resolve(self.safe_value(self.orderbooks, sym), messageHash)
+            client.resolve(self.orderbooks[sym], messageHash)
         orderbook = await future
         return orderbook.limit()
 
     def apply_sxbet_ws_snapshot(self, snapshot: dict) -> list[str]:
         """
- @ignore
-        applies one full v3 book publication({marketHash, version, outcomeOne, outcomeTwo}) to every watched outcome of that market, honoring the monotonic version
+        @ignore
+        applies one full v3 book publication ({marketHash, version, outcomeOne, outcomeTwo}) to every watched outcome of that market, honoring the monotonic version
         :param dict snapshot: the raw book publication
         :returns str[]: the outcome handles whose books were refreshed
         """
@@ -2165,10 +2363,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
             outcomeId = self.safe_string(outcomeObj, 'outcomeId')
             isOutcomeOne = (outcomeId == marketHash)
             sides = self.parse_sxbet_v3_book_sides(snapshot, isOutcomeOne)
-            orderbook = self.safe_value(self.orderbooks, sym)
-            if orderbook is None:
-                orderbook = self.order_book({})
-                self.orderbooks[sym] = orderbook
+            if not (sym in self.orderbooks):
+                self.orderbooks[sym] = self.order_book({})
+            orderbook = self.orderbooks[sym]
             bookSnapshot = {
                 'bids': self.safe_list(sides, 'bids', []),
                 'asks': self.safe_list(sides, 'asks', []),
@@ -2195,7 +2392,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
             refreshedLength = len(refreshed)
             for j in range(0, refreshedLength):
                 sym = self.safe_string(refreshed, j, '')
-                client.resolve(self.safe_value(self.orderbooks, sym), 'orderbook::' + sym)
+                client.resolve(self.orderbooks[sym], 'orderbook::' + sym)
 
     async def watch_ticker(self, outcome: str, params: dict = {}) -> PredictionTicker:
         """
@@ -2210,7 +2407,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
         sym = self.safe_string(outcomeObj, 'outcome', '')
-        marketHash = self.safe_string(outcomeObj['info'], 'marketHash')
+        marketHash = self.safe_string(self.safe_dict(outcomeObj, 'info'), 'marketHash')
         messageHash = 'ticker::' + sym
         self.set_ws_option('wsWatchedTickers', sym, marketHash)
         url = self.safe_string(self.urls['api'], 'ws')
@@ -2231,14 +2428,19 @@ class sxbet(PredictionExchange, ImplicitAPI):
             hydrated = True
         requestId = self.request_id(url)
         self.register_sxbet_ws_request(requestId, messageHash, channel)
-        subscribeMsg = {'subscribe': {'channel': channel}, 'id': requestId}
+        subscribeMsg = {
+            'subscribe': {
+                'channel': channel,
+            },
+            'id': requestId,
+        }
         future = self.watch(url, messageHash, subscribeMsg, channel)
         if hydrated:
             client.resolve(self.safe_dict(self.safe_dict(self.options, 'wsTickers', {}), sym), messageHash)
         tickerResult = await future
         return tickerResult
 
-    def handle_ticker(self, client: Client, rows: list[object]):
+    def handle_ticker(self, client: Client, rows: list[dict]):
         #
         #     {
         #         "marketHash": "0xbf06...16a2eb",
@@ -2260,8 +2462,12 @@ class sxbet(PredictionExchange, ImplicitAPI):
             bestTwo = self.safe_dict(entry, 'outcomeTwo', {})
             raw = {
                 'marketHash': marketHash,
-                'outcomeOne': {'percentageOdds': self.safe_string(bestOne, 'percentageOdds')},
-                'outcomeTwo': {'percentageOdds': self.safe_string(bestTwo, 'percentageOdds')},
+                'outcomeOne': {
+                    'percentageOdds': self.safe_string(bestOne, 'percentageOdds'),
+                },
+                'outcomeTwo': {
+                    'percentageOdds': self.safe_string(bestTwo, 'percentageOdds'),
+                },
             }
             watchedSymsLength = len(watchedSyms)
             for j in range(0, watchedSymsLength):
@@ -2294,8 +2500,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
 
     def parse_sxbet_v3_public_trade(self, trade: dict) -> PredictionTrade:
         """
- @ignore
-        parses one recent_trades_v3 publication(public TradeV3 shape) into a unified trade
+        @ignore
+        parses one recent_trades_v3 publication (public TradeV3 shape) into a unified trade
         :param dict trade: the raw public trade row
         :returns dict: a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
         """
@@ -2349,7 +2555,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
                 continue
             if self.trades is None:
                 self.trades = self.create_safe_dictionary()
-            if self.safe_value(self.trades, sym) is None:
+            if not (sym in self.trades):
                 tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
                 self.trades[sym] = ArrayCache(tradesLimit)
             stored = self.trades[sym]
@@ -2443,7 +2649,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
             if sym is not None:
                 client.resolve(stored, 'orders::' + sym)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         # sx.bet returns { "error": "Bad Request", "message": <code or [strings]>, "statusCode": 4xx };
         # map the known codes to ccxt errors so callers can distinguish a rejected order or a
         # validation problem from a transport outage (the base otherwise maps a bare 4xx to the
@@ -2468,9 +2674,9 @@ class sxbet(PredictionExchange, ImplicitAPI):
             raise BadRequest(feedback)
         return None
 
-    def sign(self, path: str, api: list[str] = ['sxbet'], method: str = 'GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['sxbet'], method: str = 'GET', params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds the request url and attaches the x-sx-api-key header; every private v3 route authenticates with the apiKey credential, so its absence fails fast instead of surfacing a raw 401
         :param str path: the endpoint path
         :param str[] api: the api group and access level
@@ -2482,7 +2688,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         accessLevel = api[1]
         if (accessLevel == 'private') and (self.apiKey is None):
             raise AuthenticationError(self.id + ' ' + path + ' is a private endpoint and requires the apiKey credential (the x-sx-api-key header)')
-        baseUrl = self.safe_string(self.urls['api'], 'sxbet', '')
+        baseUrl = self.urls['api']['sxbet']
         groupUrl = self.safe_string(self.urls['api'], apiGroup)
         if groupUrl is not None:
             baseUrl = groupUrl
@@ -2508,7 +2714,11 @@ class sxbet(PredictionExchange, ImplicitAPI):
             querystring = self.urlencode(query)
             if querystring != '':
                 url += '?' + querystring
-        else:
-            if len(query) > 0:
-                bodyValue = self.json(query)
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersExtended}
+        elif len(query) > 0:
+            bodyValue = self.json(query)
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersExtended,
+        }

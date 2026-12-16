@@ -8,357 +8,72 @@ public partial class limitless : PredictionExchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "limitless" },
-            { "name", "Limitless" },
-            { "countries", new List<object>() {} },
-            { "rateLimit", 200 },
-            { "certified", false },
-            { "pro", false },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", false },
-                { "future", false },
-                { "option", false },
-                { "approve", true },
-                { "cancelAllOrders", true },
-                { "cancelOrder", true },
-                { "cancelOrders", true },
-                { "createOrder", true },
-                { "fetchAccounts", true },
-                { "fetchBalance", false },
-                { "fetchClosedOrders", true },
-                { "fetchCurrencies", false },
-                { "fetchEvent", true },
-                { "fetchEvents", true },
-                { "fetchMarkets", true },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", true },
-                { "fetchOpenOrders", true },
-                { "fetchOrder", true },
-                { "fetchOrderBook", true },
-                { "fetchOrders", true },
-                { "fetchOrdersByIds", true },
-                { "fetchPositions", true },
-                { "fetchTicker", true },
-                { "fetchTickers", true },
-                { "fetchTrades", true },
-                { "prediction", true },
-                { "redeem", true },
-            } },
-            { "timeframes", new Dictionary<string, object>() {
-                { "1h", "1h" },
-                { "6h", "6h" },
-                { "1d", "1d" },
-                { "1w", "1w" },
-                { "1M", "1m" },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/bb10c8b4-7b97-49f5-927c-057709dbaf7e" },
-                { "api", new Dictionary<string, object>() {
-                    { "limitless", "https://api.limitless.exchange" },
-                } },
-                { "www", "https://limitless.exchange" },
-                { "doc", new List<object>() {"https://docs.limitless.exchange"} },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "limitless", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "markets/active", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/active/{categoryId}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "categories", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{addressOrSlug}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/categories/count", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/active/slugs", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/search", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/orderbook", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/historical-price", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/signing-message", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{addressOrSlug}/oracle-candles", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/get-feed-events", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/events", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/timeline", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/timeline", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "navigation", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "market-pages/by-path", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "market-pages/{id}/markets", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "property-keys", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "property-keys/{id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "property-keys/{id}/options", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/{account}/traded-volume", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/{account}/positions", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/{account}/pnl-chart", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                    { "private", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "auth/api-keys", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "profiles/partner-accounts", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/user-orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/positions", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/trades", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/{slug}/locked-balance", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "profiles/me", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "profiles/{account}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/pnl-chart", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/points", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/trading/allowance", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/api-tokens/capabilities", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/api-tokens", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "profiles/partner-accounts/{profileId}/allowances", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "post", new Dictionary<string, object>() {
-                            { "auth/logout", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/api-keys", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/login", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/cancel", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/cancel-batch", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/batch-cancel", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/status/batch", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/redeem", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/withdraw", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/withdrawal-addresses", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/api-tokens/derive", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "profiles/partner-accounts", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "profiles/partner-accounts/{profileId}/allowances/retry", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "delete", new Dictionary<string, object>() {
-                            { "auth/api-keys", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/{order_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders/all/{slug}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "auth/api-tokens/{tokenId}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "portfolio/withdrawal-addresses/{address}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                } },
-            } },
-            { "requiredCredentials", new Dictionary<string, object>() {
-                { "apiKey", true },
-                { "secret", true },
-                { "privateKey", true },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "tierBased", false },
-                    { "percentage", true },
-                    { "maker", 0.02 },
-                    { "taker", 0.02 },
-                } },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "defaultFetchMarketsPages", 5 },
-                { "marketsPageSize", 25 },
-                { "usdcDecimals", 6 },
-                { "warnOnCancelAllOrdersWithOutcome", true },
-                { "zeroAddress", "0x0000000000000000000000000000000000000000" },
-                { "chainId", 8453 },
-                { "rpcUrl", "https://mainnet.base.org" },
-                { "collateralAddress", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
-                { "exchangeAddress", "0x05c748E2f4DcDe0ec9Fa8DDc40DE6b867f923fa5" },
-                { "createMarketBuyOrderRequiresPrice", true },
-            } },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {} },
-                { "broad", new Dictionary<string, object>() {
-                    { "Order not found", typeof(OrderNotFound) },
-                    { "Orders not found", typeof(OrderNotFound) },
-                    { "already canceled", typeof(OrderNotFound) },
-                    { "must be a UUIDv4", typeof(BadRequest) },
-                    { "Invalid signature", typeof(InvalidOrder) },
-                } },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "limitless" }, { "name", "Limitless" }, { "countries", new List<object>() {} }, { "rateLimit", 200 }, { "certified", false }, { "pro", false }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "approve", true }, { "cancelAllOrders", true }, { "cancelOrder", true }, { "cancelOrders", true }, { "createOrder", true }, { "fetchAccounts", true }, { "fetchBalance", false }, { "fetchClosedOrders", true }, { "fetchCurrencies", false }, { "fetchEvent", true }, { "fetchEvents", true }, { "fetchMarkets", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", true }, { "fetchOrdersByIds", true }, { "fetchPositions", true }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTrades", true }, { "prediction", true }, { "redeem", true } } }, { "timeframes", new Dictionary<string, object>() { { "1h", "1h" }, { "6h", "6h" }, { "1d", "1d" }, { "1w", "1w" }, { "1M", "1m" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/bb10c8b4-7b97-49f5-927c-057709dbaf7e" }, { "api", new Dictionary<string, object>() { { "limitless", "https://api.limitless.exchange" } } }, { "www", "https://limitless.exchange" }, { "doc", new List<object>() { "https://docs.limitless.exchange" } } } }, { "api", new Dictionary<string, object>() { { "limitless", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "markets/active", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/active/{categoryId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "categories", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{addressOrSlug}", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/categories/count", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/active/slugs", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/search", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/orderbook", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/historical-price", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/signing-message", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{addressOrSlug}/oracle-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/get-feed-events", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/events", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/timeline", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/timeline", new Dictionary<string, object>() { { "cost", 1 } } }, { "navigation", new Dictionary<string, object>() { { "cost", 1 } } }, { "market-pages/by-path", new Dictionary<string, object>() { { "cost", 1 } } }, { "market-pages/{id}/markets", new Dictionary<string, object>() { { "cost", 1 } } }, { "property-keys", new Dictionary<string, object>() { { "cost", 1 } } }, { "property-keys/{id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "property-keys/{id}/options", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/{account}/traded-volume", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/{account}/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/{account}/pnl-chart", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "auth/api-keys", new Dictionary<string, object>() { { "cost", 1 } } }, { "profiles/partner-accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/user-orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/{slug}/locked-balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "profiles/me", new Dictionary<string, object>() { { "cost", 1 } } }, { "profiles/{account}", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/pnl-chart", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/points", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/trading/allowance", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/api-tokens/capabilities", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/api-tokens", new Dictionary<string, object>() { { "cost", 1 } } }, { "profiles/partner-accounts/{profileId}/allowances", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "auth/logout", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/api-keys", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/login", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/cancel-batch", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/batch-cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/status/batch", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/redeem", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/withdraw", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/withdrawal-addresses", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/api-tokens/derive", new Dictionary<string, object>() { { "cost", 1 } } }, { "profiles/partner-accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "profiles/partner-accounts/{profileId}/allowances/retry", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "delete", new Dictionary<string, object>() { { "auth/api-keys", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/{order_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders/all/{slug}", new Dictionary<string, object>() { { "cost", 1 } } }, { "auth/api-tokens/{tokenId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "portfolio/withdrawal-addresses/{address}", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", true }, { "privateKey", true } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "tierBased", false }, { "percentage", true }, { "maker", 0.02 }, { "taker", 0.02 } } } } }, { "options", new Dictionary<string, object>() { { "defaultFetchMarketsPages", 5 }, { "marketsPageSize", 25 }, { "usdcDecimals", 6 }, { "warnOnCancelAllOrdersWithOutcome", true }, { "zeroAddress", "0x0000000000000000000000000000000000000000" }, { "chainId", 8453 }, { "rpcUrl", "https://mainnet.base.org" }, { "collateralAddress", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" }, { "exchangeAddress", "0x05c748E2f4DcDe0ec9Fa8DDc40DE6b867f923fa5" }, { "createMarketBuyOrderRequiresPrice", true } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() {} }, { "broad", new Dictionary<string, object>() { { "Order not found", typeof(OrderNotFound) }, { "Orders not found", typeof(OrderNotFound) }, { "already canceled", typeof(OrderNotFound) }, { "must be a UUIDv4", typeof(BadRequest) }, { "Invalid signature", typeof(InvalidOrder) } } } } } });
     }
 
     /**
-     * @method
-     * @name limitless#fetchMarkets
-     * @description fetches all active limitless markets paginated and returns one CCXT market per child market, each containing a list of outcome objects (YES/NO)
-     * @see https://docs.limitless.exchange/api-reference/markets/get-active-markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.query] a single search query string to filter markets by
-     * @param {string[]} [params.queries] multiple search query strings (alternative to query)
-     * @param {int} [params.limit] max number of markets to collect (defaults to options.fetchMarketsLimit, 1000); caps the pages fetched
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    * @method
+    * @name limitless#fetchMarkets
+    * @description fetches all active limitless markets paginated and returns one CCXT market per child market, each containing a list of outcome objects (YES/NO)
+    * @see https://docs.limitless.exchange/api-reference/markets/get-active-markets
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.query] a single search query string to filter markets by
+    * @param {string[]} [params.queries] multiple search query strings (alternative to query)
+    * @param {int} [params.limit] max number of markets to collect (defaults to options.fetchMarketsLimit, 1000); caps the pages fetched
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> queries = this.parseSearchQueries(parameters);
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries", "limit"});
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries", "limit" });
         // scope the listing: without a search query loadMarkets would otherwise page through
         // every active limitless market. Cap the total number of markets collected.
         Int64? maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 1000));
-        List<object> allRaw = new List<object>() {};
-        int queriesLength = (queries?.Count ?? 0);
-        if (queriesLength > 0)
+        List<object> allRaw = new List<object>();
+        Int64 queriesLength = (queries).Count;
+        if ((queriesLength > 0L))
         {
             Int64? requestedLimit = this.safeInteger(parameters, "limit", 50);
             // the search endpoint rejects limit > 50 - cap the per-query request and let
             // maxMarkets bound the overall collection
-            Int64? limit = 50;
-            if (((requestedLimit != null)) && (requestedLimit.GetValueOrDefault() < 50))
+            Int64? limit = 50L;
+            if ((((requestedLimit != null)) && ((requestedLimit < 50L))))
             {
                 limit = requestedLimit;
             }
-            Dictionary<string, object> searchRest = this.omit(rest, new List<object>() {"limit"});
+            Dictionary<string, object> searchRest = this.omit(rest, new List<object>() { "limit" });
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
-            for (int i = 0; i < (queries?.Count ?? 0); i++)
+            for (int i = 0; i < (queries).Count; i++)
             {
-                string? q = this.safeValue<string>(queries, i);
-                Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() {
-                    { "query", q },
-                    { "limit", limit },
-                }, searchRest));
+                string q = ((string)queries[i]);
+                Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() { { "query", q }, { "limit", limit } }, searchRest));
                 List<object> found = this.safeList(response, "markets", new List<object>() {});
-                for (int j = 0; j < found.Count; j++)
+                for (int j = 0; j < (found).Count; j++)
                 {
                     IDictionary<string, object> raw = ((IDictionary<string, object>)found[j]);
-                    string? slug = this.safeString(raw, "slug");
-                    if (((slug != null) && slug != "") && !(((slug != null) && seen.ContainsKey(slug))))
+                    string slug = this.safeString(raw, "slug");
+                    if (((((slug != null) && (slug != ""))) && !(((seen != null && slug != null && seen.ContainsKey(slug))))))
                     {
-                        seen[(string)slug] = true;
+                        seen[slug] = true;
                         allRaw.Add(raw);
                     }
                 }
             }
-        } else
+        }
+        else
         {
-            object page = 1;
+            Int64? page = 1L;
             Int64? pageSize = this.safeInteger(this.options, "marketsPageSize", 25);
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "page", page },
-                { "limit", pageSize },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "page", page }, { "limit", pageSize } };
             Dictionary<string, object> firstPageResponse = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
             List<object> firstData = this.safeList(firstPageResponse, "data", new List<object>() {});
             allRaw = this.arrayConcat(allRaw, firstData);
-            List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
-            double cappedPages = Math.Ceiling(Convert.ToDouble(((double?)maxMarkets / pageSize)));
+            List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>();
+            Int64 cappedPages = ((Int64)Math.Ceiling((((double)(maxMarkets ?? 0L)) / ((double)(pageSize ?? 0L)))));
             Int64? knownTotal = this.safeInteger(firstPageResponse, "totalMarketsCount", 0);
-            Int64? allPages = this.parseToInt(Math.Ceiling(Convert.ToDouble(((double?)knownTotal / pageSize))));
-            for (int i = 2; i <= allPages.GetValueOrDefault(); i++)
+            Int64 allPages = this.parseToInt(Math.Ceiling((((double)(knownTotal ?? 0L)) / ((double)(pageSize ?? 0L)))));
+            for (int i = 2; i <= ((int)allPages); i++)
             {
                 if ((i > cappedPages))
                 {
@@ -369,18 +84,18 @@ public partial class limitless : PredictionExchange
                 promises.Add(this.limitlessPublicGetMarketsActive(this.extend(request, rest)));
             }
             List<object> responses = new List<object>(await Task.WhenAll(promises));
-            int length = (responses?.Count ?? 0);
-            for (int j = 0; j < length; j++)
+            Int64 length = (responses).Count;
+            for (int j = 0; j < ((int)length); j++)
             {
                 IDictionary<string, object> response = this.safeDict(responses, j);
                 List<object> data = this.safeList(response, "data", new List<object>() {});
                 allRaw = this.arrayConcat(allRaw, data);
             }
-            IDictionary<string, object> lastPageResponse = this.safeDict(responses, (length - 1));
+            IDictionary<string, object> lastPageResponse = this.safeDict(responses, (length - 1L));
             List<object> lastPageData = this.safeList(lastPageResponse, "data", new List<object>() {});
-            int lastPageLength = lastPageData.Count;
-            int allRawLength = (allRaw?.Count ?? 0);
-            if (lastPageLength >= pageSize.GetValueOrDefault() && allRawLength < maxMarkets)
+            Int64 lastPageLength = (lastPageData).Count;
+            Int64 allRawLength = (allRaw).Count;
+            if (((lastPageLength >= pageSize) && (allRawLength < maxMarkets)))
             {
                 while (true)
                 {
@@ -388,60 +103,55 @@ public partial class limitless : PredictionExchange
                     request["page"] = page;
                     Dictionary<string, object> response = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
                     List<object> page_markets = this.safeList(response, "data", new List<object>() {});
-                    int pageMarketsLength = page_markets.Count;
-                    if ((pageMarketsLength == 0))
+                    Int64 pageMarketsLength = (page_markets).Count;
+                    if ((pageMarketsLength == 0L))
                     {
                         break;
                     }
-                    for (int i = 0; i < pageMarketsLength; i++)
+                    for (int i = 0; i < ((int)pageMarketsLength); i++)
                     {
                         IDictionary<string, object> raw = this.safeDict(page_markets, i);
                         allRaw.Add(raw);
                     }
-                    int allRawCount = (allRaw?.Count ?? 0);
-                    if (pageMarketsLength < pageSize.GetValueOrDefault() || (maxMarkets == null || allRawCount >= maxMarkets))
+                    Int64 allRawCount = (allRaw).Count;
+                    if (((pageMarketsLength < pageSize) || (allRawCount >= maxMarkets)))
                     {
                         break;
                     }
                 }
             }
         }
-        List<object> markets = new List<object>() {};
+        List<object> markets = new List<object>();
         Dictionary<string, object> eventGroups = new Dictionary<string, object>() {};
         // group rows carry their tradeable children in a nested `markets` list — expand them
         // into regular rows before parsing (a group row itself has no tokens)
         List<object> expandedRaw = this.expandGroupRows(allRaw);
-        for (int i = 0; i < (expandedRaw?.Count ?? 0); i++)
+        for (int i = 0; i < (expandedRaw).Count; i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)expandedRaw[i]);
-            string? groupId = this.safeStringN(raw, new List<object>() {"groupSlug", "groupId"}, this.safeString(raw, "slug"));
+            string groupId = this.safeStringN(raw, new List<object>() { "groupSlug", "groupId" }, this.safeString(raw, "slug"));
             string eventKey = this.shortenSlug(groupId);
             Dictionary<string, object> m = this.parseMarket(raw);
             markets.Add(m);
             if ((eventKey != ""))
             {
-                IDictionary<string, object> eventGroup = this.safeDict(eventGroups, eventKey, new Dictionary<string, object>() {
-                    { "groupId", groupId },
-                    { "title", this.safeString2(raw, "groupTitle", "title", groupId) },
-                    { "raw", raw },
-                    { "markets", new List<object>() {} },
-                });
+                IDictionary<string, object> eventGroup = this.safeDict(eventGroups, eventKey, new Dictionary<string, object>() { { "groupId", groupId }, { "title", this.safeString2(raw, "groupTitle", "title", groupId) }, { "raw", raw }, { "markets", new List<object>() {} } });
                 IList<object> groupMarkets = ((IList<object>)(eventGroup != null && eventGroup.ContainsKey("markets") ? eventGroup["markets"] : null));
                 groupMarkets.Add(m);
                 eventGroup["markets"] = groupMarkets;
-                eventGroups[(string)eventKey] = eventGroup;
+                eventGroups[eventKey] = eventGroup;
             }
         }
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
         List<object> eventKeys = new List<object>(eventGroups.Keys);
-        for (int i = 0; i < eventKeys.Count; i++)
+        for (int i = 0; i < (eventKeys).Count; i++)
         {
-            string? eventKey = ((string)eventKeys[i]);
-            eventsDict[(string)eventKey] = this.parseEvent(this.safeDict(eventGroups, eventKey, new Dictionary<string, object>() {}));
+            string eventKey = ((string)eventKeys[i]);
+            eventsDict[eventKey] = this.parseEvent(this.safeDict(eventGroups, eventKey, new Dictionary<string, object>() {}));
         }
         this.events = eventsDict;
-        int marketsLength = (markets?.Count ?? 0);
-        if (((maxMarkets == null || marketsLength > maxMarkets)))
+        Int64 marketsLength = (markets).Count;
+        if ((marketsLength > maxMarkets))
         {
             return ccxt.BaseExchange.ToMarketInterfaceList(this.arraySlice(markets, 0, maxMarkets));
         }
@@ -526,19 +236,19 @@ public partial class limitless : PredictionExchange
         //   "logo":"https://cdn.limitless.exchange/markets-logo/36814/9daba01d-6bcd-4a2c-9187-f4264b7191da.png"
         // }
         //
-        string? slug = this.safeString(raw, "slug");
-        string? address = this.safeString(raw, "address", slug);
+        string slug = this.safeString(raw, "slug");
+        string address = this.safeString(raw, "address", slug);
         // groupSlug is stamped by expandGroupRows on children of a group row — prefer it over
         // the child's own numeric groupId so symbols/handles derive from the readable slug
-        string? groupId = this.safeStringN(raw, new List<object>() {"groupSlug", "groupId"}, slug);
+        string groupId = this.safeStringN(raw, new List<object>() { "groupSlug", "groupId" }, slug);
         // CTF condition id — needed to redeem a resolved winning position
-        string? conditionId = this.safeString(raw, "conditionId");
+        string conditionId = this.safeString(raw, "conditionId");
         IDictionary<string, object> tokens = this.safeDict(raw, "tokens", new Dictionary<string, object>() {});
         // the listing exposes `expired` + `status` (FUNDED/RESOLVED/…), not an `active` flag; a
         // market is tradeable only while it is FUNDED and not yet expired
         bool? isExpired = this.safeBool(raw, "expired", false);
-        string? marketStatus = this.safeString(raw, "status");
-        bool active = (isExpired != true) && (marketStatus == "FUNDED");
+        string marketStatus = this.safeString(raw, "status");
+        bool active = ((!((isExpired == true))) && ((marketStatus == "FUNDED")));
         // expiry is a ms timestamp string (`expirationTimestamp`); `deadline`/`expiresAt` do not exist
         Int64? expiryTimestamp = this.safeInteger(raw, "expirationTimestamp");
         // limitless reports lifetime volume (human-readable in `volumeFormatted`), not a 24h figure
@@ -546,42 +256,40 @@ public partial class limitless : PredictionExchange
         // resolution: winningOutcomeIndex is null until the market resolves, then the winning outcome index
         Int64? winningOutcomeIndex = this.safeInteger(raw, "winningOutcomeIndex");
         bool marketResolved = ((winningOutcomeIndex != null));
-        string? resolvedOutcome = null;
-        string? marketSymbol = this.slugToMarketSymbol(groupId, slug);
+        string resolvedOutcome = null;
+        string marketSymbol = this.slugToMarketSymbol(groupId, slug);
         // amount precision comes from the collateral token decimals (USDC, 6); limitless does not
         // expose a price tick, so 0.001 is the platform convention
         IDictionary<string, object> collateralToken = this.safeDict(raw, "collateralToken", new Dictionary<string, object>() {});
         Int64? collateralDecimals = this.safeInteger(collateralToken, "decimals", this.safeInteger(this.options, "usdcDecimals", 6));
-        Dictionary<string, object> precision = new Dictionary<string, object>() {
-            { "amount", this.parseNumber(this.parsePrecision(this.numberToString(collateralDecimals))) },
-            { "price", 0.001 },
-        };
-        List<object> outcomes = new List<object>() {};
+        Dictionary<string, object> precision = new Dictionary<string, object>() { { "amount", this.parseNumber(this.parsePrecision(this.numberToString(collateralDecimals))) }, { "price", 0.001 } };
+        List<object> outcomes = new List<object>();
         List<object> tokenEntries = new List<object>(tokens.Keys);
-        for (int i = 0; i < tokenEntries.Count; i++)
+        for (int i = 0; i < (tokenEntries).Count; i++)
         {
-            string? outcomeLabel = ((string)tokenEntries[i]);
-            string? tokenId = this.safeString(tokens, outcomeLabel);
-            string? outcomeHandle = this.slugToOutcomeSymbol(groupId, slug, outcomeLabel);
+            string outcomeLabel = ((string)tokenEntries[i]);
+            string tokenId = this.safeString(tokens, outcomeLabel);
+            string outcomeHandle = this.slugToOutcomeSymbol(groupId, slug, outcomeLabel);
             // winningOutcomeIndex indexes the API's canonical outcome order (yes=0, no=1 for
             // limitless's binary yes/no markets). Object.keys iteration order is NOT stable across
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
-            string labelLower = outcomeLabel.ToLower();
-            int legIndex = 0;
-            if (labelLower == "no")
+            string labelLower = (outcomeLabel).ToLower();
+            Int64? legIndex = 0L;
+            if ((labelLower == "no"))
             {
-                legIndex = 1;
-            } else if (labelLower != "yes")
+                legIndex = 1L;
+            }
+            else if ((labelLower != "yes"))
             {
                 legIndex = i;
             }
             bool? winnerRaw = null;
-            int? settleFractionRaw = null;
+            double? settleFractionRaw = null;
             if (marketResolved)
             {
                 winnerRaw = ((legIndex == winningOutcomeIndex));
-                settleFractionRaw = winnerRaw == true ? 1 : 0;
+                settleFractionRaw = (((winnerRaw == true)) ? 1.0 : 0.0);
                 if ((winnerRaw == true))
                 {
                     resolvedOutcome = outcomeHandle;
@@ -590,155 +298,72 @@ public partial class limitless : PredictionExchange
             // effectively-final copies for the object literal below (Java cannot capture a
             // reassigned local into the anonymous inner class it emits for a map literal)
             bool? winner = winnerRaw;
-            int? settleFraction = settleFractionRaw;
-            outcomes.Add(new Dictionary<string, object>() {
-                { "outcome", outcomeHandle },
-                { "outcomeId", tokenId },
-                { "market", marketSymbol },
-                { "label", outcomeLabel },
-                { "active", active },
-                { "winner", winner },
-                { "settleFraction", settleFraction },
-                { "precision", precision },
-                { "info", new Dictionary<string, object>() {
-                    { "slug", slug },
-                    { "address", address },
-                    { "conditionId", conditionId },
-                    { "outcomeLabel", outcomeLabel },
-                    { "tokenId", tokenId },
-                    { "volume24h", volume24h },
-                } },
-            });
+            double? settleFraction = settleFractionRaw;
+            outcomes.Add(new Dictionary<string, object>() { { "outcome", outcomeHandle }, { "outcomeId", tokenId }, { "market", marketSymbol }, { "label", outcomeLabel }, { "active", active }, { "winner", winner }, { "settleFraction", settleFraction }, { "precision", precision }, { "info", new Dictionary<string, object>() { { "slug", slug }, { "address", address }, { "conditionId", conditionId }, { "outcomeLabel", outcomeLabel }, { "tokenId", tokenId }, { "volume24h", volume24h } } } });
         }
-        int outcomesLength = (outcomes?.Count ?? 0);
+        Int64 outcomesLength = (outcomes).Count;
         // effectively-final copy for the market object literal below (reassigned in the loop)
-        string? marketResolvedOutcome = resolvedOutcome;
-        return new Dictionary<string, object>() {
-            { "id", slug },
-            { "market", marketSymbol },
-            { "marketType", (outcomesLength > 2) ? "categorical" : "binary" },
-            { "executionModel", "clob" },
-            { "collateral", "USDC" },
-            { "base", slug },
-            { "quote", "USDC" },
-            { "settle", null },
-            { "baseId", slug },
-            { "quoteId", "USDC" },
-            { "settleId", null },
-            { "type", "prediction" },
-            { "spot", false },
-            { "margin", false },
-            { "swap", false },
-            { "future", false },
-            { "option", false },
-            { "prediction", true },
-            { "active", active },
-            { "resolved", marketResolved },
-            { "resolvedOutcome", marketResolvedOutcome },
-            { "contract", false },
-            { "linear", null },
-            { "inverse", null },
-            { "contractSize", null },
-            { "expiry", expiryTimestamp },
-            { "expiryDatetime", this.iso8601(expiryTimestamp) },
-            { "strike", null },
-            { "optionType", null },
-            { "taker", 0.02 },
-            { "maker", 0.02 },
-            { "percentage", true },
-            { "tierBased", false },
-            { "feeSide", "get" },
-            { "precision", precision },
-            { "limits", new Dictionary<string, object>() {
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", 1 },
-                    { "max", 1 },
-                } },
-                { "amount", new Dictionary<string, object>() {
-                    { "min", 0 },
-                    { "max", null },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", 0.001 },
-                    { "max", 0.999 },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "outcomes", outcomes },
-            { "info", this.extend(raw, new Dictionary<string, object>() {
-                { "slug", slug },
-                { "address", address },
-                { "volume24h", volume24h },
-            }) },
-            { "created", null },
-        };
+        string marketResolvedOutcome = resolvedOutcome;
+        string marketType = ((((outcomesLength > 2L))) ? "categorical" : "binary");
+        return new Dictionary<string, object>() { { "id", slug }, { "market", marketSymbol }, { "marketType", marketType }, { "executionModel", "clob" }, { "collateral", "USDC" }, { "base", slug }, { "quote", "USDC" }, { "settle", null }, { "baseId", slug }, { "quoteId", "USDC" }, { "settleId", null }, { "type", "prediction" }, { "spot", false }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "prediction", true }, { "active", active }, { "resolved", marketResolved }, { "resolvedOutcome", marketResolvedOutcome }, { "contract", false }, { "linear", null }, { "inverse", null }, { "contractSize", null }, { "expiry", expiryTimestamp }, { "expiryDatetime", this.iso8601(expiryTimestamp) }, { "strike", null }, { "optionType", null }, { "taker", 0.02 }, { "maker", 0.02 }, { "percentage", true }, { "tierBased", false }, { "feeSide", "get" }, { "precision", precision }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", 1 }, { "max", 1 } } }, { "amount", new Dictionary<string, object>() { { "min", 0 }, { "max", null } } }, { "price", new Dictionary<string, object>() { { "min", 0.001 }, { "max", 0.999 } } }, { "cost", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "outcomes", outcomes }, { "info", this.extend(raw, new Dictionary<string, object>() { { "slug", slug }, { "address", address }, { "volume24h", volume24h } }) }, { "created", null } };
     }
 
     /**
-     * @method
-     * @name limitless#fetchEvent
-     * @description fetches a single prediction-market event by its market slug or address
-     * @see https://docs.limitless.exchange/api-reference/markets/get-market
-     * @param {string} id the market slug or address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
-     */
+    * @method
+    * @name limitless#fetchEvent
+    * @description fetches a single prediction-market event by its market slug or address
+    * @see https://docs.limitless.exchange/api-reference/markets/get-market
+    * @param {string} id the market slug or address
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
+    */
     public async override Task<ccxt.PredictionEvent> FetchEvent(string id, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "addressOrSlug", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "addressOrSlug", id } };
         Dictionary<string, object> response = await this.limitlessPublicGetMarketsAddressOrSlug(this.extend(request, parameters));
         // a group response carries its tradeable children in `markets` (each a full market row
         // with tokens) — expandGroupRows unwraps them; a single market has no nested markets
         // and wraps as its own one-market event, which parseEvent's loop then parses
-        List<object> rows = this.expandGroupRows(new List<object>() {response});
-        Dictionary<string, object> wrapped = this.extend(response, new Dictionary<string, object>() {
-            { "markets", rows },
-        });
+        List<object> rows = this.expandGroupRows(new List<object>() { response });
+        Dictionary<string, object> wrapped = this.extend(response, new Dictionary<string, object>() { { "markets", rows } });
         Dictionary<string, object> eventVar = this.parseEvent(wrapped);
         this.indexEventOutcomes(eventVar);
         return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#expandGroupRows
-     * @description flattens listing rows — a 'group' row carries no tradeable tokens itself and
-     * its children (each a full market row with tokens) appear nowhere else in the listing, so
-     * each group row is replaced by its nested markets, tagged with the group's slug and title
-     * (the child's own groupId is an opaque numeric venue id) so they regroup under one readable event
-     * @param {object[]} rawRows raw listing rows, single-market and group rows mixed
-     * @returns {object[]} raw single-market rows only
-     */
+    * @ignore
+    * @method
+    * @name limitless#expandGroupRows
+    * @description flattens listing rows — a 'group' row carries no tradeable tokens itself and
+    * its children (each a full market row with tokens) appear nowhere else in the listing, so
+    * each group row is replaced by its nested markets, tagged with the group's slug and title
+    * (the child's own groupId is an opaque numeric venue id) so they regroup under one readable event
+    * @param {object[]} rawRows raw listing rows, single-market and group rows mixed
+    * @returns {object[]} raw single-market rows only
+    */
     public virtual List<object> expandGroupRows(IList<object> rawRows)
     {
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (rawRows?.Count ?? 0); i++)
+        List<object> result = new List<object>();
+        for (int i = 0; i < (rawRows).Count; i++)
         {
-            IDictionary<string, object> raw = this.safeDict(rawRows, i);
-            string? rowType = this.safeString(raw, "marketType");
+            IDictionary<string, object> raw = ((IDictionary<string, object>)rawRows[i]);
+            string rowType = this.safeString(raw, "marketType");
             List<object> nestedMarkets = this.safeList(raw, "markets");
-            if ((rowType == "group") && ((nestedMarkets != null)))
+            if ((((rowType == "group")) && ((nestedMarkets != null))))
             {
-                string? groupSlug = this.safeString(raw, "slug");
-                string? groupTitle = this.safeString(raw, "title", groupSlug);
-                int nestedMarketsLength = nestedMarkets.Count;
-                for (int j = 0; j < nestedMarketsLength; j++)
+                string groupSlug = this.safeString(raw, "slug");
+                string groupTitle = this.safeString(raw, "title", groupSlug);
+                Int64 nestedMarketsLength = (nestedMarkets).Count;
+                for (int j = 0; j < ((int)nestedMarketsLength); j++)
                 {
                     // extend copies — the raw child stays untouched
-                    Dictionary<string, object> tagged = this.extend((nestedMarkets != null && j < nestedMarkets.Count ? nestedMarkets[j] : null), new Dictionary<string, object>() {
-                        { "groupSlug", groupSlug },
-                        { "groupTitle", groupTitle },
-                    });
+                    Dictionary<string, object> tagged = this.extend(nestedMarkets[j], new Dictionary<string, object>() { { "groupSlug", groupSlug }, { "groupTitle", groupTitle } });
                     result.Add(tagged);
                 }
-            } else
+            }
+            else
             {
                 result.Add(raw);
             }
@@ -972,89 +597,64 @@ public partial class limitless : PredictionExchange
         //       }
         //    ]
         // }
-        string? groupId = this.safeString(eventVar, "address", this.safeString(eventVar, "groupId", this.safeString(eventVar, "slug")));
-        string? endDate = this.safeString(eventVar, "deadline", this.safeString(eventVar, "expiresAt"));
-        string? title = this.safeString(eventVar, "title", groupId);
-        bool hasGroupId = ((groupId != null)) && (groupId != "");
-        string? eventSlug = null;
+        string groupId = this.safeString(eventVar, "address", this.safeString(eventVar, "groupId", this.safeString(eventVar, "slug")));
+        string endDate = this.safeString(eventVar, "deadline", this.safeString(eventVar, "expiresAt"));
+        string title = this.safeString(eventVar, "title", groupId);
+        bool hasGroupId = (((groupId != null)) && ((groupId != "")));
+        string eventSlug = null;
         if (hasGroupId)
         {
             eventSlug = this.shortenSlug(groupId);
         }
-        bool hasEndDate = ((endDate != null)) && (endDate != "");
-        Int64? endTimestamp = hasEndDate ? this.parse8601(endDate) : null;
-        List<object> markets = new List<object>() {};
+        bool hasEndDate = (((endDate != null)) && ((endDate != "")));
+        Int64? endTimestamp = ((hasEndDate) ? this.parse8601(endDate) : null);
+        List<object> markets = new List<object>();
         List<object> rawMarkets = this.safeList(eventVar, "markets", new List<object>() {});
         // aggregate 24h volume across the markets so sort by volume works
-        double totalVolume = 0;
-        for (int i = 0; i < rawMarkets.Count; i++)
+        double totalVolume = 0.0;
+        for (int i = 0; i < (rawMarkets).Count; i++)
         {
-            IDictionary<string, object> rawMarket = this.safeDict(rawMarkets, i);
+            IDictionary<string, object> rawMarket = ((IDictionary<string, object>)rawMarkets[i]);
             // an already-parsed ccxt market row carries the unified 'market' handle + outcomes
             // with 'symbol' kept as a legacy fallback — don't run it through parseMarket again
-            string? marketSymbol = this.safeString2(rawMarket, "market", "symbol");
+            string marketSymbol = this.safeString2(rawMarket, "market", "symbol");
             List<object> marketOutcomes = this.safeList(rawMarket, "outcomes");
-            if ((marketSymbol != null) && (marketOutcomes != null))
+            if (((marketSymbol != null) && (marketOutcomes != null)))
             {
                 markets.Add(rawMarket);
-            } else
+            }
+            else
             {
                 markets.Add(this.parseMarket(rawMarket));
             }
             IDictionary<string, object> marketInfo = this.safeDict(rawMarket, "info", rawMarket);
             // use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
             // make the event volume 1,000,000x too big and useless for cross-venue ranking
-            totalVolume = this.sum(totalVolume, this.safeNumber(marketInfo, "volumeFormatted", 0));
+            totalVolume = (totalVolume + (this.safeNumber(marketInfo, "volumeFormatted", 0) ?? 0.0));
         }
-        return ((Dictionary<string, object>)((object)(((object)this.extend(new Dictionary<string, object>() {
-            { "id", groupId },
-            { "slug", groupId },
-            { "event", eventSlug },
-            { "title", title },
-            { "description", this.safeString(eventVar, "description") },
-            { "markets", markets },
-            { "volume", totalVolume },
-            { "liquidity", this.safeNumber(eventVar, "liquidity") },
-            { "url", this.safeString(eventVar, "url") },
-            { "image", this.safeString(eventVar, "imageUrl", this.safeString(eventVar, "image")) },
-            { "active", this.safeBool(eventVar, "active", true) },
-            { "resolved", this.safeBool(eventVar, "resolved", false) },
-            { "category", this.safeString(eventVar, "category") },
-            { "tags", this.safeList(eventVar, "tags") },
-            { "created", this.parse8601(this.safeString(eventVar, "createdAt")) },
-            { "createdDatetime", this.safeString(eventVar, "createdAt") },
-            { "end", endTimestamp },
-            { "endDatetime", endDate },
-            { "lastUpdatedAt", this.parse8601(this.safeString(eventVar, "updatedAt")) },
-            { "resolutionSource", this.safeString(eventVar, "resolutionSource") },
-            { "info", eventVar },
-        })))));
+        return this.extend(new Dictionary<string, object>() { { "id", groupId }, { "slug", groupId }, { "event", eventSlug }, { "title", title }, { "description", this.safeString(eventVar, "description") }, { "markets", markets }, { "volume", totalVolume }, { "liquidity", this.safeNumber(eventVar, "liquidity") }, { "url", this.safeString(eventVar, "url") }, { "image", this.safeString(eventVar, "imageUrl", this.safeString(eventVar, "image")) }, { "active", this.safeBool(eventVar, "active", true) }, { "resolved", this.safeBool(eventVar, "resolved", false) }, { "category", this.safeString(eventVar, "category") }, { "tags", this.safeList(eventVar, "tags") }, { "created", this.parse8601(this.safeString(eventVar, "createdAt")) }, { "createdDatetime", this.safeString(eventVar, "createdAt") }, { "end", endTimestamp }, { "endDatetime", endDate }, { "lastUpdatedAt", this.parse8601(this.safeString(eventVar, "updatedAt")) }, { "resolutionSource", this.safeString(eventVar, "resolutionSource") }, { "info", eventVar } });
     }
 
     /**
-     * @method
-     * @name limitless#fetchTicker
-     * @description fetches the current price and best bid/ask for a single outcome token, combining the market detail and order book endpoints
-     * @see https://docs.limitless.exchange/api-reference/markets/get-market
-     * @see https://docs.limitless.exchange/api-reference/trading/orderbook
-     * @param {string} outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
+    * @method
+    * @name limitless#fetchTicker
+    * @description fetches the current price and best bid/ask for a single outcome token, combining the market detail and order book endpoints
+    * @see https://docs.limitless.exchange/api-reference/markets/get-market
+    * @see https://docs.limitless.exchange/api-reference/trading/orderbook
+    * @param {string} outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
     public async override Task<ccxt.PredictionTicker> FetchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "addressOrSlug", slug },
-        };
-        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>> {this.limitlessPublicGetMarketsAddressOrSlug(this.extend(request, parameters)), this.limitlessPublicGetMarketsSlugOrderbook(new Dictionary<string, object>() {
-    { "slug", slug },
-})};
+        string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "addressOrSlug", slug } };
+        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() { this.limitlessPublicGetMarketsAddressOrSlug(this.extend(request, parameters)), this.limitlessPublicGetMarketsSlugOrderbook(new Dictionary<string, object>() { { "slug", slug } }) };
         List<object> responses = new List<object>(await Task.WhenAll(promises));
-        IDictionary<string, object> response = this.safeDict(responses, 0);
+        IDictionary<string, object> response = ((IDictionary<string, object>)responses[0]);
         //
         //     {
         //         "id": "36814",
@@ -1118,22 +718,19 @@ public partial class limitless : PredictionExchange
         //         "logo": "https://cdn.limitless.exchange/markets-logo/36814/9daba01d-6bcd-4a2c-9187-f4264b7191da.png"
         //     }
         //
-        Dictionary<string, object> tickerInput = new Dictionary<string, object>() {
-            { "market", response },
-            { "book", (responses != null && 1 < responses.Count ? responses[1] : null) },
-        };
+        Dictionary<string, object> tickerInput = new Dictionary<string, object>() { { "market", response }, { "book", responses[1] } };
         return new ccxt.PredictionTicker(this.parsePredictionTicker(tickerInput, outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parsePredictionTicker
-     * @description parses a raw market object, or a composite market + book dict, into a unified ticker for the specified outcome token
-     * @param {object} ticker a raw limitless market object or a dict with market and book entries
-     * @param {object} [market] the outcome object the ticker belongs to
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
+    * @ignore
+    * @method
+    * @name limitless#parsePredictionTicker
+    * @description parses a raw market object, or a composite market + book dict, into a unified ticker for the specified outcome token
+    * @param {object} ticker a raw limitless market object or a dict with market and book entries
+    * @param {object} [market] the outcome object the ticker belongs to
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
     public override Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
@@ -1207,14 +804,14 @@ public partial class limitless : PredictionExchange
             raw = this.safeDict(ticker, "market", new Dictionary<string, object>() {});
             book = this.safeDict(ticker, "book");
         }
-        string? rawLabel = ((market != null)) ? this.safeString(market, "label", this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "outcomeLabel", "yes")) : "yes";
-        bool isYes = (rawLabel.ToLower() != "no");
-        string? bidStr = null;
-        string? askStr = null;
-        string? bidSizeStr = null;
-        string? askSizeStr = null;
-        string? lastStr = null;
-        string? midStr = null;
+        string rawLabel = ((((market != null))) ? this.safeString(market, "label", this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "outcomeLabel", "yes")) : "yes");
+        bool isYes = ((rawLabel).ToLower() != "no");
+        string bidStr = null;
+        string askStr = null;
+        string bidSizeStr = null;
+        string askSizeStr = null;
+        string lastStr = null;
+        string midStr = null;
         if ((book != null))
         {
             // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price
@@ -1222,12 +819,12 @@ public partial class limitless : PredictionExchange
             List<object> rawAsks = this.safeList(book, "asks", new List<object>() {});
             IDictionary<string, object> yesBestBid = this.safeDict(rawBids, 0);
             IDictionary<string, object> yesBestAsk = this.safeDict(rawAsks, 0);
-            string? yesBidPrice = this.safeString(yesBestBid, "price");
-            string? yesBidSize = this.safeString(yesBestBid, "size");
-            string? yesAskPrice = this.safeString(yesBestAsk, "price");
-            string? yesAskSize = this.safeString(yesBestAsk, "size");
-            string? yesLast = this.safeString(book, "lastTradePrice");
-            string? yesMid = this.safeString(book, "midpoint");
+            string yesBidPrice = this.safeString(yesBestBid, "price");
+            string yesBidSize = this.safeString(yesBestBid, "size");
+            string yesAskPrice = this.safeString(yesBestAsk, "price");
+            string yesAskSize = this.safeString(yesBestAsk, "size");
+            string yesLast = this.safeString(book, "lastTradePrice");
+            string yesMid = this.safeString(book, "midpoint");
             if (isYes)
             {
                 bidStr = yesBidPrice;
@@ -1236,7 +833,8 @@ public partial class limitless : PredictionExchange
                 askSizeStr = yesAskSize;
                 lastStr = yesLast;
                 midStr = yesMid;
-            } else
+            }
+            else
             {
                 if ((yesAskPrice != null))
                 {
@@ -1259,20 +857,21 @@ public partial class limitless : PredictionExchange
             }
         }
         List<object> prices = this.safeList(raw, "prices", new List<object>() {});
-        int pricesLength = prices.Count;
-        if (((lastStr == null)) && (pricesLength > 0))
+        Int64 pricesLength = (prices).Count;
+        if ((((lastStr == null)) && ((pricesLength > 0L))))
         {
             if (isYes)
             {
                 lastStr = this.safeString(prices, 0);
-            } else
+            }
+            else
             {
                 lastStr = this.safeString(prices, 1);
             }
         }
         // volume and book sizes are in USDC micro-units (6 decimals)
-        string? rawVolume = this.safeString(raw, "volume");
-        string? volumeStr = null;
+        string rawVolume = this.safeString(raw, "volume");
+        string volumeStr = null;
         if ((rawVolume != null))
         {
             volumeStr = Precise.stringDiv(rawVolume, "1000000");
@@ -1285,70 +884,46 @@ public partial class limitless : PredictionExchange
         {
             askSizeStr = Precise.stringDiv(askSizeStr, "1000000");
         }
-        string? outcomeSymbol = this.safeOutcomeSymbol(null, market);
-        return this.safePredictionTicker(new Dictionary<string, object>() {
-            { "outcome", outcomeSymbol },
-            { "outcomeId", this.safeString(market, "outcomeId") },
-            { "label", this.safeString(market, "label") },
-            { "market", this.safeString(market, "market") },
-            { "timestamp", null },
-            { "datetime", null },
-            { "high", null },
-            { "low", null },
-            { "bid", this.parseNumber(bidStr) },
-            { "bidVolume", this.parseNumber(bidSizeStr) },
-            { "ask", this.parseNumber(askStr) },
-            { "askVolume", this.parseNumber(askSizeStr) },
-            { "vwap", null },
-            { "open", null },
-            { "close", this.parseNumber(lastStr) },
-            { "last", this.parseNumber(lastStr) },
-            { "previousClose", null },
-            { "change", null },
-            { "percentage", null },
-            { "average", this.parseNumber(midStr) },
-            { "baseVolume", null },
-            { "quoteVolume", this.parseNumber(volumeStr) },
-            { "info", ticker },
-        });
+        string outcomeSymbol = this.safeOutcomeSymbol(null, market);
+        return this.safePredictionTicker(new Dictionary<string, object>() { { "outcome", outcomeSymbol }, { "outcomeId", this.safeString(market, "outcomeId") }, { "label", this.safeString(market, "label") }, { "market", this.safeString(market, "market") }, { "timestamp", null }, { "datetime", null }, { "high", null }, { "low", null }, { "bid", this.parseNumber(bidStr) }, { "bidVolume", this.parseNumber(bidSizeStr) }, { "ask", this.parseNumber(askStr) }, { "askVolume", this.parseNumber(askSizeStr) }, { "vwap", null }, { "open", null }, { "close", this.parseNumber(lastStr) }, { "last", this.parseNumber(lastStr) }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", this.parseNumber(midStr) }, { "baseVolume", null }, { "quoteVolume", this.parseNumber(volumeStr) }, { "info", ticker } });
     }
 
     /**
-     * @method
-     * @name limitless#fetchTickers
-     * @description fetches tickers for multiple outcome tokens, grouping requested outcomes by their parent market (two requests per market: detail + order book)
-     * @see https://docs.limitless.exchange/api-reference/markets/get-market
-     * @see https://docs.limitless.exchange/api-reference/trading/orderbook
-     * @param {string[]} outcomes unified outcomes or outcome token ids — required: limitless has no endpoint returning all tickers at once, so an unscoped call is not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
-     */
+    * @method
+    * @name limitless#fetchTickers
+    * @description fetches tickers for multiple outcome tokens, grouping requested outcomes by their parent market (two requests per market: detail + order book)
+    * @see https://docs.limitless.exchange/api-reference/markets/get-market
+    * @see https://docs.limitless.exchange/api-reference/trading/orderbook
+    * @param {string[]} outcomes unified outcomes or outcome token ids — required: limitless has no endpoint returning all tickers at once, so an unscoped call is not supported
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
+    */
     public async override Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcomes == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())")) ;
+            throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())"));
         }
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         // resolve the uncached outcomes first, then group by parent market to fetch each
         // market and book only once
         await this.loadOutcomes(outcomes);
-        Dictionary<string, List<object>> outcomesBySlug = new Dictionary<string, List<object>>() {};
-        List<object> slugs = new List<object>() {};
-        for (int i = 0; i < (outcomes?.Count ?? 0); i++)
+        Dictionary<string, object> outcomesBySlug = new Dictionary<string, object>() {};
+        List<object> slugs = new List<object>();
+        for (int i = 0; i < (outcomes).Count; i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
-            string? slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
+            IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
+            string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
             if ((slug == null))
             {
-                throw new ExchangeError ((this.id + " fetchTickers() missing slug")) ;
+                throw new ExchangeError((this.id + " fetchTickers() missing slug"));
             }
-            if (!(((slug != null) && outcomesBySlug.ContainsKey(slug))))
+            if (!(((outcomesBySlug != null && slug != null && outcomesBySlug.ContainsKey(slug)))))
             {
                 if ((slug != null))
                 {
-                    outcomesBySlug[(string)slug] = new List<object>() {};
+                    outcomesBySlug[slug] = new List<object>() {};
                 }
                 slugs.Add(slug);
             }
@@ -1357,39 +932,32 @@ public partial class limitless : PredictionExchange
             grouped.Add(outcomeObj);
             if ((slug != null))
             {
-                outcomesBySlug[(string)slug] = grouped;
+                outcomesBySlug[slug] = grouped;
             }
         }
-        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
-        for (int i = 0; i < (slugs?.Count ?? 0); i++)
+        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>();
+        for (int i = 0; i < (slugs).Count; i++)
         {
-            string? slug = ((string)slugs[i]);
-            promises.Add(this.limitlessPublicGetMarketsAddressOrSlug(this.extend(new Dictionary<string, object>() {
-                { "addressOrSlug", slug },
-            }, parameters)));
-            promises.Add(this.limitlessPublicGetMarketsSlugOrderbook(new Dictionary<string, object>() {
-                { "slug", slug },
-            }));
+            string slug = ((string)slugs[i]);
+            promises.Add(this.limitlessPublicGetMarketsAddressOrSlug(this.extend(new Dictionary<string, object>() { { "addressOrSlug", slug } }, parameters)));
+            promises.Add(this.limitlessPublicGetMarketsSlugOrderbook(new Dictionary<string, object>() { { "slug", slug } }));
         }
         List<object> responses = new List<object>(await Task.WhenAll(promises));
-        for (int i = 0; i < (slugs?.Count ?? 0); i++)
+        for (int i = 0; i < (slugs).Count; i++)
         {
-            string? slug = ((string)slugs[i]);
+            string slug = ((string)slugs[i]);
             Int64 detailIndex = (i * 2L);
             IDictionary<string, object> detail = this.safeDict(responses, detailIndex);
             IDictionary<string, object> book = this.safeDict(responses, this.sum(detailIndex, 1));
-            Dictionary<string, object> tickerInput = new Dictionary<string, object>() {
-                { "market", detail },
-                { "book", book },
-            };
+            Dictionary<string, object> tickerInput = new Dictionary<string, object>() { { "market", detail }, { "book", book } };
             List<object> grouped = this.safeList(outcomesBySlug, slug, new List<object>() {});
-            for (int j = 0; j < (grouped?.Count ?? 0); j++)
+            for (int j = 0; j < (grouped).Count; j++)
             {
-                Dictionary<string, object> ticker = this.parsePredictionTicker(tickerInput,((IDictionary<string, object>)grouped[j]));
-                string? symbolKey = this.safeString(ticker, "outcome");
+                Dictionary<string, object> ticker = this.parsePredictionTicker(tickerInput, ((IDictionary<string, object>)grouped[j]));
+                string symbolKey = this.safeString(ticker, "outcome");
                 if ((symbolKey != null))
                 {
-                    result[(string)symbolKey] = ticker;
+                    result[symbolKey] = ticker;
                 }
             }
         }
@@ -1397,29 +965,27 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @method
-     * @name limitless#fetchTrades
-     * @description fetches recent public trades for a single outcome token from the market events feed
-     * @see https://docs.limitless.exchange/api-reference/trading/market-events
-     * @param {string} outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @method
+    * @name limitless#fetchTrades
+    * @description fetches recent public trades for a single outcome token from the market events feed
+    * @see https://docs.limitless.exchange/api-reference/trading/market-events
+    * @param {string} outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum number of trades to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public async override Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
-        string? tokenId = this.safeString(outcomeObj, "outcomeId");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "slug", slug },
-        };
+        string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
+        string tokenId = this.safeString(outcomeObj, "outcomeId");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "slug", slug } };
         if ((limit != null))
         {
-            request["limit"] = Math.Min(limit.Value, 100);
+            request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
         Dictionary<string, object> response = await this.limitlessPublicGetMarketsSlugEvents(this.extend(request, parameters));
         //
@@ -1445,12 +1011,12 @@ public partial class limitless : PredictionExchange
         //     }
         //
         List<object> rows = this.safeList(response, "events", new List<object>() {});
-        List<object> filtered = new List<object>() {};
-        for (int i = 0; i < rows.Count; i++)
+        List<object> filtered = new List<object>();
+        for (int i = 0; i < (rows).Count; i++)
         {
             IDictionary<string, object> row = ((IDictionary<string, object>)rows[i]);
-            string? rowTokenId = this.safeString(row, "tokenId");
-            if (((tokenId != null)) && ((rowTokenId != null)) && ((rowTokenId != tokenId)))
+            string rowTokenId = this.safeString(row, "tokenId");
+            if (((((tokenId != null)) && ((rowTokenId != null))) && ((rowTokenId != tokenId))))
             {
                 continue;
             }
@@ -1460,24 +1026,22 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @method
-     * @name limitless#fetchOrderBook
-     * @description fetches the order book for a single outcome token, converting 6-decimal USDC sizes to whole units, no outcomes are quoted at 1 - price with the sides swapped
-     * @see https://docs.limitless.exchange/api-reference/trading/orderbook
-     * @param {string} outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
-     * @param {int} [limit] not used by limitless fetchOrderBook
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
-     */
+    * @method
+    * @name limitless#fetchOrderBook
+    * @description fetches the order book for a single outcome token, converting 6-decimal USDC sizes to whole units, no outcomes are quoted at 1 - price with the sides swapped
+    * @see https://docs.limitless.exchange/api-reference/trading/orderbook
+    * @param {string} outcome unified outcome like TRUMP_OUT_PRESIDENT_2027:YES or an outcome token id
+    * @param {int} [limit] not used by limitless fetchOrderBook
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
+    */
     public async override Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "slug", slug },
-        };
+        string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "slug", slug } };
         Dictionary<string, object> response = await this.limitlessPublicGetMarketsSlugOrderbook(this.extend(request, parameters));
         //
         //     {
@@ -1501,91 +1065,82 @@ public partial class limitless : PredictionExchange
         //
         Int64? decimals = this.safeInteger(this.options, "usdcDecimals", 6);
         // sizes are scaled by 10^decimals, USDC uses 6 decimals
-        string? scaleStr = this.parsePrecision(this.numberToString((-decimals)));
-        string? outcomeLabel = this.safeStringLower((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "outcomeLabel", "yes");
-        bool isYes = outcomeLabel != "no";
+        string scaleStr = this.parsePrecision(this.numberToString((-(decimals ?? 0L))));
+        string outcomeLabel = this.safeStringLower((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "outcomeLabel", "yes");
+        bool isYes = (outcomeLabel != "no");
         List<object> rawBids = this.safeList(response, "bids", new List<object>() {});
         List<object> rawAsks = this.safeList(response, "asks", new List<object>() {});
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        List<object> bids = new List<object>() {};
-        List<object> asks = new List<object>() {};
-        for (int bi = 0; bi < rawBids.Count; bi++)
+        List<object> bids = new List<object>();
+        List<object> asks = new List<object>();
+        for (int bi = 0; bi < (rawBids).Count; bi++)
         {
-            string? priceStr = this.safeString(this.safeDict(rawBids, bi), "price");
-            if (!isYes && ((priceStr != null)))
+            string priceStr = this.safeString(this.safeDict(rawBids, bi), "price");
+            if ((!(isYes) && ((priceStr != null))))
             {
                 priceStr = Precise.stringSub("1", priceStr);
             }
-            string? sizeStr = this.safeString(this.safeDict(rawBids, bi), "size");
+            string sizeStr = this.safeString(this.safeDict(rawBids, bi), "size");
             if ((sizeStr != null))
             {
                 sizeStr = Precise.stringDiv(sizeStr, scaleStr);
             }
             if (isYes)
             {
-                bids.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
-            } else
+                bids.Add(new List<object>() { this.parseNumber(priceStr), this.parseNumber(sizeStr) });
+            }
+            else
             {
-                asks.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+                asks.Add(new List<object>() { this.parseNumber(priceStr), this.parseNumber(sizeStr) });
             }
         }
-        for (int ai = 0; ai < rawAsks.Count; ai++)
+        for (int ai = 0; ai < (rawAsks).Count; ai++)
         {
-            string? priceStr = this.safeString(this.safeDict(rawAsks, ai), "price");
-            if (!isYes && ((priceStr != null)))
+            string priceStr = this.safeString(this.safeDict(rawAsks, ai), "price");
+            if ((!(isYes) && ((priceStr != null))))
             {
                 priceStr = Precise.stringSub("1", priceStr);
             }
-            string? sizeStr = this.safeString(this.safeDict(rawAsks, ai), "size");
+            string sizeStr = this.safeString(this.safeDict(rawAsks, ai), "size");
             if ((sizeStr != null))
             {
                 sizeStr = Precise.stringDiv(sizeStr, scaleStr);
             }
             if (isYes)
             {
-                asks.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
-            } else
+                asks.Add(new List<object>() { this.parseNumber(priceStr), this.parseNumber(sizeStr) });
+            }
+            else
             {
-                bids.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+                bids.Add(new List<object>() { this.parseNumber(priceStr), this.parseNumber(sizeStr) });
             }
         }
-        Dictionary<string, object> orderbook = new Dictionary<string, object>() {
-            { "outcome", this.safeOutcomeSymbol(outcome, outcomeObj) },
-            { "bids", this.sortBy(bids, 0, true) },
-            { "asks", this.sortBy(asks, 0) },
-            { "timestamp", null },
-            { "datetime", null },
-            { "nonce", null },
-        };
+        Dictionary<string, object> orderbook = new Dictionary<string, object>() { { "outcome", this.safeOutcomeSymbol(outcome, outcomeObj) }, { "bids", this.sortBy(bids, 0, true) }, { "asks", this.sortBy(asks, 0) }, { "timestamp", null }, { "datetime", null }, { "nonce", null } };
         return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
     }
 
     /**
-     * @method
-     * @name limitless#fetchOHLCV
-     * @description fetches historical prices for a single limitless market outcome and maps them to OHLCV format, uses the `interval` query parameter and selects the YES/NO series that matches the requested outcome
-     * @see https://docs.limitless.exchange/api-reference/trading/historical-price
-     * @param {string} outcome outcome, e.g. "TRUMP_OUT:YES"
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
-     */
+    * @method
+    * @name limitless#fetchOHLCV
+    * @description fetches historical prices for a single limitless market outcome and maps them to OHLCV format, uses the `interval` query parameter and selects the YES/NO series that matches the requested outcome
+    * @see https://docs.limitless.exchange/api-reference/trading/historical-price
+    * @param {string} outcome outcome, e.g. "TRUMP_OUT:YES"
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] the maximum number of candles to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
+    */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1d";
+        timeframe ??= "1d";
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
-        string? outcomeLabel = this.safeStringUpper((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "outcomeLabel");
-        string? interval = this.safeString(this.timeframes, timeframeVar, "1d");
-        Dictionary<string, object> response = await this.limitlessPublicGetMarketsSlugHistoricalPrice(this.extend(new Dictionary<string, object>() {
-            { "slug", slug },
-            { "interval", interval },
-        }, parameters));
+        string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
+        string outcomeLabel = this.safeStringUpper((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "outcomeLabel");
+        string interval = this.safeString(this.timeframes, timeframe, "1d");
+        Dictionary<string, object> response = await this.limitlessPublicGetMarketsSlugHistoricalPrice(this.extend(new Dictionary<string, object>() { { "slug", slug }, { "interval", interval } }, parameters));
         //
         //     {
         //         "data": [
@@ -1618,30 +1173,26 @@ public partial class limitless : PredictionExchange
         //         }
         //     ]
         //
-        IList<object> responseRows = new List<object>() {};
-        if ((response is IList<object> hxList74769))
-        {
-            responseRows = hxList74769;
-        }
+        List<object> responseRows = this.parseListResponse(response);
         List<object> rawHistory = this.safeList(response, "data", this.safeList(response, "prices", responseRows));
         List<object> history = rawHistory;
-        int rawHistoryLength = rawHistory.Count;
-        if (rawHistoryLength > 0)
+        Int64 rawHistoryLength = (rawHistory).Count;
+        if ((rawHistoryLength > 0L))
         {
             IDictionary<string, object> first = this.safeDict(rawHistory, 0, new Dictionary<string, object>() {});
             List<object> firstPrices = this.safeList(first, "prices");
             if ((firstPrices != null))
             {
                 IDictionary<string, object> selectedSeries = first;
-                for (int i = 0; i < rawHistoryLength; i++)
+                for (int i = 0; i < ((int)rawHistoryLength); i++)
                 {
                     IDictionary<string, object> series = this.safeDict(rawHistory, i, new Dictionary<string, object>() {});
-                    string? title = this.safeStringUpper(series, "title", "");
+                    string title = this.safeStringUpper(series, "title", "");
                     if ((title == null))
                     {
-                        throw new ExchangeError ((this.id + " fetchOHLCV() missing title")) ;
+                        throw new ExchangeError((this.id + " fetchOHLCV() missing title"));
                     }
-                    if (((outcomeLabel != null)) && (title.IndexOf(outcomeLabel, StringComparison.Ordinal) >= 0))
+                    if ((((outcomeLabel != null)) && (((title).IndexOf(outcomeLabel) >= 0L))))
                     {
                         selectedSeries = series;
                         break;
@@ -1652,8 +1203,8 @@ public partial class limitless : PredictionExchange
         }
         // the endpoint returns raw price points, not candles - bucket them into
         // timeframe-aligned candles (single points would carry unaligned timestamps)
-        List<object> pseudoTrades = new List<object>() {};
-        for (int i = 0; i < (history?.Count ?? 0); i++)
+        List<object> pseudoTrades = new List<object>();
+        for (int i = 0; i < (history).Count; i++)
         {
             IDictionary<string, object> point = this.safeDict(history, i);
             double? pointPrice = this.safeNumber(point, "price");
@@ -1661,23 +1212,20 @@ public partial class limitless : PredictionExchange
             Int64? pointTs = rawTs;
             if ((rawTs == null))
             {
-                string? tsString = this.safeString(point, "timestamp");
-                if (((tsString != null)) && (tsString != ""))
+                string tsString = this.safeString(point, "timestamp");
+                if ((((tsString != null)) && ((tsString != ""))))
                 {
                     pointTs = this.parse8601(tsString);
                 }
-            } else if ((rawTs < 1000000000000))
+            }
+            else if ((rawTs < 1000000000000L))
             {
                 // old responses may return unix seconds
-                pointTs = (rawTs * 1000);
+                pointTs = ((rawTs ?? 0L) * 1000L);
             }
-            if (((pointPrice != null)) && ((pointTs != null)))
+            if ((((pointPrice != null)) && ((pointTs != null))))
             {
-                pseudoTrades.Add(new Dictionary<string, object>() {
-                    { "timestamp", pointTs },
-                    { "price", pointPrice },
-                    { "amount", 0 },
-                });
+                pseudoTrades.Add(new Dictionary<string, object>() { { "timestamp", pointTs }, { "price", pointPrice }, { "amount", 0 } });
             }
         }
         // the endpoint returns points NEWEST-first, so sort ascending by timestamp before bucketing —
@@ -1685,80 +1233,84 @@ public partial class limitless : PredictionExchange
         // — the first point seen would be the latest, not the earliest. sortBy is stable, so equal
         // timestamps keep their relative order consistently across languages
         List<object> sorted = this.sortBy(pseudoTrades, "timestamp");
-        Int64 ms = (this.parseTimeframe(timeframeVar) * 1000L);
+        Int64 ms = (this.parseTimeframe(timeframe) * 1000L);
         Dictionary<string, object> candles = new Dictionary<string, object>() {};
-        List<object> bucketOrder = new List<object>() {};
-        for (int i = 0; i < (sorted?.Count ?? 0); i++)
+        List<object> bucketOrder = new List<object>();
+        for (int i = 0; i < (sorted).Count; i++)
         {
             IDictionary<string, object> point = this.safeDict(sorted, i);
             Int64? pTs = this.safeInteger(point, "timestamp");
             double? pPrice = this.safeNumber(point, "price");
             if ((pTs == null))
             {
-                throw new ExchangeError ((this.id + " method() missing pTs")) ;
+                throw new ExchangeError((this.id + " method() missing pTs"));
             }
             if ((pPrice == null))
             {
-                throw new ExchangeError ((this.id + " fetchOHLCV() missing pPrice")) ;
+                throw new ExchangeError((this.id + " fetchOHLCV() missing pPrice"));
             }
-            Int64? bucketIndex = this.parseToInt(((double?)pTs / ms));
-            Int64? bucket = (bucketIndex * ms);
-            string key = ((object)bucket).ToString();
-            if (!(candles.ContainsKey(key)))
+            Int64 bucketIndex = this.parseToInt((((double)(pTs ?? 0L)) / ((double)ms)));
+            Int64 bucket = (bucketIndex * ms);
+            string key = bucket.ToString();
+            if (!(((candles != null && key != null && candles.ContainsKey(key)))))
             {
-                candles[(string)key] = new List<object>() {bucket, pPrice, pPrice, pPrice, pPrice, 0};
+                candles[key] = new List<object>() { bucket, pPrice, pPrice, pPrice, pPrice, 0 };
                 bucketOrder.Add(key);
-            } else
+            }
+            else
             {
-                double? prevHigh = this.safeNumber((key != null && candles.ContainsKey(key) ? candles[key] : null), 2, pPrice);
-                double? prevLow = this.safeNumber((key != null && candles.ContainsKey(key) ? candles[key] : null), 3, pPrice);
-                Int64? openTs = this.safeInteger((key != null && candles.ContainsKey(key) ? candles[key] : null), 0);
-                double? openPrice = this.safeNumber((key != null && candles.ContainsKey(key) ? candles[key] : null), 1);
-                if (((prevHigh != null)) && (pPrice.Value > prevHigh.Value))
+                double? prevHigh = this.safeNumber((candles != null && key != null && candles.ContainsKey(key) ? candles[key] : null), 2, pPrice);
+                double? prevLow = this.safeNumber((candles != null && key != null && candles.ContainsKey(key) ? candles[key] : null), 3, pPrice);
+                Int64? openTs = this.safeInteger((candles != null && key != null && candles.ContainsKey(key) ? candles[key] : null), 0);
+                double? openPrice = this.safeNumber((candles != null && key != null && candles.ContainsKey(key) ? candles[key] : null), 1);
+                if ((((prevHigh != null)) && ((pPrice > prevHigh))))
                 {
-                    candles[(string)key] = new List<object>() {openTs, openPrice, pPrice, prevLow, pPrice, 0};
-                } else if (((prevLow != null)) && (prevLow.Value > pPrice.Value))
+                    candles[key] = new List<object>() { openTs, openPrice, pPrice, prevLow, pPrice, 0 };
+                }
+                else if ((((prevLow != null)) && ((prevLow > pPrice))))
                 {
-                    candles[(string)key] = new List<object>() {openTs, openPrice, prevHigh, pPrice, pPrice, 0};
-                } else
+                    candles[key] = new List<object>() { openTs, openPrice, prevHigh, pPrice, pPrice, 0 };
+                }
+                else
                 {
-                    candles[(string)key] = new List<object>() {openTs, openPrice, prevHigh, prevLow, pPrice, 0};
+                    candles[key] = new List<object>() { openTs, openPrice, prevHigh, prevLow, pPrice, 0 };
                 }
             }
         }
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (bucketOrder?.Count ?? 0); i++)
+        List<ccxt.OHLCV> result = new List<ccxt.OHLCV>();
+        for (int i = 0; i < (bucketOrder).Count; i++)
         {
-            result.Add(this.safeValue(candles, bucketOrder[i]));
+            List<object> candle = this.safeList(candles, bucketOrder[i]);
+            if ((candle != null))
+            {
+                result.Add(new ccxt.OHLCV(new List<object>() { candle[0], candle[1], candle[2], candle[3], candle[4], candle[5] }));
+            }
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(result, since, limit, 0));
+        return this.filterBySinceLimit(result, since, limit, 0);
     }
 
     /**
-     * @method
-     * @name limitless#fetchOrders
-     * @description fetches orders for the authenticated user for a single outcome
-     * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
-     * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#fetchOrders
+    * @description fetches orders for the authenticated user for a single outcome
+    * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
+    * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchOrders requires an outcome argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchOrders requires an outcome argument"));
         }
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
         IDictionary<string, object> info = this.safeDict(outcomeObj, "info");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "slug", this.safeString(info, "slug") },
-            { "statuses", new List<object>() {"LIVE", "MATCHED"} },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "slug", this.safeString(info, "slug") }, { "statuses", new List<object>() { "LIVE", "MATCHED" } } };
         if ((limit != null))
         {
             request["limit"] = limit;
@@ -1790,65 +1342,61 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @method
-     * @name limitless#fetchOpenOrders
-     * @description fetches open orders for the authenticated user for a single outcome
-     * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
-     * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#fetchOpenOrders
+    * @description fetches open orders for the authenticated user for a single outcome
+    * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
+    * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchOpenOrders requires an outcome argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchOpenOrders requires an outcome argument"));
         }
         await this.loadOutcome(outcome);
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "statuses", new List<object>() {"LIVE"} },
-        });
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "statuses", new List<object>() { "LIVE" } } });
         return await this.FetchOrders(outcome, since, limit, paramsExtended);
     }
 
     /**
-     * @method
-     * @name limitless#fetchClosedOrders
-     * @description fetches closed orders for the authenticated user for a single outcome
-     * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
-     * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#fetchClosedOrders
+    * @description fetches closed orders for the authenticated user for a single outcome
+    * @see https://docs.limitless.exchange/api-reference/orders/get-user-orders
+    * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> FetchClosedOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchClosedOrders requires an outcome argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchClosedOrders requires an outcome argument"));
         }
         await this.loadOutcome(outcome);
-        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() {
-            { "statuses", new List<object>() {"MATCHED"} },
-        });
+        Dictionary<string, object> paramsExtended = this.extend(parameters, new Dictionary<string, object>() { { "statuses", new List<object>() { "MATCHED" } } });
         return await this.FetchOrders(outcome, since, limit, paramsExtended);
     }
 
     /**
-     * @method
-     * @name limitless#fetchOrdersByIds
-     * @description fetch orders by the list of order id
-     * @see https://docs.limitless.exchange/api-reference/trading/order-status-batch
-     * @param {string[]} ids list of order id
-     * @param {string} [outcome] market outcome, e.g. "TRUMP_OUT:YES"
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#fetchOrdersByIds
+    * @description fetch orders by the list of order id
+    * @see https://docs.limitless.exchange/api-reference/trading/order-status-batch
+    * @param {string[]} ids list of order id
+    * @param {string} [outcome] market outcome, e.g. "TRUMP_OUT:YES"
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async virtual Task<List<ccxt.PredictionOrder>> FetchOrdersByIds(IList<object> ids, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1856,23 +1404,19 @@ public partial class limitless : PredictionExchange
         {
             await this.loadOutcome(outcome);
         }
-        int length = (ids?.Count ?? 0);
-        if (length > 50)
+        Int64 length = (ids).Count;
+        if ((length > 50L))
         {
-            throw new BadRequest ((this.id + " fetchOrdersByIds can only fetch up to 50 orders at a time")) ;
+            throw new BadRequest((this.id + " fetchOrdersByIds can only fetch up to 50 orders at a time"));
         }
-        List<object> items = new List<object>() {};
-        for (int i = 0; i < length; i++)
+        List<object> items = new List<object>();
+        for (int i = 0; i < ((int)length); i++)
         {
-            string? id = this.safeString(ids, i);
-            Dictionary<string, object> item = new Dictionary<string, object>() {
-                { "orderId", id },
-            };
+            string id = this.safeString(ids, i);
+            Dictionary<string, object> item = new Dictionary<string, object>() { { "orderId", id } };
             items.Add(item);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "items", items },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "items", items } };
         Dictionary<string, object> response = await this.limitlessPrivatePostOrdersStatusBatch(this.extend(request, parameters));
         //
         //     {
@@ -1971,12 +1515,12 @@ public partial class limitless : PredictionExchange
         //     }
         //
         List<object> results = this.safeList(response, "results", new List<object>() {});
-        List<object> found = new List<object>() {};
-        for (int i = 0; i < results.Count; i++)
+        List<object> found = new List<object>();
+        for (int i = 0; i < (results).Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(results, i, new Dictionary<string, object>() {});
-            string? itemStatus = this.safeString(item, "status");
-            if (itemStatus == "found")
+            string itemStatus = this.safeString(item, "status");
+            if ((itemStatus == "found"))
             {
                 found.Add(item);
             }
@@ -1985,15 +1529,15 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @method
-     * @name limitless#fetchOrder
-     * @description fetches information on an order made by the user
-     * @see https://docs.limitless.exchange/api-reference/trading/order-status-batch
-     * @param {string} id the order id
-     * @param {string} [outcome] market outcome, e.g. "TRUMP_OUT:YES"
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#fetchOrder
+    * @description fetches information on an order made by the user
+    * @see https://docs.limitless.exchange/api-reference/trading/order-status-batch
+    * @param {string} id the order id
+    * @param {string} [outcome] market outcome, e.g. "TRUMP_OUT:YES"
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2001,24 +1545,24 @@ public partial class limitless : PredictionExchange
         {
             await this.loadOutcome(outcome);
         }
-        List<ccxt.PredictionOrder> orders = await this.FetchOrdersByIds(new List<object>() {id},outcome, parameters);
-        ccxt.PredictionOrder? order = (orders != null && orders.Count > 0) ? orders[0] : default(ccxt.PredictionOrder?);
-        if ((order == null))
+        List<ccxt.PredictionOrder> orders = await this.FetchOrdersByIds(new List<object>() { id }, outcome, parameters);
+        ccxt.PredictionOrder order = (orders != null && 0 < orders.Count ? orders[0] : default(ccxt.PredictionOrder));
+        if (EqualityComparer<ccxt.PredictionOrder>.Default.Equals(order, default(ccxt.PredictionOrder)))
         {
-            throw new OrderNotFound (((this.id + " fetchOrder() could not find order ") + id)) ;
+            throw new OrderNotFound(((this.id + " fetchOrder() could not find order ") + id));
         }
-        return order.Value;
+        return order;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parsePredictionOrder
-     * @description parses a raw limitless order object into a unified order object
-     * @param {object} order the raw order object
-     * @param {object} [market] the outcome object the order belongs to
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @ignore
+    * @method
+    * @name limitless#parsePredictionOrder
+    * @description parses a raw limitless order object into a unified order object
+    * @param {object} order the raw order object
+    * @param {object} [market] the outcome object the order belongs to
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public override Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
@@ -2138,194 +1682,148 @@ public partial class limitless : PredictionExchange
         {
             rawOrder = wrappedOrder;
         }
-        string? id = this.safeString(rawOrder, "id");
-        string? tokenId = this.safeString2(rawOrder, "token", "tokenId");
+        string id = this.safeString(rawOrder, "id");
+        string tokenId = this.safeString2(rawOrder, "token", "tokenId");
         IDictionary<string, object> mkt = this.safeOutcome(tokenId, market);
-        string? outcomeSymbol = this.safeString(mkt, "outcome");
-        string? rawSide = this.safeString(rawOrder, "side");
-        string? side = this.parseOrderSide(rawSide);
-        string? price = this.safeString(rawOrder, "price");
+        string outcomeSymbol = this.safeString(mkt, "outcome");
+        string rawSide = this.safeString(rawOrder, "side");
+        string side = this.parseOrderSide(rawSide);
+        string price = this.safeString(rawOrder, "price");
         // todo check
         string amountKey = "makerAmount";
-        if (side == "buy")
+        if ((side == "buy"))
         {
             amountKey = "takerAmount";
         }
-        string? amount = this.safeString(rawOrder, amountKey);
-        string? remaining = this.safeString(rawOrder, "remainingSize");
-        string? datetime = this.safeString(rawOrder, "createdAt");
+        string amount = this.safeString(rawOrder, amountKey);
+        string remaining = this.safeString(rawOrder, "remainingSize");
+        string datetime = this.safeString(rawOrder, "createdAt");
         Int64? ts = this.parse8601(datetime);
-        string? timeInForce = this.safeString2(rawOrder, "type", "orderType");
-        string? type = null;
-        if (timeInForce == "GTC")
+        string timeInForce = this.safeString2(rawOrder, "type", "orderType");
+        string type = null;
+        if ((timeInForce == "GTC"))
         {
             type = "limit";
-        } else if (timeInForce == "FAK")
+        }
+        else if ((timeInForce == "FAK"))
         {
             type = "market";
         }
-        string? rawStatus = this.safeString(rawOrder, "status");
+        string rawStatus = this.safeString(rawOrder, "status");
         IDictionary<string, object> execution = this.safeDict(data, "execution");
         Dictionary<string, object> fee = null;
-        string? filled = null;
-        string? cost = null;
+        string filled = null;
+        string cost = null;
         if ((execution != null))
         {
             rawStatus = this.safeString(execution, "settlementStatus");
             IDictionary<string, object> totals = this.safeDict(execution, "totalsRaw");
             cost = this.safeString(totals, "usdGross");
             filled = this.safeString(totals, "contractsGross");
-            string? feeCurrency = "USDC";
-            string? feeCost = this.safeString(totals, "usdFee");
-            if (side == "buy")
+            string feeCurrency = "USDC";
+            string feeCost = this.safeString(totals, "usdFee");
+            if ((side == "buy"))
             {
                 feeCurrency = outcomeSymbol;
                 feeCost = this.safeString(totals, "contractsFee");
             }
-            fee = new Dictionary<string, object>() {
-                { "cost", this.parseNumber(this.applyScale(feeCost)) },
-                { "currency", feeCurrency },
-            };
+            fee = new Dictionary<string, object>() { { "cost", this.parseNumber(this.applyScale(feeCost)) }, { "currency", feeCurrency } };
         }
-        return this.safePredictionOrder(new Dictionary<string, object>() {
-            { "id", id },
-            { "clientOrderId", null },
-            { "info", order },
-            { "timestamp", ts },
-            { "datetime", datetime },
-            { "lastTradeTimestamp", null },
-            { "status", this.parseOrderStatus(rawStatus) },
-            { "outcome", outcomeSymbol },
-            { "outcomeId", this.safeString(mkt, "outcomeId") },
-            { "label", this.safeString(mkt, "label") },
-            { "market", this.safeString(mkt, "market") },
-            { "type", type },
-            { "timeInForce", this.parseOrderTimeInForce(timeInForce) },
-            { "postOnly", null },
-            { "side", side },
-            { "price", price },
-            { "stopPrice", null },
-            { "triggerPrice", null },
-            { "average", null },
-            { "amount", this.applyScale(amount) },
-            { "cost", this.applyScale(cost) },
-            { "filled", this.applyScale(filled) },
-            { "remaining", this.applyScale(remaining) },
-            { "fee", fee },
-            { "trades", new List<object>() {} },
-        });
+        return this.safePredictionOrder(new Dictionary<string, object>() { { "id", id }, { "clientOrderId", null }, { "info", order }, { "timestamp", ts }, { "datetime", datetime }, { "lastTradeTimestamp", null }, { "status", this.parseOrderStatus(rawStatus) }, { "outcome", outcomeSymbol }, { "outcomeId", this.safeString(mkt, "outcomeId") }, { "label", this.safeString(mkt, "label") }, { "market", this.safeString(mkt, "market") }, { "type", type }, { "timeInForce", this.parseOrderTimeInForce(timeInForce) }, { "postOnly", null }, { "side", side }, { "price", price }, { "stopPrice", null }, { "triggerPrice", null }, { "average", null }, { "amount", this.applyScale(amount) }, { "cost", this.applyScale(cost) }, { "filled", this.applyScale(filled) }, { "remaining", this.applyScale(remaining) }, { "fee", fee }, { "trades", new List<object>() {} } });
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parseOrderStatus
-     * @description maps an order status string to the CCXT unified status vocabulary
-     * @param {string} status the raw limitless order status
-     * @returns {string} the unified order status
-     */
-    public virtual string? parseOrderStatus(string? status)
+    * @ignore
+    * @method
+    * @name limitless#parseOrderStatus
+    * @description maps an order status string to the CCXT unified status vocabulary
+    * @param {string} status the raw limitless order status
+    * @returns {string} the unified order status
+    */
+    public virtual string parseOrderStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "LIVE", "open" },
-            { "MATCHED", "closed" },
-            { "PENDING", "pending" },
-            { "MINED", "closed" },
-            { "CONFIRMED", "closed" },
-            { "FAILED", "rejected" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "LIVE", "open" }, { "MATCHED", "closed" }, { "PENDING", "pending" }, { "MINED", "closed" }, { "CONFIRMED", "closed" }, { "FAILED", "rejected" } };
         return this.safeString(statuses, status, status);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parseOrderTimeInForce
-     * @description maps an order time in force string to the CCXT unified type vocabulary
-     * @param {string} timeInForce the raw limitless time in force
-     * @returns {string} the unified time in force
-     */
-    public virtual string? parseOrderTimeInForce(string? timeInForce)
+    * @ignore
+    * @method
+    * @name limitless#parseOrderTimeInForce
+    * @description maps an order time in force string to the CCXT unified type vocabulary
+    * @param {string} timeInForce the raw limitless time in force
+    * @returns {string} the unified time in force
+    */
+    public virtual string parseOrderTimeInForce(string timeInForce)
     {
-        Dictionary<string, object> timeInForces = new Dictionary<string, object>() {
-            { "FAK", "FOK" },
-        };
+        Dictionary<string, object> timeInForces = new Dictionary<string, object>() { { "FAK", "FOK" } };
         return this.safeString(timeInForces, timeInForce, timeInForce);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parseOrderSide
-     * @description maps an order side string to the CCXT unified side vocabulary
-     * @param {string} side the raw limitless order side
-     * @returns {string} the unified order side
-     */
-    public virtual string? parseOrderSide(string? side)
+    * @ignore
+    * @method
+    * @name limitless#parseOrderSide
+    * @description maps an order side string to the CCXT unified side vocabulary
+    * @param {string} side the raw limitless order side
+    * @returns {string} the unified order side
+    */
+    public virtual string parseOrderSide(string side)
     {
-        Dictionary<string, object> sides = new Dictionary<string, object>() {
-            { "BUY", "buy" },
-            { "SELL", "sell" },
-            { "0", "buy" },
-            { "1", "sell" },
-        };
+        Dictionary<string, object> sides = new Dictionary<string, object>() { { "BUY", "buy" }, { "SELL", "sell" }, { "0", "buy" }, { "1", "sell" } };
         return this.safeString(sides, side, side);
     }
 
-    public virtual string? applyScale(string? amount, bool? multiply = null)
+    public virtual string applyScale(string amount, bool? multiply = false)
     {
         multiply ??= false;
         Int64? decimals = this.safeInteger(this.options, "usdcDecimals", 6);
-        string? scale = this.numberToString(Math.Pow(Convert.ToDouble(10), Convert.ToDouble(decimals)));
-        if (multiply == true)
+        string scale = this.numberToString(Math.Pow(10.0, ((double)(decimals ?? 0L))));
+        if ((multiply == true))
         {
-            return ((string?)((object)(Precise.stringMul(amount, scale))));
-        } else
+            return Precise.stringMul(amount, scale);
+        }
+        else
         {
-            return ((string?)((object)(Precise.stringDiv(amount, scale))));
+            return Precise.stringDiv(amount, scale);
         }
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
     {
-        string? accountId = this.safeString(account, "id");
-        return new Dictionary<string, object>() {
-            { "id", accountId },
-            { "type", null },
-            { "code", null },
-            { "info", account },
-        };
+        string accountId = this.safeString(account, "id");
+        return new Dictionary<string, object>() { { "id", accountId }, { "type", null }, { "code", null }, { "info", account } };
     }
 
     /**
-     * @method
-     * @name limitless#fetchAccounts
-     * @description query for account id and info
-     * @see https://docs.limitless.exchange/api-reference/portfolio/get-current-profile
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [account structures]
-     */
+    * @method
+    * @name limitless#fetchAccounts
+    * @description query for account id and info
+    * @see https://docs.limitless.exchange/api-reference/portfolio/get-current-profile
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [account structures]
+    */
     public async override Task<List<ccxt.Account>> FetchAccounts(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.limitlessPrivateGetProfilesMe(parameters);
-        List<object> responseList = new List<object>() {response};
+        List<object> responseList = new List<object>() { response };
         return this.parseAccounts(responseList);
     }
 
     /**
-     * @method
-     * @name limitless#createOrder
-     * @description places a limit or market order on limitless for the given outcome token
-     * @see https://docs.limitless.exchange/api-reference/orders/create-order
-     * @param {string} outcome outcome, e.g. "TRUMP_OUT:YES"
-     * @param {string} type 'limit' or 'market'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount amount of outcome tokens
-     * @param {float} [price] limit price (0–1 range)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#createOrder
+    * @description places a limit or market order on limitless for the given outcome token
+    * @see https://docs.limitless.exchange/api-reference/orders/create-order
+    * @param {string} outcome outcome, e.g. "TRUMP_OUT:YES"
+    * @param {string} type 'limit' or 'market'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount amount of outcome tokens
+    * @param {float} [price] limit price (0–1 range)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2337,127 +1835,120 @@ public partial class limitless : PredictionExchange
         // the trade wallet is chosen by `tradeWalletOption`: 'smartWallet' profiles trade through
         // the `smartWallet` address, plain 'eoa' profiles trade directly from `account`. the
         // smartWallet field can stay populated after switching to eoa, so key off the option here
-        string? tradeWalletOption = this.safeString(accountInfo, "tradeWalletOption");
-        bool usesSmartWallet = (tradeWalletOption == "smartWallet");
-        string? walletFromAccount = null;
+        string tradeWalletOption = this.safeString(accountInfo, "tradeWalletOption");
+        bool usesSmartWallet = ((tradeWalletOption == "smartWallet"));
+        string walletFromAccount = null;
         if (usesSmartWallet)
         {
             walletFromAccount = this.safeString(accountInfo, "smartWallet");
-        } else
+        }
+        else
         {
             walletFromAccount = this.safeString(accountInfo, "account");
         }
-        object maker = walletFromAccount;
-        if (!(this.walletAddress == ""))
+        string maker = walletFromAccount;
+        if ((this.walletAddress != ""))
         {
             maker = this.walletAddress;
         }
         IDictionary<string, object> paramsValue = parameters;
-        IList<object> makerparamsValueVariable = (IList<object>)this.handleOptionAndParams(paramsValue, "createOrder", "maker", maker);
-        maker = makerparamsValueVariable[0];
-        paramsValue = (IDictionary<string, object>)makerparamsValueVariable[1];
+        IList<object> _tuple1 = this.handleOptionAndParams(paramsValue, "createOrder", "maker", maker);
+        maker = ((string)_tuple1[0]);
+        paramsValue = ((IDictionary<string, object>)_tuple1[1]);
         try
         {
             this.checkAddress(maker);
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
-            throw new InvalidAddress ((this.id + " createOrder requires a valid maker address. Set the \"maker\" parameter to a valid address or set the \"walletAddress\" property in the constructor options.")) ;
+            throw new InvalidAddress((this.id + " createOrder requires a valid maker address. Set the \"maker\" parameter to a valid address or set the \"walletAddress\" property in the constructor options."));
         }
         // when the profile trades through a smart wallet the order must be signed by the
         // linked embedded (owner) wallet, not by the smart wallet itself
-        string? embeddedAddress = this.safeString(accountInfo, "embeddedAccount");
+        string embeddedAddress = this.safeString(accountInfo, "embeddedAccount");
         bool hasEmbedded = ((embeddedAddress != null));
-        bool isSmartWallet = usesSmartWallet && hasEmbedded;
-        object signer = maker;
+        bool isSmartWallet = (usesSmartWallet && hasEmbedded);
+        string signer = maker;
         if (isSmartWallet)
         {
             signer = embeddedAddress;
         }
-        IList<object> signerparamsValueVariable = (IList<object>)this.handleOptionAndParams(paramsValue, "createOrder", "signer", signer);
-        signer = signerparamsValueVariable[0];
-        paramsValue = (IDictionary<string, object>)signerparamsValueVariable[1];
+        IList<object> _tuple2 = this.handleOptionAndParams(paramsValue, "createOrder", "signer", signer);
+        signer = ((string)_tuple2[0]);
+        paramsValue = ((IDictionary<string, object>)_tuple2[1]);
         try
         {
             this.checkAddress(signer);
-        } catch(Exception e)
-        {
-            throw new InvalidAddress ((this.id + " createOrder requires a valid signer address. Set the \"signer\" parameter to a valid address or set the \"walletAddress\" property in the constructor options.")) ;
         }
-        object taker = this.safeString(this.options, "nullAddress", "0x0000000000000000000000000000000000000000");
-        IList<object> takerparamsValueVariable = (IList<object>)this.handleOptionAndParams(paramsValue, "createOrder", "taker", taker);
-        taker = takerparamsValueVariable[0];
-        paramsValue = (IDictionary<string, object>)takerparamsValueVariable[1];
+        catch (Exception e)
+        {
+            throw new InvalidAddress((this.id + " createOrder requires a valid signer address. Set the \"signer\" parameter to a valid address or set the \"walletAddress\" property in the constructor options."));
+        }
+        string taker = this.safeString(this.options, "nullAddress", "0x0000000000000000000000000000000000000000");
+        IList<object> _tuple3 = this.handleOptionAndParams(paramsValue, "createOrder", "taker", taker);
+        taker = ((string)_tuple3[0]);
+        paramsValue = ((IDictionary<string, object>)_tuple3[1]);
         try
         {
             this.checkAddress(taker);
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
-            throw new InvalidAddress ((this.id + " createOrder requires a valid taker address. Set the \"taker\" parameter to a valid address or set the \"nullAddress\" property in the constructor options.")) ;
+            throw new InvalidAddress((this.id + " createOrder requires a valid taker address. Set the \"taker\" parameter to a valid address or set the \"nullAddress\" property in the constructor options."));
         }
         Int64? nonce = this.incrementingNonce();
-        Dictionary<string, object> sides = new Dictionary<string, object>() {
-            { "buy", 0 },
-            { "sell", 1 },
-        };
+        Dictionary<string, object> sides = new Dictionary<string, object>() { { "buy", 0 }, { "sell", 1 } };
         this.checkRequiredArgument("createOrder", side, "side");
-        Int64? sideValue = this.safeInteger(sides, side.ToLower());
+        Int64? sideValue = this.safeInteger(sides, (side).ToLower());
         IDictionary<string, object> rank = this.safeDict(accountInfo, "rank");
         // signatureType: 0 = EOA, 2 = smart-wallet (the embedded owner signs on behalf of the safe)
-        object signatureType = isSmartWallet ? 2 : 0;
-        IList<object> signatureTypeparamsValueVariable = (IList<object>)this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType);
-        signatureType = signatureTypeparamsValueVariable[0];
-        paramsValue = (IDictionary<string, object>)signatureTypeparamsValueVariable[1];
-        Dictionary<string, object> signRequest = new Dictionary<string, object>() {
-            { "salt", nonce },
-            { "maker", maker },
-            { "signer", signer },
-            { "taker", taker },
-            { "tokenId", (outcomeObj != null && outcomeObj.ContainsKey("outcomeId") ? outcomeObj["outcomeId"] : null) },
-            { "nonce", 0 },
-            { "feeRateBps", this.safeInteger(rank, "feeRateBps", 0) },
-            { "side", sideValue },
-            { "signatureType", signatureType },
-        };
+        Int64? signatureType = ((isSmartWallet) ? 2L : 0L);
+        IList<object> _tuple4 = this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType);
+        signatureType = this.parseToInt(_tuple4[0]);
+        paramsValue = ((IDictionary<string, object>)_tuple4[1]);
+        Dictionary<string, object> signRequest = new Dictionary<string, object>() { { "salt", nonce }, { "maker", maker }, { "signer", signer }, { "taker", taker }, { "tokenId", (outcomeObj != null && outcomeObj.ContainsKey("outcomeId") ? outcomeObj["outcomeId"] : null) }, { "nonce", 0 }, { "feeRateBps", this.safeInteger(rank, "feeRateBps", 0) }, { "side", sideValue }, { "signatureType", signatureType } };
         // the contract expects expiration as a uint256; non-zero values are rejected by the API (GTC orders use 0)
         Int64? expirationInt = this.safeInteger(paramsValue, "expiration");
         if ((expirationInt != null))
         {
             paramsValue = this.omit(paramsValue, "expiration");
             signRequest["expiration"] = this.numberToString(expirationInt);
-        } else
+        }
+        else
         {
             signRequest["expiration"] = "0";
         }
-        string? amountString = this.numberToString(amount);
-        string? priceString = this.numberToString(price);
-        string? makerAmount = null;
-        string? takerAmount = null;
+        string amountString = this.numberToString(amount);
+        string priceString = this.numberToString(price);
+        string makerAmount = null;
+        string takerAmount = null;
         bool isMarket = (type == "market");
         bool? postOnly = false;
-        IList<object> postOnlyparamsValueVariable = (IList<object>)this.handlePostOnly(isMarket, false, paramsValue);
-        postOnly = (bool?)postOnlyparamsValueVariable[0];
-        paramsValue = (IDictionary<string, object>)postOnlyparamsValueVariable[1];
-        string? timeInForce = this.safeString(paramsValue, "timeInForce");
+        IList<object> _tuple5 = this.handlePostOnly(isMarket, false, paramsValue);
+        postOnly = ((bool?)_tuple5[0]);
+        paramsValue = ((IDictionary<string, object>)_tuple5[1]);
+        string timeInForce = this.safeString(paramsValue, "timeInForce");
         paramsValue = this.omit(paramsValue, "timeInForce");
         if ((timeInForce == null))
         {
-            timeInForce = isMarket ? "FOK" : "GTC";
+            timeInForce = ((isMarket) ? "FOK" : "GTC");
         }
-        string? marketSymbol = this.safeString(outcomeObj, "market");
-        if (isMarket && ((side == "buy")))
+        string marketSymbol = this.safeString(outcomeObj, "market");
+        if ((isMarket && ((side == "buy"))))
         {
             bool? createMarketBuyOrderRequiresPrice = true;
-            (bool?, IDictionary<string, object>) createMarketBuyOrderRequiresPriceparamsValueVariable = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            createMarketBuyOrderRequiresPrice = createMarketBuyOrderRequiresPriceparamsValueVariable.Item1;
-            paramsValue = createMarketBuyOrderRequiresPriceparamsValueVariable.Item2;
+            (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
+            createMarketBuyOrderRequiresPrice = _tuple6.Item1;
+            paramsValue = _tuple6.Item2;
             double? cost = this.safeNumber(paramsValue, "cost");
             paramsValue = this.omit(paramsValue, "cost");
             if ((createMarketBuyOrderRequiresPrice == true))
             {
-                if (((price == null)) && ((cost == null)))
+                if ((((price == null)) && ((cost == null))))
                 {
-                    throw new InvalidOrder ((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument")) ;
-                } else
+                    throw new InvalidOrder((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument"));
+                }
+                else
                 {
                     object quoteAmount = this.parseToNumeric(Precise.stringMul(amountString, priceString));
                     object costRequest = quoteAmount;
@@ -2467,21 +1958,25 @@ public partial class limitless : PredictionExchange
                     }
                     makerAmount = this.costToPredictionPrecision(outcome, costRequest);
                 }
-            } else
+            }
+            else
             {
                 makerAmount = this.costToPredictionPrecision(outcome, amount);
             }
-        } else if (isMarket)
+        }
+        else if (isMarket)
         {
             makerAmount = this.amountToPredictionPrecision(outcome, amount);
-        } else
+        }
+        else
         {
-            string? calculatedCost = Precise.stringMul(amountString, priceString);
+            string calculatedCost = Precise.stringMul(amountString, priceString);
             if ((side == "buy"))
             {
                 makerAmount = this.costToPredictionPrecision(outcome, calculatedCost);
                 takerAmount = this.amountToPredictionPrecision(outcome, amount);
-            } else
+            }
+            else
             {
                 makerAmount = this.amountToPredictionPrecision(outcome, amount);
                 takerAmount = this.costToPredictionPrecision(outcome, calculatedCost);
@@ -2489,21 +1984,16 @@ public partial class limitless : PredictionExchange
         }
         // amounts must be integers (uint256): parseNumber yields a float that the Python EIP-712 encoder rejects
         signRequest["makerAmount"] = this.parseToInt(this.applyScale(makerAmount, true));
-        signRequest["takerAmount"] = isMarket ? 1 : this.parseToInt(this.applyScale(takerAmount, true));
-        string? signature = this.signOrderRequest(signRequest, marketSymbol);
+        signRequest["takerAmount"] = ((isMarket) ? 1L : this.parseToInt(this.applyScale(takerAmount, true)));
+        string signature = this.signOrderRequest(signRequest, marketSymbol);
         signRequest["signature"] = signature;
         // price is an unsigned hint required by the API for GTC/FAK orders (not part of the EIP-712 struct)
-        if (!isMarket && ((price != null)))
+        if ((!(isMarket) && ((price != null))))
         {
             signRequest["price"] = this.parseNumber(priceString);
         }
-        string? slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "ownerId", this.safeInteger(account, "id") },
-            { "order", signRequest },
-            { "marketSlug", slug },
-            { "orderType", timeInForce },
-        };
+        string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "ownerId", this.safeInteger(account, "id") }, { "order", signRequest }, { "marketSlug", slug }, { "orderType", timeInForce } };
         if ((postOnly == true))
         {
             request["postOnly"] = postOnly;
@@ -2511,7 +2001,7 @@ public partial class limitless : PredictionExchange
         Dictionary<string, object> response = await this.limitlessPrivatePostOrders(this.extend(request, paramsValue));
         Dictionary<string, object> parsedOrder = this.parsePredictionOrder(response, outcomeObj);
         // the create-order response omits a status field; a freshly accepted order is open
-        string? parsedStatus = this.safeString(parsedOrder, "status");
+        string parsedStatus = this.safeString(parsedOrder, "status");
         if ((parsedStatus == null))
         {
             parsedOrder["status"] = "open";
@@ -2519,84 +2009,41 @@ public partial class limitless : PredictionExchange
         return new ccxt.PredictionOrder(parsedOrder);
     }
 
-    public virtual string? signOrderRequest(IDictionary<string, object> signRequest, string? marketSymbol)
+    public virtual string signOrderRequest(IDictionary<string, object> signRequest, string marketSymbol)
     {
         this.checkRequiredCredentials();
         if ((this.privateKey == null))
         {
-            throw new ArgumentsRequired ((this.id + " createOrder() requires a privateKey (the embedded/trading wallet key) to sign orders")) ;
+            throw new ArgumentsRequired((this.id + " createOrder() requires a privateKey (the embedded/trading wallet key) to sign orders"));
         }
         Dictionary<string, object> market = this.market(marketSymbol);
         IDictionary<string, object> info = this.safeDict(market, "info");
         IDictionary<string, object> venue = this.safeDict(info, "venue");
-        string? exchange = this.safeString(venue, "exchange");
-        Dictionary<string, object> domain = new Dictionary<string, object>() {
-            { "chainId", 8453 },
-            { "name", "Limitless CTF Exchange" },
-            { "verifyingContract", exchange },
-            { "version", "1" },
-        };
-        Dictionary<string, object> messageTypes = new Dictionary<string, object>() {
-            { "Order", new List<object>() {new Dictionary<string, object>() {
-    { "name", "salt" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "maker" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "signer" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "taker" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "tokenId" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "makerAmount" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "takerAmount" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "expiration" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "nonce" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "feeRateBps" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "side" },
-    { "type", "uint8" },
-}, new Dictionary<string, object>() {
-    { "name", "signatureType" },
-    { "type", "uint8" },
-}} },
-        };
+        string exchange = this.safeString(venue, "exchange");
+        Dictionary<string, object> domain = new Dictionary<string, object>() { { "chainId", 8453 }, { "name", "Limitless CTF Exchange" }, { "verifyingContract", exchange }, { "version", "1" } };
+        Dictionary<string, object> messageTypes = new Dictionary<string, object>() { { "Order", new List<object>() { new Dictionary<string, object>() { { "name", "salt" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "maker" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "signer" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "taker" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "tokenId" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "makerAmount" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "takerAmount" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "expiration" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "nonce" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "feeRateBps" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "side" }, { "type", "uint8" } }, new Dictionary<string, object>() { { "name", "signatureType" }, { "type", "uint8" } } } } };
         byte[] msg = this.ethEncodeStructuredData(domain, messageTypes, signRequest);
         return this.signMessage(msg, this.privateKey);
     }
 
-    public virtual string? hashMessage(object message)
+    public virtual string hashMessage(object message)
     {
-        return ((string?)((object)(("0x" + (this.hash(message, keccak, "hex"))))));
+        return ("0x" + ((string)this.hash(message, keccak, "hex")));
     }
 
-    public virtual string? signHash(string hash, string privateKey)
+    public virtual string signHash(string hash, string privateKey)
     {
-        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
-        string? r = this.safeString(signature, "r", "");
-        string? s = this.safeString(signature, "s", "");
+        Dictionary<string, object> signature = this.ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
+        string r = this.safeString(signature, "r", "");
+        string s = this.safeString(signature, "s", "");
         string v = this.intToBase16(this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null)));
-        string rPadded = (r as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
-        string sPadded = (s as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
+        string rPadded = (r).PadLeft(64, ("0")[0]);
+        string sPadded = (s).PadLeft(64, ("0")[0]);
         string result = ((("0x" + rPadded) + sPadded) + v);
-        return result.ToLower();
+        return (result).ToLower();
     }
 
-    public virtual string? signMessage(object message, string privateKey)
+    public virtual string signMessage(object message, string privateKey)
     {
         return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))));
     }
@@ -2604,26 +2051,16 @@ public partial class limitless : PredictionExchange
     public override string? signEvmTransaction(IDictionary<string, object> tx, string? privateKey)
     {
         // builds and signs an EIP-1559 (type 0x02) transaction, returning the signed raw tx hex
-        string? accessList = this.rlpEncodeList(new List<object>() {});
-        List<object> fields = new List<object> {
-            this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))),
-            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
-            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))),
-            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
-            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))),
-            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
-            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))),
-            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))),
-            accessList
-        };
+        string accessList = this.rlpEncodeList(new List<object>() {});
+        List<object> fields = new List<object>() { this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList };
         string payload = ("02" + this.rlpEncodeList(fields));
         string hashHex = ((string)this.hash(this.base16ToBinary(payload), keccak, "hex"));
-        Dictionary<string, object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1, null);
-        string? rHex = this.padHexToEven(this.safeString(signature, "r", ""));
-        string? sHex = this.padHexToEven(this.safeString(signature, "s", ""));
+        Dictionary<string, object> signature = this.ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1, null);
+        string rHex = this.padHexToEven(this.safeString(signature, "r", ""));
+        string sHex = this.padHexToEven(this.safeString(signature, "s", ""));
         Int64? yParity = this.safeInteger(signature, "v");
-        List<object> signedFields = new List<object>() {};
-        for (int i = 0; i < (fields?.Count ?? 0); i++)
+        List<object> signedFields = new List<object>();
+        for (int i = 0; i < (fields).Count; i++)
         {
             signedFields.Add(fields[i]);
         }
@@ -2634,64 +2071,64 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @method
-     * @name limitless#approve
-     * @description sets the on-chain ERC20 collateral (USDC) allowance for the limitless exchange contract on Base, which is required before an EOA maker can place orders ("Insufficient collateral allowance" otherwise). Sends a real on-chain transaction signed with the privateKey and waits for the receipt
-     * @param {object} [params] extra parameters
-     * @param {string} [params.token] the collateral token address (default USDC on Base)
-     * @param {string} [params.spender] the exchange contract to approve (default the limitless CTF exchange); read from a market's venue when omitted
-     * @param {string} [params.owner] the token holder address (default this.walletAddress or the address derived from the privateKey)
-     * @param {float} [params.amount] the allowance in USDC (default: unlimited / maxUint256)
-     * @param {string} [params.rpcUrl] the Base RPC url to broadcast through
-     * @param {string} [params.gasLimit] gas limit hex for the approve tx (default '0x186a0')
-     * @returns {object} the transaction receipt
-     */
-    public async virtual Task<object> approve(IDictionary<string, object>? parameters = null)
+    * @method
+    * @name limitless#approve
+    * @description sets the on-chain ERC20 collateral (USDC) allowance for the limitless exchange contract on Base, which is required before an EOA maker can place orders ("Insufficient collateral allowance" otherwise). Sends a real on-chain transaction signed with the privateKey and waits for the receipt
+    * @param {object} [params] extra parameters
+    * @param {string} [params.token] the collateral token address (default USDC on Base)
+    * @param {string} [params.spender] the exchange contract to approve (default the limitless CTF exchange); read from a market's venue when omitted
+    * @param {string} [params.owner] the token holder address (default this.walletAddress or the address derived from the privateKey)
+    * @param {float} [params.amount] the allowance in USDC (default: unlimited / maxUint256)
+    * @param {string} [params.rpcUrl] the Base RPC url to broadcast through
+    * @param {string} [params.gasLimit] gas limit hex for the approve tx (default '0x186a0')
+    * @returns {object} the transaction receipt
+    */
+    public async virtual Task<Dictionary<string, object>> approve(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         if ((this.privateKey == null))
         {
-            throw new ArgumentsRequired ((this.id + " approve() requires a privateKey to sign the on-chain transaction")) ;
+            throw new ArgumentsRequired((this.id + " approve() requires a privateKey to sign the on-chain transaction"));
         }
-        string? rpcUrl = this.safeString(parameters, "rpcUrl", this.safeString(this.options, "rpcUrl"));
+        string rpcUrl = this.safeString(parameters, "rpcUrl", this.safeString(this.options, "rpcUrl"));
         Int64? chainId = this.safeInteger(this.options, "chainId", 8453);
-        string? token = this.safeString(parameters, "token", this.safeString(this.options, "collateralAddress"));
-        string? spender = this.safeString(parameters, "spender", this.safeString(this.options, "exchangeAddress"));
-        string? owner = this.safeString(parameters, "owner", this.walletAddress);
+        string token = this.safeString(parameters, "token", this.safeString(this.options, "collateralAddress"));
+        string spender = this.safeString(parameters, "spender", this.safeString(this.options, "exchangeAddress"));
+        string owner = this.safeString(parameters, "owner", this.walletAddress);
         if ((owner == null))
         {
             owner = this.ethGetAddressFromPrivateKey(this.privateKey);
         }
-        string? gasLimit = this.safeString(parameters, "gasLimit", "0x186a0");
+        string gasLimit = this.safeString(parameters, "gasLimit", "0x186a0");
         string maxUint = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
         string amountHex = maxUint;
-        string? amount = this.safeString(parameters, "amount");
+        string amount = this.safeString(parameters, "amount");
         if ((amount != null))
         {
             Int64? decimals = this.safeInteger(this.options, "usdcDecimals", 6);
             // scale the human USDC amount to base units (amount / 10^-decimals = amount * 10^decimals)
-            string? scaled = Precise.stringDiv(amount, this.parsePrecision(this.numberToString(decimals)));
+            string scaled = Precise.stringDiv(amount, this.parsePrecision(this.numberToString(decimals)));
             Int64? amountInt = this.parseToInt(scaled);
             string amountBase16 = this.intToBase16(amountInt);
-            amountHex = (amountBase16 as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
+            amountHex = (amountBase16).PadLeft(64, ("0")[0]);
         }
         // approve(spender, amount) -> selector 0x095ea7b3
-        string approveData = (("0x095ea7b3" + this.padHexAddress(spender)) + (amountHex));
-        string? txHash = await this.sendEvmTransaction(rpcUrl, chainId, owner, token, "0x0", approveData, gasLimit);
+        string approveData = (("0x095ea7b3" + this.padHexAddress(spender)) + amountHex);
+        string txHash = await this.sendEvmTransaction(rpcUrl, chainId, owner, token, "0x0", approveData, gasLimit);
         return await this.waitForTransactionReceipt(rpcUrl, txHash);
     }
 
     /**
-     * @method
-     * @name limitless#cancelOrder
-     * @description cancels a single open order by id
-     * @see https://docs.limitless.exchange/api-reference/orders/cancel-order
-     * @param {string} id order id
-     * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#cancelOrder
+    * @description cancels a single open order by id
+    * @see https://docs.limitless.exchange/api-reference/orders/cancel-order
+    * @param {string} id order id
+    * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2699,18 +2136,16 @@ public partial class limitless : PredictionExchange
         {
             await this.loadOutcome(outcome);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "order_id", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", id } };
         Dictionary<string, object> response = await this.limitlessPrivateDeleteOrdersOrderId(this.extend(request, parameters));
         // the delete response carries no order body, so backfill the id and the resulting status
         Dictionary<string, object> order = this.parsePredictionOrder(response);
-        string? orderId = this.safeString(order, "id");
+        string orderId = this.safeString(order, "id");
         if ((orderId == null))
         {
             order["id"] = id;
         }
-        string? orderStatus = this.safeString(order, "status");
+        string orderStatus = this.safeString(order, "status");
         if ((orderStatus == null))
         {
             order["status"] = "canceled";
@@ -2719,24 +2154,24 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @method
-     * @name limitless#redeem
-     * @description redeem a resolved winning position back to collateral (gasless — the operator settles on-chain)
-     * @see https://docs.limitless.exchange/api-reference/portfolio/redeem
-     * @param {string} [outcome] a unified outcome on the resolved market to redeem (used to resolve the market conditionId)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.conditionId] the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an outcome
-     * @returns {object} the raw redemption response
-     */
-    public async virtual Task<Dictionary<string, object>> redeem(string? outcome = null, IDictionary<string, object>? parameters = null)
+    * @method
+    * @name limitless#redeem
+    * @description redeem a resolved winning position back to collateral (gasless — the operator settles on-chain)
+    * @see https://docs.limitless.exchange/api-reference/portfolio/redeem
+    * @param {string} [outcome] a unified outcome on the resolved market to redeem (used to resolve the market conditionId)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.conditionId] the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an outcome
+    * @returns {object} the raw redemption response
+    */
+    public async virtual Task<Dictionary<string, object>> redeem(string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? conditionId = this.safeString2(parameters, "conditionId", "condition_id");
+        string conditionId = this.safeString2(parameters, "conditionId", "condition_id");
         if ((conditionId == null))
         {
             if ((outcome == null))
             {
-                throw new ArgumentsRequired ((this.id + " redeem() requires an outcome or a params.conditionId")) ;
+                throw new ArgumentsRequired((this.id + " redeem() requires an outcome or a params.conditionId"));
             }
             await this.loadOutcome(outcome);
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
@@ -2744,30 +2179,24 @@ public partial class limitless : PredictionExchange
         }
         if ((conditionId == null))
         {
-            throw new ArgumentsRequired ((this.id + " redeem() could not resolve the market conditionId - pass params.conditionId (a bytes32 hex string)")) ;
+            throw new ArgumentsRequired((this.id + " redeem() could not resolve the market conditionId - pass params.conditionId (a bytes32 hex string)"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "conditionId", conditionId },
-        };
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"conditionId", "condition_id"});
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "conditionId", conditionId } };
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "conditionId", "condition_id" });
         Dictionary<string, object> response = await this.limitlessPrivatePostPortfolioRedeem(this.extend(request, rest));
-        return new Dictionary<string, object>() {
-            { "info", response },
-            { "id", conditionId },
-            { "conditionId", conditionId },
-        };
+        return new Dictionary<string, object>() { { "info", response }, { "id", conditionId }, { "conditionId", conditionId } };
     }
 
     /**
-     * @method
-     * @name limitless#cancelOrders
-     * @description cancel multiple orders at the same time
-     * @see https://docs.limitless.exchange/api-reference/trading/cancel-batch
-     * @param {string[]} ids order ids
-     * @param {string} [outcome] unified market outcome, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#cancelOrders
+    * @description cancel multiple orders at the same time
+    * @see https://docs.limitless.exchange/api-reference/trading/cancel-batch
+    * @param {string[]} ids order ids
+    * @param {string} [outcome] unified market outcome, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> CancelOrders(IList<object> ids, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2775,56 +2204,55 @@ public partial class limitless : PredictionExchange
         {
             await this.loadOutcome(outcome);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orderIds", ids },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orderIds", ids } };
         Dictionary<string, object> response = await this.limitlessPrivatePostOrdersCancelBatch(this.extend(request, parameters));
         List<object> canceled = this.safeList(response, "canceled", new List<object>() {});
         List<object> failed = this.safeList(response, "failed", new List<object>() {});
-        int failedLethgn = failed.Count;
-        if (failedLethgn > 0)
+        Int64 failedLethgn = (failed).Count;
+        if ((failedLethgn > 0L))
         {
             string message = this.json(response);
             string feedback = ((this.id + " cancelOrders failed: ") + message);
-            throw new OrderNotFound (feedback) ;
+            throw new OrderNotFound(feedback);
         }
         return this.parsePredictionOrders(canceled);
     }
 
     /**
-     * @method
-     * @name limitless#cancelAllOrders
-     * @description cancels all open orders for one market slug
-     * @see https://docs.limitless.exchange/api-reference/orders/cancel-all-orders
-     * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.slug] the market slug to cancel all orders for
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name limitless#cancelAllOrders
+    * @description cancels all open orders for one market slug
+    * @see https://docs.limitless.exchange/api-reference/orders/cancel-all-orders
+    * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.slug] the market slug to cancel all orders for
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async virtual Task<List<ccxt.PredictionOrder>> CancelAllOrders(string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> paramsValue = parameters;
         if ((outcome != null))
         {
-            (bool?, IDictionary<string, object>) warnparamsWarnVariable = this.handleOptionBoolAndParams(paramsValue, "cancelAllOrders", "warnOnCancelAllOrdersWithOutcome", true);
-            bool? warn = warnparamsWarnVariable.Item1;
-            IDictionary<string, object> paramsWarn = (warnparamsWarnVariable.Item2);
+            (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(paramsValue, "cancelAllOrders", "warnOnCancelAllOrdersWithOutcome", true);
+            bool? warn = _tuple7.Item1;
+            IDictionary<string, object> paramsWarn = _tuple7.Item2;
             paramsValue = paramsWarn;
             if ((warn == true))
             {
-                throw new BadRequest ((this.id + " cancelAllOrders cancels all orders for entire slug (both YES and NO outcomes). Please provide params.slug to specify the slug, or set the warnOnCancelAllOrdersWithOutcome option to false to suppress this warning message.")) ;
+                throw new BadRequest((this.id + " cancelAllOrders cancels all orders for entire slug (both YES and NO outcomes). Please provide params.slug to specify the slug, or set the warnOnCancelAllOrdersWithOutcome option to false to suppress this warning message."));
             }
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        string? slug = this.safeString(paramsValue, "slug");
+        string slug = this.safeString(paramsValue, "slug");
         if ((outcome != null))
         {
             IDictionary<string, object> outcomeObj = await this.loadOutcome(outcome);
             request["slug"] = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
-        } else if ((slug == null))
+        }
+        else if ((slug == null))
         {
-            throw new ArgumentsRequired ((this.id + " cancelAllOrders requires either an outcome argument or a slug parameter")) ;
+            throw new ArgumentsRequired((this.id + " cancelAllOrders requires either an outcome argument or a slug parameter"));
         }
         Dictionary<string, object> response = await this.limitlessPrivateDeleteOrdersAllSlug(this.extend(request, paramsValue));
         //
@@ -2832,34 +2260,34 @@ public partial class limitless : PredictionExchange
         //         "message": "Orders canceled successfully"
         //     }
         //
-        return new List<ccxt.PredictionOrder> {new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {     { "info", response }, }))};
+        return new List<ccxt.PredictionOrder>() { new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() { { "info", response } })) };
     }
 
     /**
-     * @method
-     * @name limitless#fetchMyTrades
-     * @description fetch all trades made by the user
-     * @see https://docs.limitless.exchange/api-reference/trades/get-trades
-     * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @method
+    * @name limitless#fetchMyTrades
+    * @description fetch all trades made by the user
+    * @see https://docs.limitless.exchange/api-reference/trades/get-trades
+    * @param {string} [outcome] outcome, e.g. "TRUMP_OUT:YES"
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public async override Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        // resolve the handle for the final filter — the caller may have passed an outcomeId
         parameters ??= new Dictionary<string, object>();
-        string? outcomeSymbol = outcome;
+        // resolve the handle for the final filter — the caller may have passed an outcomeId
+        string outcomeSymbol = outcome;
         if ((outcome != null))
         {
             IDictionary<string, object> outcomeObj = await this.loadOutcome(outcome);
             outcomeSymbol = this.safeString(outcomeObj, "outcome");
         }
-        int maxLimit = 100;
-        (bool?, IDictionary<string, object>) paginateparamsValueVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = paginateparamsValueVariable.Item1;
-        IDictionary<string, object> paramsValue = (paginateparamsValueVariable.Item2);
+        Int64 maxLimit = 100L;
+        (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        bool? paginate = _tuple8.Item1;
+        IDictionary<string, object> paramsValue = _tuple8.Item2;
         if ((paginate == true))
         {
             Dictionary<string, object> paramsCursor = this.omit(paramsValue, "paginate");
@@ -2868,7 +2296,7 @@ public partial class limitless : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((limit != null))
         {
-            request["limit"] = Math.Min(limit.Value, 100);
+            request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
         Dictionary<string, object> response = await this.limitlessPrivateGetPortfolioHistory(this.extend(request, paramsValue));
         //
@@ -2936,16 +2364,16 @@ public partial class limitless : PredictionExchange
         List<object> data = this.safeList(response, "data", new List<object>() {});
         // response contains both trade, settlement, split and merge history
         // we filter out the settlements here and only return the trades
-        List<object> trades = new List<object>() {};
-        for (int i = 0; i < data.Count; i++)
+        List<object> trades = new List<object>();
+        for (int i = 0; i < (data).Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(data, i);
-            string? strategy = this.safeStringLower(item, "strategy");
+            string strategy = this.safeStringLower(item, "strategy");
             if ((strategy != null))
             {
-                int buyIndex = strategy.IndexOf("buy", StringComparison.Ordinal);
-                int sellIndex = strategy.IndexOf("sell", StringComparison.Ordinal);
-                if ((buyIndex >= 0) || (sellIndex >= 0))
+                Int64 buyIndex = (strategy).IndexOf("buy");
+                Int64 sellIndex = (strategy).IndexOf("sell");
+                if ((((buyIndex >= 0L)) || ((sellIndex >= 0L))))
                 {
                     trades.Add(item);
                 }
@@ -2956,56 +2384,40 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parsePredictionTrade
-     * @description parses a raw trade from either the public market events feed or the private portfolio history into a unified trade object
-     * @param {object} trade the raw trade object
-     * @param {object} [market] the outcome object the trade belongs to
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @ignore
+    * @method
+    * @name limitless#parsePredictionTrade
+    * @description parses a raw trade from either the public market events feed or the private portfolio history into a unified trade object
+    * @param {object} trade the raw trade object
+    * @param {object} [market] the outcome object the trade belongs to
+    * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public override Dictionary<string, object> parsePredictionTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
-        string? matchedSize = this.safeString(trade, "matchedSize");
+        string matchedSize = this.safeString(trade, "matchedSize");
         if ((matchedSize != null))
         {
             // public market events feed trade, see fetchTrades for the response sample
             Int64? ts = this.parse8601(this.safeString(trade, "createdAt"));
-            string? sideRaw = this.safeString(trade, "side");
-            string? feedSide = null;
-            if (sideRaw == "0")
+            string sideRaw = this.safeString(trade, "side");
+            string feedSide = null;
+            if ((sideRaw == "0"))
             {
                 feedSide = "buy";
-            } else if (sideRaw == "1")
+            }
+            else if ((sideRaw == "1"))
             {
                 feedSide = "sell";
             }
-            string? amountStr = Precise.stringDiv(matchedSize, "1000000");
-            string? priceStr = this.safeString(trade, "price");
-            string? costStr = null;
+            string amountStr = Precise.stringDiv(matchedSize, "1000000");
+            string priceStr = this.safeString(trade, "price");
+            string costStr = null;
             if ((priceStr != null))
             {
                 costStr = Precise.stringMul(priceStr, amountStr);
             }
-            string? feedOutcome = this.safeOutcomeSymbol(null, market);
-            return this.safePredictionTrade(new Dictionary<string, object>() {
-                { "id", this.safeString(trade, "txHash") },
-                { "info", trade },
-                { "timestamp", ts },
-                { "datetime", this.iso8601(ts) },
-                { "outcome", feedOutcome },
-                { "outcomeId", this.safeString(market, "outcomeId") },
-                { "label", this.safeString(market, "label") },
-                { "market", this.safeString(market, "market") },
-                { "order", null },
-                { "type", null },
-                { "side", feedSide },
-                { "takerOrMaker", "taker" },
-                { "price", this.parseNumber(priceStr) },
-                { "amount", this.parseNumber(amountStr) },
-                { "cost", this.parseNumber(costStr) },
-                { "fee", null },
-            });
+            string feedOutcome = this.safeOutcomeSymbol(null, market);
+            return this.safePredictionTrade(new Dictionary<string, object>() { { "id", this.safeString(trade, "txHash") }, { "info", trade }, { "timestamp", ts }, { "datetime", this.iso8601(ts) }, { "outcome", feedOutcome }, { "outcomeId", this.safeString(market, "outcomeId") }, { "label", this.safeString(market, "label") }, { "market", this.safeString(market, "market") }, { "order", null }, { "type", null }, { "side", feedSide }, { "takerOrMaker", "taker" }, { "price", this.parseNumber(priceStr) }, { "amount", this.parseNumber(amountStr) }, { "cost", this.parseNumber(costStr) }, { "fee", null } });
         }
         //
         //     {
@@ -3038,105 +2450,89 @@ public partial class limitless : PredictionExchange
         //         "transactionHash": "0x1e1167f09bb65ad3037610ae4f2521b696f7109f535e148ea388d42fdb6e2a10"
         //     }
         //
-        string? id = this.safeString(trade, "transactionHash");
+        string id = this.safeString(trade, "transactionHash");
         Int64? timestamp = this.safeIntegerProduct(trade, "blockTimestamp", 1000);
-        string? price = this.safeString(trade, "outcomeTokenPrice");
-        string? amount = this.safeString(trade, "outcomeTokenAmount");
-        string? cost = this.safeString(trade, "collateralAmount");
-        string? rawSide = this.safeStringLower(trade, "strategy");
+        string price = this.safeString(trade, "outcomeTokenPrice");
+        string amount = this.safeString(trade, "outcomeTokenAmount");
+        string cost = this.safeString(trade, "collateralAmount");
+        string rawSide = this.safeStringLower(trade, "strategy");
         if ((rawSide == null))
         {
-            throw new ExchangeError ((this.id + " parsePredictionTrade() missing rawSide")) ;
+            throw new ExchangeError((this.id + " parsePredictionTrade() missing rawSide"));
         }
-        int sellIndex = rawSide.IndexOf("sell", StringComparison.Ordinal);
+        Int64 sellIndex = (rawSide).IndexOf("sell");
         string side = "buy";
-        if (sellIndex >= 0)
+        if ((sellIndex >= 0L))
         {
             side = "sell";
         }
-        string? type = null;
-        string? takerOrMaker = null;
+        string type = null;
+        string takerOrMaker = null;
         if ((rawSide == null))
         {
-            throw new ExchangeError ((this.id + " parsePredictionTrade() missing rawSide")) ;
+            throw new ExchangeError((this.id + " parsePredictionTrade() missing rawSide"));
         }
-        if (rawSide.IndexOf("limit", StringComparison.Ordinal) >= 0)
+        if (((rawSide).IndexOf("limit") >= 0L))
         {
             type = "limit";
             takerOrMaker = "maker";
             if ((rawSide == null))
             {
-                throw new ExchangeError ((this.id + " method() missing rawSide")) ;
+                throw new ExchangeError((this.id + " method() missing rawSide"));
             }
-        } else if (rawSide.IndexOf("market", StringComparison.Ordinal) >= 0)
+        }
+        else if (((rawSide).IndexOf("market") >= 0L))
         {
             type = "market";
             takerOrMaker = "taker";
         }
         IDictionary<string, object> rawMarket = this.safeDict(trade, "market", new Dictionary<string, object>() {});
-        string? slug = this.safeString(rawMarket, "slug");
+        string slug = this.safeString(rawMarket, "slug");
         Int64? outcomeIndex = this.safeInteger(trade, "outcomeIndex");
         string label = "no";
-        if ((outcomeIndex == 0))
+        if ((outcomeIndex == 0L))
         {
             label = "yes";
         }
         IDictionary<string, object> outcome = this.getOutcomeBySlugAndLabel(slug, label, market);
-        string? tradeOutcome = this.safeString(outcome, "outcome");
-        return this.safePredictionTrade(new Dictionary<string, object>() {
-            { "id", id },
-            { "info", trade },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "outcome", tradeOutcome },
-            { "outcomeId", this.safeString(trade, "asset") },
-            { "label", this.safeString(outcome, "label") },
-            { "market", this.safeString(outcome, "market") },
-            { "order", null },
-            { "type", type },
-            { "side", side },
-            { "takerOrMaker", takerOrMaker },
-            { "price", price },
-            { "amount", amount },
-            { "cost", cost },
-            { "fee", null },
-        });
+        string tradeOutcome = this.safeString(outcome, "outcome");
+        return this.safePredictionTrade(new Dictionary<string, object>() { { "id", id }, { "info", trade }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "outcome", tradeOutcome }, { "outcomeId", this.safeString(trade, "asset") }, { "label", this.safeString(outcome, "label") }, { "market", this.safeString(outcome, "market") }, { "order", null }, { "type", type }, { "side", side }, { "takerOrMaker", takerOrMaker }, { "price", price }, { "amount", amount }, { "cost", cost }, { "fee", null } });
     }
 
-    public virtual IDictionary<string, object> getOutcomeBySlugAndLabel(string? slug, string? label, object market = null)
+    public virtual IDictionary<string, object> getOutcomeBySlugAndLabel(string slug, string label, IDictionary<string, object> market = null)
     {
-        Dictionary<string, object> mkt = this.safeMarket(slug,((IDictionary<string, object>)market));
+        Dictionary<string, object> mkt = this.safeMarket(slug, market);
         List<object> outcomes = this.safeList(mkt, "outcomes", new List<object>() {});
-        for (int i = 0; i < outcomes.Count; i++)
+        for (int i = 0; i < (outcomes).Count; i++)
         {
             IDictionary<string, object> outcome = this.safeDict(outcomes, i);
-            string? outcomeLabel = this.safeString(outcome, "label");
+            string outcomeLabel = this.safeString(outcome, "label");
             if ((outcomeLabel == label))
             {
                 return outcome;
             }
         }
-        return ((IDictionary<string, object>)((object)(null)));
+        return null;
     }
 
     /**
-     * @method
-     * @name limitless#fetchPositions
-     * @description fetches open positions for the authenticated limitless user from the portfolio endpoint
-     * @see https://docs.limitless.exchange/api-reference/portfolio/get-positions
-     * @param {string[]} [outcomes] filter by outcome ids or outcomes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
-     */
+    * @method
+    * @name limitless#fetchPositions
+    * @description fetches open positions for the authenticated limitless user from the portfolio endpoint
+    * @see https://docs.limitless.exchange/api-reference/portfolio/get-positions
+    * @param {string[]} [outcomes] filter by outcome ids or outcomes
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
+    */
     public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        int symbolsLength = 0;
+        Int64? symbolsLength = 0L;
         if ((outcomes != null))
         {
-            symbolsLength = outcomes?.Count ?? 0;
+            symbolsLength = (outcomes).Count;
         }
-        if (symbolsLength > 0)
+        if ((symbolsLength > 0L))
         {
             await this.loadOutcomes(outcomes);
         }
@@ -3224,13 +2620,13 @@ public partial class limitless : PredictionExchange
         //     }
         //
         List<object> clob = this.safeList(response, "clob", new List<object>() {});
-        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
-        List<object> labels = new List<object>() {"yes", "no"};
-        for (int i = 0; i < clob.Count; i++)
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>();
+        List<object> labels = new List<object>() { "yes", "no" };
+        for (int i = 0; i < (clob).Count; i++)
         {
-            for (int j = 0; j < (labels?.Count ?? 0); j++)
+            for (int j = 0; j < (labels).Count; j++)
             {
-                string? label = this.safeString(labels, j);
+                string label = this.safeString(labels, j);
                 Dictionary<string, object> position = this.getPositionFromClobEntry(label, this.safeDict(clob, i, new Dictionary<string, object>() {}));
                 if ((position != null))
                 {
@@ -3241,18 +2637,18 @@ public partial class limitless : PredictionExchange
         return result;
     }
 
-    public virtual Dictionary<string, object> getPositionFromClobEntry(string? label, IDictionary<string, object> entry)
+    public virtual Dictionary<string, object> getPositionFromClobEntry(string label, IDictionary<string, object> entry)
     {
         IDictionary<string, object> tokensBalance = this.safeDict(entry, "tokensBalance");
-        string? contracts = ((string)this.omitZero(this.safeString(tokensBalance, label)));
+        string contracts = this.omitZero(this.safeString(tokensBalance, label));
         if ((contracts == null))
         {
-            return ((Dictionary<string, object>)((object)(null)));
+            return null;
         }
         IDictionary<string, object> positions = this.safeDict(entry, "positions");
         IDictionary<string, object> position = this.safeDict(positions, label, new Dictionary<string, object>() {});
         IDictionary<string, object> rawMarket = this.safeDict(entry, "market");
-        string? slug = this.safeString(rawMarket, "slug");
+        string slug = this.safeString(rawMarket, "slug");
         IDictionary<string, object> outcomeObj = this.getOutcomeBySlugAndLabel(slug, label);
         Dictionary<string, object> parsed = this.parsePredictionPosition(position, outcomeObj);
         parsed["contracts"] = this.parseNumber(this.applyScale(contracts));
@@ -3268,14 +2664,14 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#parsePredictionPosition
-     * @description parses a raw limitless portfolio position into a unified position object
-     * @param {object} position the raw position object
-     * @param {object} [market] the outcome object the position belongs to
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
-     */
+    * @ignore
+    * @method
+    * @name limitless#parsePredictionPosition
+    * @description parses a raw limitless portfolio position into a unified position object
+    * @param {object} position the raw position object
+    * @param {object} [market] the outcome object the position belongs to
+    * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
+    */
     public override Dictionary<string, object> parsePredictionPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         //
@@ -3287,57 +2683,28 @@ public partial class limitless : PredictionExchange
         //         "unrealizedPnl": "0"
         //     }
         //
-        string? outcomeSymbol = this.safeString(market, "outcome");
-        string? notional = this.applyScale(this.safeString(position, "marketValue"));
-        string? unrealizedPnl = this.applyScale(this.safeString(position, "unrealizedPnl"));
-        string? realizedPnl = this.applyScale(this.safeString(position, "realisedPnl"));
-        string? collateral = this.applyScale(this.safeString(position, "cost"));
-        string? entryPrice = this.applyScale(this.safeString(position, "fillPrice"));
-        return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
-            { "id", null },
-            { "outcome", outcomeSymbol },
-            { "outcomeId", this.safeString(market, "outcomeId") },
-            { "label", this.safeString(market, "label") },
-            { "market", this.safeString(market, "market") },
-            { "timestamp", null },
-            { "datetime", null },
-            { "contracts", null },
-            { "contractSize", 1 },
-            { "side", "long" },
-            { "notional", this.parseNumber(notional) },
-            { "leverage", 1 },
-            { "unrealizedPnl", this.parseNumber(unrealizedPnl) },
-            { "realizedPnl", this.parseNumber(realizedPnl) },
-            { "collateral", this.parseNumber(collateral) },
-            { "entryPrice", this.parseNumber(entryPrice) },
-            { "markPrice", null },
-            { "liquidationPrice", null },
-            { "hedged", false },
-            { "maintenanceMargin", null },
-            { "maintenanceMarginPercentage", null },
-            { "initialMargin", null },
-            { "initialMarginPercentage", null },
-            { "marginRatio", null },
-            { "marginMode", "cross" },
-            { "marginType", "cross" },
-            { "percentage", null },
-            { "info", position },
-        })));
+        string outcomeSymbol = this.safeString(market, "outcome");
+        string notional = this.applyScale(this.safeString(position, "marketValue"));
+        string unrealizedPnl = this.applyScale(this.safeString(position, "unrealizedPnl"));
+        string realizedPnl = this.applyScale(this.safeString(position, "realisedPnl"));
+        string collateral = this.applyScale(this.safeString(position, "cost"));
+        string entryPrice = this.applyScale(this.safeString(position, "fillPrice"));
+        return new Dictionary<string, object>() { { "id", null }, { "outcome", outcomeSymbol }, { "outcomeId", this.safeString(market, "outcomeId") }, { "label", this.safeString(market, "label") }, { "market", this.safeString(market, "market") }, { "timestamp", null }, { "datetime", null }, { "contracts", null }, { "contractSize", 1 }, { "side", "long" }, { "notional", this.parseNumber(notional) }, { "leverage", 1 }, { "unrealizedPnl", this.parseNumber(unrealizedPnl) }, { "realizedPnl", this.parseNumber(realizedPnl) }, { "collateral", this.parseNumber(collateral) }, { "entryPrice", this.parseNumber(entryPrice) }, { "markPrice", null }, { "liquidationPrice", null }, { "hedged", false }, { "maintenanceMargin", null }, { "maintenanceMarginPercentage", null }, { "initialMargin", null }, { "initialMarginPercentage", null }, { "marginRatio", null }, { "marginMode", "cross" }, { "marginType", "cross" }, { "percentage", null }, { "info", position } };
     }
 
     /**
-     * @method
-     * @name limitless#fetchEvents
-     * @description fetches prediction-market events matching the given scope (query/queries/tags/eventId/slug — required) and caches their markets and outcomes on the instance
-     * @see https://docs.limitless.exchange/api-reference/markets/search
-     * @param {object} [params] extra exchange-specific parameters
-     * @param {string} [params.query] a single search term; an eventId/slug does a direct lookup and tags resolve to limitless categories, paging only those categories' listings
-     * @param {string[]} [params.queries] multiple search terms (alternative to query)
-     * @param {string[]} [params.tags] category names to scope by (matched against GET /categories, e.g. ['crypto'])
-     * @param {string} [params.eventId] direct lookup by market address or slug
-     * @param {int} [params.limit] maximum number of markets per query, defaults to 50
-     * @returns {object[]} an array of event structures
-     */
+    * @method
+    * @name limitless#fetchEvents
+    * @description fetches prediction-market events matching the given scope (query/queries/tags/eventId/slug — required) and caches their markets and outcomes on the instance
+    * @see https://docs.limitless.exchange/api-reference/markets/search
+    * @param {object} [params] extra exchange-specific parameters
+    * @param {string} [params.query] a single search term; an eventId/slug does a direct lookup and tags resolve to limitless categories, paging only those categories' listings
+    * @param {string[]} [params.queries] multiple search terms (alternative to query)
+    * @param {string[]} [params.tags] category names to scope by (matched against GET /categories, e.g. ['crypto'])
+    * @param {string} [params.eventId] direct lookup by market address or slug
+    * @param {int} [params.limit] maximum number of markets per query, defaults to 50
+    * @returns {object[]} an array of event structures
+    */
     public async override Task<List<ccxt.PredictionEvent>> FetchEvents(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3345,63 +2712,60 @@ public partial class limitless : PredictionExchange
         List<object> queries = this.parseSearchQueries(parameters);
         if ((queries == null))
         {
-            throw new ExchangeError ((this.id + " fetchEvents() missing queries")) ;
+            throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
-        int queriesLength = (queries?.Count ?? 0);
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries", "limit", "sort", "searchIn", "eventId", "slug", "status"});
-        string? eventId = this.safeString2(parameters, "eventId", "slug");
+        Int64 queriesLength = (queries).Count;
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries", "limit", "sort", "searchIn", "eventId", "slug", "status" });
+        string eventId = this.safeString2(parameters, "eventId", "slug");
         // always fetch fresh from the API (never serve the possibly-cold cache): a query searches, an
         // eventId/slug does a direct lookup, and any other scope (tags) pages the active-markets listing
-        List<object> rawMarkets = new List<object>() {};
-        if (queriesLength > 0)
+        List<object> rawMarkets = new List<object>();
+        if ((queriesLength > 0L))
         {
             Int64? requestedLimit = this.safeInteger(parameters, "limit", 50);
             // the search endpoint rejects limit > 50 - cap the per-query request
-            Int64? limit = 50;
-            if (((requestedLimit != null)) && (requestedLimit.GetValueOrDefault() < 50))
+            Int64? limit = 50L;
+            if ((((requestedLimit != null)) && ((requestedLimit < 50L))))
             {
                 limit = requestedLimit;
             }
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
-            for (int i = 0; i < (queries?.Count ?? 0); i++)
+            for (int i = 0; i < (queries).Count; i++)
             {
                 if ((queries == null))
                 {
-                    throw new ExchangeError ((this.id + " fetchEvents() missing queries")) ;
+                    throw new ExchangeError((this.id + " fetchEvents() missing queries"));
                 }
-                string? q = this.safeString(queries, i);
-                Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() {
-                    { "query", q },
-                    { "limit", limit },
-                }, rest));
+                string q = ((string)queries[i]);
+                Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() { { "query", q }, { "limit", limit } }, rest));
                 List<object> found = this.safeList(response, "markets", new List<object>() {});
-                for (int j = 0; j < found.Count; j++)
+                for (int j = 0; j < (found).Count; j++)
                 {
                     IDictionary<string, object> raw = ((IDictionary<string, object>)found[j]);
-                    string? rawSlug = this.safeString(raw, "slug");
-                    if (((rawSlug != null) && rawSlug != "") && !(((rawSlug != null) && seen.ContainsKey(rawSlug))))
+                    string rawSlug = this.safeString(raw, "slug");
+                    if (((((rawSlug != null) && (rawSlug != ""))) && !(((seen != null && rawSlug != null && seen.ContainsKey(rawSlug))))))
                     {
-                        seen[(string)rawSlug] = true;
+                        seen[rawSlug] = true;
                         rawMarkets.Add(raw);
                     }
                 }
             }
-        } else if ((eventId != null))
+        }
+        else if ((eventId != null))
         {
-            Dictionary<string, object> response = await this.limitlessPublicGetMarketsAddressOrSlug(this.extend(new Dictionary<string, object>() {
-                { "addressOrSlug", eventId },
-            }, rest));
+            Dictionary<string, object> response = await this.limitlessPublicGetMarketsAddressOrSlug(this.extend(new Dictionary<string, object>() { { "addressOrSlug", eventId } }, rest));
             rawMarkets.Add(response);
-        } else
+        }
+        else
         {
             // tags scope: resolve the tags to limitless categories and page only those
             // categories' listings server-side — never the whole active listing
             List<object> requestedTags = this.safeList(parameters, "tags", new List<object>() {});
-            List<Dictionary<string, object>> listRaw = await this.FetchRawMarketsByTags(requestedTags, parameters);
-            int listRawLength = (listRaw?.Count ?? 0);
-            for (int i = 0; i < listRawLength; i++)
+            List<object> listRaw = new List<object>(await this.FetchRawMarketsByTags(requestedTags, parameters));
+            Int64 listRawLength = (listRaw).Count;
+            for (int i = 0; i < ((int)listRawLength); i++)
             {
-                rawMarkets.Add((listRaw != null && i < listRaw.Count ? listRaw[i] : null));
+                rawMarkets.Add(listRaw[i]);
             }
         }
         if ((this.events == null))
@@ -3416,38 +2780,33 @@ public partial class limitless : PredictionExchange
         // group rows carry their tradeable children in a nested `markets` list — expand them
         // into regular rows before parsing (a group row itself has no tokens)
         List<object> expandedMarkets = this.expandGroupRows(rawMarkets);
-        int rawMarketsLength = (expandedMarkets?.Count ?? 0);
-        for (int i = 0; i < rawMarketsLength; i++)
+        Int64 rawMarketsLength = (expandedMarkets).Count;
+        for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
-            IDictionary<string, object> raw = ((IDictionary<string, object>)(expandedMarkets != null && i < expandedMarkets.Count ? expandedMarkets[i] : null));
-            string? groupId = this.safeStringN(raw, new List<object>() {"groupSlug", "groupId"}, this.safeString(raw, "slug"));
+            IDictionary<string, object> raw = ((IDictionary<string, object>)expandedMarkets[i]);
+            string groupId = this.safeStringN(raw, new List<object>() { "groupSlug", "groupId" }, this.safeString(raw, "slug"));
             string eventKey = this.shortenSlug(groupId);
             Dictionary<string, object> m = this.parseMarket(raw);
             if ((m == null))
             {
-                throw new ExchangeError ((this.id + " fetchEvents() missing m")) ;
+                throw new ExchangeError((this.id + " fetchEvents() missing m"));
             }
-            this.markets[(string)(m != null && m.ContainsKey("market") ? m["market"] : null)] = m;
-            if (eventKey != "")
+            this.markets[((string)(m != null && m.ContainsKey("market") ? m["market"] : null))] = m;
+            if ((eventKey != ""))
             {
-                IDictionary<string, object> eventGroup = this.safeDict(eventGroups, eventKey, new Dictionary<string, object>() {
-                    { "groupId", groupId },
-                    { "title", this.safeString2(raw, "groupTitle", "title", groupId) },
-                    { "raw", raw },
-                    { "markets", new List<object>() {} },
-                });
+                IDictionary<string, object> eventGroup = this.safeDict(eventGroups, eventKey, new Dictionary<string, object>() { { "groupId", groupId }, { "title", this.safeString2(raw, "groupTitle", "title", groupId) }, { "raw", raw }, { "markets", new List<object>() {} } });
                 IList<object> groupMarkets = ((IList<object>)(eventGroup != null && eventGroup.ContainsKey("markets") ? eventGroup["markets"] : null));
                 groupMarkets.Add(m);
                 eventGroup["markets"] = groupMarkets;
-                eventGroups[(string)eventKey] = eventGroup;
+                eventGroups[eventKey] = eventGroup;
             }
         }
-        List<object> result = new List<object>() {};
+        List<object> result = new List<object>();
         List<object> eventKeys = new List<object>(eventGroups.Keys);
-        int eventKeysLength = eventKeys.Count;
-        for (int i = 0; i < eventKeysLength; i++)
+        Int64 eventKeysLength = (eventKeys).Count;
+        for (int i = 0; i < ((int)eventKeysLength); i++)
         {
-            Dictionary<string, object> ev = this.parseEvent(this.safeDict(eventGroups, (eventKeys != null && i < eventKeys.Count ? eventKeys[i] : null), new Dictionary<string, object>() {}));
+            Dictionary<string, object> ev = this.parseEvent(this.safeDict(eventGroups, eventKeys[i], new Dictionary<string, object>() {}));
             result.Add(ev);
         }
         // setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache
@@ -3459,63 +2818,76 @@ public partial class limitless : PredictionExchange
         // tags were already applied server-side (category-scoped listing); strip them before the
         // client-side pass — events built from raw markets carry venue tags, not category names,
         // so the base tag filter would wrongly drop server-matched events
-        Dictionary<string, object> searchParams = this.extend(new Dictionary<string, object>() {
-            { "searchIn", "both" },
-        }, parameters);
-        Dictionary<string, object> postParams = this.omit(searchParams, new List<object>() {"tags"});
+        Dictionary<string, object> searchParams = this.extend(new Dictionary<string, object>() { { "searchIn", "both" } }, parameters);
+        Dictionary<string, object> postParams = this.omit(searchParams, new List<object>() { "tags" });
         return this.applyEventFetchParams(result, postParams, queries);
     }
 
+    // Categories and the per-outcome historical price series arrive as bare lists.
+    public virtual List<object> parseListResponse(object response)
+    {
+        List<object> rows = new List<object>();
+        IList<object> items = new List<object>() {};
+        if (response is IList<object> _rows9)
+        {
+            items = _rows9;
+        }
+        for (int i = 0; i < (items).Count; i++)
+        {
+            rows.Add(this.safeDict(items, i, new Dictionary<string, object>() {}));
+        }
+        return rows;
+    }
+
     /**
-     * @ignore
-     * @method
-     * @name limitless#fetchRawActiveMarkets
-     * @description pages the active-markets listing (or a single category's listing), bounded by limit (or options.fetchMarketsLimit)
-     * @param {object} [params] extra exchange-specific parameters
-     * @param {int} [params.limit] max number of raw markets to collect
-     * @param {string} [categoryId] a limitless category id — pages only that category's listing
-     * @returns {object[]} raw limitless market objects
-     */
-    public async virtual Task<List<Dictionary<string, object>>> FetchRawActiveMarkets(IDictionary<string, object>? parameters = null, object categoryId = null)
+    * @ignore
+    * @method
+    * @name limitless#fetchRawActiveMarkets
+    * @description pages the active-markets listing (or a single category's listing), bounded by limit (or options.fetchMarketsLimit)
+    * @param {object} [params] extra exchange-specific parameters
+    * @param {int} [params.limit] max number of raw markets to collect
+    * @param {string} [categoryId] a limitless category id — pages only that category's listing
+    * @returns {object[]} raw limitless market objects
+    */
+    public async virtual Task<List<Dictionary<string, object>>> FetchRawActiveMarkets(IDictionary<string, object> parameters = null, string categoryId = null)
     {
         parameters ??= new Dictionary<string, object>();
         Int64? maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 1000));
         Int64? pageSize = this.safeInteger(this.options, "marketsPageSize", 25);
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries", "limit", "sort", "searchIn", "eventId", "slug", "status", "tags"});
-        List<object> allRaw = new List<object>() {};
-        Int64 page = 1;
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries", "limit", "sort", "searchIn", "eventId", "slug", "status", "tags" });
+        List<object> allRaw = new List<object>();
+        Int64? page = 1L;
         while (true)
         {
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "page", page },
-                { "limit", pageSize },
-            };
-            Dictionary<string, object> response = null;
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "page", page }, { "limit", pageSize } };
+            List<object> data = new List<object>();
             if ((categoryId != null))
             {
                 request["categoryId"] = categoryId;
-                response = await this.limitlessPublicGetMarketsActiveCategoryId(this.extend(request, rest));
-            } else
-            {
-                response = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
+                Dictionary<string, object> response = await this.limitlessPublicGetMarketsActiveCategoryId(this.extend(request, rest));
+                data = this.safeList(response, "data", new List<object>() {});
             }
-            List<object> data = this.safeList(response, "data", new List<object>() {});
-            int dataLength = data.Count;
-            if ((dataLength == 0))
+            else
+            {
+                Dictionary<string, object> response = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
+                data = this.safeList(response, "data", new List<object>() {});
+            }
+            Int64 dataLength = (data).Count;
+            if ((dataLength == 0L))
             {
                 break;
             }
-            for (int i = 0; i < dataLength; i++)
+            for (int i = 0; i < ((int)dataLength); i++)
             {
-                int collected = (allRaw?.Count ?? 0);
-                if (collected < maxMarkets)
+                Int64 collected = (allRaw).Count;
+                if ((collected < maxMarkets))
                 {
-                    allRaw.Add((data != null && i < data.Count ? data[i] : null));
+                    allRaw.Add(data[i]);
                 }
             }
             page = this.sum(page, 1);
-            int collectedTotal = (allRaw?.Count ?? 0);
-            if (dataLength < pageSize.GetValueOrDefault() || (maxMarkets == null || collectedTotal >= maxMarkets))
+            Int64 collectedTotal = (allRaw).Count;
+            if (((dataLength < pageSize) || (collectedTotal >= maxMarkets)))
             {
                 break;
             }
@@ -3524,69 +2896,65 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#fetchRawMarketsByTags
-     * @description resolves the requested tags to limitless categories via GET /categories, then pages only those categories' active listings server-side
-     * @param {string[]} tags tag/category names to match (case-insensitive substring match on the category name)
-     * @param {object} [params] extra exchange-specific parameters
-     * @param {int} [params.limit] max number of raw markets to collect per category
-     * @returns {object[]} raw limitless market objects, deduped by slug
-     */
+    * @ignore
+    * @method
+    * @name limitless#fetchRawMarketsByTags
+    * @description resolves the requested tags to limitless categories via GET /categories, then pages only those categories' active listings server-side
+    * @param {string[]} tags tag/category names to match (case-insensitive substring match on the category name)
+    * @param {object} [params] extra exchange-specific parameters
+    * @param {int} [params.limit] max number of raw markets to collect per category
+    * @returns {object[]} raw limitless market objects, deduped by slug
+    */
     public async virtual Task<List<Dictionary<string, object>>> FetchRawMarketsByTags(IList<object> tags, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> categoriesResponse = await this.limitlessPublicGetCategories();
-        List<object> categories = new List<object>() {};
-        if (((categoriesResponse is IList<object>) || (categoriesResponse is not null && categoriesResponse.GetType().IsGenericType && categoriesResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        List<object> categories = this.parseListResponse(categoriesResponse);
+        List<object> wanted = new List<object>();
+        for (int i = 0; i < (tags).Count; i++)
         {
-            categories = categoriesResponse;
+            string tag = this.safeString(tags, i, "");
+            wanted.Add((tag).ToLower());
         }
-        List<object> wanted = new List<object>() {};
-        for (int i = 0; i < (tags?.Count ?? 0); i++)
-        {
-            string? tag = this.safeString(tags, i, "");
-            wanted.Add(tag.ToLower());
-        }
-        List<object> categoryIds = new List<object>() {};
-        int categoriesLength = (categories?.Count ?? 0);
-        for (int i = 0; i < categoriesLength; i++)
+        List<object> categoryIds = new List<object>();
+        Int64 categoriesLength = (categories).Count;
+        for (int i = 0; i < ((int)categoriesLength); i++)
         {
             IDictionary<string, object> category = this.safeDict(categories, i);
-            string? name = this.safeStringLower(category, "name", "");
-            string? categoryId = this.safeString(category, "id");
-            bool matched = false;
-            for (int wi = 0; wi < (wanted?.Count ?? 0); wi++)
+            string name = this.safeStringLower(category, "name", "");
+            string categoryId = this.safeString(category, "id");
+            bool? matched = false;
+            for (int wi = 0; wi < (wanted).Count; wi++)
             {
-                if ((name?.IndexOf((string)wanted[wi], StringComparison.Ordinal) ?? -1) >= 0)
+                if (((name).IndexOf(((string)wanted[wi])) >= 0L))
                 {
                     matched = true;
                     break;
                 }
             }
-            if (matched && ((categoryId != null)))
+            if (((matched == true) && ((categoryId != null))))
             {
                 categoryIds.Add(categoryId);
             }
         }
-        int categoryIdsLength = (categoryIds?.Count ?? 0);
-        if ((categoryIdsLength == 0))
+        Int64 categoryIdsLength = (categoryIds).Count;
+        if ((categoryIdsLength == 0L))
         {
-            throw new BadRequest ((this.id + " fetchEvents() could not match the requested tags to any limitless category — GET /categories lists the valid names")) ;
+            throw new BadRequest((this.id + " fetchEvents() could not match the requested tags to any limitless category — GET /categories lists the valid names"));
         }
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<Dictionary<string, object>> allRaw = new List<Dictionary<string, object>>() {};
-        for (int ci = 0; ci < categoryIdsLength; ci++)
+        List<Dictionary<string, object>> allRaw = new List<Dictionary<string, object>>();
+        for (int ci = 0; ci < ((int)categoryIdsLength); ci++)
         {
-            List<Dictionary<string, object>> categoryMarkets = await this.FetchRawActiveMarkets(parameters, (categoryIds != null && ci < categoryIds.Count ? categoryIds[ci] : null));
-            int categoryMarketsLength = (categoryMarkets?.Count ?? 0);
-            for (int mi = 0; mi < categoryMarketsLength; mi++)
+            List<Dictionary<string, object>> categoryMarkets = await this.FetchRawActiveMarkets(parameters, ((string)categoryIds[ci]));
+            Int64 categoryMarketsLength = (categoryMarkets).Count;
+            for (int mi = 0; mi < ((int)categoryMarketsLength); mi++)
             {
-                Dictionary<string, object> raw = (categoryMarkets != null && mi < categoryMarkets.Count ? categoryMarkets[mi] : null);
-                string? slug = this.safeString(raw, "slug");
-                if (((slug != null)) && !(((slug != null) && seen.ContainsKey(slug))))
+                Dictionary<string, object> raw = categoryMarkets[mi];
+                string slug = this.safeString(raw, "slug");
+                if ((((slug != null)) && !(((seen != null && slug != null && seen.ContainsKey(slug))))))
                 {
-                    seen[(string)slug] = true;
+                    seen[slug] = true;
                     allRaw.Add(raw);
                 }
             }
@@ -3602,100 +2970,90 @@ public partial class limitless : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#sign
-     * @description builds the request URL and attaches the lmts authentication headers for private endpoints
-     * @param {string} path the endpoint path
-     * @param {string[]} [api] the api group and access level
-     * @param {string} [method] HTTP method
-     * @param {object} [params] request parameters
-     * @returns {object} a dictionary with url, method, body and headers
-     */
+    * @ignore
+    * @method
+    * @name limitless#sign
+    * @description builds the request URL and attaches the lmts authentication headers for private endpoints
+    * @param {string} path the endpoint path
+    * @param {string[]} [api] the api group and access level
+    * @param {string} [method] HTTP method
+    * @param {object} [params] request parameters
+    * @returns {object} a dictionary with url, method, body and headers
+    */
     public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "limitless" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
-        string? baseUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiGroup, this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "limitless", ""));
-        object url = ("/" + this.implodeParams(path, parameters));
+        string apiGroup = ((string)api[0]);
+        string baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("limitless", out var _item10) == true ? _item10 : null));
+        string url = ("/" + this.implodeParams(path, parameters));
         Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string querystring = this.urlencodeWithArrayRepeat(query);
-        if ((method == "GET") && (querystring != ""))
+        if (((method == "GET") && ((querystring != ""))))
         {
-            url = ((object)(url == null ? null : url + ("?" + querystring)));
+            url += ("?" + querystring);
         }
-        Dictionary<string, object> headersValue = null;
-        string? bodyValue = null;
-        if (((api != null && 1 < api.Count ? api[1] : null) is "private"))
+        IDictionary<string, object> headersValue = null;
+        string bodyValue = null;
+        if ((api[1] is "private"))
         {
             string bodyString = "";
             headersValue = new Dictionary<string, object>() {};
-            if ((method == "POST") && (querystring != ""))
+            if (((method == "POST") && ((querystring != ""))))
             {
                 bodyString = this.json(query);
                 bodyValue = bodyString;
-                headersValue = this.extend(new Dictionary<string, object>() {
-                    { "Accept", "application/json" },
-                    { "Content-Type", "application/json" },
-                }, headersValue);
+                headersValue = this.extend(new Dictionary<string, object>() { { "Accept", "application/json" }, { "Content-Type", "application/json" } }, headersValue);
             }
             this.checkRequiredCredentials();
             string timestamp = this.iso8601(this.milliseconds());
-            string newline = "\n"; // eslint-disable-line quotes
-            string payload = ((((((timestamp + newline) + method) + newline) + (url)) + newline) + bodyString);
-            string signature = this.hmac(payload, this.base64ToBinary(this.secret), sha256, "base64");
-            headersValue = this.extend(headersValue, new Dictionary<string, object>() {
-                { "lmts-timestamp", timestamp },
-                { "lmts-signature", signature },
-            });
-            string headerKey = ("lmts-api" + "-key"); // concatenating because of the php version
+            string timestampStr = ((((timestamp != null))) ? timestamp : "");
+            string newline = "\n";
+            string payload = ((((((timestampStr + newline) + method) + newline) + url) + newline) + bodyString);
+            string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), this.base64ToBinary(this.secret), sha256, "base64");
+            headersValue = this.extend(headersValue, new Dictionary<string, object>() { { "lmts-timestamp", timestamp }, { "lmts-signature", signature } });
+            string headerKey = ("lmts-api" + "-key");
             Dictionary<string, object> headersKey = new Dictionary<string, object>() {};
-            headersKey[(string)headerKey] = this.apiKey;
+            headersKey[headerKey] = this.apiKey;
             headersValue = this.extend(headersValue, headersKey);
         }
-        url = (baseUrl == null ? null : baseUrl + (string)(object)(url));
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", bodyValue },
-            { "headers", headersValue },
-        };
+        url = (baseUrl + url);
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", bodyValue }, { "headers", headersValue } };
     }
 
     /**
-     * @ignore
-     * @method
-     * @name limitless#handleErrors
-     * @description maps limitless error responses to ccxt exceptions
-     */
+    * @ignore
+    * @method
+    * @name limitless#handleErrors
+    * @description maps limitless error responses to ccxt exceptions
+    */
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return ((bool?)((object)(null)));
+            return null;
         }
         Int64? statusCodeInt = this.parseToInt(code);
-        if ((statusCodeInt >= 200) && (((statusCodeInt == null || statusCodeInt < 300))))
+        if ((((statusCodeInt >= 200L)) && ((statusCodeInt < 300L))))
         {
-            return ((bool?)((object)(null)));
+            return null;
         }
         string feedback = ((this.id + " ") + body);
         // the API returns either a string message or an array of field-validation errors
-        string? message = this.safeString(response, "message");
+        string message = this.safeString(response, "message");
         if ((message != null))
         {
-            this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), message, feedback);
         }
-        this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
+        this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), body, feedback);
         // a 400 is a client-side bad request (bad params, or a business rule like "market not
         // resolved"), not a transport outage — throw BadRequest with the exchange message instead
         // of letting the base map the bare 400 to a retryable network-unavailable error
-        if ((statusCodeInt == 400))
+        if ((statusCodeInt == 400L))
         {
-            throw new BadRequest (feedback) ;
+            throw new BadRequest(feedback);
         }
-        return ((bool?)((object)(null)));
+        return null;
     }
 }

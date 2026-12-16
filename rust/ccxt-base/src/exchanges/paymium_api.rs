@@ -23,8 +23,8 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `publicGetDataCurrencyTicker` implicit endpoint.
-    pub async fn public_get_data_currency_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_data_currency_ticker", optional_args).await
+    pub async fn public_get_data_currency_ticker(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_data_currency_ticker".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetDataCurrencyTrades` implicit endpoint.
@@ -33,8 +33,8 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `publicGetDataCurrencyDepth` implicit endpoint.
-    pub async fn public_get_data_currency_depth(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_data_currency_depth", optional_args).await
+    pub async fn public_get_data_currency_depth(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_data_currency_depth".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetBitcoinChartsIdTrades` implicit endpoint.
@@ -48,8 +48,8 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privateGetUser` implicit endpoint.
-    pub async fn private_get_user(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_user", optional_args).await
+    pub async fn private_get_user(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_user".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetUserAddresses` implicit endpoint.
@@ -58,8 +58,8 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privateGetUserAddressesAddress` implicit endpoint.
-    pub async fn private_get_user_addresses_address(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_get_user_addresses_address", optional_args).await
+    pub async fn private_get_user_addresses_address(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_user_addresses_address".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetUserOrders` implicit endpoint.
@@ -88,13 +88,13 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privatePostUserAddresses` implicit endpoint.
-    pub async fn private_post_user_addresses(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_user_addresses", optional_args).await
+    pub async fn private_post_user_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_user_addresses".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostUserOrders` implicit endpoint.
-    pub async fn private_post_user_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_user_orders", optional_args).await
+    pub async fn private_post_user_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_user_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostUserWithdrawals` implicit endpoint.
@@ -103,8 +103,8 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privatePostUserEmailTransfers` implicit endpoint.
-    pub async fn private_post_user_email_transfers(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_user_email_transfers", optional_args).await
+    pub async fn private_post_user_email_transfers(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_user_email_transfers".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostUserPaymentRequests` implicit endpoint.
@@ -128,8 +128,8 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privateDeleteUserOrdersUuidCancel` implicit endpoint.
-    pub async fn private_delete_user_orders_uuid_cancel(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_delete_user_orders_uuid_cancel", optional_args).await
+    pub async fn private_delete_user_orders_uuid_cancel(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_delete_user_orders_uuid_cancel".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteUserPriceAlertsId` implicit endpoint.

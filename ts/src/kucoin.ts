@@ -6,7 +6,7 @@ import Exchange from './abstract/kucoin.js';
 import { AccountSuspended, ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidNonce, InvalidOrder, NotSupported, OrderNotFound, PermissionDenied, RateLimitExceeded, RestrictedLocation } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE, TRUNCATE } from './base/functions/number.js';
-import type { ADL, Account, Balances, Bool, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeString, FeeStringInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, List, MarginMode, MarginModification, Market, NullableDict, NullableList, Num, OHLCV, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, DepositWithdrawFee, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, DepositAddresses } from './base/types.js';
+import type { ADL, Account, BalanceAccount, Balances, Bool, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeString, FeeStringInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, List, MarginMode, MarginModification, Market, NullableDict, NullableList, Num, OHLCV, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, DepositWithdrawFee, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, DepositAddresses } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1530,7 +1530,6 @@ export default class kucoin extends Exchange {
      */
     override async fetchTime (params: Dict = {}): Promise<Int> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
-        let response: Dict;
         if ((type !== 'spot') && (type !== 'margin')) {
             //
             //    {
@@ -1538,7 +1537,8 @@ export default class kucoin extends Exchange {
             //        "data": 1637385119302,
             //    }
             //
-            response = await this.futuresPublicGetTimestamp (paramsMarketType);
+            const response: Dict = await this.futuresPublicGetTimestamp (paramsMarketType);
+            return this.safeInteger (response, 'data');
         } else {
             //
             //     {
@@ -1547,9 +1547,9 @@ export default class kucoin extends Exchange {
             //         "data":1546837113087
             //     }
             //
-            response = await this.publicGetTimestamp (paramsMarketType);
+            const response: Dict = await this.publicGetTimestamp (paramsMarketType);
+            return this.safeInteger (response, 'data');
         }
-        return this.safeInteger (response, 'data');
     }
 
     /**
@@ -1569,7 +1569,6 @@ export default class kucoin extends Exchange {
         const uta = false;
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchStatus', 'uta', uta);
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchStatus', undefined, paramsUta);
-        let response: Dict;
         if (utaOption) {
             const defaultType = this.safeString (this.options, 'defaultType', 'spot');
             let defaultTradeType: Str = 'FUTURES';
@@ -1580,7 +1579,7 @@ export default class kucoin extends Exchange {
             const request: Dict = {
                 'tradeType': tradeType,
             };
-            response = await this.utaGetServerStatus (this.extend (request, paramsMarketType));
+            const response: Dict = await this.utaGetServerStatus (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -1591,8 +1590,9 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
+            return this.parseServerStatus (response);
         } else if ((type !== 'spot') && (type !== 'margin')) {
-            response = await this.futuresPublicGetStatus (paramsMarketType);
+            const response: Dict = await this.futuresPublicGetStatus (paramsMarketType);
             //
             //    {
             //        "code": "200000",
@@ -1602,8 +1602,9 @@ export default class kucoin extends Exchange {
             //        }
             //    }
             //
+            return this.parseServerStatus (response);
         } else {
-            response = await this.publicGetStatus (paramsMarketType);
+            const response: Dict = await this.publicGetStatus (paramsMarketType);
             //
             //     {
             //         "code":"200000",
@@ -1613,11 +1614,16 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
+            return this.parseServerStatus (response);
         }
+    }
+
+    parseServerStatus (response: Dict): Status {
         const data = this.safeDict (response, 'data', {});
         const status = this.safeString2 (data, 'status', 'serverStatus');
+        const statusValue = (status === 'open') ? 'ok' : 'maintenance';
         return {
-            'status': (status === 'open') ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -1638,7 +1644,7 @@ export default class kucoin extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         let fetchTickersFees: boolean = true;
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ fetchTickersFees, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchMarkets', 'fetchTickersFees', true);
         let uta = false;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (paramsRequest, 'fetchMarkets', 'uta', uta);
@@ -1646,7 +1652,7 @@ export default class kucoin extends Exchange {
             return await this.fetchUTAMarkets (paramsRequest);
         }
         const defaultTypes = [ 'spot', 'swap', 'future', 'contract' ];
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         const types = this.safeList (fetchMarketsOptions, 'types', defaultTypes);
         const credentialsSet = this.checkRequiredCredentials (false);
         const requestMarginables = credentialsSet && this.safeBool (paramsRequest, 'marginables', true);
@@ -1957,10 +1963,10 @@ export default class kucoin extends Exchange {
             const settleId = this.safeString (market, 'settleCurrency');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
+            const settle = this.safeCurrencyCode (settleId);
+            if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
                 continue;
             }
-            const settle = this.safeCurrencyCode (settleId);
             let symbol = base + '/' + quote + ':' + settle;
             let type = 'swap';
             let period: Str = undefined;
@@ -2122,7 +2128,7 @@ export default class kucoin extends Exchange {
         //         }
         //     }
         //
-        const responses = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         const data = this.safeDict (responses[0], 'data', {});
         const contractData = this.safeDict (responses[1], 'data', {});
         const spotData = this.safeList (data, 'list', []);
@@ -2281,9 +2287,10 @@ export default class kucoin extends Exchange {
             uta = await this.isUTAEnabled ();
         }
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchCurrencies', 'uta', uta);
-        let response = undefined;
+        let currencies: Dict[] = [];
         if (utaOption) {
-            response = await this.utaGetAssetCurrencies (paramsUta);
+            const response: Dict = await this.utaGetAssetCurrencies (paramsUta);
+            currencies = this.safeList (response, 'data', []);
             //
             //     {
             //         "code": "200000",
@@ -2356,10 +2363,11 @@ export default class kucoin extends Exchange {
             //        ]
             //    }
             //
-            response = await this.publicGetCurrencies (paramsUta);
+            const response: Dict = await this.publicGetCurrencies (paramsUta);
+            currencies = this.safeList (response, 'data', []);
         }
         const brokenCurrencies = this.handleOption ('fetchCurrencies', 'brokenCurrencies', []);
-        const filteredCurrencies = this.filterOutByArray (this.safeList (response, 'data', []), 'currency', brokenCurrencies); // remove broken entries
+        const filteredCurrencies = this.filterOutByArray (currencies, 'currency', brokenCurrencies); // remove broken entries
         return this.parseCurrencies (filteredCurrencies);
     }
 
@@ -2401,11 +2409,12 @@ export default class kucoin extends Exchange {
         const rawPrecision = this.safeString (currency, 'precision');
         const precision = this.parseNumber (this.parsePrecision (rawPrecision));
         const isFiat = chainsLength === 0;
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': id,
             'name': this.safeString (currency, 'fullName'),
             'code': code,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'precision': precision,
             'info': currency,
             'networks': networks,
@@ -2429,10 +2438,9 @@ export default class kucoin extends Exchange {
     override async fetchAccounts (params: Dict = {}): Promise<Account[]> {
         const uta = await this.isUTAEnabled ();
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchAccounts', 'uta', uta);
-        let response: Dict;
         let data: Dict[] = [];
         if (utaOption) {
-            response = await this.utaPrivateGetAccountModeAccountOverview (this.extend (paramsUta, { 'accountMode': 'unified' }));
+            const response: Dict = await this.utaPrivateGetAccountModeAccountOverview (this.extend (paramsUta, { 'accountMode': 'unified' }));
             //
             //     {
             //         "code": "200000",
@@ -2473,7 +2481,7 @@ export default class kucoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetAccounts (paramsUta);
+            const response: Dict = await this.privateGetAccounts (paramsUta);
             data = this.safeList (response, 'data', []);
         }
         const result: List = [];
@@ -2503,7 +2511,7 @@ export default class kucoin extends Exchange {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    override async fetchTransactionFee (code: string, params: Dict = {}) {
+    override async fetchTransactionFee (code: string, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2513,7 +2521,7 @@ export default class kucoin extends Exchange {
         };
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (params);
         if (networkCode !== undefined) {
-            const _netIdTmp = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            const _netIdTmp = this.networkCodeToId (networkCode, currency['code']);
             if (_netIdTmp !== undefined) {
                 request['chain'] = _netIdTmp.toLowerCase ();
             }
@@ -2549,7 +2557,7 @@ export default class kucoin extends Exchange {
         };
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (params);
         if (networkCode !== undefined) {
-            const _netIdTmp = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            const _netIdTmp = this.networkCodeToId (networkCode, currency['code']);
             if (_netIdTmp !== undefined) {
                 request['chain'] = _netIdTmp.toLowerCase ();
             }
@@ -2574,10 +2582,10 @@ export default class kucoin extends Exchange {
         //    }
         //
         const data = this.safeDict (response, 'data');
-        return this.parseDepositWithdrawFee (data, currency) as DepositWithdrawFee;
+        return this.parseDepositWithdrawFee (data, currency);
     }
 
-    override parseDepositWithdrawFee (fee: any, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): DepositWithdrawFee {
         //
         //    {
         //        "currency": "USDT",
@@ -2593,9 +2601,9 @@ export default class kucoin extends Exchange {
         //        "chain": "ERC20"
         //    }
         //
-        if ('chains' in fee) {
+        if ((fee !== undefined) && ('chains' in fee)) {
             // if data obtained through `currencies` endpoint
-            const resultNew: Dict = {
+            const resultNew: DepositWithdrawFee = {
                 'info': fee,
                 'withdraw': {
                     'fee': undefined,
@@ -2630,7 +2638,7 @@ export default class kucoin extends Exchange {
             return resultNew;
         }
         const minWithdrawFee = this.safeNumber (fee, 'withdrawMinFee');
-        const result: Dict = {
+        const result: DepositWithdrawFee = {
             'info': fee,
             'withdraw': {
                 'fee': minWithdrawFee,
@@ -2672,7 +2680,7 @@ export default class kucoin extends Exchange {
         //
         const defaultType = this.safeString2 (this.options, methodName, 'defaultType', 'trade');
         const requestedType = this.safeString (params, 'type', defaultType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const type = this.safeString (accountsByType, requestedType);
         if (type === undefined) {
             const keys = Object.keys (accountsByType);
@@ -2790,7 +2798,7 @@ export default class kucoin extends Exchange {
             // uta spot sends a ratio under this name and uta swap sends a percentage.
             // An unresolved market has no `spot` key at all, so read it the way okx
             // does and leave the value alone rather than scaling on a guess.
-            if (this.safeBool (marketResolved, 'spot', false)) {
+            if (marketResolved['spot']) {
                 percentage = Precise.stringMul (percentage, '100');
             }
         }
@@ -2921,7 +2929,7 @@ export default class kucoin extends Exchange {
         const last = this.safeString2 (ticker, 'price', 'lastTradePrice');
         const timestamp = this.safeIntegerProduct (ticker, 'ts', 0.000001);
         const change = this.safeString (ticker, 'priceChg');
-        let percentage = undefined;
+        let percentage: Str = undefined;
         if ((last === undefined) || (change === undefined)) {
             percentage = Precise.stringMul (this.safeString (ticker, 'priceChgPct'), '100');
         }
@@ -2992,12 +3000,11 @@ export default class kucoin extends Exchange {
             }
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', firstMarket, paramsUta);
-        let response: Dict;
         if ((tradeType !== undefined) || utaOption) {
             if (tradeType === undefined) {
                 request['tradeType'] = this.typeToTradeType (type);
             }
-            response = await this.utaGetMarketTicker (this.extend (request, paramsMarketType));
+            const response: Dict = await this.utaGetMarketTicker (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -3024,10 +3031,11 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
+            return this.parseSpotOrUtaTickers (response, symbolsNormalized);
         } else if ((type !== 'spot') && (type !== 'margin')) {
             return await this.fetchContractTickers (symbolsNormalized, paramsMarketType);
         } else {
-            response = await this.publicGetMarketAllTickers (paramsMarketType);
+            const response: Dict = await this.publicGetMarketAllTickers (paramsMarketType);
             //
             //     {
             //         "code": "200000",
@@ -3056,14 +3064,18 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
+            return this.parseSpotOrUtaTickers (response, symbolsNormalized);
         }
+    }
+
+    parseSpotOrUtaTickers (response: Dict, symbolsNormalized: Strings): Tickers {
         const data = this.safeDict (response, 'data', {});
         const tickers = this.safeList2 (data, 'ticker', 'list', []);
         const time = this.safeInteger2 (data, 'time', 'ts');
         const result: Dict = {};
         for (let i = 0; i < tickers.length; i++) {
             const ticker = this.parseSpotOrUtaTicker (this.extend (tickers[i], { 'time': time }));
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -3073,12 +3085,7 @@ export default class kucoin extends Exchange {
 
     override async fetchContractTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         const [ method, paramsMethod ] = this.handleOptionStringAndParams (params, 'fetchTickers', 'method', 'futuresPublicGetContractsActive');
-        let response: Dict;
-        if (method === 'futuresPublicGetAllTickers') {
-            response = await this.futuresPublicGetAllTickers (paramsMethod);
-        } else {
-            response = await this.futuresPublicGetContractsActive (paramsMethod);
-        }
+        const response: Dict = (method === 'futuresPublicGetAllTickers') ? await this.futuresPublicGetAllTickers (paramsMethod) : await this.futuresPublicGetContractsActive (paramsMethod);
         //
         //    {
         //        "code": "200000",
@@ -3187,12 +3194,11 @@ export default class kucoin extends Exchange {
         };
         const uta = false;
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchTicker', 'uta', uta);
-        let response: Dict;
         let result: NullableDict = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTicker', market, paramsUta);
         if (utaOption) {
             request['tradeType'] = this.typeToTradeType (type);
-            response = await this.utaGetMarketTicker (this.extend (request, paramsMarketType));
+            const response: Dict = await this.utaGetMarketTicker (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -3225,8 +3231,8 @@ export default class kucoin extends Exchange {
             const data = this.safeDict (response, 'data', {});
             const resultList = this.safeList (data, 'list', []);
             result = this.safeDict (resultList, 0, {});
-        } else if (this.safeBool (market, 'contract', false)) {
-            response = await this.futuresPublicGetTicker (this.extend (request, paramsMarketType));
+        } else if (market['contract']) {
+            const response: Dict = await this.futuresPublicGetTicker (this.extend (request, paramsMarketType));
             //
             //    {
             //        "code": "200000",
@@ -3248,7 +3254,7 @@ export default class kucoin extends Exchange {
             const data = this.safeDict (response, 'data', {}) as Dict;
             return this.parseTicker (data, market);
         } else {
-            response = await this.publicGetMarketStats (this.extend (request, paramsMarketType));
+            const response: Dict = await this.publicGetMarketStats (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -3295,19 +3301,18 @@ export default class kucoin extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
-        if (this.safeBool (market, 'contract', false)) {
-            response = await this.futuresPublicGetMarkPriceSymbolCurrent (this.extend (request, params));
+        if (market['contract']) {
+            const response: Dict = await this.futuresPublicGetMarkPriceSymbolCurrent (this.extend (request, params));
             const data = this.safeDict (response, 'data', {}) as Dict;
             return this.parseTicker (data, market);
         } else {
-            response = await this.publicGetMarkPriceSymbolCurrent (this.extend (request, params));
+            const response: Dict = await this.publicGetMarkPriceSymbolCurrent (this.extend (request, params));
             const data = this.safeDict (response, 'data', {}) as Dict;
             return this.parseSpotOrUtaTicker (data, market);
         }
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "1545904980",             // Start time of the candle cycle
@@ -3364,16 +3369,12 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let uta = false;
-        let paramsRequest = undefined;
-        [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'uta', uta);
+        const [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'uta', false);
         const priceType = this.safeString (paramsRequest, 'price');
-        if ((priceType !== undefined) && (!uta)) {
-            uta = true; // mark, index, premiumIndex price types are only available for UTA
-        }
-        if (uta) {
+        // mark, index, premiumIndex price types are only available for UTA
+        if (uta || (priceType !== undefined)) {
             return await this.fetchUTAOHLCV (symbol, timeframe, since, limit, paramsRequest);
-        } else if (this.safeBool (market, 'contract', false)) {
+        } else if (market['contract']) {
             return await this.fetchContractOHLCV (symbol, timeframe, since, limit, paramsRequest);
         } else {
             return await this.fetchSpotOHLCV (symbol, timeframe, since, limit, paramsRequest);
@@ -3551,7 +3552,7 @@ export default class kucoin extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        const timeframeOptions = this.safeDict (this.options, 'timeframes', {});
+        const timeframeOptions: Dict = this.options['timeframes'];
         const swapTimeframes = this.safeDict (timeframeOptions, 'swap', {});
         const parsedTimeframe = this.safeInteger (swapTimeframes, timeframe);
         if (parsedTimeframe !== undefined) {
@@ -3612,7 +3613,7 @@ export default class kucoin extends Exchange {
         };
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (params);
         if (networkCode !== undefined) {
-            request['chain'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code')); // docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
+            request['chain'] = this.networkCodeToId (networkCode, currency['code']); // docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
         }
         const response = await this.privatePostDepositAddressCreate (this.extend (request, paramsNetworkCode));
         // {"code":"260000","msg":"Deposit address already exists."}
@@ -3654,7 +3655,7 @@ export default class kucoin extends Exchange {
         let accountType = 'main';
         let paramsRequest: Dict;
         [ accountType, paramsRequest ] = this.handleOptionStringAndParams (params, 'fetchDepositAddress', 'accountType', accountType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountId = this.safeString (accountsByType, accountType, accountType);
         let uta = await this.isUTAEnabled ();
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (paramsRequest, 'fetchDepositAddress', 'uta', uta);
@@ -3673,7 +3674,7 @@ export default class kucoin extends Exchange {
         let networkCode: Str = undefined;
         [ networkCode, paramsRequest ] = this.handleNetworkCodeAndParams (paramsRequest);
         if (networkCode !== undefined) {
-            const _netIdTmp = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            const _netIdTmp = this.networkCodeToId (networkCode, currency['code']);
             if (_netIdTmp !== undefined) {
                 request['chain'] = _netIdTmp.toLowerCase ();
             }
@@ -3781,7 +3782,7 @@ export default class kucoin extends Exchange {
         let uta = await this.isUTAEnabled ();
         let paramsRequest: Dict;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchDepositAddressesByNetwork', 'uta', uta);
-        let response: Dict;
+        let chains: Dict[] = [];
         if (uta) {
             let networkCode: Str = undefined;
             [ networkCode, paramsRequest ] = this.handleNetworkCodeAndParams (paramsRequest);
@@ -3809,11 +3810,12 @@ export default class kucoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.utaPrivateGetAssetDepositAddress (this.extend (request, paramsRequest));
+            const response: Dict = await this.utaPrivateGetAssetDepositAddress (this.extend (request, paramsRequest));
+            chains = this.safeList (response, 'data', []);
         } else {
             const version = this.getDepositAddressesVersion ();
             this.setDepositAddressesVersion ('v2');
-            response = await this.privateGetDepositAddresses (this.extend (request, paramsRequest));
+            const response: Dict = await this.privateGetDepositAddresses (this.extend (request, paramsRequest));
             //
             //     {
             //         "code": "200000",
@@ -3830,9 +3832,9 @@ export default class kucoin extends Exchange {
             //     }
             //
             this.setDepositAddressesVersion (version);
+            chains = this.safeList (response, 'data', []);
         }
-        const chains: Dict[] = this.safeList (response, 'data', []);
-        const parsed = this.parseDepositAddresses (chains, [ this.safeString (currency, 'code', '') ], false, {
+        const parsed = this.parseDepositAddresses (chains, [ currency['code'] ], false, {
             'currency': currency['code'],
         });
         return this.indexBy (parsed, 'network') as DepositAddresses;
@@ -3862,7 +3864,6 @@ export default class kucoin extends Exchange {
         const isAuthenticated = this.checkRequiredCredentials (false);
         const uta = false;
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchOrderBook', 'uta', uta);
-        let response: Dict;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrderBook', market, paramsUta);
         if (utaOption) {
             // the endpoint returns a single level when limit is omitted and rejects values above 1000, so request the full book instead
@@ -3877,7 +3878,7 @@ export default class kucoin extends Exchange {
             } else {
                 request['tradeType'] = 'FUTURES';
             }
-            response = await this.utaV2GetMarketOrderbook (this.extend (request, paramsMarketType));
+            const response: Dict = await this.utaV2GetMarketOrderbook (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -3897,6 +3898,7 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
+            return this.parseKucoinOrderBook (response, market['symbol'], level);
         } else if ((type !== 'spot') && (type !== 'margin')) {
             if (level !== 2 && level !== undefined) {
                 throw new BadRequest (this.id + ' fetchOrderBook() can only return level 2');
@@ -3905,7 +3907,8 @@ export default class kucoin extends Exchange {
                 // full L2 snapshot - required for correct ws diff-sync: the futures delta
                 // stream covers the whole book while depth20/depth100 truncate the snapshot,
                 // see https://github.com/ccxt/ccxt/issues/22063
-                response = await this.futuresPublicGetLevel2Snapshot (this.extend (request, paramsMarketType));
+                const response: Dict = await this.futuresPublicGetLevel2Snapshot (this.extend (request, paramsMarketType));
+                return this.parseKucoinOrderBook (response, market['symbol'], level);
             } else if (limit === 20) {
                 //
                 //     {
@@ -3925,9 +3928,11 @@ export default class kucoin extends Exchange {
                 //         }
                 //     }
                 //
-                response = await this.futuresPublicGetLevel2Depth20 (this.extend (request, paramsMarketType));
+                const response: Dict = await this.futuresPublicGetLevel2Depth20 (this.extend (request, paramsMarketType));
+                return this.parseKucoinOrderBook (response, market['symbol'], level);
             } else if (limit === 100) {
-                response = await this.futuresPublicGetLevel2Depth100 (this.extend (request, paramsMarketType));
+                const response: Dict = await this.futuresPublicGetLevel2Depth100 (this.extend (request, paramsMarketType));
+                return this.parseKucoinOrderBook (response, market['symbol'], level);
             } else {
                 throw new BadRequest (this.id + ' fetchOrderBook() limit argument must be 20 or 100');
             }
@@ -3943,10 +3948,15 @@ export default class kucoin extends Exchange {
                 }
                 request['limit'] = (limit !== undefined) ? limit : 100;
             }
-            response = await this.publicGetMarketOrderbookLevelLevelLimit (this.extend (request, paramsMarketType));
+            const response: Dict = await this.publicGetMarketOrderbookLevelLevelLimit (this.extend (request, paramsMarketType));
+            return this.parseKucoinOrderBook (response, market['symbol'], level);
         } else {
-            response = await this.privateGetMarketOrderbookLevel2 (this.extend (request, paramsMarketType));
+            const response: Dict = await this.privateGetMarketOrderbookLevel2 (this.extend (request, paramsMarketType));
+            return this.parseKucoinOrderBook (response, market['symbol'], level);
         }
+    }
+
+    parseKucoinOrderBook (response: Dict, symbol: string, level: int): OrderBook {
         //
         // public (v1) market/orderbook/level2_20 and market/orderbook/level2_100
         //
@@ -3986,12 +3996,12 @@ export default class kucoin extends Exchange {
                 timestamp = this.parseToInt (nanoseconds / 1000000);
             }
         }
-        const orderbook = this.parseOrderBook (data, market['symbol'], timestamp, 'bids', 'asks', level - 2, level - 1);
+        const orderbook = this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks', level - 2, level - 1);
         orderbook['nonce'] = this.safeInteger (data, 'sequence');
         return orderbook;
     }
 
-    checkTriggerPrices (params: Dict) {
+    checkTriggerPrices (params: Dict): void {
         const triggerPrice = this.safeNumber2 (params, 'triggerPrice', 'stopPrice');
         const stopLossPrice = this.safeNumber (params, 'stopLossPrice');
         const takeProfitPrice = this.safeNumber (params, 'takeProfitPrice');
@@ -4036,12 +4046,12 @@ export default class kucoin extends Exchange {
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'createOrder', 'uta', uta);
         if (utaOption) {
             return await this.createUtaOrder (symbol, type, side, amount, price, paramsUta);
-        } else if (this.safeBool (market, 'spot', false)) {
+        } else if (market['spot']) {
             return await this.createSpotOrder (symbol, type, side, amount, price, paramsUta);
-        } else if (this.safeBool (market, 'contract', false)) {
+        } else if (market['contract']) {
             return await this.createContractOrder (symbol, type, side, amount, price, paramsUta);
         } else {
-            throw new NotSupported (this.id + ' createOrder() does not support market ' + this.safeString (market, 'type', ''));
+            throw new NotSupported (this.id + ' createOrder() does not support market ' + market['type']);
         }
     }
 
@@ -4108,31 +4118,7 @@ export default class kucoin extends Exchange {
         const isMarginOrder = tradeType === 'MARGIN_TRADE' || marginMode !== undefined;
         // don't omit anything before calling createOrderRequest
         const orderRequest = this.createSpotOrderRequest (symbol, type, side, amount, price, paramsSync);
-        let response: Dict;
-        if (testOrder) {
-            if (isMarginOrder) {
-                // the classic margin order endpoints are deprecated
-                response = await this.privatePostHfMarginOrderTest (orderRequest);
-            } else if (hf === true) {
-                response = await this.privatePostHfOrdersTest (orderRequest);
-            } else {
-                response = await this.privatePostOrdersTest (orderRequest);
-            }
-        } else if (isTriggerOrder) {
-            if (isMarginOrder) {
-                response = await this.privatePostHfMarginStopOrder (orderRequest);
-            } else {
-                response = await this.privatePostStopOrder (orderRequest);
-            }
-        } else if (isMarginOrder) {
-            response = await this.privatePostHfMarginOrder (orderRequest);
-        } else if (useSync) {
-            response = await this.privatePostHfOrdersSync (orderRequest);
-        } else if (hf === true) {
-            response = await this.privatePostHfOrders (orderRequest);
-        } else {
-            response = await this.privatePostOrders (orderRequest);
-        }
+        const response: Dict = await this.submitSpotOrder (orderRequest, testOrder, isMarginOrder, isTriggerOrder, useSync, hf === true);
         //
         //     {
         //         "code": "200000",
@@ -4143,6 +4129,35 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeDict (response, 'data', {}) as Dict;
         return this.parseOrder (this.extend ({}, data), market);
+    }
+
+    async submitSpotOrder (orderRequest: Dict, testOrder: boolean, isMarginOrder: boolean, isTriggerOrder: boolean, useSync: boolean, hf: boolean): Promise<Dict> {
+        if (testOrder) {
+            if (isMarginOrder) {
+                // the classic margin order endpoints are deprecated
+                return await this.privatePostHfMarginOrderTest (orderRequest);
+            }
+            if (hf) {
+                return await this.privatePostHfOrdersTest (orderRequest);
+            }
+            return await this.privatePostOrdersTest (orderRequest);
+        }
+        if (isTriggerOrder) {
+            if (isMarginOrder) {
+                return await this.privatePostHfMarginStopOrder (orderRequest);
+            }
+            return await this.privatePostStopOrder (orderRequest);
+        }
+        if (isMarginOrder) {
+            return await this.privatePostHfMarginOrder (orderRequest);
+        }
+        if (useSync) {
+            return await this.privatePostHfOrdersSync (orderRequest);
+        }
+        if (hf) {
+            return await this.privatePostHfOrders (orderRequest);
+        }
+        return await this.privatePostOrders (orderRequest);
     }
 
     createSpotOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
@@ -4205,7 +4220,7 @@ export default class kucoin extends Exchange {
             if (marginMode === 'isolated') {
                 throw new BadRequest (this.id + ' createOrder does not support isolated margin for stop orders');
             } else if (marginMode === 'cross') {
-                const marginModes: Dict = this.safeDict (this.options, 'marginModes', {});
+                const marginModes: Dict = this.options['marginModes'];
                 request['tradeType'] = this.safeString (marginModes, marginMode);
             }
         } else if (isMarginOrder) {
@@ -4221,7 +4236,7 @@ export default class kucoin extends Exchange {
         return this.extend (request, paramsOmitted);
     }
 
-    marketOrderAmountToPrecision (symbol: Str, amount: any): string {
+    marketOrderAmountToPrecision (symbol: Str, amount: string | number): string {
         const market = this.market (symbol);
         const marketInfo: Dict = this.safeDict (market, 'info', {});
         const marketPrecision: Dict = this.safeDict (market, 'precision', {});
@@ -4279,16 +4294,7 @@ export default class kucoin extends Exchange {
         const paramsOmitted: Dict = this.omit (params, 'test');
         const hasTpOrSlOrder = (this.safeDict (paramsOmitted, 'stopLoss') !== undefined) || (this.safeDict (paramsOmitted, 'takeProfit') !== undefined);
         const orderRequest = this.createContractOrderRequest (symbol, type, side, amount, price, paramsOmitted);
-        let response: Dict;
-        if (testOrder) {
-            response = await this.futuresPrivatePostOrdersTest (orderRequest);
-        } else {
-            if (hasTpOrSlOrder) {
-                response = await this.futuresPrivatePostStOrders (orderRequest);
-            } else {
-                response = await this.futuresPrivatePostOrders (orderRequest);
-            }
-        }
+        const response: Dict = await this.submitContractOrder (orderRequest, testOrder, hasTpOrSlOrder);
         //
         //    {
         //        "code": "200000",
@@ -4299,6 +4305,16 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeDict (response, 'data', {}) as Dict;
         return this.parseOrder (this.extend ({}, data), market);
+    }
+
+    async submitContractOrder (orderRequest: Dict, testOrder: boolean, hasTpOrSlOrder: boolean): Promise<Dict> {
+        if (testOrder) {
+            return await this.futuresPrivatePostOrdersTest (orderRequest);
+        }
+        if (hasTpOrSlOrder) {
+            return await this.futuresPrivatePostStOrders (orderRequest);
+        }
+        return await this.futuresPrivatePostOrders (orderRequest);
     }
 
     createContractOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
@@ -4405,7 +4421,7 @@ export default class kucoin extends Exchange {
         if (postOnly) {
             request['postOnly'] = true;
         }
-        const hidden = this.safeValue (paramsOmitted, 'hidden');
+        const hidden = this.safeBool (paramsOmitted, 'hidden');
         if ((postOnly) && (hidden !== undefined)) {
             throw new BadRequest (this.id + ' createOrder() does not support the postOnly parameter together with a hidden parameter');
         }
@@ -4510,7 +4526,7 @@ export default class kucoin extends Exchange {
         const isSpot = market['spot'];
         const isContract = market['contract'];
         let accountMode = 'unified';
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ accountMode, paramsRequest ] = this.handleOptionStringAndParams (params, 'createOrder', 'accountMode', accountMode);
         const isUnified = (accountMode === 'unified');
         let marginMode: Str = undefined;
@@ -4748,9 +4764,9 @@ export default class kucoin extends Exchange {
                 throw new ArgumentsRequired (this.id + ' createOrders() requires a symbol for each order');
             }
             const market = this.market (symbol);
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 isSpot = true;
-            } else if (this.safeBool (market, 'contract', false)) {
+            } else if (market['contract']) {
                 isContract = true;
             }
         }
@@ -4818,14 +4834,7 @@ export default class kucoin extends Exchange {
         };
         const [ hf, paramsHf ] = this.handleHfAndParams (params);
         const [ useSync, paramsSync ] = this.handleOptionBoolAndParams (paramsHf, 'createOrders', 'sync', false);
-        let response: Dict;
-        if (useSync) {
-            response = await this.privatePostHfOrdersMultiSync (this.extend (request, paramsSync));
-        } else if (hf === true) {
-            response = await this.privatePostHfOrdersMulti (this.extend (request, paramsSync));
-        } else {
-            response = await this.privatePostOrdersMulti (this.extend (request, paramsSync));
-        }
+        const response: Dict = await this.submitSpotOrders (this.extend (request, paramsSync), useSync, hf === true);
         //
         // {
         //     "code": "200000",
@@ -4858,6 +4867,16 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeList (this.safeDict (response, 'data', {}), 'data', []);
         return this.parseOrders (data);
+    }
+
+    async submitSpotOrders (request: Dict, useSync: boolean, hf: boolean): Promise<Dict> {
+        if (useSync) {
+            return await this.privatePostHfOrdersMultiSync (request);
+        }
+        if (hf) {
+            return await this.privatePostHfOrdersMulti (request);
+        }
+        return await this.privatePostOrdersMulti (request);
     }
 
     /**
@@ -4934,7 +4953,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             throw new NotSupported (this.id + ' editOrder() supports spot markets only');
         }
         const request: Dict = {
@@ -5056,13 +5075,12 @@ export default class kucoin extends Exchange {
                 request['symbol'] = market['id'];
             }
         }
-        let response: NullableDict = undefined;
         const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'clientOid', 'clientOrderId', 'stop', 'trigger', 'tradeType' ]);
         if (clientOrderId !== undefined) {
             request['clientOid'] = clientOrderId;
             if (trigger) {
                 if (isMarginOrder) {
-                    response = await this.privateDeleteHfMarginStopOrderCancelByClientOid (this.extend (request, paramsOmitted));
+                    const response: Dict = await this.privateDeleteHfMarginStopOrderCancelByClientOid (this.extend (request, paramsOmitted));
                     const data = this.safeDict (response, 'data');
                     const orderIds = this.safeList (data, 'cancelledOrderIds', []);
                     const orderId = this.safeString (orderIds, 0);
@@ -5080,14 +5098,17 @@ export default class kucoin extends Exchange {
                     //        }
                     //    }
                     //
-                    response = await this.privateDeleteStopOrderCancelOrderByClientOid (this.extend (request, paramsOmitted));
+                    const response: Dict = await this.privateDeleteStopOrderCancelOrderByClientOid (this.extend (request, paramsOmitted));
+                    return this.parseOrder (this.safeDict (response, 'data', {}));
                 }
             } else if (isMarginOrder) {
-                response = await this.privateDeleteHfMarginOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteHfMarginOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
+                return this.parseOrder (this.safeDict (response, 'data', {}));
             } else if (useSync) {
-                response = await this.privateDeleteHfOrdersSyncClientOrderClientOid (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteHfOrdersSyncClientOrderClientOid (this.extend (request, paramsOmitted));
+                return this.parseOrder (this.safeDict (response, 'data', {}));
             } else if (hf === true) {
-                response = await this.privateDeleteHfOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteHfOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
                 //
                 //    {
                 //        "code": "200000",
@@ -5096,8 +5117,9 @@ export default class kucoin extends Exchange {
                 //        }
                 //    }
                 //
+                return this.parseOrder (this.safeDict (response, 'data', {}));
             } else {
-                response = await this.privateDeleteOrderClientOrderClientOid (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteOrderClientOrderClientOid (this.extend (request, paramsOmitted));
                 //
                 //    {
                 //        code: '200000',
@@ -5108,13 +5130,14 @@ export default class kucoin extends Exchange {
                 //        }
                 //    }
                 //
+                return this.parseOrder (this.safeDict (response, 'data', {}));
             }
-            return this.parseOrder (this.safeDict (response, 'data', {}));
         } else {
             request['orderId'] = id;
             if (trigger) {
                 if (isMarginOrder) {
-                    response = await this.privateDeleteHfMarginStopOrderCancelById (this.extend (request, paramsOmitted));
+                    const response: Dict = await this.privateDeleteHfMarginStopOrderCancelById (this.extend (request, paramsOmitted));
+                    return this.parseSpotOrderCancellation (response);
                 } else {
                     //
                     //    {
@@ -5122,14 +5145,17 @@ export default class kucoin extends Exchange {
                     //        data: { cancelledOrderIds: [ 'vs8lgpiuaco91qk8003vebu9' ] }
                     //    }
                     //
-                    response = await this.privateDeleteStopOrderOrderId (this.extend (request, paramsOmitted));
+                    const response: Dict = await this.privateDeleteStopOrderOrderId (this.extend (request, paramsOmitted));
+                    return this.parseSpotOrderCancellation (response);
                 }
             } else if (isMarginOrder) {
-                response = await this.privateDeleteHfMarginOrdersOrderId (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteHfMarginOrdersOrderId (this.extend (request, paramsOmitted));
+                return this.parseSpotOrderCancellation (response);
             } else if (useSync) {
-                response = await this.privateDeleteHfOrdersSyncOrderId (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteHfOrdersSyncOrderId (this.extend (request, paramsOmitted));
+                return this.parseSpotOrderCancellation (response);
             } else if (hf === true) {
-                response = await this.privateDeleteHfOrdersOrderId (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteHfOrdersOrderId (this.extend (request, paramsOmitted));
                 //
                 //    {
                 //        "code": "200000",
@@ -5140,23 +5166,27 @@ export default class kucoin extends Exchange {
                 //
                 return this.parseOrder (this.safeDict (response, 'data', {}));
             } else {
-                response = await this.privateDeleteOrdersOrderId (this.extend (request, paramsOmitted));
+                const response: Dict = await this.privateDeleteOrdersOrderId (this.extend (request, paramsOmitted));
                 //
                 //    {
                 //        code: '200000',
                 //        data: { cancelledOrderIds: [ '665e4fbe28051a0007245c41' ] }
                 //    }
                 //
+                return this.parseSpotOrderCancellation (response);
             }
-            const data = this.safeDict (response, 'data');
-            let orderId = this.safeString (data, 'orderId');
-            const orderIds = this.safeList (data, 'cancelledOrderIds', []);
-            orderId = this.safeString (orderIds, 0, orderId);
-            return this.safeOrder ({
-                'info': data,
-                'id': orderId,
-            });
         }
+    }
+
+    parseSpotOrderCancellation (response: Dict): Order {
+        const data = this.safeDict (response, 'data');
+        let orderId = this.safeString (data, 'orderId');
+        const orderIds = this.safeList (data, 'cancelledOrderIds', []);
+        orderId = this.safeString (orderIds, 0, orderId);
+        return this.safeOrder ({
+            'info': data,
+            'id': orderId,
+        });
     }
 
     /**
@@ -5178,7 +5208,6 @@ export default class kucoin extends Exchange {
         const clientOrderId = this.safeString2 (params, 'clientOid', 'clientOrderId');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId' ]);
         const request: Dict = {};
-        let response: Dict;
         if (clientOrderId !== undefined) {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelOrder() requires a symbol argument when cancelling by clientOrderId');
@@ -5186,11 +5215,11 @@ export default class kucoin extends Exchange {
             const market = this.market (symbol);
             request['symbol'] = market['id'];
             request['clientOid'] = clientOrderId;
-            response = await this.futuresPrivateDeleteOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
         } else {
             request['orderId'] = id;
-            response = await this.futuresPrivateDeleteOrdersOrderId (this.extend (request, paramsOmitted));
         }
+        const orderRequest: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (clientOrderId !== undefined) ? await this.futuresPrivateDeleteOrdersClientOrderClientOid (orderRequest) : await this.futuresPrivateDeleteOrdersOrderId (orderRequest);
         //
         //   {
         //       "code": "200000",
@@ -5246,7 +5275,7 @@ export default class kucoin extends Exchange {
         let marginMode: Str = undefined;
         [ marginMode, paramsOmitted ] = this.handleMarginModeAndParams ('cancelOrder', paramsOmitted);
         const isUnified = (accountMode === 'unified');
-        const tradeType = this.handleTradeType (this.safeBool (market, 'contract', false), marginMode, isUnified, paramsOmitted);
+        const tradeType = this.handleTradeType (market['contract'], marginMode, isUnified, paramsOmitted);
         request['tradeType'] = tradeType;
         const response = await this.utaPrivatePostAccountModeOrderCancel (this.extend (request, paramsOmitted));
         //
@@ -5338,31 +5367,33 @@ export default class kucoin extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument for margin non-trigger orders');
         }
         if (marginMode !== undefined) {
-            const marginModes: Dict = this.safeDict (this.options, 'marginModes', {});
+            const marginModes: Dict = this.options['marginModes'];
             request['tradeType'] = this.safeString (marginModes, marginMode);
             if (marginMode === 'isolated' && (trigger)) {
                 throw new BadRequest (this.id + ' cancelAllOrders does not support isolated margin for stop orders');
             }
         }
-        let response = undefined;
+        const response: Dict = await this.cancelAllSpotOrdersRequest (this.extend (request, query), trigger, isMarginOrders, hf === true, symbol !== undefined);
+        return [ this.safeOrder ({ 'info': response }) ];
+    }
+
+    async cancelAllSpotOrdersRequest (request: Dict, trigger: boolean, isMarginOrders: boolean, hf: boolean, hasSymbol: boolean): Promise<Dict> {
         if (trigger) {
             if (isMarginOrders) {
-                response = await this.privateDeleteHfMarginStopOrderCancel (this.extend (request, query));
-            } else {
-                response = await this.privateDeleteStopOrderCancel (this.extend (request, query));
+                return await this.privateDeleteHfMarginStopOrderCancel (request);
             }
-        } else if (isMarginOrders) {
-            response = await this.privateDeleteHfMarginOrders (this.extend (request, query));
-        } else if (hf === true) {
-            if (symbol === undefined) {
-                response = await this.privateDeleteHfOrdersCancelAll (this.extend (request, query));
-            } else {
-                response = await this.privateDeleteHfOrders (this.extend (request, query));
-            }
-        } else {
-            response = await this.privateDeleteOrders (this.extend (request, query));
+            return await this.privateDeleteStopOrderCancel (request);
         }
-        return [ this.safeOrder ({ 'info': response }) ];
+        if (isMarginOrders) {
+            return await this.privateDeleteHfMarginOrders (request);
+        }
+        if (hf) {
+            if (!hasSymbol) {
+                return await this.privateDeleteHfOrdersCancelAll (request);
+            }
+            return await this.privateDeleteHfOrders (request);
+        }
+        return await this.privateDeleteOrders (request);
     }
 
     /**
@@ -5386,12 +5417,8 @@ export default class kucoin extends Exchange {
         }
         const trigger = this.safeBool2 (params, 'stop', 'trigger', false);
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
-        let response: Dict;
-        if (trigger) {
-            response = await this.futuresPrivateDeleteStopOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.futuresPrivateDeleteOrders (this.extend (request, paramsOmitted));
-        }
+        const orderRequest: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (trigger) ? await this.futuresPrivateDeleteStopOrders (orderRequest) : await this.futuresPrivateDeleteOrders (orderRequest);
         //
         //   {
         //       "code": "200000",
@@ -5490,7 +5517,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchOrdersByStatus', 'uta', uta);
         let marketType: Str = undefined;
         if (symbol === undefined) {
@@ -5510,7 +5537,7 @@ export default class kucoin extends Exchange {
             }
         } else {
             const market = this.market (symbol);
-            marketType = this.safeString (market, 'type');
+            marketType = market['type'];
         }
         if (uta) {
             paramsRequest = this.omit (paramsRequest, 'uta');
@@ -5575,10 +5602,10 @@ export default class kucoin extends Exchange {
             request['symbol'] = market['id'];
         }
         request['tradeType'] = this.safeString (this.options['marginModes'], marginMode, 'TRADE');
-        let response = undefined;
         if (isMarginOrder && lowercaseStatus === 'active' && (!trigger)) {
             // hf margin open non-trigger orders require only symbol and tradeType params
-            response = await this.privateGetHfMarginOrdersActive (this.extend (request, query));
+            const response: Dict = await this.privateGetHfMarginOrdersActive (this.extend (request, query));
+            return this.parseSpotOrdersByStatus (response, market, since, limit);
         } else {
             if (!isMarginOrder) {
                 request['status'] = lowercaseStatus;
@@ -5596,23 +5623,21 @@ export default class kucoin extends Exchange {
             if ((until !== undefined) && (until !== 0)) {
                 request['endAt'] = until;
             }
+            const orderRequest: Dict = this.extend (request, query);
             if (trigger) {
-                if (isMarginOrder) {
-                    response = await this.privateGetHfMarginStopOrders (this.extend (request, query));
-                } else {
-                    response = await this.privateGetStopOrder (this.extend (request, query));
-                }
+                const response: Dict = (isMarginOrder) ? await this.privateGetHfMarginStopOrders (orderRequest) : await this.privateGetStopOrder (orderRequest);
+                return this.parseSpotOrdersByStatus (response, market, since, limit);
             } else if (isMarginOrder) {
-                response = await this.privateGetHfMarginOrdersDone (this.extend (request, query));
+                const response: Dict = await this.privateGetHfMarginOrdersDone (orderRequest);
+                return this.parseSpotOrdersByStatus (response, market, since, limit);
             } else if (hf === true) {
-                if (lowercaseStatus === 'active') {
-                    response = await this.privateGetHfOrdersActive (this.extend (request, query));
-                } else if (lowercaseStatus === 'done') {
-                    response = await this.privateGetHfOrdersDone (this.extend (request, query));
+                if ((lowercaseStatus !== 'active') && (lowercaseStatus !== 'done')) {
+                    return this.parseOrders ([], market, since, limit);
                 }
-            } else {
-                response = await this.privateGetOrders (this.extend (request, query));
+                const response: Dict = (lowercaseStatus === 'active') ? await this.privateGetHfOrdersActive (orderRequest) : await this.privateGetHfOrdersDone (orderRequest);
+                return this.parseSpotOrdersByStatus (response, market, since, limit);
             }
+            const ordersResponse: Dict = await this.privateGetOrders (orderRequest);
             //
             //     {
             //         "code": "200000",
@@ -5656,7 +5681,11 @@ export default class kucoin extends Exchange {
             //             ]
             //         }
             //    }
+            return this.parseSpotOrdersByStatus (ordersResponse, market, since, limit);
         }
+    }
+
+    parseSpotOrdersByStatus (response: Dict, market: Market, since: Int, limit: Int): Order[] {
         const listData = this.safeList (response, 'data');
         if (listData !== undefined) {
             return this.parseOrders (listData, market, since, limit);
@@ -5725,12 +5754,8 @@ export default class kucoin extends Exchange {
         if (until !== undefined) {
             request['endAt'] = until;
         }
-        let response: Dict;
-        if (trigger === true) {
-            response = await this.futuresPrivateGetStopOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.futuresPrivateGetOrders (this.extend (request, paramsOmitted));
-        }
+        const orderRequest: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (trigger === true) ? await this.futuresPrivateGetStopOrders (orderRequest) : await this.futuresPrivateGetOrders (orderRequest);
         //
         //     {
         //         "code": "200000",
@@ -5831,7 +5856,7 @@ export default class kucoin extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            marketType = this.safeString (market, 'type');
+            marketType = market['type'];
             request['symbol'] = market['id'];
         } else {
             marketType = this.safeString (paramsAccountMode, 'marketType');
@@ -5858,7 +5883,7 @@ export default class kucoin extends Exchange {
         } else if (lowercaseStatus === 'closed') {
             lowercaseStatus = 'done';
         }
-        let response: Dict;
+        let data: Dict = {};
         if (lowercaseStatus === 'active') {
             //
             //     {
@@ -5908,11 +5933,12 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.utaPrivateGetAccountModeOrderOpenList (this.extend (requestUntil, paramsUntil));
+            const response: Dict = await this.utaPrivateGetAccountModeOrderOpenList (this.extend (requestUntil, paramsUntil));
+            data = this.safeDict (response, 'data', {});
         } else {
-            response = await this.utaPrivateGetAccountModeOrderHistory (this.extend (requestUntil, paramsUntil));
+            const response: Dict = await this.utaPrivateGetAccountModeOrderHistory (this.extend (requestUntil, paramsUntil));
+            data = this.safeDict (response, 'data', {});
         }
-        const data = this.safeDict (response, 'data', {});
         const orders: Dict[] = this.safeList (data, 'items', []);
         return this.parseOrders (orders, market, since, limit);
     }
@@ -6021,14 +6047,11 @@ export default class kucoin extends Exchange {
         if ((id === undefined) && (clientOrderId === undefined)) {
             throw new ArgumentsRequired (this.id + ' fetchOrder() requires an id argument or a clientOrderId parameter');
         }
-        let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
-        [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchOrder', 'uta', uta);
+        const utaEnabled = await this.isUTAEnabled ();
+        const [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchOrder', 'uta', utaEnabled);
         let paramsOmitted: Dict = paramsRequest;
         if (uta) {
             paramsOmitted = this.omit (paramsRequest, 'uta');
-        }
-        if (uta) {
             return await this.fetchUtaOrder (id, symbol, paramsOmitted);
         }
         let marketType: Str = undefined;
@@ -6036,7 +6059,7 @@ export default class kucoin extends Exchange {
             [ marketType, paramsOmitted ] = this.handleMarketTypeAndParams ('fetchOrder', undefined, paramsOmitted);
         } else {
             const market = this.market (symbol);
-            marketType = this.safeString (market, 'type');
+            marketType = market['type'];
         }
         if ((marketType === 'spot') || (marketType === 'margin')) {
             return await this.fetchSpotOrder (id, symbol, paramsOmitted);
@@ -6089,24 +6112,10 @@ export default class kucoin extends Exchange {
             }
         }
         const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'stop', 'clientOid', 'clientOrderId', 'trigger' ]);
-        let response: Dict;
         if (clientOrderId !== undefined) {
             request['clientOid'] = clientOrderId;
-            if (trigger) {
-                if (isMarginOrder) {
-                    response = await this.privateGetHfMarginStopOrderClientOid (this.extend (request, paramsOmitted));
-                } else {
-                    if (symbol !== undefined) {
-                        request['symbol'] = this.safeString (market, 'id');
-                    }
-                    response = await this.privateGetStopOrderQueryOrderByClientOid (this.extend (request, paramsOmitted));
-                }
-            } else if (isMarginOrder) {
-                response = await this.privateGetHfMarginOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
-            } else if (hf === true) {
-                response = await this.privateGetHfOrdersClientOrderClientOid (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateGetOrderClientOrderClientOid (this.extend (request, paramsOmitted));
+            if (trigger && !isMarginOrder && (symbol !== undefined)) {
+                request['symbol'] = this.safeString (market, 'id');
             }
         } else {
             // a special case for undefined ids
@@ -6116,25 +6125,44 @@ export default class kucoin extends Exchange {
                 throw new InvalidOrder (this.id + ' fetchOrder() requires an order id');
             }
             request['orderId'] = id;
-            if (trigger) {
-                if (isMarginOrder) {
-                    response = await this.privateGetHfMarginStopOrderOrderId (this.extend (request, paramsOmitted));
-                } else {
-                    response = await this.privateGetStopOrderOrderId (this.extend (request, paramsOmitted));
-                }
-            } else if (isMarginOrder) {
-                response = await this.privateGetHfMarginOrdersOrderId (this.extend (request, paramsOmitted));
-            } else if (hf === true) {
-                response = await this.privateGetHfOrdersOrderId (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
-            }
         }
+        const response: Dict = await this.fetchSpotOrderResponse (this.extend (request, paramsOmitted), clientOrderId !== undefined, trigger, isMarginOrder, hf === true);
         let responseData = this.safeDict (response, 'data');
         if (responseData === undefined) {
             responseData = this.safeDict (this.safeList (response, 'data', []), 0, {});
         }
         return this.parseOrder (this.extend ({}, responseData), market);
+    }
+
+    async fetchSpotOrderResponse (request: Dict, byClientOrderId: boolean, trigger: boolean, isMarginOrder: boolean, hf: boolean): Promise<Dict> {
+        if (byClientOrderId) {
+            if (trigger) {
+                if (isMarginOrder) {
+                    return await this.privateGetHfMarginStopOrderClientOid (request);
+                }
+                return await this.privateGetStopOrderQueryOrderByClientOid (request);
+            }
+            if (isMarginOrder) {
+                return await this.privateGetHfMarginOrdersClientOrderClientOid (request);
+            }
+            if (hf) {
+                return await this.privateGetHfOrdersClientOrderClientOid (request);
+            }
+            return await this.privateGetOrderClientOrderClientOid (request);
+        }
+        if (trigger) {
+            if (isMarginOrder) {
+                return await this.privateGetHfMarginStopOrderOrderId (request);
+            }
+            return await this.privateGetStopOrderOrderId (request);
+        }
+        if (isMarginOrder) {
+            return await this.privateGetHfMarginOrdersOrderId (request);
+        }
+        if (hf) {
+            return await this.privateGetHfOrdersOrderId (request);
+        }
+        return await this.privateGetOrdersOrderId (request);
     }
 
     /**
@@ -6153,18 +6181,18 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {};
-        let response: Dict;
         const clientOrderId = this.safeString2 (params, 'clientOid', 'clientOrderId');
         if (clientOrderId !== undefined) {
             request['clientOid'] = clientOrderId;
-            response = await this.futuresPrivateGetOrdersByClientOid (this.extend (request, this.omit (params, [ 'clientOid', 'clientOrderId' ])));
         } else {
             if (id === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchOrder() requires an order id argument or clientOrderId in params');
             }
             request['orderId'] = id;
-            response = await this.futuresPrivateGetOrdersOrderId (this.extend (request, params));
         }
+        const orderParams: Dict = (clientOrderId !== undefined) ? this.omit (params, [ 'clientOid', 'clientOrderId' ]) : params;
+        const orderRequest: Dict = this.extend (request, orderParams);
+        const response: Dict = (clientOrderId !== undefined) ? await this.futuresPrivateGetOrdersByClientOid (orderRequest) : await this.futuresPrivateGetOrdersOrderId (orderRequest);
         //
         //     {
         //         "code": "200000",
@@ -6252,7 +6280,7 @@ export default class kucoin extends Exchange {
         let marginMode: Str = undefined;
         [ marginMode, paramsOmitted ] = this.handleMarginModeAndParams ('fetchOrder', paramsOmitted);
         const isUnified = (accountMode === 'unified');
-        const tradeType = this.handleTradeType (this.safeBool (market, 'contract', false), marginMode, isUnified, paramsOmitted);
+        const tradeType = this.handleTradeType (market['contract'], marginMode, isUnified, paramsOmitted);
         request['tradeType'] = tradeType;
         const response = await this.utaPrivateGetAccountModeOrderDetail (this.extend (request, paramsOmitted));
         //
@@ -6333,7 +6361,7 @@ export default class kucoin extends Exchange {
         }
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        if ((marketResolved !== undefined) && (this.safeBool (marketResolved, 'contract', false))) {
+        if ((marketResolved !== undefined) && (marketResolved['contract'])) {
             return this.parseContractOrder (order, marketResolved);
         } else {
             return this.parseSpotOrder (order, marketResolved);
@@ -6419,7 +6447,7 @@ export default class kucoin extends Exchange {
         let average = this.safeString (order, 'avgDealPrice');
         if ((average === undefined) && Precise.stringGt (filled, '0')) {
             const contractSize = this.safeString (marketResolved, 'contractSize');
-            if (this.safeBool (marketResolved, 'linear', false)) {
+            if (marketResolved['linear']) {
                 average = Precise.stringDiv (cost, Precise.stringMul (contractSize, filled));
             } else {
                 average = Precise.stringDiv (Precise.stringMul (contractSize, filled), cost);
@@ -6833,7 +6861,7 @@ export default class kucoin extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ marketType, paramsRequest ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
         let uta = await this.isUTAEnabled ();
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (paramsRequest, 'fetchMyTrades', 'uta', uta);
@@ -6869,7 +6897,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ paginate, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, paramsRequest) as Trade[];
@@ -6893,8 +6921,7 @@ export default class kucoin extends Exchange {
             request['symbol'] = market['id'];
         }
         const method = this.safeString (this.options, 'fetchMyTradesMethod');
-        let parseResponseData = false;
-        let response = undefined;
+        let tradesList: Dict[] = [];
         [ request, paramsRequest ] = this.handleUntilOption ('endAt', request, paramsRequest);
         if (hf === true) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
@@ -6905,24 +6932,26 @@ export default class kucoin extends Exchange {
                 // only returns trades up to one week after the since param
                 request['startAt'] = since;
             }
-            if (isMargin) {
-                response = await this.privateGetHfMarginFills (this.extend (request, paramsRequest));
-            } else {
-                response = await this.privateGetHfFills (this.extend (request, paramsRequest));
-            }
+            const fillsRequest: Dict = this.extend (request, paramsRequest);
+            const response: Dict = (isMargin) ? await this.privateGetHfMarginFills (fillsRequest) : await this.privateGetHfFills (fillsRequest);
+            const data = this.safeDict (response, 'data', {});
+            tradesList = this.safeList (data, 'items', []);
         } else if ((method === 'privateGetFills') || (method === 'private_get_fills')) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
             if (since !== undefined) {
                 // only returns trades up to one week after the since param
                 request['startAt'] = since;
             }
-            response = await this.privateGetFills (this.extend (request, paramsRequest));
+            const response: Dict = await this.privateGetFills (this.extend (request, paramsRequest));
+            const data = this.safeDict (response, 'data', {});
+            tradesList = this.safeList (data, 'items', []);
         } else if ((method === 'privateGetLimitFills') || (method === 'private_get_limit_fills')) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
             // takes no params
             // only returns first 1000 trades (not only "in the last 24 hours" as stated in the docs)
-            parseResponseData = true;
-            response = await this.privateGetLimitFills (this.extend (request, paramsRequest));
+            // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
+            const response: Dict = await this.privateGetLimitFills (this.extend (request, paramsRequest));
+            tradesList = this.safeList (response, 'data', []);
         } else {
             throw new ExchangeError (this.id + ' fetchMyTradesMethod() invalid method');
         }
@@ -6966,18 +6995,6 @@ export default class kucoin extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeDict (response, 'data', {});
-        // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
-        let trades: NullableList = undefined;
-        if (parseResponseData) {
-            trades = this.safeList (response, 'data', []);
-        } else {
-            trades = this.safeList (data, 'items', []);
-        }
-        let tradesList: Dict[] = [];
-        if (trades !== undefined) {
-            tradesList = trades;
-        }
         return this.parseTrades (tradesList, market, since, limit);
     }
 
@@ -7097,7 +7114,7 @@ export default class kucoin extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
-            isContract = this.safeBool (market, 'contract', false);
+            isContract = market['contract'];
         } else if ((marketType === 'spot') || (marketType === 'margin')) {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol parameter for uta spot or margin trades');
         } else {
@@ -7186,7 +7203,6 @@ export default class kucoin extends Exchange {
         // }
         const uta = false;
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchTrades', 'uta', uta);
-        let response: Dict;
         let trades: NullableList = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTrades', market, paramsUta);
         if (utaOption) {
@@ -7195,7 +7211,7 @@ export default class kucoin extends Exchange {
             } else {
                 request['tradeType'] = 'FUTURES';
             }
-            response = await this.utaGetMarketTrade (this.extend (request, paramsMarketType));
+            const response: Dict = await this.utaGetMarketTrade (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -7217,7 +7233,7 @@ export default class kucoin extends Exchange {
             const data = this.safeDict (response, 'data', {});
             trades = this.safeList (data, 'list', []);
         } else if ((type === 'spot') || (type === 'margin')) {
-            response = await this.publicGetMarketHistories (this.extend (request, paramsMarketType));
+            const response: Dict = await this.publicGetMarketHistories (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -7234,7 +7250,7 @@ export default class kucoin extends Exchange {
             //
             trades = this.safeList (response, 'data', []);
         } else {
-            response = await this.futuresPublicGetTradeHistory (this.extend (request, paramsMarketType));
+            const response: Dict = await this.futuresPublicGetTradeHistory (this.extend (request, paramsMarketType));
             //
             //      {
             //          "code": "200000",
@@ -7267,7 +7283,7 @@ export default class kucoin extends Exchange {
         }
         const marketId = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        if ((marketResolved === undefined) || (this.safeBool (marketResolved, 'spot', false))) {
+        if ((marketResolved === undefined) || (marketResolved['spot'])) {
             return this.parseSpotOrUtaTrade (trade, marketResolved);
         } else {
             return this.parseContractTrade (trade, marketResolved);
@@ -7614,16 +7630,14 @@ export default class kucoin extends Exchange {
         const uta = await this.isUTAEnabled ();
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchTradingFee', 'uta', uta);
         const request: Dict = {};
-        let response: Dict;
-        let entry: NullableDict = undefined;
         if (utaOption) {
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 request['tradeType'] = 'SPOT';
             } else {
                 request['tradeType'] = 'FUTURES';
             }
             request['symbol'] = market['id'];
-            response = await this.utaPrivateGetUserFeeRate (this.extend (request, paramsUta));
+            const response: Dict = await this.utaPrivateGetUserFeeRate (this.extend (request, paramsUta));
             //
             //     {
             //         "code": "200000",
@@ -7641,10 +7655,11 @@ export default class kucoin extends Exchange {
             //
             const data = this.safeDict (response, 'data', {});
             const dataList = this.safeList (data, 'list', []);
-            entry = this.safeDict (dataList, 0);
-        } else if (this.safeBool (market, 'spot', false)) {
+            const entry = this.safeDict (dataList, 0);
+            return this.parseTradingFeeResponse (response, entry, market);
+        } else if (market['spot']) {
             request['symbols'] = market['id'];
-            response = await this.privateGetTradeFees (this.extend (request, paramsUta));
+            const response: Dict = await this.privateGetTradeFees (this.extend (request, paramsUta));
             //
             //     {
             //         "code": "200000",
@@ -7658,10 +7673,11 @@ export default class kucoin extends Exchange {
             //     }
             //
             const data = this.safeList (response, 'data', []);
-            entry = this.safeDict (data, 0);
+            const entry = this.safeDict (data, 0);
+            return this.parseTradingFeeResponse (response, entry, market);
         } else {
             request['symbol'] = market['id'];
-            response = await this.futuresPrivateGetTradeFees (this.extend (request, paramsUta));
+            const response: Dict = await this.futuresPrivateGetTradeFees (this.extend (request, paramsUta));
             //
             //     {
             //         "code": "200000",
@@ -7673,8 +7689,12 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            entry = this.safeDict (response, 'data');
+            const entry = this.safeDict (response, 'data');
+            return this.parseTradingFeeResponse (response, entry, market);
         }
+    }
+
+    parseTradingFeeResponse (response: Dict, entry: NullableDict, market: Market): TradingFeeInterface {
         const marketId = this.safeString (entry, 'symbol');
         return {
             'info': response,
@@ -7719,7 +7739,7 @@ export default class kucoin extends Exchange {
         }
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode !== undefined) {
-            const _netIdTmp = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            const _netIdTmp = this.networkCodeToId (networkCode, currency['code']);
             if (_netIdTmp !== undefined) {
                 request['chain'] = _netIdTmp.toLowerCase ();
             }
@@ -7910,9 +7930,9 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let accountType = 'main';
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ accountType, paramsRequest ] = this.handleOptionStringAndParams (params, 'fetchDeposits', 'accountType', accountType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountId = this.safeString (accountsByType, accountType, accountType);
         if (accountId === 'contract') {
             return await this.fetchContractDeposits (code, since, limit, paramsRequest);
@@ -7936,17 +7956,15 @@ export default class kucoin extends Exchange {
             }
         }
         [ request, paramsRequest ] = this.handleUntilOption ('endAt', request, paramsRequest);
-        let response = undefined;
-        if (since !== undefined && since < 1550448000000) {
+        const historical = (since !== undefined) && (since < 1550448000000);
+        if (historical) {
             // if since is earlier than 2019-02-18T00:00:00Z
             request['startAt'] = this.parseToInt (since / 1000);
-            response = await this.privateGetHistDeposits (this.extend (request, paramsRequest));
-        } else {
-            if (since !== undefined) {
-                request['startAt'] = since;
-            }
-            response = await this.privateGetDeposits (this.extend (request, paramsRequest));
+        } else if (since !== undefined) {
+            request['startAt'] = since;
         }
+        const depositRequest: Dict = this.extend (request, paramsRequest);
+        const response: Dict = (historical) ? await this.privateGetHistDeposits (depositRequest) : await this.privateGetDeposits (depositRequest);
         //
         //     {
         //         "code": "200000",
@@ -8069,9 +8087,9 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let accountType = 'main';
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ accountType, paramsRequest ] = this.handleOptionStringAndParams (params, 'fetchWithdrawals', 'accountType', accountType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountId = this.safeString (accountsByType, accountType, accountType);
         if (accountId === 'contract') {
             return await this.fetchContractWithdrawals (code, since, limit, paramsRequest);
@@ -8096,17 +8114,15 @@ export default class kucoin extends Exchange {
             }
         }
         [ request, paramsRequest ] = this.handleUntilOption ('endAt', request, paramsRequest);
-        let response = undefined;
-        if (since !== undefined && since < 1550448000000) {
+        const historical = (since !== undefined) && (since < 1550448000000);
+        if (historical) {
             // if since is earlier than 2019-02-18T00:00:00Z
             request['startAt'] = this.parseToInt (since / 1000);
-            response = await this.privateGetHistWithdrawals (this.extend (request, paramsRequest));
-        } else {
-            if (since !== undefined) {
-                request['startAt'] = since;
-            }
-            response = await this.privateGetWithdrawals (this.extend (request, paramsRequest));
+        } else if (since !== undefined) {
+            request['startAt'] = since;
         }
+        const withdrawalRequest: Dict = this.extend (request, paramsRequest);
+        const response: Dict = (historical) ? await this.privateGetHistWithdrawals (withdrawalRequest) : await this.privateGetWithdrawals (withdrawalRequest);
         //
         //     {
         //         "code": "200000",
@@ -8210,8 +8226,8 @@ export default class kucoin extends Exchange {
         return this.parseTransactions (responseData, currency, since, limit, { 'type': 'withdrawal' });
     }
 
-    parseBalanceHelper (entry: Dict) {
-        const account = this.account ();
+    parseBalanceHelper (entry: Dict): BalanceAccount {
+        const account: BalanceAccount = this.account ();
         account['used'] = this.safeString2 (entry, 'holdBalance', 'hold');
         account['free'] = this.safeString2 (entry, 'availableBalance', 'available');
         account['total'] = this.safeString2 (entry, 'totalBalance', 'total');
@@ -8247,7 +8263,6 @@ export default class kucoin extends Exchange {
         if (utaOption) {
             return await this.fetchUtaBalance (paramsUta);
         }
-        let response = undefined;
         const request: Dict = {};
         const code = this.safeString (paramsUta, 'code');
         let currency: Currency = undefined;
@@ -8255,7 +8270,7 @@ export default class kucoin extends Exchange {
             currency = this.currency (code);
         }
         const [ requestedType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, paramsUta);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         let type = this.safeString (accountsByType, requestedType, requestedType);
         const paramsOmitted: Dict = this.omit (paramsMarketType, 'type');
         if (type === 'contract') {
@@ -8272,16 +8287,13 @@ export default class kucoin extends Exchange {
             if (currency !== undefined) {
                 request['balanceCurrency'] = currency['id'];
             }
-            response = await this.privateGetIsolatedAccounts (this.extend (request, paramsMarginMode));
-        } else if (cross) {
-            response = await this.privateGetMarginAccount (this.extend (request, paramsMarginMode));
-        } else {
+        } else if (!cross) {
             if (currency !== undefined) {
                 request['currency'] = currency['id'];
             }
             request['type'] = type;
-            response = await this.privateGetAccounts (this.extend (request, paramsMarginMode));
         }
+        const response: Dict = await this.fetchClassicBalanceResponse (this.extend (request, paramsMarginMode), isolated, cross);
         //
         // Spot
         //
@@ -8399,7 +8411,7 @@ export default class kucoin extends Exchange {
                 if (balanceType === type) {
                     const currencyId = this.safeString (balance, 'currency');
                     const codeInner2 = this.safeCurrencyCode (currencyId);
-                    const account = this.account ();
+                    const account: BalanceAccount = this.account ();
                     account['total'] = this.safeString (balance, 'balance');
                     account['free'] = this.safeString (balance, 'available');
                     account['used'] = this.safeString (balance, 'holds');
@@ -8410,6 +8422,16 @@ export default class kucoin extends Exchange {
             }
         }
         return this.safeBalance (result);
+    }
+
+    async fetchClassicBalanceResponse (request: Dict, isolated: boolean, cross: boolean): Promise<Dict> {
+        if (isolated) {
+            return await this.privateGetIsolatedAccounts (request);
+        }
+        if (cross) {
+            return await this.privateGetMarginAccount (request);
+        }
+        return await this.privateGetAccounts (request);
     }
 
     /**
@@ -8427,7 +8449,7 @@ export default class kucoin extends Exchange {
         }
         // only fetches one balance at a time
         let defaultCode = this.safeString (this.options, 'code');
-        const fetchBalanceOptions = this.safeDict (this.options, 'fetchBalance', {});
+        const fetchBalanceOptions: Dict = this.options['fetchBalance'];
         defaultCode = this.safeString (fetchBalanceOptions, 'code', defaultCode);
         const code = this.safeString (params, 'code', defaultCode);
         if (code === undefined) {
@@ -8461,7 +8483,7 @@ export default class kucoin extends Exchange {
         const data = this.safeDict (response, 'data');
         const currencyId = this.safeString (data, 'currency');
         const currencyCode = this.safeCurrencyCode (currencyId, currency);
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['free'] = this.safeString (data, 'availableBalance');
         account['total'] = this.safeString (data, 'accountEquity');
         if (currencyCode !== undefined) {
@@ -8494,12 +8516,11 @@ export default class kucoin extends Exchange {
             [ marginMode, paramsRequest ] = this.handleOptionStringAndParams (paramsRequest, 'fetchUtaBalance', 'marginMode', marginMode);
             requestedType = marginMode;
         }
-        const utaAccountsByType = this.safeDict (this.options, 'utaAccountsByType', {});
+        const utaAccountsByType: Dict = this.options['utaAccountsByType'];
         let type: Str = undefined;
         type = this.safeString (utaAccountsByType, requestedType, requestedType);
         const isIsolated = (type === 'ISOLATED');
         const request: Dict = {};
-        let response: Dict;
         if (type === 'unified') {
             request['accountMode'] = type;
             // uta
@@ -8533,7 +8554,6 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.utaPrivateGetAccountModeAccountBalance (this.extend (request, paramsRequest));
         } else {
             request['accountType'] = type;
             //
@@ -8568,8 +8588,9 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.utaPrivateGetAccountBalance (this.extend (request, paramsRequest));
         }
+        const balanceRequest: Dict = this.extend (request, paramsRequest);
+        const response: Dict = (type === 'unified') ? await this.utaPrivateGetAccountModeAccountBalance (balanceRequest) : await this.utaPrivateGetAccountBalance (balanceRequest);
         const data = this.safeDict (response, 'data', {});
         const timestamp = this.safeInteger (data, 'ts');
         let result: Dict = {
@@ -8693,7 +8714,7 @@ export default class kucoin extends Exchange {
             request['toAccountSymbol'] = toId;
             toId = 'ISOLATED';
         }
-        const utaAccountsByType = this.safeDict (this.options, 'utaAccountsByType', {});
+        const utaAccountsByType: Dict = this.options['utaAccountsByType'];
         fromId = this.safeString (utaAccountsByType, fromId, fromId);
         toId = this.safeString (utaAccountsByType, toId, toId);
         request['fromAccountType'] = fromId.toUpperCase ();
@@ -8710,7 +8731,7 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeDict (response, 'data', {});
         const transfer = this.parseTransfer (data, currency);
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             transfer['amount'] = amount;
@@ -8774,13 +8795,11 @@ export default class kucoin extends Exchange {
             toId = 'isolated';
         }
         const hfOrMining = this.isHfOrMining (fromId, toId);
-        let response: Dict;
         if (hfOrMining) {
             // new endpoint does not support hf and mining transfers
             // use old endpoint for hf and mining transfers
             request['from'] = fromId;
             request['to'] = toId;
-            response = await this.privatePostAccountsInnerTransfer (this.extend (request, paramsTransferType));
         } else {
             request['type'] = transferTypeOption;
             request['fromAccountType'] = fromId.toUpperCase ();
@@ -8793,11 +8812,12 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.privatePostAccountsUniversalTransfer (this.extend (request, paramsTransferType));
         }
+        const transferRequest: Dict = this.extend (request, paramsTransferType);
+        const response: Dict = (hfOrMining) ? await this.privatePostAccountsInnerTransfer (transferRequest) : await this.privatePostAccountsUniversalTransfer (transferRequest);
         const data = this.safeDict (response, 'data', {});
         const transfer = this.parseTransfer (data, currency);
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             transfer['amount'] = amount;
@@ -8895,7 +8915,7 @@ export default class kucoin extends Exchange {
             accountFromRaw = this.safeStringLower (transfer, 'payAccountType');
             accountToRaw = this.safeStringLower (transfer, 'recAccountType');
         }
-        const accountsByType = this.safeDict (this.options, 'accountsByType');
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountFrom = (accountFromRaw === undefined) ? undefined : this.safeString (accountsByType, accountFromRaw, accountFromRaw);
         const accountTo = (accountToRaw === undefined) ? undefined : this.safeString (accountsByType, accountToRaw, accountToRaw);
         return {
@@ -9152,7 +9172,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchLedger', 'uta', uta);
         let hf: Bool = undefined;
         [ hf, paramsRequest ] = this.handleHfAndParams (paramsRequest);
@@ -9171,7 +9191,7 @@ export default class kucoin extends Exchange {
         }
         let accountsByType = this.safeDict (this.options, 'accountsByType');
         if (uta) {
-            accountsByType = this.safeDict (this.options, 'utaAccountsByType');
+            accountsByType = this.options['utaAccountsByType'];
         }
         let type: Str = undefined;
         type = this.safeString (accountsByType, requestedType, requestedType);
@@ -9222,42 +9242,10 @@ export default class kucoin extends Exchange {
                 }
             }
         }
-        let response: Dict;
         if (uta) {
             request['accountType'] = type;
-            response = await this.utaPrivateGetAccountLedger (this.extend (request, paramsRequest));
-        } else if (hf === true) {
-            if (marginMode !== undefined) {
-                response = await this.privateGetHfMarginAccountLedgers (this.extend (request, paramsRequest));
-            } else {
-                response = await this.privateGetHfAccountsLedgers (this.extend (request, paramsRequest));
-            }
-        } else if (type === 'contract') {
-            //
-            //     {
-            //         "code": "200000",
-            //         "data": {
-            //             "dataList": [
-            //                 {
-            //                     "time": 1771765696000,
-            //                     "type": "TransferIn",
-            //                     "amount": 10.0,
-            //                     "fee": 0.0,
-            //                     "accountEquity": 54.53821148,
-            //                     "status": "Completed",
-            //                     "remark": "Transferred from Trading Account",
-            //                     "offset": 71904927,
-            //                     "currency": "USDT"
-            //                 }
-            //             ],
-            //             "hasMore": false
-            //         }
-            //     }
-            //
-            response = await this.futuresPrivateGetTransactionHistory (this.extend (request, paramsRequest));
-        } else {
-            response = await this.privateGetAccountsLedgers (this.extend (request, paramsRequest));
         }
+        const response: Dict = await this.fetchLedgerResponse (this.extend (request, paramsRequest), uta, hf === true, marginMode !== undefined, type === 'contract');
         //
         //     {
         //         "code":"200000",
@@ -9304,7 +9292,44 @@ export default class kucoin extends Exchange {
         return this.parseLedger (items, currency, since, limit);
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config: Dict = {}) {
+    async fetchLedgerResponse (request: Dict, uta: boolean, hf: boolean, isMargin: boolean, isContract: boolean): Promise<Dict> {
+        if (uta) {
+            return await this.utaPrivateGetAccountLedger (request);
+        }
+        if (hf) {
+            if (isMargin) {
+                return await this.privateGetHfMarginAccountLedgers (request);
+            }
+            return await this.privateGetHfAccountsLedgers (request);
+        }
+        if (isContract) {
+            //
+            //     {
+            //         "code": "200000",
+            //         "data": {
+            //             "dataList": [
+            //                 {
+            //                     "time": 1771765696000,
+            //                     "type": "TransferIn",
+            //                     "amount": 10.0,
+            //                     "fee": 0.0,
+            //                     "accountEquity": 54.53821148,
+            //                     "status": "Completed",
+            //                     "remark": "Transferred from Trading Account",
+            //                     "offset": 71904927,
+            //                     "currency": "USDT"
+            //                 }
+            //             ],
+            //             "hasMore": false
+            //         }
+            //     }
+            //
+            return await this.futuresPrivateGetTransactionHistory (request);
+        }
+        return await this.privateGetAccountsLedgers (request);
+    }
+
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         const versions = this.safeDict (this.options, 'versions', {});
         const apiVersions = this.safeDict (versions, this.safeString (api, 0), {});
         const methodVersions = this.safeDict (apiVersions, method, {});
@@ -9335,7 +9360,7 @@ export default class kucoin extends Exchange {
         return this.safeNumber (config, 'cost', 1);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined) {
+    override parseBorrowRate (info: unknown, currency: Currency = undefined): CrossBorrowRate {
         //
         //     {
         //         "tradeId": "62db2dcaff219600012b56cd",
@@ -9417,12 +9442,8 @@ export default class kucoin extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let response: Dict;
-        if (marginMode === 'isolated') {
-            response = await this.privateGetIsolatedAccounts (this.extend (request, paramsMarginMode));
-        } else {
-            response = await this.privateGetMarginAccounts (this.extend (request, paramsMarginMode));
-        }
+        const accountRequest: Dict = this.extend (request, paramsMarginMode);
+        const response: Dict = (marginMode === 'isolated') ? await this.privateGetIsolatedAccounts (accountRequest) : await this.privateGetMarginAccounts (accountRequest);
         //
         // Cross
         //
@@ -9689,7 +9710,7 @@ export default class kucoin extends Exchange {
         return this.parseBorrowRateHistory (rows, code, since, limit);
     }
 
-    parseBorrowRateHistories (response: any[], codes: Strings, since: Int, limit: Int): Dict {
+    parseBorrowRateHistories (response: Dict[], codes: Strings, since: Int, limit: Int): Dict {
         //
         //     [
         //         {
@@ -9738,9 +9759,8 @@ export default class kucoin extends Exchange {
         const request: Dict = {
             'currency': currency['id'],
         };
-        let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
-        [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchCrossBorrowRate', 'uta', uta);
+        const utaEnabled = await this.isUTAEnabled ();
+        const [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchCrossBorrowRate', 'uta', utaEnabled);
         if (!uta) {
             const responseClassic = await this.privateGetMarginBorrowRate (this.extend (request, paramsRequest));
             //
@@ -10004,7 +10024,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new NotSupported (this.id + ' fetchLeverage() supports contract markets only');
         }
         const request: Dict = {
@@ -10055,7 +10075,7 @@ export default class kucoin extends Exchange {
      * @param {string} [params.code] *uta margin only* the unified currency code for the margin to set the leverage for
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -10068,7 +10088,7 @@ export default class kucoin extends Exchange {
                 throw new ArgumentsRequired (this.id + ' setLeverage requires a symbol argument for contract markets');
             }
             market = this.market (symbol);
-            if (this.safeBool (market, 'contract', false)) {
+            if (market['contract']) {
                 return await this.setContractLeverage (leverage, symbol, paramsRequest);
             }
         }
@@ -10079,7 +10099,6 @@ export default class kucoin extends Exchange {
         [ marginMode, paramsRequest ] = this.handleMarginModeAndParams ('setLeverage', paramsRequest);
         let uta = await this.isUTAEnabled ();
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (paramsRequest, 'setLeverage', 'uta', uta);
-        let response: Dict = {};
         if (uta) {
             if (marginMode === 'isolated') {
                 throw new NotSupported (this.id + ' unified trading account does not support isolated margin');
@@ -10091,7 +10110,7 @@ export default class kucoin extends Exchange {
                 throw new ArgumentsRequired (this.id + ' setLeverage requires a currency code in the params["code"] for unified trading account');
             }
             request['currency'] = this.currencyId (code);
-            response = await this.utaPrivatePostAccountModeAccountModifyLeverageMarginCross (this.extend (request, paramsRequest));
+            return await this.utaPrivatePostAccountModeAccountModifyLeverageMarginCross (this.extend (request, paramsRequest));
         } else {
             if (marginMode === undefined) {
                 throw new ArgumentsRequired (this.id + ' setLeverage requires a marginMode parameter');
@@ -10103,9 +10122,8 @@ export default class kucoin extends Exchange {
                 request['symbol'] = this.safeString (market, 'id');
             }
             request['isIsolated'] = (marginMode === 'isolated');
-            response = await this.privatePostPositionUpdateUserLeverage (this.extend (request, paramsRequest));
+            return await this.privatePostPositionUpdateUserLeverage (this.extend (request, paramsRequest));
         }
-        return response;
     }
 
     /**
@@ -10138,19 +10156,17 @@ export default class kucoin extends Exchange {
         };
         const uta = await this.isUTAEnabled ();
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (paramsMarginMode, 'setLeverage', 'uta', uta);
-        let response: Dict;
         if (utaOption) {
             request['accountMode'] = 'unified';
-            response = await this.utaPrivatePostAccountModeAccountModifyLeverage (this.extend (request, paramsUta));
-        } else {
-            //
-            //    {
-            //        "code": "200000",
-            //        "data": true
-            //    }
-            //
-            response = await this.futuresPrivatePostChangeCrossUserLeverage (this.extend (request, paramsUta));
         }
+        const leverageRequest: Dict = this.extend (request, paramsUta);
+        const response: Dict = (utaOption) ? await this.utaPrivatePostAccountModeAccountModifyLeverage (leverageRequest) : await this.futuresPrivatePostChangeCrossUserLeverage (leverageRequest);
+        //
+        //    {
+        //        "code": "200000",
+        //        "data": true
+        //    }
+        //
         const data = this.safeDict (response, 'data', {});
         // the classic endpoint returns data: true, fall back to the requested leverage
         const leverageNum = this.safeNumber (data, 'leverage', leverage);
@@ -10198,7 +10214,6 @@ export default class kucoin extends Exchange {
         };
         const uta = false;
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchFundingRate', 'uta', uta);
-        let response: Dict;
         if (utaOption) {
             //
             //     {
@@ -10215,7 +10230,9 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.utaGetMarketFundingRate (this.extend (request, paramsUta));
+            const response: Dict = await this.utaGetMarketFundingRate (this.extend (request, paramsUta));
+            const data = this.safeDict (response, 'data', {});
+            return this.parseFundingRate (data, market);
         } else {
             //
             //     {
@@ -10233,10 +10250,10 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.futuresPublicGetFundingRateSymbolCurrent (this.extend (request, paramsUta));
+            const response: Dict = await this.futuresPublicGetFundingRateSymbolCurrent (this.extend (request, paramsUta));
+            const data = this.safeDict (response, 'data', {});
+            return this.parseFundingRate (data, market);
         }
-        const data = this.safeDict (response, 'data', {});
-        return this.parseFundingRate (data, market);
     }
 
     /**
@@ -10388,8 +10405,6 @@ export default class kucoin extends Exchange {
         if (until === undefined) {
             end = this.milliseconds ();
         }
-        let response: NullableDict = undefined;
-        let resultKey = 'data';
         if (utaOption) {
             request['startAt'] = start;
             request['endAt'] = end;
@@ -10407,9 +10422,10 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            const utaResponse = await this.utaGetMarketFundingRateHistory (this.extend (request, paramsOmitted));
-            response = this.safeDict (utaResponse, 'data', {});
-            resultKey = 'list';
+            const response: Dict = await this.utaGetMarketFundingRateHistory (this.extend (request, paramsOmitted));
+            const data = this.safeDict (response, 'data', {});
+            const result = this.safeList (data, 'list', []);
+            return this.parseFundingRateHistories (result, market, since, limit);
         } else {
             request['from'] = start;
             request['to'] = end;
@@ -10425,10 +10441,10 @@ export default class kucoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.futuresPublicGetContractFundingRates (this.extend (request, paramsOmitted));
+            const response: Dict = await this.futuresPublicGetContractFundingRates (this.extend (request, paramsOmitted));
+            const result = this.safeList (response, 'data', []);
+            return this.parseFundingRateHistories (result, market, since, limit);
         }
-        const result = this.safeList (response, resultKey, []);
-        return this.parseFundingRateHistories (result, market, since, limit);
     }
 
     override parseFundingRateHistory (info: Dict, market: Market = undefined): FundingRateHistory {
@@ -10474,7 +10490,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchFundingHistory', 'uta', uta);
         let request: Dict = {};
         let market: Market = undefined;
@@ -10593,10 +10609,9 @@ export default class kucoin extends Exchange {
         };
         const uta = await this.isUTAEnabled ();
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchPosition', 'uta', uta);
-        let response: Dict;
         if (utaOption) {
             request['accountMode'] = 'unified';
-            response = await this.utaPrivateGetAccountModePositionOpenList (this.extend (request, paramsUta));
+            const response: Dict = await this.utaPrivateGetAccountModePositionOpenList (this.extend (request, paramsUta));
             //
             //     {
             //         "code": "200000",
@@ -10624,7 +10639,7 @@ export default class kucoin extends Exchange {
             const data = this.safeList (response, 'data', []);
             return this.parsePosition (this.safeDict (data, 0, {}), market);
         } else {
-            response = await this.futuresPrivateGetPosition (this.extend (request, paramsUta));
+            const response: Dict = await this.futuresPrivateGetPosition (this.extend (request, paramsUta));
             //
             //    {
             //        "code": "200000",
@@ -10693,11 +10708,12 @@ export default class kucoin extends Exchange {
         }
         const uta = await this.isUTAEnabled ();
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'fetchPositions', 'uta', uta);
-        let response: Dict;
         if (utaOption) {
-            response = await this.utaPrivateGetAccountModePositionOpenList (this.extend ({ 'accountMode': 'unified', 'limit': 200 }, paramsUta));
+            const response: Dict = await this.utaPrivateGetAccountModePositionOpenList (this.extend ({ 'accountMode': 'unified', 'limit': 200 }, paramsUta));
+            const data: Dict[] = this.safeList (response, 'data', []);
+            return this.parsePositions (data, symbols);
         } else {
-            response = await this.futuresPrivateGetPositions (paramsUta);
+            const response: Dict = await this.futuresPrivateGetPositions (paramsUta);
             //
             //    {
             //        "code": "200000",
@@ -10744,9 +10760,9 @@ export default class kucoin extends Exchange {
             //        ]
             //    }
             //
+            const data: Dict[] = this.safeList (response, 'data', []);
+            return this.parsePositions (data, symbols);
         }
-        const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parsePositions (data, symbols);
     }
 
     /**
@@ -10769,9 +10785,8 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'fetchPositionsHistory', 'uta', uta);
-        let response: Dict;
         let request: Dict = {};
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         if (symbolsNormalized !== undefined) {
@@ -10816,7 +10831,6 @@ export default class kucoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.utaPrivateGetPositionHistory (this.extend (request, paramsRequest));
         } else {
             request['limit'] = (limit === undefined) ? 200 : limit;
             if (since !== undefined) {
@@ -10865,8 +10879,9 @@ export default class kucoin extends Exchange {
             //     }
             // }
             //
-            response = await this.futuresPrivateGetHistoryPositions (this.extend (request, paramsRequest));
         }
+        const historyRequest: Dict = this.extend (request, paramsRequest);
+        const response: Dict = (uta) ? await this.utaPrivateGetPositionHistory (historyRequest) : await this.futuresPrivateGetHistoryPositions (historyRequest);
         const data = this.safeDict (response, 'data');
         const items: Dict[] = this.safeList (data, 'items', []);
         return this.parsePositions (items, symbolsNormalized);
@@ -11094,7 +11109,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         let uta = await this.isUTAEnabled ();
-        let paramsRequest = undefined;
+        let paramsRequest: Dict;
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (params, 'cancelOrders', 'uta', uta);
         let market: Market = undefined;
         let isContractMarket: Bool = true; // default to contract market orders if symbol is not provided, uta endpoint requires a symbol to be provided
@@ -11135,7 +11150,6 @@ export default class kucoin extends Exchange {
             }
         }
         const request: Dict = {};
-        let response: Dict;
         let orders: Dict[] = [];
         if (uta) {
             let accountMode = 'unified';
@@ -11147,7 +11161,7 @@ export default class kucoin extends Exchange {
             const tradeType = this.handleTradeType (isContractMarket, marginMode, isUnified, paramsRequest);
             request['tradeType'] = tradeType;
             request['cancelOrderList'] = ordersRequests;
-            response = await this.utaPrivatePostAccountModeOrderCancelBatch (this.extend (request, paramsRequest));
+            const response: Dict = await this.utaPrivatePostAccountModeOrderCancelBatch (this.extend (request, paramsRequest));
             const data = this.safeDict (response, 'data', {});
             orders = this.safeList (data, 'items', []);
         } else {
@@ -11156,7 +11170,7 @@ export default class kucoin extends Exchange {
                 requestKey = 'clientOidsList';
             }
             request[requestKey] = ordersRequests;
-            response = await this.futuresPrivateDeleteOrdersMultiCancel (this.extend (request, paramsRequest));
+            const response: Dict = await this.futuresPrivateDeleteOrdersMultiCancel (this.extend (request, paramsRequest));
             //
             //   {
             //       "code": "200000",
@@ -11291,6 +11305,7 @@ export default class kucoin extends Exchange {
         //
         const currencyId = this.safeString (market, 'settle');
         const responseCode = this.safeString (response, 'code');
+        const status = (responseCode === '200000') ? 'ok' : undefined;
         return {
             'info': response,
             'symbol': market['symbol'],
@@ -11299,7 +11314,7 @@ export default class kucoin extends Exchange {
             'amount': this.parseNumber (amountString),
             'total': undefined,
             'code': this.safeCurrencyCode (currencyId),
-            'status': (responseCode === '200000') ? 'ok' : undefined,
+            'status': status,
             'timestamp': undefined,
             'datetime': undefined,
         };
@@ -11423,7 +11438,7 @@ export default class kucoin extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -11432,7 +11447,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new NotSupported (this.id + ' setMarginMode() supports contract markets only');
         }
         const request: Dict = {
@@ -11538,12 +11553,8 @@ export default class kucoin extends Exchange {
         if (marginMode !== undefined) {
             request['marginMode'] = marginMode;
         }
-        let response: NullableDict = undefined;
-        if (testOrder) {
-            response = await this.futuresPrivatePostOrdersTest (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.futuresPrivatePostOrders (this.extend (request, paramsOmitted));
-        }
+        const orderRequest: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (testOrder) ? await this.futuresPrivatePostOrdersTest (orderRequest) : await this.futuresPrivatePostOrders (orderRequest);
         return this.parseOrder (this.extend ({}, response), market);
     }
 
@@ -11562,7 +11573,7 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() supports contract markets only');
         }
         const uta = false;
@@ -11597,7 +11608,7 @@ export default class kucoin extends Exchange {
         return this.parseMarketLeverageTiers (data, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         /**
          * @ignore
          * @method
@@ -11632,8 +11643,7 @@ export default class kucoin extends Exchange {
         const tiers: List = [];
         for (let i = 0; i < info.length; i++) {
             const tier = this.safeDict (info, i, {});
-            const marketId = this.safeString (tier, 'symbol');
-            const tierMarket = this.safeMarket (marketId, marketCursor);
+            const tierMarket = this.safeMarket (this.safeString (tier, 'symbol'), marketCursor);
             marketCursor = tierMarket;
             tiers.push ({
                 'tier': this.safeNumber2 (tier, 'level', 'tier'),
@@ -11706,7 +11716,7 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeList (response, 'data', []);
         const result: Dict = {};
-        const tiers = this.parseMarketLeverageTiers (data);
+        const tiers: LeverageTier[] = this.parseMarketLeverageTiers (data);
         for (let i = 0; i < tiers.length; i++) {
             const tier = this.safeDict (tiers, i);
             const symbol = this.safeString (tier, 'symbol');
@@ -11796,7 +11806,7 @@ export default class kucoin extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} an array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    override async fetchOpenInterestHistory (symbol: string, timeframe = '5m', since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async fetchOpenInterestHistory (symbol: string, timeframe = '5m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         const timeframes: Dict = {
             '5m': '5min',
             '15m': '15min',
@@ -11865,7 +11875,7 @@ export default class kucoin extends Exchange {
         return this.safeString (getVersions, 'deposit-addresses', 'v1');
     }
 
-    setDepositAddressesVersion (version: string) {
+    setDepositAddressesVersion (version: string): void {
         const versions = this.safeDict (this.options, 'versions', {});
         const privateVersions = this.safeDict (versions, 'private', {});
         const getVersions = this.safeDict (privateVersions, 'GET', {});
@@ -11974,7 +11984,7 @@ export default class kucoin extends Exchange {
         return { 'url': apiUrl + endpoint, 'method': method, 'body': bodyJson, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             this.throwBroadlyMatchedException (this.exceptions['broad'], body, body);
             return undefined;

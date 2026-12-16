@@ -4,16 +4,9 @@
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
 use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
 use crate::exchange_generated::ExchangeBase;
 use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
 use crate::exchange::CallDynamicChecked;
-
 
 pub struct Fmfwio {
     pub parent: crate::exchanges::hitbtc::Hitbtc,
@@ -27,7 +20,6 @@ impl Fmfwio {
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
     pub fn with_config(config: crate::Config) -> Self {
         Self::new(config)
     }
@@ -35,16 +27,12 @@ impl Fmfwio {
     pub fn init(&mut self) {
         let described = Fmfwio::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
         let user_config = [std::mem::take(&mut self.userConfig)];
         <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
@@ -60,8 +48,6 @@ impl crate::exchange_generated::ExchangeBase for Fmfwio {
     {
         Box::pin(async move {
             match method {
-
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -70,46 +56,17 @@ impl crate::exchange_generated::ExchangeBase for Fmfwio {
 
 impl std::ops::Deref for Fmfwio {
     type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
+    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
 }
 
 impl std::ops::DerefMut for Fmfwio {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Fmfwio {
     pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("fmfwio".into()));
-        m.insert("name".to_string(), Value::Str("FMFW.io".into()));
-        m.insert("countries".to_string(), Value::from(vec![Value::Str("KN".into())]));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/159177712-b685b40c-5269-4cea-ac83-f7894c49525d.jpg".into()));
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Str("https://api.fmfw.io/api/3".into()));
-        m.insert("private".to_string(), Value::Str("https://api.fmfw.io/api/3".into()));
-    m
-}));
-        m.insert("www".to_string(), Value::Str("https://fmfw.io".into()));
-        m.insert("doc".to_string(), Value::Str("https://api.fmfw.io/".into()));
-        m.insert("fees".to_string(), Value::Str("https://fmfw.io/fees-and-limits".into()));
-        m.insert("referral".to_string(), Value::Str("https://fmfw.io/referral/da948b21d6c92d69".into()));
-    m
-}));
-        m.insert("fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("maker".to_string(), self.parse_number(Value::Str("0.005".into()), &[]));
-        m.insert("taker".to_string(), self.parse_number(Value::Str("0.005".into()), &[]));
-    m
-}));
-    m
-}));
-    m
-})]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("fmfwio")); __m.insert("name".to_string(), Value::from("FMFW.io")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("KN")]))); __m.insert("urls".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/1294454/159177712-b685b40c-5269-4cea-ac83-f7894c49525d.jpg")); __m.insert("api".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("public".to_string(), Value::from("https://api.fmfw.io/api/3")); __m.insert("private".to_string(), Value::from("https://api.fmfw.io/api/3")); std::sync::Arc::new(__m) })); __m.insert("www".to_string(), Value::from("https://fmfw.io")); __m.insert("doc".to_string(), Value::from("https://api.fmfw.io/")); __m.insert("fees".to_string(), Value::from("https://fmfw.io/fees-and-limits")); __m.insert("referral".to_string(), Value::from("https://fmfw.io/referral/da948b21d6c92d69")); std::sync::Arc::new(__m) })); __m.insert("fees".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("trading".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("maker".to_string(), Value::from(self.parse_number("0.005", &[]).as_f64())); __m.insert("taker".to_string(), Value::from(self.parse_number("0.005", &[]).as_f64())); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    }
+
 }
-}
+

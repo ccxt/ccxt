@@ -5,10 +5,10 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, FundingRate, Trade
+from ccxt.base.types import Balances, FundingRate, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ExchangeError
 
 
 class extended(ccxt.async_support.extended):
@@ -49,7 +49,7 @@ class extended(ccxt.async_support.extended):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.docs.extended.exchange/#order-book-stream
 
@@ -62,10 +62,10 @@ class extended(ccxt.async_support.extended):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'orderbook:' + symbolValue
         query = self.urlencode(params)
-        url = self.safe_string(self.urls['api'], 'ws', '') + '/orderbooks/' + self.safe_string(market, 'id', '')
+        url = (self.urls['api']['ws']) + '/orderbooks/' + self.safe_string(market, 'id', '')
         if len(query) > 0:
             url += '?' + query
         orderbook = await self.watch(url, messageHash, None, messageHash, {
@@ -108,7 +108,7 @@ class extended(ccxt.async_support.extended):
         if type == 'SNAPSHOT':
             snapshot = self.parse_order_book(data, symbol, timestamp, 'b', 'a', 'p', 'q')
             snapshot['nonce'] = nonce
-            orderbook.reset(snapshot)
+            (orderbook).reset(snapshot)
             client.resolve(orderbook, messageHash)
             return
         previousNonce = self.safe_integer(orderbook, 'nonce')
@@ -125,18 +125,18 @@ class extended(ccxt.async_support.extended):
         orderbook['nonce'] = nonce
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict):
         price = self.safe_float(delta, 'p')
         amount = self.safe_float_2(delta, 'c', 'q')
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list[dict]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
-    async def watch_private(self, messageHash: str, subscription: dict = None):
+    async def watch_private(self, messageHash: str, subscription: dict = None) -> object:
         self.check_required_credentials()
-        url = self.safe_string(self.urls['api'], 'ws', '') + '/account'
+        url = (self.urls['api']['ws']) + '/account'
         if (self.clients is None) or not (url in self.clients):
             defaultOptions = {
                 'ws': {
@@ -181,8 +181,8 @@ class extended(ccxt.async_support.extended):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol', '')
-            messageHash = 'orders:' + self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
+            messageHash = 'orders:' + market['symbol']
         orders = await self.watch_private(messageHash, {
             'symbol': symbolResolved,
             'limit': limit,
@@ -283,8 +283,8 @@ class extended(ccxt.async_support.extended):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol', '')
-            messageHash = 'myTrades:' + self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
+            messageHash = 'myTrades:' + market['symbol']
         trades = await self.watch_private(messageHash, {
             'symbol': symbolResolved,
             'limit': limit,
@@ -333,7 +333,7 @@ class extended(ccxt.async_support.extended):
             return
         for i in range(0, len(rawTrades)):
             trade = self.parse_trade(self.safe_dict(rawTrades, i, {}))
-            symbol = self.safe_string(trade, 'symbol')
+            symbol = trade['symbol']
             symbols[symbol] = True
             stored.append(trade)
         keys = list(symbols.keys())
@@ -342,7 +342,8 @@ class extended(ccxt.async_support.extended):
             messageHash = 'myTrades:' + key
             client.resolve(stored, messageHash)
         client.resolve(stored, 'myTrades')
-        subscriptions = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        subscriptions = list(subscriptionsByHash.keys())
         for i in range(0, len(subscriptions)):
             messageHash = subscriptions[i]
             if messageHash.find('myTrades:') == 0:
@@ -468,7 +469,7 @@ class extended(ccxt.async_support.extended):
             return
         for i in range(0, len(rawOrders)):
             order = self.parse_order(self.safe_dict(rawOrders, i, {}))
-            symbol = self.safe_string(order, 'symbol')
+            symbol = order['symbol']
             symbols[symbol] = True
             orders.append(order)
         keys = list(symbols.keys())
@@ -477,7 +478,8 @@ class extended(ccxt.async_support.extended):
             messageHash = 'orders:' + key
             client.resolve(orders, messageHash)
         client.resolve(orders, 'orders')
-        subscriptions = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        subscriptions = list(subscriptionsByHash.keys())
         for i in range(0, len(subscriptions)):
             messageHash = subscriptions[i]
             if messageHash.find('orders:') == 0:
@@ -496,10 +498,10 @@ class extended(ccxt.async_support.extended):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'fundingRate:' + symbolValue
         query = self.urlencode(params)
-        url = self.safe_string(self.urls['api'], 'ws', '') + '/funding/' + self.safe_string(market, 'id', '')
+        url = (self.urls['api']['ws']) + '/funding/' + self.safe_string(market, 'id', '')
         if len(query) > 0:
             url += '?' + query
         return await self.watch(url, messageHash, None, messageHash, {
@@ -565,10 +567,10 @@ class extended(ccxt.async_support.extended):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'markPrice:' + symbolValue
         query = self.urlencode(params)
-        url = self.safe_string(self.urls['api'], 'ws', '') + '/prices/mark/' + self.safe_string(market, 'id', '')
+        url = (self.urls['api']['ws']) + '/prices/mark/' + self.safe_string(market, 'id', '')
         if len(query) > 0:
             url += '?' + query
         return await self.watch(url, messageHash, None, messageHash, {
@@ -623,10 +625,10 @@ class extended(ccxt.async_support.extended):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'trades:' + symbolValue
         query = self.urlencode(params)
-        url = self.safe_string(self.urls['api'], 'ws', '') + '/publicTrades/' + self.safe_string(market, 'id', '')
+        url = (self.urls['api']['ws']) + '/publicTrades/' + self.safe_string(market, 'id', '')
         if len(query) > 0:
             url += '?' + query
         trades = await self.watch(url, messageHash, None, messageHash, {
@@ -665,12 +667,11 @@ class extended(ccxt.async_support.extended):
         symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'trades:' + symbol
         subscription = self.safe_dict(client.subscriptions, messageHash, {})
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             defaultLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
             limit = self.safe_integer(subscription, 'limit', defaultLimit)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         previousNonce = self.safe_integer(subscription, 'nonce')
         nonce = self.safe_integer(message, 'seq')
         if (previousNonce is not None) and (nonce is not None) and (nonce <= previousNonce):
@@ -695,14 +696,14 @@ class extended(ccxt.async_support.extended):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.candleType]: candle type: 'trades'(default), 'mark-prices', or 'index-prices'
+        :param str [params.candleType]: candle type: 'trades' (default), 'mark-prices', or 'index-prices'
         :param str [params.price]: *ignored if params.candleType is set* 'mark' or 'index' for mark price and index price candles
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         price = self.safe_string(params, 'price')
         candleType = self.safe_string(params, 'candleType')
         if candleType is None:
@@ -715,8 +716,10 @@ class extended(ccxt.async_support.extended):
         paramsOmitted = self.omit(params, ['candleType', 'price'])
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         messageHash = 'ohlcv:' + symbolValue + ':' + timeframe + ':' + candleType
-        query = self.urlencode(self.extend({'interval': interval}, paramsOmitted))
-        url = self.safe_string(self.urls['api'], 'ws', '') + '/candles/' + self.safe_string(market, 'id', '') + '/' + candleType + '?' + query
+        query = self.urlencode(self.extend({
+            'interval': interval,
+        }, paramsOmitted))
+        url = (self.urls['api']['ws']) + '/candles/' + self.safe_string(market, 'id', '') + '/' + candleType + '?' + query
         ohlcv = await self.watch(url, messageHash, None, messageHash, {
             'name': 'ohlcv',
             'symbol': symbolValue,
@@ -751,19 +754,21 @@ class extended(ccxt.async_support.extended):
         if subscription is None:
             return
         symbol = self.safe_string(subscription, 'symbol')
+        if symbol is None:
+            return
         timeframe = self.safe_string(subscription, 'timeframe', '')
         candleType = self.safe_string(subscription, 'candleType', '')
         cacheKey = timeframe
         if candleType != 'trades':
             cacheKey = cacheKey + ':' + candleType
         messageHash = self.safe_string(subscription, 'messageHash')
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.ohlcvs[symbol], cacheKey)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (cacheKey in symbolOhlcvs):
             defaultLimit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             limit = self.safe_integer(subscription, 'limit', defaultLimit)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][cacheKey] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][cacheKey] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][cacheKey]
         previousNonce = self.safe_integer(subscription, 'nonce')
         nonce = self.safe_integer(message, 'seq')
         if (previousNonce is not None) and (nonce is not None) and (nonce <= previousNonce):
@@ -779,7 +784,8 @@ class extended(ccxt.async_support.extended):
         client.resolve(stored, messageHash)
 
     def find_subscription(self, client: Client, name: str) -> dict:
-        keys = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             subscription = self.safe_dict(client.subscriptions, key)

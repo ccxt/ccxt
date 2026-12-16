@@ -21,234 +21,33 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-public class Paymium extends PaymiumApi
-{
-   public Paymium () {
-       super();
-   }
-
-   public Paymium (Object options) {
-       super(options);
-   }
-
-    public Map<String, Object> describe()
-    {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
-            put( "id", "paymium" );
-            put( "name", "Paymium" );
-            put( "countries", new ArrayList<Object>(Arrays.asList("FR", "EU")) );
-            put( "rateLimit", 2000 );
-            put( "version", "v1" );
-            put( "has", new HashMap<String, Object>() {{
-                put( "CORS", true );
-                put( "spot", true );
-                put( "margin", null );
-                put( "swap", false );
-                put( "future", false );
-                put( "option", false );
-                put( "cancelOrder", true );
-                put( "createDepositAddress", true );
-                put( "createOrder", true );
-                put( "fetchBalance", true );
-                put( "fetchDepositAddress", true );
-                put( "fetchDepositAddresses", true );
-                put( "fetchDepositAddressesByNetwork", false );
-                put( "fetchFundingHistory", false );
-                put( "fetchFundingRate", false );
-                put( "fetchFundingRateHistory", false );
-                put( "fetchFundingRates", false );
-                put( "fetchIndexOHLCV", false );
-                put( "fetchMarkOHLCV", false );
-                put( "fetchOpenInterestHistory", false );
-                put( "fetchOrderBook", true );
-                put( "fetchPremiumIndexOHLCV", false );
-                put( "fetchTicker", true );
-                put( "fetchTrades", true );
-                put( "fetchTradingFee", false );
-                put( "fetchTradingFees", false );
-                put( "transfer", true );
-            }} );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://user-images.githubusercontent.com/51840849/87153930-f0f02200-c2c0-11ea-9c0a-40337375ae89.jpg" );
-                put( "api", new HashMap<String, Object>() {{
-                    put( "rest", "https://paymium.com/api" );
-                }} );
-                put( "www", "https://www.paymium.com" );
-                put( "fees", "https://www.paymium.com/page/help/fees" );
-                put( "doc", new ArrayList<Object>(Arrays.asList("https://github.com/Paymium/api-documentation", "https://www.paymium.com/page/developers", "https://paymium.github.io/api-documentation/")) );
-                put( "referral", "https://www.paymium.com/page/sign-up?referral=eDAzPoRQFMvaAB8sf-qj" );
-            }} );
-            put( "api", new HashMap<String, Object>() {{
-                put( "public", new HashMap<String, Object>() {{
-                    put( "get", new HashMap<String, Object>() {{
-                        put( "countries", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "currencies", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "data/{currency}/ticker", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "data/{currency}/trades", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "data/{currency}/depth", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "bitcoin_charts/{id}/trades", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "bitcoin_charts/{id}/depth", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                    }} );
-                }} );
-                put( "private", new HashMap<String, Object>() {{
-                    put( "get", new HashMap<String, Object>() {{
-                        put( "user", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/addresses", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/addresses/{address}", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/orders", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/orders/{uuid}", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/price_alerts", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/withdrawals", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "merchant/get_payment/{uuid}", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                    }} );
-                    put( "post", new HashMap<String, Object>() {{
-                        put( "user/addresses", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/orders", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/withdrawals", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/email_transfers", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/payment_requests", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/price_alerts", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "merchant/create_payment", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                    }} );
-                    put( "delete", new HashMap<String, Object>() {{
-                        put( "user/orders/{uuid}", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/orders/{uuid}/cancel", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                        put( "user/price_alerts/{id}", new HashMap<String, Object>() {{
-                            put( "cost", 1 );
-                        }} );
-                    }} );
-                }} );
-            }} );
-            put( "markets", new HashMap<String, Object>() {{
-                put( "BTC/EUR", Paymium.this.safeMarketStructure(new HashMap<String, Object>() {{
-                    put( "id", "eur" );
-                    put( "symbol", "BTC/EUR" );
-                    put( "base", "BTC" );
-                    put( "quote", "EUR" );
-                    put( "baseId", "btc" );
-                    put( "quoteId", "eur" );
-                    put( "type", "spot" );
-                    put( "spot", true );
-                }}) );
-            }} );
-            put( "fees", new HashMap<String, Object>() {{
-                put( "trading", new HashMap<String, Object>() {{
-                    put( "maker", Paymium.this.parseNumber("-0.001") );
-                    put( "taker", Paymium.this.parseNumber("0.005") );
-                }} );
-            }} );
-            put( "precisionMode", TICK_SIZE );
-            put( "features", new HashMap<String, Object>() {{
-                put( "spot", new HashMap<String, Object>() {{
-                    put( "sandbox", false );
-                    put( "createOrder", new HashMap<String, Object>() {{
-                        put( "marginMode", false );
-                        put( "triggerPrice", false );
-                        put( "triggerDirection", false );
-                        put( "triggerPriceType", null );
-                        put( "stopLossPrice", false );
-                        put( "takeProfitPrice", false );
-                        put( "attachedStopLossTakeProfit", null );
-                        put( "timeInForce", new HashMap<String, Object>() {{
-                            put( "IOC", false );
-                            put( "FOK", false );
-                            put( "PO", false );
-                            put( "GTD", false );
-                        }} );
-                        put( "hedged", false );
-                        put( "trailing", false );
-                        put( "leverage", false );
-                        put( "marketBuyByCost", true );
-                        put( "marketBuyRequiresPrice", false );
-                        put( "selfTradePrevention", false );
-                        put( "iceberg", false );
-                    }} );
-                    put( "createOrders", null );
-                    put( "fetchMyTrades", null );
-                    put( "fetchOrder", null );
-                    put( "fetchOpenOrders", null );
-                    put( "fetchOrders", null );
-                    put( "fetchClosedOrders", null );
-                    put( "fetchOHLCV", null );
-                }} );
-                put( "swap", new HashMap<String, Object>() {{
-                    put( "linear", null );
-                    put( "inverse", null );
-                }} );
-                put( "future", new HashMap<String, Object>() {{
-                    put( "linear", null );
-                    put( "inverse", null );
-                }} );
-            }} );
-        }});
+public class Paymium extends PaymiumApi {
+    public Paymium() {
+        super();
     }
 
-    public Balances parseBalance(Map<String, Object> response)
-    {
-        Map<String, Object> result = new HashMap<String, Object>() {{
-            put( "info", response );
-        }};
-        List<String> currencies = (this.currencies == null ? new ArrayList<String>() : new ArrayList<String>(this.currencies.keySet()));
-        for (var i = 0; i < currencies.size(); i++)
-        {
-            String code = (currencies == null || i < 0 || i >= currencies.size() ? null : currencies.get(i));
+    public Paymium(Object options) {
+        super(options);
+    }
+
+    public Map<String, Object> describe() {
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "paymium"); put("name", "Paymium"); put("countries", new ArrayList<String>(Arrays.asList("FR", "EU"))); put("rateLimit", 2000L); put("version", "v1"); put("has", new HashMap<String, Object>() {{ put("CORS", true); put("spot", true); put("margin", null); put("swap", false); put("future", false); put("option", false); put("cancelOrder", true); put("createDepositAddress", true); put("createOrder", true); put("fetchBalance", true); put("fetchDepositAddress", true); put("fetchDepositAddresses", true); put("fetchDepositAddressesByNetwork", false); put("fetchFundingHistory", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchIndexOHLCV", false); put("fetchMarkOHLCV", false); put("fetchOpenInterestHistory", false); put("fetchOrderBook", true); put("fetchPremiumIndexOHLCV", false); put("fetchTicker", true); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", false); put("transfer", true); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/51840849/87153930-f0f02200-c2c0-11ea-9c0a-40337375ae89.jpg"); put("api", new HashMap<String, Object>() {{ put("rest", "https://paymium.com/api"); }}); put("www", "https://www.paymium.com"); put("fees", "https://www.paymium.com/page/help/fees"); put("doc", new ArrayList<String>(Arrays.asList("https://github.com/Paymium/api-documentation", "https://www.paymium.com/page/developers", "https://paymium.github.io/api-documentation/"))); put("referral", "https://www.paymium.com/page/sign-up?referral=eDAzPoRQFMvaAB8sf-qj"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("countries", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("currencies", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("data/{currency}/ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("data/{currency}/trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("data/{currency}/depth", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("bitcoin_charts/{id}/trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("bitcoin_charts/{id}/depth", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("user", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/addresses", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/addresses/{address}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/orders/{uuid}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/price_alerts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/withdrawals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("merchant/get_payment/{uuid}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("user/addresses", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/withdrawals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/email_transfers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/payment_requests", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/price_alerts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("merchant/create_payment", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("user/orders/{uuid}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/orders/{uuid}/cancel", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("user/price_alerts/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("markets", new HashMap<String, Object>() {{ put("BTC/EUR", Paymium.this.safeMarketStructure(new HashMap<String, Object>() {{ put("id", "eur"); put("symbol", "BTC/EUR"); put("base", "BTC"); put("quote", "EUR"); put("baseId", "btc"); put("quoteId", "eur"); put("type", "spot"); put("spot", true); }})); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("maker", Paymium.this.parseNumber("-0.001")); put("taker", Paymium.this.parseNumber("0.005")); }}); }}); put("precisionMode", TICK_SIZE); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerDirection", false); put("triggerPriceType", null); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", false); put("FOK", false); put("PO", false); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", true); put("marketBuyRequiresPrice", false); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", null); put("fetchOrder", null); put("fetchOpenOrders", null); put("fetchOrders", null); put("fetchClosedOrders", null); put("fetchOHLCV", null); }}); put("swap", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); }});
+    }
+
+    public Balances parseBalance(Map<String, Object> response) {
+        Map<String, Object> result = new HashMap<String, Object>();
+        result.put("info", response);
+        List<String> currencies = new ArrayList<String>((this.currencies).keySet());
+        for (int i = 0; i < (int) ((long) (currencies).size()); i++) {
+            String code = ((currencies) == null || (i) < 0 || (i) >= (currencies).size() ? null : (currencies).get(i));
             Map<String, Object> currency = this.currency(code);
-            String currencyId = (String) currency.get("id");
+            String currencyId = (String) (((currency) == null ? null : (currency).get("id")));
             String freeAmount = this.safeString(response, ("balance_" + currencyId));
-            if (!java.util.Objects.equals(freeAmount, null))
-            {
+            if (((freeAmount) != null)) {
                 Map<String, Object> account = this.account();
-                account.put("free", freeAmount);
-                account.put("used", this.safeString(response, ("locked_" + currencyId)));
-                result.put(code, account);
+                (account).put("free", freeAmount);
+                (account).put("used", this.safeString(response, ("locked_" + currencyId)));
+                (result).put(code, account);
             }
         }
         return this.safeBalance(result);
@@ -262,21 +61,17 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters)
-    {
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object fetchBalanceCore(Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> response = (this.privateGetUser(parameters)).join();
         return this.parseBalance(response);
-
     }
 
     /**
@@ -289,29 +84,23 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
-    {
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "currency", market.get("id") );
-        }};
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("currency", ((market) == null ? null : (market).get("id")));
         Map<String, Object> response = (this.publicGetDataCurrencyDepth(this.extend(request, parameters))).join();
-        return this.parseOrderBook(response, market.get("symbol"), null, "bids", "asks", "price", "amount", 2);
-
+        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "amount", null);
     }
 
-    public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market)
-    {
+    public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
         //
         // {
         //     "high":"33740.82",
@@ -336,28 +125,28 @@ public class Paymium extends PaymiumApi
         String baseVolume = this.safeString(ticker, "volume");
         String quoteVolume = Precise.stringMul(baseVolume, vwap);
         String last = this.safeString(ticker, "price");
-        return this.safeTicker(new HashMap<String, Object>() {{
-            put( "symbol", symbol );
-            put( "timestamp", timestamp );
-            put( "datetime", Paymium.this.iso8601(timestamp) );
-            put( "high", Paymium.this.safeString(ticker, "high") );
-            put( "low", Paymium.this.safeString(ticker, "low") );
-            put( "bid", Paymium.this.safeString(ticker, "bid") );
-            put( "bidVolume", null );
-            put( "ask", Paymium.this.safeString(ticker, "ask") );
-            put( "askVolume", null );
-            put( "vwap", vwap );
-            put( "open", Paymium.this.safeString(ticker, "open") );
-            put( "close", last );
-            put( "last", last );
-            put( "previousClose", null );
-            put( "change", null );
-            put( "percentage", Paymium.this.safeString(ticker, "variation") );
-            put( "average", null );
-            put( "baseVolume", baseVolume );
-            put( "quoteVolume", quoteVolume );
-            put( "info", ticker );
-        }}, market);
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("symbol", symbol);
+        _m0.put("timestamp", timestamp);
+        _m0.put("datetime", this.iso8601(timestamp));
+        _m0.put("high", this.safeString(ticker, "high"));
+        _m0.put("low", this.safeString(ticker, "low"));
+        _m0.put("bid", this.safeString(ticker, "bid"));
+        _m0.put("bidVolume", null);
+        _m0.put("ask", this.safeString(ticker, "ask"));
+        _m0.put("askVolume", null);
+        _m0.put("vwap", vwap);
+        _m0.put("open", this.safeString(ticker, "open"));
+        _m0.put("close", last);
+        _m0.put("last", last);
+        _m0.put("previousClose", null);
+        _m0.put("change", null);
+        _m0.put("percentage", this.safeString(ticker, "variation"));
+        _m0.put("average", null);
+        _m0.put("baseVolume", baseVolume);
+        _m0.put("quoteVolume", quoteVolume);
+        _m0.put("info", ticker);
+        return this.safeTicker(_m0, market);
     }
 
     /**
@@ -369,22 +158,18 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters)
-    {
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "currency", market.get("id") );
-        }};
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("currency", ((market) == null ? null : (market).get("id")));
         Map<String, Object> ticker = (this.publicGetDataCurrencyTicker(this.extend(request, parameters))).join();
         //
         // {
@@ -405,34 +190,32 @@ public class Paymium extends PaymiumApi
         // }
         //
         return this.parseTicker(ticker, market);
-
     }
 
-    public Trade parseTrade(Object trade, Map<String, Object> market)
-    {
+    public Trade parseTrade(Object trade, Map<String, Object> market) {
         Long timestamp = this.safeTimestamp(trade, "created_at_int");
         String id = this.safeString(trade, "uuid");
         Map<String, Object> marketResolved = this.safeMarket(null, market, null, null);
         String side = this.safeString(trade, "side");
         String price = this.safeString(trade, "price");
         String baseId = this.safeString(marketResolved, "base", "");
-        String amountField = ("traded_" + baseId.toLowerCase());
+        String amountField = ("traded_" + (baseId).toLowerCase());
         String amount = this.safeString(trade, amountField);
-        return this.safeTrade(new HashMap<String, Object>() {{
-            put( "info", trade );
-            put( "id", id );
-            put( "order", null );
-            put( "timestamp", timestamp );
-            put( "datetime", Paymium.this.iso8601(timestamp) );
-            put( "symbol", marketResolved.get("symbol") );
-            put( "type", null );
-            put( "side", side );
-            put( "takerOrMaker", null );
-            put( "price", price );
-            put( "amount", amount );
-            put( "cost", null );
-            put( "fee", null );
-        }}, marketResolved);
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", trade);
+        _m0.put("id", id);
+        _m0.put("order", null);
+        _m0.put("timestamp", timestamp);
+        _m0.put("datetime", this.iso8601(timestamp));
+        _m0.put("symbol", ((marketResolved) == null ? null : (marketResolved).get("symbol")));
+        _m0.put("type", null);
+        _m0.put("side", side);
+        _m0.put("takerOrMaker", null);
+        _m0.put("price", price);
+        _m0.put("amount", amount);
+        _m0.put("cost", null);
+        _m0.put("fee", null);
+        return this.safeTrade(_m0, marketResolved);
     }
 
     /**
@@ -446,25 +229,20 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "currency", market.get("id") );
-        }};
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("currency", ((market) == null ? null : (market).get("id")));
         List<Object> response = (this.publicGetDataCurrencyTrades(this.extend(request, parameters))).join();
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>() {{}});
-
+        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
     }
 
     /**
@@ -476,17 +254,14 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters)
-    {
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> response = (this.privatePostUserAddresses(parameters)).join();
         //
@@ -497,8 +272,7 @@ public class Paymium extends PaymiumApi
         //         "label": "Savings"
         //     }
         //
-        return this.parseDepositAddress(response, null);
-
+        return this.parseDepositAddress(response, (Map<String, Object>) null);
     }
 
     /**
@@ -510,21 +284,17 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters)
-    {
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "address", code );
-        }};
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("address", code);
         Map<String, Object> response = (this.privateGetUserAddressesAddress(this.extend(request, parameters))).join();
         //
         //     {
@@ -534,8 +304,7 @@ public class Paymium extends PaymiumApi
         //         "label": "Savings"
         //     }
         //
-        return this.parseDepositAddress(response, null);
-
+        return this.parseDepositAddress(response, (Map<String, Object>) null);
     }
 
     /**
@@ -547,17 +316,14 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> ((List<?>) res).stream().map(DepositAddress::new).collect(Collectors.toList()));
+    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(DepositAddress::new).collect(Collectors.toList()));
     }
 
-    private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> response = (this.privateGetUserAddresses(parameters)).join();
         //
@@ -570,12 +336,10 @@ public class Paymium extends PaymiumApi
         //         }
         //     ]
         //
-        return this.parseDepositAddresses(response, codes, false, new HashMap<String, Object>() {{}});
-
+        return this.parseDepositAddresses(response, codes, false, new HashMap<String, Object>());
     }
 
-    public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency)
-    {
+    public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
         //
         //     {
         //         "address": "1HdjGr6WCTcnmW1tNNsHX7fh4Jr5C2PeKe",
@@ -586,13 +350,13 @@ public class Paymium extends PaymiumApi
         //
         String address = this.safeString(depositAddress, "address");
         String currencyId = this.safeString(depositAddress, "currency");
-        return new HashMap<String, Object>() {{
-            put( "info", depositAddress );
-            put( "currency", Paymium.this.safeCurrencyCode(currencyId, currency) );
-            put( "network", null );
-            put( "address", address );
-            put( "tag", null );
-        }};
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", depositAddress);
+        _m0.put("currency", this.safeCurrencyCode(currencyId, currency));
+        _m0.put("network", null);
+        _m0.put("address", address);
+        _m0.put("tag", null);
+        return _m0;
     }
 
     /**
@@ -608,34 +372,29 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
-    {
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", (this.capitalize(type) + "Order"));
-        request.put("currency", market.get("id"));
+        request.put("currency", ((market) == null ? null : (market).get("id")));
         request.put("direction", side);
         request.put("amount", amount);
-        if (!java.util.Objects.equals(type, "market"))
-        {
-            request.put("price", price);
+        if (!java.util.Objects.equals(type, "market")) {
+            (request).put("price", price);
         }
         Map<String, Object> response = (this.privatePostUserOrders(this.extend(request, parameters))).join();
-        return this.safeOrder(new HashMap<String, Object>() {{
-            put( "info", response );
-            put( "id", Paymium.this.safeString(response, "uuid") );
-        }}, market);
-
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", response);
+        _m0.put("id", this.safeString(response, "uuid"));
+        return this.safeOrder(_m0, market);
     }
 
     /**
@@ -648,22 +407,18 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters)
-    {
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters)
-    {
-
-        Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "uuid", id );
-        }};
+    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("uuid", id);
         Map<String, Object> response = (this.privateDeleteUserOrdersUuidCancel(this.extend(request, parameters))).join();
-        return this.safeOrder(new HashMap<String, Object>() {{
-            put( "info", response );
-        }}, null);
-
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", response);
+        return this.safeOrder(_m0, null);
     }
 
     /**
@@ -678,29 +433,24 @@ public class Paymium extends PaymiumApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
-    {
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
         return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        if (toAccount.indexOf("@") < 0)
-        {
-            throw new ExchangeError((this.id + " transfer() only allows transfers to an email address")) ;
+        if ((((long) ((toAccount) == null ? -1 : (toAccount).indexOf("@"))) < (0L))) {
+            throw new ExchangeError((this.id + " transfer() only allows transfers to an email address"));
         }
-        if (!java.util.Objects.equals(code, "BTC") && !java.util.Objects.equals(code, "EUR"))
-        {
-            throw new ExchangeError((this.id + " transfer() only allows BTC or EUR")) ;
+        if (((!java.util.Objects.equals(code, "BTC")) && (!java.util.Objects.equals(code, "EUR")))) {
+            throw new ExchangeError((this.id + " transfer() only allows BTC or EUR"));
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        request.put("currency", currency.get("id"));
+        request.put("currency", ((currency) == null ? null : (currency).get("id")));
         request.put("amount", this.currencyToPrecision(code, amount, null));
         request.put("email", toAccount);
         Map<String, Object> response = (this.privatePostUserEmailTransfers(this.extend(request, parameters))).join();
@@ -737,11 +487,9 @@ public class Paymium extends PaymiumApi
         //     }
         //
         return this.parseTransfer(response, currency);
-
     }
 
-    public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency)
-    {
+    public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
         //
         //     {
         //         "uuid": "968f4580-e26c-4ad8-8bcd-874d23d55296",
@@ -777,55 +525,50 @@ public class Paymium extends PaymiumApi
         String currencyId = this.safeString(transfer, "currency");
         String updatedAt = this.safeString(transfer, "updated_at");
         Long timetstamp = this.parseDate(updatedAt);
-        List<Object> accountOperations = this.safeList(transfer, "account_operations", null);
-        Map<String, Object> firstOperation = this.safeDict(accountOperations, 0, new HashMap<String, Object>() {{}});
+        List<Object> accountOperations = (List<Object>) (Object) (this.safeList(transfer, "account_operations", (List<Object>) null));
+        Map<String, Object> firstOperation = this.safeDict(accountOperations, 0L, new HashMap<String, Object>());
         String status = this.safeString(transfer, "state");
-        return new HashMap<String, Object>() {{
-            put( "info", transfer );
-            put( "id", Paymium.this.safeString(transfer, "uuid") );
-            put( "timestamp", timetstamp );
-            put( "datetime", Paymium.this.iso8601(timetstamp) );
-            put( "currency", Paymium.this.safeCurrencyCode(currencyId, currency) );
-            put( "amount", Paymium.this.safeNumber(transfer, "amount", null) );
-            put( "fromAccount", null );
-            put( "toAccount", Paymium.this.safeString(firstOperation, "address") );
-            put( "status", Paymium.this.parseTransferStatus(status) );
-        }};
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("info", transfer);
+        _m0.put("id", this.safeString(transfer, "uuid"));
+        _m0.put("timestamp", timetstamp);
+        _m0.put("datetime", this.iso8601(timetstamp));
+        _m0.put("currency", this.safeCurrencyCode(currencyId, currency));
+        _m0.put("amount", this.safeNumber(transfer, "amount", null));
+        _m0.put("fromAccount", null);
+        _m0.put("toAccount", this.safeString(firstOperation, "address"));
+        _m0.put("status", this.parseTransferStatus(status));
+        return _m0;
     }
 
-    public String parseTransferStatus(String status)
-    {
-        Map<String, Object> statuses = new HashMap<String, Object>() {{
-            put( "executed", "ok" );
-        }};
+    public String parseTransferStatus(String status) {
+        Map<String, Object> statuses = new HashMap<String, Object>();
+        statuses.put("executed", "ok");
         return this.safeString(statuses, status, status);
     }
 
-    public Long nonce()
-    {
+    public Long nonce() {
         // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
-    {
-        String baseApiUrl = this.safeString(this.urls.get("api"), "rest");
-        if (java.util.Objects.equals(baseApiUrl, null))
-        {
-            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
+    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+        if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
+        if (method == null) { method = "GET"; }
+        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        String baseApiUrl = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("rest") : null));
+        if (((baseApiUrl) == null)) {
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String baseUrl = baseApiUrl;
         String url = ((((baseUrl + "/") + this.version) + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) this.omit(parameters, this.extractParams(path));
-        Boolean hasQuery = query.size() > 0;
-        if (java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "public"))
-        {
-            if (Boolean.TRUE.equals(hasQuery))
-            {
+        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Boolean hasQuery = (((long) (new ArrayList<String>((query).keySet())).size()) > (0L));
+        if (java.util.Objects.equals(((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0)), "public")) {
+            if (Boolean.TRUE.equals(hasQuery)) {
                 url = (url + ("?" + this.urlencode(query)));
             }
-        } else
-        {
+        } else {
             this.checkRequiredCredentials(true);
             // paymium requires an increasing nonce
             String nonce = String.valueOf(this.incrementingNonce());
@@ -834,56 +577,41 @@ public class Paymium extends PaymiumApi
             signedHeaders.put("Api-Key", this.apiKey);
             signedHeaders.put("Api-Nonce", nonce);
             String signedBody = "";
-            if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST") && Boolean.TRUE.equals(hasQuery))
-            {
+            if (((java.util.Objects.equals(method, "POST")) && (Boolean.TRUE.equals(hasQuery)))) {
                 signedBody = this.json(query);
             }
-            if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST"))
-            {
-                if (Boolean.TRUE.equals(hasQuery))
-                {
+            if (java.util.Objects.equals(method, "POST")) {
+                if (Boolean.TRUE.equals(hasQuery)) {
                     auth = (auth + signedBody);
-                    signedHeaders.put("Content-Type", "application/json");
+                    (signedHeaders).put("Content-Type", "application/json");
                 }
-            } else
-            {
-                if (Boolean.TRUE.equals(hasQuery))
-                {
-                    String queryString = this.urlencode(query);
-                    auth = ((nonce + url) + queryString);
-                    url = (url + ("?" + queryString));
-                }
+            } else if (Boolean.TRUE.equals(hasQuery)) {
+                String queryString = this.urlencode(query);
+                auth = ((nonce + url) + queryString);
+                url = (url + ("?" + queryString));
             }
-            signedHeaders.put("Api-Signature", this.hmac(this.encode(auth), this.encode(this.secret), sha256()));
-            {
-                HashMap<String, Object> h2kMap0 = new HashMap<String, Object>();
-                h2kMap0.put("url", url);
-                h2kMap0.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
-                h2kMap0.put("body", signedBody);
-                h2kMap0.put("headers", signedHeaders);
-                return h2kMap0;
-            }
+            (signedHeaders).put("Api-Signature", this.hmac(this.encode(auth), this.encode(this.secret), sha256()));
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("url", url);
+            _m1.put("method", method);
+            _m1.put("body", signedBody);
+            _m1.put("headers", signedHeaders);
+            return _m1;
         }
-        {
-            HashMap<String, Object> h2kMap1 = new HashMap<String, Object>();
-            h2kMap1.put("url", url);
-            h2kMap1.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
-            h2kMap1.put("body", null);
-            h2kMap1.put("headers", null);
-            return h2kMap1;
-        }
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("url", url);
+        _m2.put("method", method);
+        _m2.put("body", null);
+        _m2.put("headers", null);
+        return _m2;
     }
 
-    public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody)
-    {
-        if (java.util.Objects.equals(response, null))
-        {
+    public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody) {
+        if (((response) == null)) {
             return null;
         }
-        boolean errors = (this.safeValue(response, "errors")) != null;
-        if (errors)
-        {
-            throw new ExchangeError(((this.id + " ") + this.json(response))) ;
+        if ((((((((this.safeList(response, "errors", (List<Object>) null)) != null))) || ((((this.safeDict(response, "errors", (Map<String, Object>) null)) != null))))) || ((((this.safeString(response, "errors")) != null))))) {
+            throw new ExchangeError(((this.id + " ") + this.json(response)));
         }
         return null;
     }

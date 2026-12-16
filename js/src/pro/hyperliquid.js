@@ -244,11 +244,11 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -277,14 +277,14 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const subMessageHash = 'orderbook:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         const nonce = this.incrementingNonce();
         const id = this.numberToString(nonce);
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -328,7 +328,7 @@ export default class hyperliquid extends hyperliquidRest {
         const coin = this.safeString(entry, 'coin');
         const marketId = this.coinToMarketId(coin);
         const market = this.market(marketId);
-        const symbol = this.safeString(market, 'symbol', '');
+        const symbol = market['symbol'];
         const rawData = this.safeList(entry, 'levels', []);
         const data = {
             'bids': this.safeList(rawData, 0, []),
@@ -360,14 +360,15 @@ export default class hyperliquid extends hyperliquidRest {
         }
         const bidAskSymbol = this.singleBidAskSymbol('watchBidsAsks', symbols);
         const market = this.market(bidAskSymbol);
-        const symbol = this.safeString(market, 'symbol', '');
+        const symbol = market['symbol'];
         const messageHash = 'bidask:' + symbol;
         const url = this.urls['api']['ws']['public'];
+        const coin = (market['swap']) ? market['baseName'] : market['id'];
         const request = {
             'method': 'subscribe',
             'subscription': {
                 'type': 'bbo',
-                'coin': (this.safeBool(market, 'swap', false)) ? market['baseName'] : market['id'],
+                'coin': coin,
             },
         };
         const message = this.extend(request, params);
@@ -395,18 +396,19 @@ export default class hyperliquid extends hyperliquidRest {
         }
         const bidAskSymbol = this.singleBidAskSymbol('unWatchBidsAsks', symbols);
         const market = this.market(bidAskSymbol);
-        const symbol = this.safeString(market, 'symbol', '');
+        const symbol = market['symbol'];
         const subMessageHash = 'bidask:' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         const nonce = this.incrementingNonce();
         const id = this.numberToString(nonce);
+        const coin = (market['swap']) ? market['baseName'] : market['id'];
         const request = {
             'id': id,
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'bbo',
-                'coin': (this.safeBool(market, 'swap', false)) ? market['baseName'] : market['id'],
+                'coin': coin,
             },
         };
         const message = this.extend(request, params);
@@ -486,7 +488,7 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         // the single-symbol path subscribes to the per-coin context channel, which hyperliquid
         // pushes at block cadence with full ticker fields (mark, oracle, funding, volume),
         // instead of the aggregate allMids broadcast that only carries mids and arrives at the
@@ -494,7 +496,7 @@ export default class hyperliquid extends hyperliquidRest {
         const messageHash = 'ticker:' + symbolValue;
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -524,12 +526,12 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const subMessageHash = 'ticker:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -948,11 +950,11 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -985,12 +987,12 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const subMessageHash = 'trade:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -1029,7 +1031,7 @@ export default class hyperliquid extends hyperliquidRest {
         const coin = this.safeString(first, 'coin');
         const marketId = this.coinToMarketId(coin);
         const market = this.market(marketId);
-        const symbol = this.safeString(market, 'symbol', '');
+        const symbol = market['symbol'];
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             const stored = new ArrayCache(limit);
@@ -1124,10 +1126,10 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -1163,10 +1165,10 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const url = this.urls['api']['ws']['public'];
         let wireCoin = this.safeString(market, 'id', '');
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             wireCoin = this.safeString(market, 'baseName', '');
         }
         const request = {
@@ -1621,9 +1623,9 @@ export default class hyperliquid extends hyperliquidRest {
         let messageHash = 'order';
         if (symbol !== undefined) {
             market = this.market(symbol);
-            messageHash = 'order:' + this.safeString(market, 'symbol', '');
+            messageHash = 'order:' + market['symbol'];
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (market !== undefined) ? market['symbol'] : symbol;
         const url = this.urls['api']['ws']['public'];
         const request = {
             'method': 'subscribe',
@@ -1719,7 +1721,7 @@ export default class hyperliquid extends hyperliquidRest {
             const rawOrder = data[i];
             const order = this.parseOrder(rawOrder);
             stored.append(order);
-            const symbol = this.safeString(order, 'symbol');
+            const symbol = order['symbol'];
             marketSymbols[symbol] = true;
         }
         const keys = Object.keys(marketSymbols);
@@ -1883,7 +1885,8 @@ export default class hyperliquid extends hyperliquidRest {
         const subMessageHash = 'tickers';
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        const symbols = Object.keys(this.tickers);
+        const tickers = this.extend({}, this.tickers);
+        const symbols = Object.keys(tickers);
         for (let i = 0; i < symbols.length; i++) {
             delete this.tickers[symbols[i]];
         }
@@ -2079,35 +2082,42 @@ export default class hyperliquid extends hyperliquidRest {
             return;
         }
         const topic = this.safeString(message, 'channel', '');
-        const methods = {
-            'pong': this.handlePong,
-            'trades': this.handleTrades,
-            'l2Book': this.handleOrderBook,
-            'bbo': this.handleBidAsk,
-            'candle': this.handleOHLCV,
-            'orderUpdates': this.handleOrder,
-            'userFills': this.handleMyTrades,
-            'allMids': this.handleWsTickers,
-            'activeAssetCtx': this.handleActiveAssetCtx,
-            'activeSpotAssetCtx': this.handleActiveAssetCtx,
-            'post': this.handleWsPost,
-            'subscriptionResponse': this.handleSubscriptionResponse,
-            'clearinghouseState': this.handleBalance,
-            'spotState': this.handleBalance,
-        };
-        const exacMethod = this.safeValue(methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call(this, client, message);
-            return;
+        // Match exact and decorated channel names in priority order.
+        if (topic.indexOf('pong') >= 0) {
+            this.handlePong(client, message);
         }
-        const keys = Object.keys(methods);
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            if (topic.indexOf(keys[i]) >= 0) {
-                const method = methods[key];
-                method.call(this, client, message);
-                return;
-            }
+        else if (topic.indexOf('trades') >= 0) {
+            this.handleTrades(client, message);
+        }
+        else if (topic.indexOf('l2Book') >= 0) {
+            this.handleOrderBook(client, message);
+        }
+        else if (topic.indexOf('bbo') >= 0) {
+            this.handleBidAsk(client, message);
+        }
+        else if (topic.indexOf('candle') >= 0) {
+            this.handleOHLCV(client, message);
+        }
+        else if (topic.indexOf('orderUpdates') >= 0) {
+            this.handleOrder(client, message);
+        }
+        else if (topic.indexOf('userFills') >= 0) {
+            this.handleMyTrades(client, message);
+        }
+        else if (topic.indexOf('allMids') >= 0) {
+            this.handleWsTickers(client, message);
+        }
+        else if ((topic.indexOf('activeAssetCtx') >= 0) || (topic.indexOf('activeSpotAssetCtx') >= 0)) {
+            this.handleActiveAssetCtx(client, message);
+        }
+        else if (topic.indexOf('post') >= 0) {
+            this.handleWsPost(client, message);
+        }
+        else if (topic.indexOf('subscriptionResponse') >= 0) {
+            this.handleSubscriptionResponse(client, message);
+        }
+        else if ((topic.indexOf('clearinghouseState') >= 0) || (topic.indexOf('spotState') >= 0)) {
+            this.handleBalance(client, message);
         }
     }
     ping(client) {

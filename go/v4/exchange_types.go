@@ -92,6 +92,8 @@ func listValueToTypedSlice(value any) []any {
 		return boxTypedSlice(s)
 	case []map[string]any:
 		return boxTypedSlice(s)
+	case [][]string:
+		return boxTypedSlice(s)
 	case []string:
 		return boxTypedSlice(s)
 	case []bool:

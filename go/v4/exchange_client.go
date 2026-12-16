@@ -143,13 +143,18 @@ func (this *Client) NewFuture(messageHash string) *Future {
 
 // Reject rejects specific future or all
 func (this *Client) Reject(err any, messageHash ...any) {
-	if len(messageHash) == 0 {
+	// An absent SafeString hash is the same as omitting the optional hash.
+	var key any
+	if len(messageHash) > 0 {
+		key = derefScalar(messageHash[0])
+	}
+	if key == nil || key == "" {
 		for _, future := range this.storeCall(storeSettleAll, "", func(f *Future) { rejectFuture(f, err) }).value.([]any) {
 			rejectFuture(future, err)
 		}
 		return
 	}
-	hash, ok := subsKey(messageHash[0])
+	hash, ok := key.(string)
 	if !ok {
 		panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
 	}
@@ -649,6 +654,16 @@ func (this *Client) SubscriptionGet(key any) any {
 		return nil
 	}
 	return this.subsTable().call(subsGet, keyStr, nil).value
+}
+
+// SubscriptionGroup shares a mutable channel table, not a plain map owned by one watcher.
+func SubscriptionGroup(client ClientInterface, key string) *sync.Map {
+	value, _ := client.SubscriptionLoadOrStore(key, new(sync.Map))
+	group, ok := value.(*sync.Map)
+	if !ok {
+		panic(fmt.Sprintf("subscription group %q already holds %T", key, value))
+	}
+	return group
 }
 
 // SubscriptionDict reads a subscription that holds a dictionary, nil otherwise.

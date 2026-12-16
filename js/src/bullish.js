@@ -850,7 +850,7 @@ export default class bullish extends Exchange {
                 }
             }
         }
-        const tradingFees = this.safeDict(this.fees, 'trading', {});
+        const tradingFees = this.fees['trading'];
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
@@ -1034,9 +1034,9 @@ export default class bullish extends Exchange {
             request['symbol'] = market['id'];
         }
         const clientOrderId = this.safeString(params, 'clientOrderId');
-        let response;
         if (clientOrderId !== undefined) {
-            response = await this.privateGetV1TradesClientOrderIdClientOrderId(this.extend(request, params));
+            const response = await this.privateGetV1TradesClientOrderIdClientOrderId(this.extend(request, params));
+            return this.parseTrades(response, market, since, limit);
         }
         else {
             const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchMyTrades', 'paginate', false);
@@ -1068,9 +1068,9 @@ export default class bullish extends Exchange {
             //         }, ...
             //     ]
             //
-            response = await this.privateGetV1HistoryTrades(this.extend(request, paramsSinceAndUntil));
+            const response = await this.privateGetV1HistoryTrades(this.extend(request, paramsSinceAndUntil));
+            return this.parseTrades(response, market, since, limit);
         }
-        return this.parseTrades(response, market, since, limit);
     }
     /**
      * @method
@@ -1452,7 +1452,7 @@ export default class bullish extends Exchange {
             return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, paramsPagination, maxLimit);
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadRequest(this.id + ' fetchFundingRateHistory() supports swap markets only');
         }
         const request = {
@@ -1488,7 +1488,7 @@ export default class bullish extends Exchange {
                 'datetime': datetime,
             });
         }
-        return this.filterBySymbolSinceLimit(this.sortBy(rates, 'timestamp'), this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(this.sortBy(rates, 'timestamp'), market['symbol'], since, limit);
     }
     /**
      * @method
@@ -1530,7 +1530,6 @@ export default class bullish extends Exchange {
             request['_pageSize'] = this.getClosestLimit(limit);
         }
         const [methodResolved, paramsMethod] = this.handleOptionStringAndParams(paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders');
-        let response = [];
         if (methodResolved === 'privateGetV2Orders') {
             //
             //     [
@@ -1561,15 +1560,16 @@ export default class bullish extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateGetV2Orders(this.extend(request, paramsMethod));
+            const response = await this.privateGetV2Orders(this.extend(request, paramsMethod));
+            return this.parseOrders(response, market, since, limit);
         }
         else if (methodResolved === 'privateGetV2HistoryOrders') {
-            response = await this.privateGetV2HistoryOrders(this.extend(request, paramsMethod));
+            const response = await this.privateGetV2HistoryOrders(this.extend(request, paramsMethod));
+            return this.parseOrders(response, market, since, limit);
         }
         else {
             throw new BadRequest(this.id + ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"');
         }
-        return this.parseOrders(response, market, since, limit);
     }
     handlePaginationParams(method, since = undefined, params = {}) {
         const ninetyDays = 90 * 24 * 60 * 60 * 1000;
@@ -1996,7 +1996,8 @@ export default class bullish extends Exchange {
         //     }
         //
         const marketId = this.safeString(order, 'symbol');
-        const marketResolved = this.safeMarket((market === undefined) ? marketId : undefined, market);
+        const marketIdArg = (market === undefined) ? marketId : undefined;
+        const marketResolved = this.safeMarket(marketIdArg, market);
         const symbol = this.safeSymbol(marketId, marketResolved);
         const id = this.safeString(order, 'orderId');
         const timestamp = this.safeInteger(order, 'createdAtTimestamp');
@@ -2427,7 +2428,7 @@ export default class bullish extends Exchange {
             // some currencies have multiple networks
             if (network === undefined) {
                 // use default network if not specified and multiple are available
-                network = this.safeString(this.safeDict(this.options, 'defaultNetworks', {}), code, this.safeString(this.options, 'defaultNetwork'));
+                network = this.safeString(this.options['defaultNetworks'], code, this.safeString(this.options, 'defaultNetwork'));
             }
             if (network !== undefined) {
                 // find the entry that matches the network or return first entry if not found and user did not specify a network
