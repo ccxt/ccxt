@@ -3981,6 +3981,7 @@ public class BaseExchange implements SharedExchangeSurface {
         schemas.put("setReferrer", new MsgpackSchema("type", "code"));
         schemas.put("agentSetAbstraction", new MsgpackSchema("type", "abstraction"));
         schemas.put("reserveRequestWeight", new MsgpackSchema("type", "weight"));
+        schemas.put("perpDeploy", new MsgpackSchema("type", "setFundingPremiumFormulas"));
         return schemas;
     }
 
