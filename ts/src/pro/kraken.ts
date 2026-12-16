@@ -292,7 +292,7 @@ export default class kraken extends krakenRest {
         if (isCreateOrder && (isPresetStopLoss || isPresetTakeProfit)) {
             paramsPreset = this.omit (paramsCreate, [ 'stopLoss', 'takeProfit' ]);
         }
-        const paramsOmitted: Dict = this.omit (paramsPreset, [ 'clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent' ]);
+        const paramsOmitted: Dict = this.omit (paramsPreset, [ 'clientOrderId', 'cost', 'offset', 'postOnly', 'reduceOnly', 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent' ]);
         request['params'] = orderParams;
         return [ request, paramsOmitted ];
     }

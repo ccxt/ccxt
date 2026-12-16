@@ -1752,7 +1752,7 @@
         ],
         "createOrderWs": [
             {
-                "description": "limit order with exchange specific params ccxt does not unify (sender_sub_id, stp_type) sent inside params",
+                "description": "limit order with exchange specific params ccxt does not unify (sender_sub_id, stp_type) sent inside params, and a falsy unified postOnly left out",
                 "input": [
                     "BTC/USD",
                     "limit",
@@ -1761,6 +1761,7 @@
                     60000,
                     {
                         "clientOrderId": "b2m-order-1",
+                        "postOnly": false,
                         "sender_sub_id": "client-1",
                         "stp_type": "cancel_both"
                     }
@@ -1929,7 +1930,7 @@
         ],
         "editOrderWs": [
             {
-                "description": "amend with exchange specific params ccxt does not unify (deadline) sent inside params",
+                "description": "amend with exchange specific params ccxt does not unify (deadline) sent inside params, and the unified timeInForce, reduceOnly and postOnly that amend_order does not take left out",
                 "input": [
                     "OGL7HR-SWFO4-NRQTHO",
                     "BTC/USD",
@@ -1938,6 +1939,9 @@
                     0.02,
                     61000,
                     {
+                        "timeInForce": "GTC",
+                        "reduceOnly": true,
+                        "postOnly": false,
                         "deadline": "2026-11-26T10:12:18.000Z"
                     }
                 ],
