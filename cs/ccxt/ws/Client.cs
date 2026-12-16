@@ -1195,7 +1195,6 @@ public partial class BaseExchange
             this.dispatchMessage(deserializedMessages);
         }
 
-        private const int InboundBufferCapacity = 1024;
         private const int MaxDrainBatch = 1024;
         private const int ReceiveBufferSize = 65536;
 
@@ -1299,7 +1298,7 @@ public partial class BaseExchange
             var inboundLock = new object();
             var inboundQueue = new Queue<InboundFrame>();
             using var itemsAvailable = new SemaphoreSlim(0, 1);
-            using var slotsAvailable = new SemaphoreSlim(InboundBufferCapacity, InboundBufferCapacity);
+            using var slotsAvailable = new SemaphoreSlim(MaxDrainBatch, MaxDrainBatch);
             using var stopReader = new CancellationTokenSource();
             bool wakeupSignaled = false;
             bool readerDone = false;

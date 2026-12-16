@@ -157,10 +157,7 @@ func (this *WSClient) handleOpen() {
 	this.OnOpen()
 }
 
-const (
-	wsInboundBufferSize = 1024
-	wsMaxDrainBatch     = 1024
-)
+const wsMaxDrainBatch = 1024
 
 type wsInboundFrame struct {
 	messageType int
@@ -208,7 +205,7 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 		this.ReleaseConnection(conn)
 	}()
 
-	inbound := make(chan wsInboundFrame, wsInboundBufferSize)
+	inbound := make(chan wsInboundFrame, wsMaxDrainBatch)
 	done := make(chan struct{})
 	defer close(done)
 	errCh := make(chan error, 1)
