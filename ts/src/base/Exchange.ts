@@ -4583,10 +4583,11 @@ export class BaseExchange {
 
     safeCurrencyStructure (currency: Dict): CurrencyInterface {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        const networks = this.safeDict (currency, 'networks', {});
-        const keys = Object.keys (networks);
-        const length = keys.length;
-        if (length !== 0) {
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if ('networks' in currency) {
+            const networks = this.safeDict (currency, 'networks', {});
+            const keys = Object.keys (networks);
+            const length = keys.length;
             for (let i = 0; i < length; i++) {
                 const key = keys[i];
                 const network = this.safeDict (networks, key, {});
@@ -4653,6 +4654,20 @@ export class BaseExchange {
                 });
             }
         }
+        // Avoid building nested limits when the exchange already supplied them.
+        let defaultLimits: NullableDict = undefined;
+        if (!('limits' in currency)) {
+            defaultLimits = {
+                'deposit': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'withdraw': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+            };
+        }
         return this.extend ({
             'info': undefined,
             'id': undefined,
@@ -4667,16 +4682,7 @@ export class BaseExchange {
             'fee': undefined,
             'fees': {},
             'networks': {},
-            'limits': {
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
+            'limits': defaultLimits,
         }, currency);
     }
 
@@ -7138,9 +7144,11 @@ export class BaseExchange {
         if ((currencyId === undefined) && (currency !== undefined)) {
             return currency;
         }
-        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id)) {
-            if (this.currencies_by_id[currencyId] !== undefined) {
-                return this.currencies_by_id[currencyId];
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined)) {
+            const cached = this.safeDict (this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return cached as CurrencyInterface;
             }
         }
         let code = currencyId;
@@ -8151,8 +8159,18 @@ export class BaseExchange {
     }
 
     safeCurrencyCode (currencyId: Str, currency: Currency = undefined): Str {
-        const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
-        return this.safeString (currencyResolved, 'code');
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if (currencyId === undefined) {
+            return this.safeString (currency, 'code');
+        }
+        if (this.currencies_by_id !== undefined) {
+            const cached = this.safeDict (this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return this.safeString (cached, 'code');
+            }
+        }
+        const code = this.commonCurrencyCode (currencyId.toUpperCase ());
+        return (code === '') ? undefined : code;
     }
 
     filterBySymbolSinceLimit (array: object[] | undefined, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, tail: boolean = false): List {
