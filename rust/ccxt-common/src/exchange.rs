@@ -1678,19 +1678,13 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             Ok(c) => c,
             Err(e) => panic!("{}", e),
         };
-        if std::env::var("CCXT_WS_DEBUG").is_ok() {
+        if crate::pro::ws_client::ws_debug_enabled() {
             eprintln!("[wswait] {:?}", hashes);
         }
-        client.note_futures(&hashes);
-        // Subscribe once per hash. Send the message if any subscribe hash was
-        // newly added, or if none were provided (mirrors TS's
-        // `subscribeHashes === undefined || missingSubscriptions.length`).
-        let mut send_subscribe = subscribe_hashes.is_empty();
-        for sh in &subscribe_hashes {
-            if client.subscribe_once(sh, subscription.clone()) {
-                send_subscribe = true;
-            }
-        }
+        // Register watched futures and subscribe hashes in a single lock.
+        // Send the message if any subscribe hash was newly added, or if none were
+        // provided (mirrors TS `subscribeHashes === undefined || missingSubscriptions.length`).
+        let send_subscribe = client.prepare_watch(&hashes, &subscribe_hashes, subscription);
         if send_subscribe && !matches!(message, Value::Null) {
             let payload = match &message {
                 Value::Str(s) => s.to_string(),
@@ -1705,7 +1699,9 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         // `futures` live from the registry, so this stays coherent as
         // subscriptions come and go.
         if let Value::Dict(m) = &mut self.clients {
-            Arc::make_mut(m).insert(url.clone(), crate::pro::ws_client::client_value(&url));
+            if !m.contains_key(&url) {
+                Arc::make_mut(m).insert(url.clone(), client.client_value());
+            }
         }
         // If an ancestor ws_run on this task is already driving `url`, don't
         // start a nested loop — the subscribe frame was sent above; report the
@@ -1725,21 +1721,20 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let mut urls = WS_DRIVEN_URLS.try_with(|v| v.clone()).unwrap_or_default();
         urls.push(url.clone());
         WS_DRIVEN_URLS
-            .scope(urls, self.ws_drive_loop(client, hashes, url.clone()))
+            .scope(urls, self.ws_drive_loop(client, hashes, url))
             .await
     } }
 
     /// One inbound frame → the venue's `handle_message`, through the typed
     /// handle this loop owns. Still hands over the untyped view, so generated
     /// handlers keep their untyped `handle_message` signature.
-    fn ws_handle_message<'a>(
-        &'a mut self,
-        client: &'a mut crate::pro::ws_client::ClientHandle,
+    fn ws_handle_message(
+        &mut self,
+        client: &crate::pro::ws_client::ClientHandle,
         message: Value,
-    ) -> std::pin::Pin<Box<dyn ::std::future::Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move {
-            if let Ok(debug) = std::env::var("CCXT_WS_DEBUG") {
-                let n: usize = debug.parse().ok().filter(|v| *v > 1).unwrap_or(220);
+    ) -> impl ::std::future::Future<Output = ()> + Send {
+        async move {
+            if let Some(n) = crate::pro::ws_client::ws_debug_limit() {
                 let s = serde_json::Value::from(&message).to_string();
                 eprintln!("[wsmsg] {}", s.chars().take(n).collect::<String>());
             }
@@ -1752,10 +1747,9 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 Value::Arr(_) => "handle_list_message",
                 _ => "handle_message",
             };
-            let _ = self
-                .dispatch_to_derived(method, &[client.as_value(), message])
-                .await;
-        })
+            let args = [client.as_value(), message];
+            let _ = self.call_dynamic(method, &args).await;
+        }
     }
 
     /// Read → dispatch → drain loop, split out so `ws_run` can wrap it in the
@@ -1767,22 +1761,24 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         url: String,
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
         const WS_MAX_DRAIN_BATCH: usize = 1024;
+        let is_mock = client.is_mock();
+        let decompress_binary = client.decompress_binary();
+        let client_handle = crate::pro::ws_client::ClientHandle::from_client(&client);
+        let mut handled = 0usize;
         loop {
-            // Drain queued frames until empty or WS_MAX_DRAIN_BATCH before settling.
-            let mut drained = 0usize;
-            let mut client_handle: Option<crate::pro::ws_client::ClientHandle> = None;
-            while drained < WS_MAX_DRAIN_BATCH {
-                let backlog = client.drain_incoming_batch(WS_MAX_DRAIN_BATCH - drained);
-                if backlog.is_empty() {
-                    break;
-                }
-                let handle = client_handle.get_or_insert_with(|| {
-                    crate::pro::ws_client::ClientHandle::from_value(
-                        &crate::pro::ws_client::client_value(&url))
-                });
-                drained += backlog.len();
-                for queued in backlog {
-                    self.ws_handle_message(handle, queued).await;
+            // Drain queued raw frames until empty or WS_MAX_DRAIN_BATCH total for this turn
+            // (including the 1st awaited frame on an idle-to-burst wake) before settling.
+            // Mock mode delivers strictly one preloaded frame per watch call.
+            if !is_mock {
+                while handled < WS_MAX_DRAIN_BATCH {
+                    match client.try_recv_raw() {
+                        Some(raw) => {
+                            handled += 1;
+                            let msg = raw.decode(decompress_binary);
+                            self.ws_handle_message(&client_handle, msg).await;
+                        }
+                        None => break,
+                    }
                 }
             }
             // Run due coroutines inline, including any they schedule, even on deadline wakeups.
@@ -1790,7 +1786,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 let batch = crate::exchange_stubs::drain_spawn_queue();
                 if batch.is_empty() { break; }
                 for (method, args) in batch {
-                    if std::env::var("CCXT_WS_DEBUG").is_ok() {
+                    if crate::pro::ws_client::ws_debug_enabled() {
                         eprintln!("[wsdrain] {}", method);
                     }
                     if method == "load_order_book" {
@@ -1815,7 +1811,10 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 Some(d) => match tokio::time::timeout(d, client.next_message()).await {
                     Ok(m) => m,
                     // Deadline reached: loop back round to the drain above.
-                    Err(_) => continue,
+                    Err(_) => {
+                        handled = 0;
+                        continue;
+                    }
                 },
                 None => client.next_message().await,
             };
@@ -1823,9 +1822,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 Some(m) => m,
                 None => panic!("[NetworkError] {} websocket connection closed", url),
             };
-            let mut client_handle = crate::pro::ws_client::ClientHandle::from_value(
-                &crate::pro::ws_client::client_value(&url));
-            self.ws_handle_message(&mut client_handle, msg).await;
+            self.ws_handle_message(&client_handle, msg).await;
+            handled = 1;
         }
     } }
 

@@ -14,48 +14,105 @@
 //! itself needs the client. Keeping the connection + futures in a process-wide
 //! registry keyed by URL keeps it disjoint from the `&mut Exchange` borrow, so
 //! the drive loop can read the next frame and call `handle_message` without
-//! aliasing. The registry has ONE owner thread: every other task hands it a
-//! job over a channel and waits for the reply, so no client field is shared and
-//! no lock is taken at a use site.
+//! aliasing. Each client owns its own `std::sync::Mutex<ClientCore>` (never
+//! held across `.await`) and its own unbounded inbound raw-frame channel; the
+//! global `RwLock` registry is touched only for slot lookup/insert/drop (and
+//! bypassed on the hot path via a thread-local `Weak` cache).
 
 #![allow(dead_code)]
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, RwLock, Weak};
 
 use futures::{SinkExt, StreamExt};
-use std::sync::LazyLock;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, Notify, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::Value;
 use crate::value::{Dict, List};
 use crate::pro::cache::OhlcvTick;
 
-/// Handle to one per-connection state. The state itself lives on the client
-/// store's owner thread; a handle carries only the key (`url`) and the wakeup
-/// channel its waiters await.
-pub struct ClientState {
-    pub url: String,
-    /// Bumped by the owner on every observable state change.
-    gen_rx: watch::Receiver<u64>,
+static WS_DEBUG_LIMIT: OnceLock<Option<usize>> = OnceLock::new();
+
+/// Cached `CCXT_WS_DEBUG` truncation limit (`None` when unset).
+#[inline]
+pub fn ws_debug_limit() -> Option<usize> {
+    *WS_DEBUG_LIMIT.get_or_init(|| {
+        std::env::var("CCXT_WS_DEBUG")
+            .ok()
+            .map(|v| v.parse::<usize>().ok().filter(|n| *n > 1).unwrap_or(220))
+    })
 }
 
-/// Per-connection state. Created, mutated and dropped only on the client
-/// store's owner thread, so nothing here is behind a lock.
+/// Cached `CCXT_WS_DEBUG` enabled check.
+#[inline]
+pub fn ws_debug_enabled() -> bool {
+    ws_debug_limit().is_some()
+}
+
+/// Unparsed inbound WebSocket frame sent from the reader task straight to the
+/// drive loop so JSON parsing / binary decompression stays off the socket reader.
+#[derive(Debug)]
+pub enum RawInboundFrame {
+    Text(String),
+    Binary(Vec<u8>),
+    #[cfg(test)]
+    Value(Value),
+}
+
+impl RawInboundFrame {
+    #[inline]
+    pub fn decode(self, decompress_binary: bool) -> Value {
+        match self {
+            RawInboundFrame::Text(t) => parse_text(&t),
+            RawInboundFrame::Binary(b) => {
+                if decompress_binary {
+                    parse_binary(&b)
+                } else {
+                    parse_raw_binary(&b)
+                }
+            }
+            #[cfg(test)]
+            RawInboundFrame::Value(v) => v,
+        }
+    }
+}
+
+/// Per-connection client state shared behind `Arc<ClientState>`.
+pub struct ClientState {
+    pub url: String,
+    /// Per-client mutable state. NEVER held across `.await`.
+    core: Mutex<ClientCore>,
+    /// Direct unbounded channel of raw inbound frames from the socket reader.
+    inbound_rx: tokio::sync::Mutex<mpsc::UnboundedReceiver<RawInboundFrame>>,
+    /// Bumped on observable waiter state changes (mock frames, flights, dial).
+    gen_rx: watch::Receiver<u64>,
+    /// Wakes the socket reader task when `drop_client` closes the slot locally.
+    close_notify: Notify,
+    connected: AtomicBool,
+    closed: AtomicBool,
+    mock: AtomicBool,
+    decompress_binary: AtomicBool,
+}
+
+/// Per-connection mutable state guarded by `ClientState.core`.
 struct ClientCore {
-    handle: Arc<ClientState>,
-    /// Frames queued for the writer task → socket.
-    outgoing: mpsc::UnboundedSender<Message>,
+    /// Frames queued for the writer task → socket (`None` after close).
+    outgoing: Option<mpsc::UnboundedSender<Message>>,
     /// Receiver half handed to the writer task when the socket connects (a slot
     /// is pre-registered before connecting so `client.subscriptions` writes
     /// persist — upbit builds its subscribe frame before the socket is up).
     pending_rx: Option<mpsc::UnboundedReceiver<Message>>,
+    /// Sole sender half for `ClientState.inbound_rx`, handed to the reader task
+    /// on connect (or dropped on `drop_client` if never connected).
+    pending_in_tx: Option<mpsc::UnboundedSender<RawInboundFrame>>,
     /// Set while one caller is inside `ensure_client`'s dial for this url; the
-    /// store decides the winner, so concurrent callers never open two sockets.
+    /// lock decides the winner, so concurrent callers never open two sockets.
     connecting: bool,
-    /// Parsed inbound messages awaiting dispatch to `handle_message`.
-    incoming: VecDeque<Value>,
+    /// Preloaded/injected mock inbound messages (`mock == true` only).
+    mock_incoming: VecDeque<Value>,
     /// messageHash → resolved value (set by `handle_message` via `resolve`).
     resolved: HashMap<String, Value>,
     /// messageHash → typed OHLCV value (set via `resolve_ohlcv`).
@@ -69,9 +126,13 @@ struct ClientCore {
     /// subscribeHash → subscription object (TS `client.subscriptions[hash]`).
     /// A subscribe frame is sent only the first time a hash is inserted.
     subscriptions: HashMap<String, Value>,
+    /// Cached live `subscriptions` dict snapshot (invalidated on mutation).
+    subscriptions_cache: Option<Dict>,
     /// messageHashes some `watch` call is currently waiting on. Mirrors TS
     /// `client.futures` (read by a few venues' `handle_message`).
     futures: HashSet<String>,
+    /// Cached live `futures` map snapshot (invalidated on mutation).
+    futures_cache: Option<Value>,
     /// In-flight single-flight slots keyed by messageHash — the registry behind
     /// TS's `client.future ()` / `client.reusableFuture ()` leader election
     /// (binance/bybit/kucoin/... `authenticate`). Separate from `resolved`
@@ -90,7 +151,7 @@ struct ClientCore {
     mock: bool,
     mock_sent: Vec<Value>,
     ws_test_completed: bool,
-    /// Wakeup channel for this client's waiters (`next_message`,
+    /// Wakeup channel for this client's waiters (mock `next_message`,
     /// `ws_await_flight`, `ensure_client` joiners).
     gen_tx: watch::Sender<u64>,
 }
@@ -128,46 +189,37 @@ struct FlightSlot {
     settled: Option<Result<Value, Value>>,
 }
 
-/// All live clients, owned by one thread. Every other task hands this store a
-/// job over a channel, so no core is ever shared and there is no lock to nest,
-/// poison, or hold across an await. A job sees the whole store, so a decision
-/// (who dials, who leads a flight, who takes a settled value) is atomic by
-/// construction: the owner runs one job at a time.
-#[derive(Default)]
-struct WsClientStore {
-    clients: HashMap<String, ClientCore>,
-}
+/// Process-wide URL → live client registry. Touched only for slot
+/// lookup/insert/drop; never held simultaneously with any per-client lock.
+static WS_CLIENTS: LazyLock<RwLock<HashMap<String, Arc<ClientState>>>> =
+    LazyLock::new(|| RwLock::new(HashMap::new()));
 
-type ClientJob = Box<dyn FnOnce(&mut WsClientStore) + Send + 'static>;
-
-// Marks the owner thread while a job runs: a job that calls back into the
-// store would wait on its own reply forever, so `client_op` panics instead.
+// Single-entry thread-local weak cache so per-frame `ClientHandle::from_value`
+// lookups on the active drive loop skip the global `RwLock` completely.
+// Sound because `closed` flips monotonically `false -> true` before removal
+// or replacement in `WS_CLIENTS`.
 thread_local! {
-    static IN_CLIENT_JOB: std::cell::Cell<bool> = std::cell::Cell::new(false);
+    static LAST_CLIENT: RefCell<Option<Weak<ClientState>>> = const { RefCell::new(None) };
 }
 
-struct InClientJob;
-
-impl InClientJob {
-    fn enter() -> Self {
-        IN_CLIENT_JOB.with(|f| f.set(true));
-        InClientJob
-    }
+#[inline]
+fn cache_last_client(client: &Arc<ClientState>) {
+    LAST_CLIENT.with(|cell| {
+        *cell.borrow_mut() = Some(Arc::downgrade(client));
+    });
 }
 
-impl Drop for InClientJob {
-    fn drop(&mut self) { IN_CLIENT_JOB.with(|f| f.set(false)); }
-}
-
-/// Who dials a slot's socket: the store elects exactly one caller.
+/// Who dials a slot's socket: the per-client mutex elects exactly one caller.
 enum ConnectClaim {
     Connected,
     Wait,
     Claimed,
+    Closed,
 }
 
 /// Wake this client's waiters. The generation is what `watch::Receiver::changed`
 /// compares, so a waiter that armed before the change still sees it.
+#[inline]
 fn bump(c: &mut ClientCore) {
     let next = *c.gen_tx.borrow() + 1;
     let _ = c.gen_tx.send(next);
@@ -183,49 +235,61 @@ fn core_flight_settle(c: &mut ClientCore, hash: &str, res: Result<Value, Value>)
         }
         _ => return false,
     }
-    c.futures.remove(hash);
+    if c.futures.remove(hash) {
+        c.futures_cache = None;
+    }
     true
 }
 
-/// Hand `f` to the store's owner thread and return its result.
-fn client_op<R, F>(f: F) -> R
-where
-    R: Send + 'static,
-    F: FnOnce(&mut WsClientStore) -> R + Send + 'static,
-{
-    if IN_CLIENT_JOB.with(|flag| flag.get()) {
-        panic!("ccxt: ws client job called back into the client store (would deadlock)");
+/// Build (or return cached) live `subscriptions` snapshot dict for `url`.
+fn cached_subscriptions_dict(url: &str, c: &mut ClientCore) -> Dict {
+    if let Some(ref cached) = c.subscriptions_cache {
+        return Arc::clone(cached);
     }
-    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<R, Box<dyn std::any::Any + Send>>>(1);
-    let job: ClientJob = Box::new(move |store: &mut WsClientStore| {
-        let _ = tx.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(store))));
-    });
-    if WS_CLIENTS_TX.send(job).is_err() {
-        panic!("ccxt: ws client owner is gone");
-    }
-    match rx.recv() {
-        Ok(Ok(v)) => v,
-        Ok(Err(payload)) => std::panic::resume_unwind(payload),
-        Err(_) => panic!("ccxt: ws client owner dropped the reply"),
-    }
-}
-
-fn spawn_ws_clients_owner() -> mpsc::UnboundedSender<ClientJob> {
-    let (tx, mut rx) = mpsc::unbounded_channel::<ClientJob>();
-    std::thread::Builder::new()
-        .name("ccxt-ws-clients".to_string())
-        .spawn(move || {
-            let mut store = WsClientStore::default();
-            while let Some(job) = rx.blocking_recv() {
-                let _in_job = InClientJob::enter();
-                job(&mut store);
+    let mut m = indexmap::IndexMap::with_capacity(c.subscriptions.len() + 1);
+    m.insert("__ws_subs_url".to_string(), Value::Str(url.to_string().into()));
+    for (h, sub) in c.subscriptions.iter() {
+        // Tag each subscription DICT with a back-reference so a field write
+        // on it (`subscription['receivedSnapshot'] = true`) persists to this
+        // live client — venues mutate a subscription retrieved from
+        // client.subscriptions and rely on JS object identity.
+        let tagged = match sub {
+            Value::Dict(d) => {
+                let mut inner = (**d).clone();
+                inner.insert(
+                    "__ws_sub_ref".to_string(),
+                    Value::Str(format!("{}\u{1}{}", url, h).into()),
+                );
+                Value::Dict(Arc::new(inner))
             }
-        })
-        .expect("ccxt: cannot start the ws client owner");
-    tx
+            other => other.clone(),
+        };
+        m.insert(h.clone(), tagged);
+    }
+    let dict = Arc::new(m);
+    c.subscriptions_cache = Some(Arc::clone(&dict));
+    dict
 }
 
-static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new(spawn_ws_clients_owner);
+/// Build (or return cached) live `futures` snapshot map for `url`.
+fn cached_futures_value(url: &str, c: &mut ClientCore) -> Value {
+    if let Some(ref cached) = c.futures_cache {
+        return cached.clone();
+    }
+    let mut m = indexmap::IndexMap::with_capacity(c.futures.len());
+    for h in c.futures.iter() {
+        // Each entry is a future *handle* carrying the url + its own hash, so
+        // transpiled `client.futures[hash].resolve(x)` (bitget/cryptocom auth)
+        // routes back to this client — see Flight::resolve / Flight::reject.
+        let mut fh = indexmap::IndexMap::with_capacity(2);
+        fh.insert("url".to_string(), Value::Str(url.to_string().into()));
+        fh.insert("__ws_future_hash".to_string(), Value::Str(h.clone().into()));
+        m.insert(h.clone(), Value::Map(fh));
+    }
+    let val = Value::Map(m);
+    c.futures_cache = Some(val.clone());
+    val
+}
 
 /// Monotonic-ish wall clock in ms. `SystemTime` is fine here (keep-alive only).
 fn now_ms() -> i64 {
@@ -283,36 +347,20 @@ fn parse_raw_binary(b: &[u8]) -> Value {
 }
 
 impl ClientState {
-    /// Read this client's core on the owner thread. The caller is the observer,
-    /// so this does not wake waiters.
-    fn with<R, F>(&self, f: F) -> R
-    where
-        R: Send + 'static,
-        F: FnOnce(&mut ClientCore) -> R + Send + 'static,
-    {
-        let url = self.url.clone();
-        client_op(move |s| match s.clients.get_mut(&url) {
-            Some(c) => f(c),
-            None => panic!("ccxt: no ws client state for {url}"),
-        })
+    /// Run `f` under this client's mutex without waking waiters. NEVER hold across `.await`.
+    #[inline]
+    fn with<R>(&self, f: impl FnOnce(&mut ClientCore) -> R) -> R {
+        let mut guard = self.core.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut guard)
     }
 
-    /// Mutate this client's core and wake everyone waiting on it.
-    fn with_mut<R, F>(&self, f: F) -> R
-    where
-        R: Send + 'static,
-        F: FnOnce(&mut ClientCore) -> R + Send + 'static,
-    {
-        let url = self.url.clone();
-        client_op(move |s| {
-            let c = match s.clients.get_mut(&url) {
-                Some(c) => c,
-                None => panic!("ccxt: no ws client state for {url}"),
-            };
-            let r = f(c);
-            bump(c);
-            r
-        })
+    /// Run `f` under this client's mutex and wake waiters. NEVER hold across `.await`.
+    #[inline]
+    fn with_mut<R>(&self, f: impl FnOnce(&mut ClientCore) -> R) -> R {
+        let mut guard = self.core.lock().unwrap_or_else(|e| e.into_inner());
+        let r = f(&mut guard);
+        bump(&mut guard);
+        r
     }
 
     /// A receiver armed at the current generation: await `changed ()` on it and
@@ -323,36 +371,61 @@ impl ClientState {
         rx
     }
 
+    #[cfg(test)]
     fn push_incoming(&self, v: Value) {
-        self.with_mut(move |c| c.incoming.push_back(v));
+        self.with(|c| {
+            if c.mock {
+                c.mock_incoming.push_back(v);
+                bump(c);
+            } else if let Some(tx) = &c.pending_in_tx {
+                let _ = tx.send(RawInboundFrame::Value(v));
+            }
+        });
+    }
+
+    /// Non-blockingly pop one raw inbound frame from the real-socket channel.
+    /// Returns `None` in mock mode or when the channel is currently empty/disconnected.
+    #[inline]
+    pub(crate) fn try_recv_raw(&self) -> Option<RawInboundFrame> {
+        if self.mock.load(Ordering::Relaxed) {
+            return None;
+        }
+        let mut rx = self.inbound_rx.try_lock().ok()?;
+        rx.try_recv().ok()
     }
 
     /// Take a FIFO snapshot, leaving preloaded mock frames for individual watches.
     pub fn drain_incoming_batch(&self, max: usize) -> Vec<Value> {
-        self.with(move |c| {
-            if c.mock || c.incoming.is_empty() || max == 0 {
-                return Vec::new();
+        if self.mock.load(Ordering::Acquire) || max == 0 {
+            return Vec::new();
+        }
+        let decompress = self.decompress_binary.load(Ordering::Relaxed);
+        let Ok(mut rx) = self.inbound_rx.try_lock() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        while out.len() < max {
+            match rx.try_recv() {
+                Ok(raw) => out.push(raw.decode(decompress)),
+                Err(_) => break,
             }
-            let n = c.incoming.len().min(max);
-            c.incoming.drain(..n).collect()
-        })
+        }
+        out
     }
 
     /// Await the next inbound message. `None` once the socket is closed and
-    /// the backlog is drained. The waiter is armed before the queue is read, so
-    /// a resolve/push racing the await is never lost.
+    /// the backlog is drained.
     pub async fn next_message(&self) -> Option<Value> {
-        let mock = self.with(|c| c.mock);
-        let mut rx = self.waiter();
-        loop {
-            let next = self.with(|c| c.incoming.pop_front());
-            if next.is_some() {
-                return next;
-            }
-            if self.with(|c| c.closed) {
-                return None;
-            }
-            if mock {
+        if self.mock.load(Ordering::Acquire) {
+            let mut rx = self.waiter();
+            loop {
+                let (next, closed) = self.with(|c| (c.mock_incoming.pop_front(), c.closed));
+                if next.is_some() {
+                    return next;
+                }
+                if closed {
+                    return None;
+                }
                 // Static WS test: the mock queue is fed by the frame injector.
                 // If nothing arrives within a short window the fixture is
                 // finished (or under-feeds this watch) — stop instead of
@@ -360,10 +433,13 @@ impl ClientState {
                 if tokio::time::timeout(std::time::Duration::from_millis(1500), rx.changed()).await.is_err() {
                     return None;
                 }
-            } else if rx.changed().await.is_err() {
-                return None;
             }
         }
+        let raw = {
+            let mut rx = self.inbound_rx.lock().await;
+            rx.recv().await
+        };
+        raw.map(|frame| frame.decode(self.decompress_binary.load(Ordering::Relaxed)))
     }
 
     /// Store a resolved value for `hash` (TS `client.resolve`). Also settles an
@@ -373,39 +449,68 @@ impl ClientState {
     /// principle be someone's flight and someone else's `watch`, and only the
     /// waiter that exists will read its side.
     pub fn resolve(&self, hash: &str, value: Value) {
-        let h = hash.to_string();
-        self.with_mut(move |c| {
-            core_flight_settle(c, &h, Ok(value.clone()));
-            c.resolved.insert(h.clone(), value);
+        self.with(|c| {
+            if !c.flights.is_empty() && c.flights.get(hash).is_some_and(|s| s.open) {
+                if core_flight_settle(c, hash, Ok(value.clone())) {
+                    bump(c);
+                }
+            }
+            if let Some(slot) = c.resolved.get_mut(hash) {
+                *slot = value;
+            } else {
+                c.resolved.insert(hash.to_owned(), value);
+            }
         });
     }
 
     /// Store an error for `hash` (TS `client.reject`), settling an open
     /// single-flight on the same hash — see `resolve`.
     pub fn reject(&self, hash: &str, err: Value) {
-        let h = hash.to_string();
-        self.with_mut(move |c| {
-            core_flight_settle(c, &h, Err(err.clone()));
-            c.rejections.insert(h.clone(), err);
+        self.with(|c| {
+            if !c.flights.is_empty() && c.flights.get(hash).is_some_and(|s| s.open) {
+                if core_flight_settle(c, hash, Err(err.clone())) {
+                    bump(c);
+                }
+            }
+            if let Some(slot) = c.rejections.get_mut(hash) {
+                *slot = err;
+            } else {
+                c.rejections.insert(hash.to_owned(), err);
+            }
         });
     }
 
     /// Store a typed OHLCV value for `hash`; the waiter takes it with `take_settled_as::<OhlcvTick>`.
     pub fn resolve_ohlcv(&self, hash: &str, tick: OhlcvTick) {
-        let h = hash.to_string();
-        self.with_mut(move |c| { c.resolved_ohlcv.insert(h, tick); });
+        self.with(|c| {
+            if let Some(slot) = c.resolved_ohlcv.get_mut(hash) {
+                *slot = tick;
+            } else {
+                c.resolved_ohlcv.insert(hash.to_owned(), tick);
+            }
+        });
     }
 
     /// Store a typed List value for `hash`; the waiter takes it with `take_settled_as::<List>`.
     pub fn resolve_list(&self, hash: &str, list: List) {
-        let h = hash.to_string();
-        self.with_mut(move |c| { c.resolved_list.insert(h, list); });
+        self.with(|c| {
+            if let Some(slot) = c.resolved_list.get_mut(hash) {
+                *slot = list;
+            } else {
+                c.resolved_list.insert(hash.to_owned(), list);
+            }
+        });
     }
 
     /// Store a typed Dict value for `hash`; the waiter takes it with `take_settled_as::<Dict>`.
     pub fn resolve_dict(&self, hash: &str, dict: Dict) {
-        let h = hash.to_string();
-        self.with_mut(move |c| { c.resolved_dict.insert(h, dict); });
+        self.with(|c| {
+            if let Some(slot) = c.resolved_dict.get_mut(hash) {
+                *slot = dict;
+            } else {
+                c.resolved_dict.insert(hash.to_owned(), dict);
+            }
+        });
     }
 
     /// If any of `hashes` has a resolved value or rejection, remove and return
@@ -416,18 +521,21 @@ impl ClientState {
 
     /// `take_settled` reading the store of result type `T` (rejections are shared by both).
     pub fn take_settled_as<T: Settled>(&self, hashes: &[String]) -> Option<Result<T, Value>> {
-        let hs = hashes.to_vec();
-        self.with(move |c| {
-            for h in &hs {
-                if let Some(e) = c.rejections.remove(h) {
-                    return Some(Err(e));
+        self.with(|c| {
+            if !c.rejections.is_empty() {
+                for h in hashes {
+                    if let Some(e) = c.rejections.remove(h.as_str()) {
+                        return Some(Err(e));
+                    }
                 }
             }
-            for h in &hs {
-                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, h) {
-                    // the other hashes of this watch settled too (TS race): drop them
-                    for other in &hs {
-                        let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, other);
+            for h in hashes {
+                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, h.as_str()) {
+                    if hashes.len() > 1 {
+                        // the other hashes of this watch settled too (TS race): drop them
+                        for other in hashes {
+                            let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, other.as_str());
+                        }
                     }
                     return Some(Ok(v));
                 }
@@ -436,15 +544,43 @@ impl ClientState {
         })
     }
 
-    /// Register interest in `hashes` (TS `client.future`). Returns true if the
-    /// subscribe frame still needs sending for `subscribe_hash`.
+    /// Register interest in `hashes` (TS `client.future`).
     pub fn note_futures(&self, hashes: &[String]) {
-        let hs = hashes.to_vec();
-        self.with(move |c| {
-            for h in hs {
-                c.futures.insert(h);
+        self.with(|c| {
+            for h in hashes {
+                if !c.futures.contains(h.as_str()) {
+                    c.futures.insert(h.clone());
+                    c.futures_cache = None;
+                }
             }
         });
+    }
+
+    /// Combined `note_futures` + `subscribe_once` in a single per-client lock.
+    /// Returns true if the subscribe frame needs sending.
+    pub(crate) fn prepare_watch(&self, hashes: &[String], subscribe_hashes: &[String], subscription: Value) -> bool {
+        self.with(|c| {
+            for h in hashes {
+                if !c.futures.contains(h.as_str()) {
+                    c.futures.insert(h.clone());
+                    c.futures_cache = None;
+                }
+            }
+            let mut send_subscribe = subscribe_hashes.is_empty();
+            for sh in subscribe_hashes {
+                if !c.subscriptions.contains_key(sh.as_str()) {
+                    let stored = if matches!(subscription, Value::Null) {
+                        Value::Bool(true)
+                    } else {
+                        subscription.clone()
+                    };
+                    c.subscriptions.insert(sh.clone(), stored);
+                    c.subscriptions_cache = None;
+                    send_subscribe = true;
+                }
+            }
+            send_subscribe
+        })
     }
 
     /// Open a single-flight for `hash`, or join one already in progress. `true`
@@ -453,23 +589,28 @@ impl ClientState {
     ///
     /// The insert into `futures` is what makes the transpiled
     /// `if (messageHash in client.futures)` follower test observable, and it
-    /// happens in the same store job as the check — TS's documented
+    /// happens under the same per-client lock as the check — TS's documented
     /// "atomic check-and-insert".
     pub fn flight_begin(&self, hash: &str) -> bool {
-        let h = hash.to_string();
-        self.with(move |c| match c.flights.get_mut(&h) {
+        self.with(|c| match c.flights.get_mut(hash) {
             // Open flight — join it as a follower.
             Some(slot) if slot.open => false,
             // Closed: re-open, keeping the last value for anyone who re-awaits
             // without new work being done.
             Some(slot) => {
                 slot.open = true;
-                c.futures.insert(h.clone());
+                if !c.futures.contains(hash) {
+                    c.futures.insert(hash.to_owned());
+                    c.futures_cache = None;
+                }
                 true
             }
             None => {
-                c.flights.insert(h.clone(), FlightSlot { open: true, settled: None });
-                c.futures.insert(h);
+                c.flights.insert(hash.to_owned(), FlightSlot { open: true, settled: None });
+                if !c.futures.contains(hash) {
+                    c.futures.insert(hash.to_owned());
+                    c.futures_cache = None;
+                }
                 true
             }
         })
@@ -478,23 +619,20 @@ impl ClientState {
     /// The flight's last outcome, if it has one. Does NOT consume it: every
     /// waiter must be able to observe the same result.
     pub fn flight_peek(&self, hash: &str) -> Option<Result<Value, Value>> {
-        let h = hash.to_string();
-        self.with(move |c| c.flights.get(&h).and_then(|s| s.settled.clone()))
+        self.with(|c| c.flights.get(hash).and_then(|s| s.settled.clone()))
     }
 
     /// Whether a flight for `hash` exists and is still open.
     pub fn flight_is_open(&self, hash: &str) -> bool {
-        let h = hash.to_string();
-        self.with(move |c| c.flights.get(&h).map(|s| s.open).unwrap_or(false))
+        self.with(|c| c.flights.get(hash).map(|s| s.open).unwrap_or(false))
     }
 
     /// Record `subscribe_hash` → `subscription`; returns true the first time
     /// (so the caller sends the subscribe frame exactly once). Mirrors TS
     /// `client.subscriptions[subscribeHash] = subscription || true`.
     pub fn subscribe_once(&self, subscribe_hash: &str, subscription: Value) -> bool {
-        let sh = subscribe_hash.to_string();
-        self.with(move |c| {
-            if c.subscriptions.contains_key(&sh) {
+        self.with(|c| {
+            if c.subscriptions.contains_key(subscribe_hash) {
                 return false;
             }
             let stored = if matches!(subscription, Value::Null) {
@@ -502,7 +640,8 @@ impl ClientState {
             } else {
                 subscription
             };
-            c.subscriptions.insert(sh, stored);
+            c.subscriptions.insert(subscribe_hash.to_owned(), stored);
+            c.subscriptions_cache = None;
             true
         })
     }
@@ -510,35 +649,38 @@ impl ClientState {
     /// Directly set a subscription entry (TS `client.subscriptions[h] = x`
     /// written from `handle_message`).
     fn set_subscription(&self, subscribe_hash: &str, subscription: Value) {
-        let sh = subscribe_hash.to_string();
-        self.with(move |c| {
-            c.subscriptions.insert(sh, subscription);
+        self.with(|c| {
+            c.subscriptions.insert(subscribe_hash.to_owned(), subscription);
+            c.subscriptions_cache = None;
         });
     }
 
     pub fn send_text(&self, s: String) -> bool {
-        if std::env::var("CCXT_WS_DEBUG").is_ok() { eprintln!("[wssend] {}", s.chars().take(200).collect::<String>()); }
+        if ws_debug_enabled() { eprintln!("[wssend] {}", s.chars().take(200).collect::<String>()); }
         // Static-WS-test mock transport: record the frame (JSON-parsed, like the
         // TS `client.connection.send` stub) instead of hitting a socket.
-        self.with(move |c| {
+        self.with(|c| {
             if c.mock {
                 c.mock_sent.push(parse_text(&s));
                 return true;
             }
-            c.outgoing.send(Message::Text(s)).is_ok()
+            c.outgoing.as_ref().is_some_and(|tx| tx.send(Message::Text(s)).is_ok())
         })
     }
 
     /// Keep-alive frame straight onto the writer queue (false once it is gone).
     fn send_ping(&self) -> bool {
-        self.with(|c| c.outgoing.send(Message::Ping(Vec::new())).is_ok())
+        self.with(|c| c.outgoing.as_ref().is_some_and(|tx| tx.send(Message::Ping(Vec::new())).is_ok()))
     }
 
-    /// Injected inbound frame → the same queue the socket reader feeds.
+    /// Injected inbound frame → mock queue.
     pub fn mock_inject(&self, msg: Value) {
-        self.with_mut(move |c| c.incoming.push_back(msg));
+        self.with_mut(|c| c.mock_incoming.push_back(msg));
     }
-    fn is_mock(&self) -> bool { self.with(|c| c.mock) }
+    #[inline]
+    pub fn is_mock(&self) -> bool { self.mock.load(Ordering::Acquire) }
+    #[inline]
+    pub(crate) fn decompress_binary(&self) -> bool { self.decompress_binary.load(Ordering::Acquire) }
     /// The captured outgoing frames as a `Value::Arr`.
     fn mock_sent_value(&self) -> Value {
         self.with(|c| Value::Array(c.mock_sent.clone()))
@@ -546,21 +688,33 @@ impl ClientState {
     pub fn has_pending_futures(&self) -> bool {
         self.with(|c| !c.futures.is_empty())
     }
-    /// Whether the mock inbound queue still holds un-consumed frames.
+    /// Whether the inbound queue still holds un-consumed frames.
     fn has_queued_messages(&self) -> bool {
-        self.with(|c| !c.incoming.is_empty())
+        if self.mock.load(Ordering::Acquire) {
+            self.with(|c| !c.mock_incoming.is_empty())
+        } else {
+            self.inbound_rx.try_lock().map(|rx| !rx.is_empty()).unwrap_or(false)
+        }
     }
-    /// Pop the oldest un-consumed inbound frame (static-WS harness: replay the
+    #[cfg(test)]
+    fn inbound_len(&self) -> usize {
+        if self.mock.load(Ordering::Acquire) {
+            self.with(|c| c.mock_incoming.len())
+        } else {
+            self.inbound_rx.try_lock().map(|rx| rx.len()).unwrap_or(0)
+        }
+    }
+    /// Pop the oldest un-consumed mock inbound frame (static-WS harness: replay the
     /// acks an unWatch* fixture holds beyond the one that resolved the call).
     fn pop_queued_message(&self) -> Option<Value> {
-        self.with(|c| c.incoming.pop_front())
+        self.with(|c| c.mock_incoming.pop_front())
     }
     fn mark_ws_test_completed(&self) { self.with(|c| c.ws_test_completed = true); }
     fn is_ws_test_completed(&self) -> bool { self.with(|c| c.ws_test_completed) }
     /// Reject every pending future so a fixture whose frames don't resolve the
     /// watch fails (with a message) rather than hanging the drive loop.
     pub fn reject_pending_futures(&self, err: Value) {
-        self.with_mut(move |c| {
+        self.with_mut(|c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
             for h in hashes {
                 core_flight_settle(c, &h, Err(err.clone()));
@@ -569,8 +723,23 @@ impl ClientState {
         });
     }
 
+    #[inline]
     fn is_closed(&self) -> bool {
-        self.with(|c| c.closed)
+        self.closed.load(Ordering::Acquire)
+    }
+
+    /// Close this client locally (mark closed, drop writer/pending inbound tx,
+    /// wake reader and any `gen_rx` waiters).
+    fn close_local(&self) {
+        self.with_mut(|c| {
+            c.closed = true;
+            c.connected = false;
+            c.outgoing = None;
+            c.pending_in_tx = None;
+            self.connected.store(false, Ordering::Release);
+            self.closed.store(true, Ordering::Release);
+        });
+        self.close_notify.notify_one();
     }
 
     pub fn on_pong(&self) {
@@ -578,11 +747,11 @@ impl ClientState {
     }
 
     pub fn set_last_pong(&self, ts_ms: i64) {
-        self.with(move |c| c.last_pong_ms = ts_ms);
+        self.with(|c| c.last_pong_ms = ts_ms);
     }
 
     pub fn set_keep_alive(&self, ms: i64) {
-        self.with(move |c| c.keep_alive_ms = Some(ms));
+        self.with(|c| c.keep_alive_ms = Some(ms));
     }
 
     /// Drop resolved/rejected/subscription/future state,
@@ -590,14 +759,16 @@ impl ClientState {
     /// Internal wipe only — the transpiled `client.reset(error)` goes through
     /// `reset_with_error` below, which delivers the error first.
     pub fn reset(&self) {
-        self.with(|c| {
+        self.with_mut(|c| {
             c.resolved.clear();
             c.resolved_ohlcv.clear();
             c.resolved_list.clear();
             c.resolved_dict.clear();
             c.rejections.clear();
             c.subscriptions.clear();
+            c.subscriptions_cache = None;
             c.futures.clear();
+            c.futures_cache = None;
             c.flights.clear();
         });
     }
@@ -611,7 +782,7 @@ impl ClientState {
     /// subscriptions are left to the caller — the TS `Client.reset` does not
     /// clear them either.
     pub fn reset_with_error(&self, error: Value) {
-        self.with_mut(move |c| {
+        self.with_mut(|c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
             for h in &hashes {
                 if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) || c.resolved_list.contains_key(h) || c.resolved_dict.contains_key(h) {
@@ -621,7 +792,26 @@ impl ClientState {
                 c.rejections.insert(h.clone(), error.clone());
             }
             c.futures.clear();
+            c.futures_cache = None;
         });
+    }
+
+    /// Cached live `(subscriptions, futures)` snapshots in a single per-client lock.
+    fn live_snapshots(&self) -> (Dict, Value) {
+        self.with(|c| (
+            cached_subscriptions_dict(&self.url, c),
+            cached_futures_value(&self.url, c),
+        ))
+    }
+
+    /// Build the client-handle `Value` for this live client.
+    pub fn client_value(&self) -> Value {
+        let (subs, futs) = self.live_snapshots();
+        let mut m = indexmap::IndexMap::with_capacity(3);
+        m.insert("url".to_string(), Value::Str(self.url.clone().into()));
+        m.insert("subscriptions".to_string(), Value::Dict(subs));
+        m.insert("futures".to_string(), futs);
+        Value::Map(m)
     }
 
     /// Snapshot of `subscriptions` as a `Value::Map { hash: subscription }` —
@@ -630,45 +820,23 @@ impl ClientState {
     /// (`client.subscriptions[chanId] = …`, common in bitfinex/chan-id venues)
     /// route back to this live `ClientState` instead of a discarded clone.
     pub fn subscriptions_value(&self) -> Value {
-        let url = self.url.clone();
-        self.with(move |c| {
-            let mut m = indexmap::IndexMap::new();
-            m.insert("__ws_subs_url".to_string(), Value::Str(url.clone().into()));
-            for (h, sub) in c.subscriptions.iter() {
-                // Tag each subscription DICT with a back-reference so a field write
-                // on it (`subscription['receivedSnapshot'] = true`) persists to this
-                // live client — venues mutate a subscription retrieved from
-                // client.subscriptions and rely on JS object identity.
-                let tagged = match sub {
-                    Value::Dict(d) => {
-                        let mut inner = (**d).clone();
-                        inner.insert("__ws_sub_ref".to_string(),
-                            Value::Str(format!("{}\u{1}{}", url, h).into()));
-                        Value::Dict(std::sync::Arc::new(inner))
-                    }
-                    other => other.clone(),
-                };
-                m.insert(h.clone(), tagged);
-            }
-            Value::Map(m)
-        })
+        self.with(|c| Value::Dict(cached_subscriptions_dict(&self.url, c)))
     }
 
     /// Set a field on a stored subscription dict (`client.subscriptions[hash]
     /// [key] = val`). Creates the entry if missing.
     pub fn set_subscription_field(&self, hash: &str, key: &str, val: Value) {
-        let h = hash.to_string();
-        let k = key.to_string();
-        self.with(move |c| {
-            if matches!(c.subscriptions.get(&h), Some(Value::Dict(_))) {
-                if let Some(Value::Dict(d)) = c.subscriptions.get_mut(&h) {
-                    std::sync::Arc::make_mut(d).insert(k, val);
+        self.with(|c| {
+            if matches!(c.subscriptions.get(hash), Some(Value::Dict(_))) {
+                if let Some(Value::Dict(d)) = c.subscriptions.get_mut(hash) {
+                    std::sync::Arc::make_mut(d).insert(key.to_owned(), val);
                 }
             } else {
                 let mut inner = indexmap::IndexMap::new();
-                inner.insert(k, val);
-                c.subscriptions.insert(h, Value::Dict(std::sync::Arc::new(inner)));
+                inner.insert(key.to_owned(), val);
+                c.subscriptions.insert(hash.to_owned(), Value::Dict(Arc::new(inner)));
             }
+            c.subscriptions_cache = None;
         });
     }
 
@@ -677,31 +845,38 @@ impl ClientState {
         self.with(|c| Value::Map(c.rejections.iter().map(|(h, e)| (h.to_owned(), e.to_owned())).collect()))
     }
 
-    /// Snapshot of `futures` as a `Value::Map { hash: true }`.
+    /// Snapshot of `futures` as a `Value::Map { hash: handle }`.
     pub fn futures_value(&self) -> Value {
-        let url = self.url.clone();
-        self.with(move |c| {
-            let mut m = indexmap::IndexMap::new();
-            for h in c.futures.iter() {
-                // Each entry is a future *handle* carrying the url + its own hash, so
-                // transpiled `client.futures[hash].resolve(x)` (bitget/cryptocom auth)
-                // routes back to this client — see Flight::resolve / Flight::reject.
-                let mut fh = indexmap::IndexMap::new();
-                fh.insert("url".to_string(), Value::Str(url.clone().into()));
-                fh.insert("__ws_future_hash".to_string(), Value::Str(h.clone().into()));
-                m.insert(h.clone(), Value::Map(fh));
-            }
-            Value::Map(m)
-        })
+        self.with(|c| cached_futures_value(&self.url, c))
     }
 }
 
 /// Get the existing client for `url`, or `None` if not yet connected.
 pub fn get_client(url: &str) -> Option<Arc<ClientState>> {
-    let u = url.to_string();
-    client_op(move |s| {
-        s.clients.get(&u).filter(|c| !c.closed).map(|c| c.handle.clone())
-    })
+    // Fast path: thread-local weak cache avoids the global RwLock on hot frames.
+    if let Some(cached) = LAST_CLIENT.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(weak) = slot.as_ref() {
+            if let Some(c) = weak.upgrade() {
+                if !c.is_closed() && c.url == url {
+                    return Some(c);
+                }
+            } else {
+                *slot = None;
+            }
+        }
+        None
+    }) {
+        return Some(cached);
+    }
+    let found = {
+        let guard = WS_CLIENTS.read().unwrap_or_else(|e| e.into_inner());
+        guard.get(url).filter(|c| !c.is_closed()).cloned()
+    };
+    if let Some(ref c) = found {
+        cache_last_client(c);
+    }
+    found
 }
 
 /// `client.subscriptions[key] = val` written on a tagged snapshot — persist it
@@ -712,8 +887,13 @@ pub fn value_subs_insert(url: &str, key: &str, val: Value) {
 
 /// `delete client.subscriptions[key]` on a tagged snapshot.
 pub fn value_subs_remove(url: &str, key: &str) {
-    let k = key.to_string();
-    if let Some(c) = get_client(url) { c.with(move |core| { core.subscriptions.remove(&k); }); }
+    if let Some(c) = get_client(url) {
+        c.with(|core| {
+            if core.subscriptions.remove(key).is_some() {
+                core.subscriptions_cache = None;
+            }
+        });
+    }
 }
 
 /// `client.subscriptions[hash][key] = val` written on a tagged subscription
@@ -880,14 +1060,22 @@ pub async fn ensure_client_with_options(
     decompress_binary: bool,
     validate_server_ssl: bool,
 ) -> Result<Arc<ClientState>, String> {
+    // Fast path: already-connected live client (zero Mutex lock, zero waiter clone).
+    if let Some(state) = get_client(url) {
+        if state.connected.load(Ordering::Acquire) {
+            return Ok(state);
+        }
+    }
     let state = ensure_slot(url);
-    // The store elects exactly one dialer per slot; a caller that loses the
+    // The per-client lock elects exactly one dialer per slot; a caller that loses the
     // election waits for that dial and then takes the claim itself, so two
     // callers never open two sockets.
     loop {
         let mut rx = state.waiter();
         match state.with(|c| {
-            if c.connected {
+            if c.closed {
+                ConnectClaim::Closed
+            } else if c.connected {
                 ConnectClaim::Connected
             } else if c.connecting {
                 ConnectClaim::Wait
@@ -898,6 +1086,9 @@ pub async fn ensure_client_with_options(
         }) {
             ConnectClaim::Connected => return Ok(state),
             ConnectClaim::Claimed => break,
+            ConnectClaim::Closed => {
+                return Err(format!("[NetworkError] ws {url} closed while connecting"));
+            }
             ConnectClaim::Wait => {
                 if rx.changed().await.is_err() {
                     return Err(format!("[NetworkError] ws {url} client owner is gone"));
@@ -909,7 +1100,7 @@ pub async fn ensure_client_with_options(
         Ok(connector) => match proxy.as_deref().filter(|p| !p.is_empty()) {
             Some(p) => connect_via_proxy(url, headers, p, connector).await,
             None => match upgrade_request(url, headers) {
-                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, false, connector)
+                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, true, connector)
                     .await
                     .map(|(ws, _resp)| ws)
                     .map_err(|e| format!("[NetworkError] ws connect {url}: {e}")),
@@ -926,20 +1117,30 @@ pub async fn ensure_client_with_options(
         }
     };
     let (mut write, mut read) = ws.split();
-    let maybe_rx = state.with(|c| c.pending_rx.take());
-    let mut rx = match maybe_rx {
-        Some(rx) => rx,
-        None => {
-            let e = format!("[NetworkError] ws {url} slot has no writer channel");
+    let channels = state.with(|c| {
+        if c.closed {
+            return Err(format!("[NetworkError] ws {url} closed while connecting"));
+        }
+        match (c.pending_rx.take(), c.pending_in_tx.take()) {
+            (Some(out_rx), Some(in_tx)) => {
+                c.last_pong_ms = now_ms();
+                Ok((out_rx, in_tx))
+            }
+            _ => Err(format!("[NetworkError] ws {url} slot has no transport channel")),
+        }
+    });
+    let (mut out_rx, in_tx) = match channels {
+        Ok(pair) => pair,
+        Err(e) => {
             state.with_mut(|c| c.connecting = false);
             return Err(e);
         }
     };
-    state.with_mut(|c| c.last_pong_ms = now_ms());
+    state.decompress_binary.store(decompress_binary, Ordering::Release);
 
     // Writer task: drain the outgoing queue to the socket.
     tokio::spawn(async move {
-        while let Some(msg) = rx.recv().await {
+        while let Some(msg) = out_rx.recv().await {
             if write.send(msg).await.is_err() {
                 break;
             }
@@ -947,24 +1148,57 @@ pub async fn ensure_client_with_options(
         let _ = write.close().await;
     });
 
-    // Reader task: decode frames → incoming queue.
+    // Reader task: push raw frames straight onto the unbounded per-client channel
+    // without JSON parsing or locking `ClientCore`. JSON/binary decoding happens
+    // in the drive loop so the socket reader never stalls behind decoding.
     let st = state.clone();
     tokio::spawn(async move {
-        while let Some(frame) = read.next().await {
-            match frame {
-                Ok(Message::Text(t)) => st.push_incoming(parse_text(&t)),
-                Ok(Message::Binary(b)) => st.push_incoming(if decompress_binary { parse_binary(&b) } else { parse_raw_binary(&b) }),
-                Ok(Message::Pong(_)) => st.on_pong(),
-                // tungstenite answers Ping frames with Pong automatically.
-                Ok(Message::Ping(_)) => {}
-                Ok(Message::Close(_)) | Err(_) => break,
-                _ => {}
+        let closed_notified = st.close_notify.notified();
+        tokio::pin!(closed_notified);
+        if !st.is_closed() {
+            loop {
+                let frame = tokio::select! {
+                    biased;
+                    f = read.next() => match f {
+                        Some(f) => f,
+                        None => break,
+                    },
+                    _ = &mut closed_notified => break,
+                };
+                match frame {
+                    Ok(Message::Text(t)) => {
+                        if in_tx.send(RawInboundFrame::Text(t)).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(Message::Binary(b)) => {
+                        if in_tx.send(RawInboundFrame::Binary(b)).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(Message::Pong(_)) => st.on_pong(),
+                    // tungstenite answers Ping frames with Pong automatically.
+                    Ok(Message::Ping(_)) => {}
+                    Ok(Message::Close(_)) | Err(_) => break,
+                    _ => {}
+                }
             }
         }
+        // Mark closed BEFORE dropping `in_tx`: any consumer drains all pre-close
+        // frames already in the channel before observing `Disconnected`/`None`,
+        // and once `None` is observed `closed` is already visible.
         st.with_mut(|c| {
             c.connected = false;
             c.closed = true;
+            c.outgoing = None;
+            st.connected.store(false, Ordering::Release);
+            st.closed.store(true, Ordering::Release);
         });
+        drop(in_tx);
+        let mut map = WS_CLIENTS.write().unwrap_or_else(|e| e.into_inner());
+        if map.get(&st.url).is_some_and(|e| Arc::ptr_eq(e, &st)) {
+            map.remove(&st.url);
+        }
     });
 
     // Keep-alive: an unsolicited Ping every 30s; the peer's Pong updates
@@ -987,6 +1221,7 @@ pub async fn ensure_client_with_options(
     state.with_mut(|c| {
         c.connected = true;
         c.connecting = false;
+        state.connected.store(true, Ordering::Release);
     });
     Ok(state)
 }
@@ -1006,55 +1241,75 @@ pub fn client_field_live(url: &str, field: &str) -> Value {
 /// Get-or-create the registry slot for `url` WITHOUT connecting the socket, so
 /// `client.subscriptions` written before `watch()` connects still persist.
 fn ensure_slot(url: &str) -> Arc<ClientState> {
-    let u = url.to_string();
-    client_op(move |s| {
-        if let Some(c) = s.clients.get(&u) {
-            if !c.closed {
-                return c.handle.clone();
+    if let Some(c) = get_client(url) {
+        return c;
+    }
+    let client = {
+        let mut map = WS_CLIENTS.write().unwrap_or_else(|e| e.into_inner());
+        if let Some(c) = map.get(url) {
+            if !c.is_closed() {
+                let c = Arc::clone(c);
+                drop(map);
+                cache_last_client(&c);
+                return c;
             }
         }
         let (out_tx, out_rx) = mpsc::unbounded_channel::<Message>();
+        let (in_tx, in_rx) = mpsc::unbounded_channel::<RawInboundFrame>();
         let (gen_tx, gen_rx) = watch::channel(0u64);
-        let handle = Arc::new(ClientState { url: u.clone(), gen_rx });
-        s.clients.insert(u.clone(), ClientCore {
-            handle: handle.clone(),
-            outgoing: out_tx,
-            pending_rx: Some(out_rx),
-            connecting: false,
-            incoming: VecDeque::new(),
-            resolved: HashMap::new(),
-            resolved_ohlcv: HashMap::new(),
-            resolved_list: HashMap::new(),
-            resolved_dict: HashMap::new(),
-            rejections: HashMap::new(),
-            subscriptions: HashMap::new(),
-            futures: HashSet::new(),
-            flights: HashMap::new(),
-            connected: false,
-            closed: false,
-            last_pong_ms: now_ms(),
-            keep_alive_ms: None,
-            mock: false,
-            mock_sent: Vec::new(),
-            ws_test_completed: false,
-            gen_tx,
+        let state = Arc::new(ClientState {
+            url: url.to_owned(),
+            core: Mutex::new(ClientCore {
+                outgoing: Some(out_tx),
+                pending_rx: Some(out_rx),
+                pending_in_tx: Some(in_tx),
+                connecting: false,
+                mock_incoming: VecDeque::new(),
+                resolved: HashMap::new(),
+                resolved_ohlcv: HashMap::new(),
+                resolved_list: HashMap::new(),
+                resolved_dict: HashMap::new(),
+                rejections: HashMap::new(),
+                subscriptions: HashMap::new(),
+                subscriptions_cache: None,
+                futures: HashSet::new(),
+                futures_cache: None,
+                flights: HashMap::new(),
+                connected: false,
+                closed: false,
+                last_pong_ms: now_ms(),
+                keep_alive_ms: None,
+                mock: false,
+                mock_sent: Vec::new(),
+                ws_test_completed: false,
+                gen_tx,
+            }),
+            inbound_rx: tokio::sync::Mutex::new(in_rx),
+            gen_rx,
+            close_notify: Notify::new(),
+            connected: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
+            mock: AtomicBool::new(false),
+            decompress_binary: AtomicBool::new(true),
         });
-        handle
-    })
+        map.insert(url.to_owned(), Arc::clone(&state));
+        state
+    };
+    cache_last_client(&client);
+    client
 }
 
-/// Remove (and thereby disconnect) the client for `url`. The core stays owned by
-/// the store so a handle still in flight keeps addressing its own state, but it
-/// is marked closed and no longer handed out.
+/// Remove (and thereby disconnect) the client for `url`. Any `Arc<ClientState>`
+/// still in flight keeps addressing its own state (including draining pre-close
+/// inbound frames), while the slot is marked closed and removed from the registry.
 pub fn drop_client(url: &str) {
-    let u = url.to_string();
-    client_op(move |s| {
-        if let Some(c) = s.clients.get_mut(&u) {
-            c.closed = true;
-            c.connected = false;
-            bump(c);
-        }
-    });
+    let removed = {
+        let mut map = WS_CLIENTS.write().unwrap_or_else(|e| e.into_inner());
+        map.remove(url)
+    };
+    if let Some(c) = removed {
+        c.close_local();
+    }
 }
 
 // ── `Value`-handle bridge ────────────────────────────────────────────────────
@@ -1077,7 +1332,9 @@ pub fn mock_setup(url: &str) {
         core.resolved_dict.clear();
         core.rejections.clear();
         core.subscriptions.clear();
+        core.subscriptions_cache = None;
         core.futures.clear();
+        core.futures_cache = None;
         core.flights.clear();
         core.mock = true;
         core.connected = true;
@@ -1085,8 +1342,10 @@ pub fn mock_setup(url: &str) {
         // Discard any messages left unconsumed by a prior test on the same URL
         // (e.g. a heartbeat a watchTrades drive loop returned past before
         // reading) so they don't leak an extra handler dispatch / sent frame.
-        core.incoming.clear();
+        core.mock_incoming.clear();
         core.ws_test_completed = false;
+        c.mock.store(true, Ordering::Release);
+        c.connected.store(true, Ordering::Release);
     });
 }
 pub fn mock_inject(url: &str, msg: Value) {
@@ -1123,17 +1382,12 @@ pub fn mock_reject_futures(url: &str) {
 pub fn client_value(url: &str) -> Value {
     // Pre-register the slot so subscriptions written on this handle (before the
     // socket connects) persist and read back — upbit-style subscribe building.
-    let c = ensure_slot(url);
-    let mut m = indexmap::IndexMap::new();
-    m.insert("url".to_string(), Value::Str(url.to_string().into()));
-    m.insert("subscriptions".to_string(), c.subscriptions_value());
-    m.insert("futures".to_string(), c.futures_value());
-    Value::Map(m)
+    ensure_slot(url).client_value()
 }
 
 /// Typed client handle for the ws drive loop.
 ///
-/// The drive loop shares one handle per inbound batch. Registry writes remain live.
+/// The drive loop shares one handle across iterations. Registry writes remain live.
 #[allow(dead_code)]
 #[derive(Clone)]
 pub struct ClientHandle {
@@ -1146,26 +1400,89 @@ pub struct ClientHandle {
     /// `client.rejections`.
     pub rejections: Value,
     value: Value,
+    client: Option<Arc<ClientState>>,
 }
 
 #[allow(dead_code)]
 impl ClientHandle {
+    /// Build a typed handle directly from an already-resolved `Arc<ClientState>`
+    /// without touching the global registry.
+    pub(crate) fn from_client(client: &Arc<ClientState>) -> ClientHandle {
+        let (subscriptions, futures) = client.live_snapshots();
+        let url = Value::Str(client.url.clone().into());
+        let mut m = indexmap::IndexMap::with_capacity(3);
+        m.insert("url".to_string(), url.clone());
+        m.insert("subscriptions".to_string(), Value::Dict(Arc::clone(&subscriptions)));
+        m.insert("futures".to_string(), futures.clone());
+        ClientHandle {
+            url,
+            subscriptions,
+            futures,
+            rejections: Value::Null,
+            value: Value::Map(m),
+            client: Some(Arc::clone(client)),
+        }
+    }
+
     pub fn from_value(value: &Value) -> ClientHandle {
-        let mut handle = ClientHandle { url: Value::Null, subscriptions: Default::default(), futures: Value::Null, rejections: Value::Null, value: value.clone() };
         if let Value::Dict(m) = value {
-            handle.url = m.get("url").cloned().unwrap_or(Value::Null);
-            if let Some(Value::Dict(s)) = m.get("subscriptions") { handle.subscriptions = Arc::clone(s); }
-            handle.futures = m.get("futures").cloned().unwrap_or(Value::Null);
-            handle.rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
-            // a client map carrying both registries serves them from the live client, not from its embedded snapshot
+            // Fast path: a client map carrying both registries serves them from the live
+            // client using cached Arc snapshots (zero IndexMap rebuilds per frame).
             if m.contains_key("subscriptions") && m.contains_key("futures") {
-                if let Some(Value::Str(u)) = m.get("url") {
-                    if let Value::Dict(s) = client_field_live(u, "subscriptions") { handle.subscriptions = s; }
-                    handle.futures = client_field_live(u, "futures");
+                if let Some(url_val @ Value::Str(u)) = m.get("url") {
+                    if let Some(c) = get_client(u) {
+                        let (subscriptions, futures) = c.live_snapshots();
+                        let rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
+                        return ClientHandle {
+                            url: url_val.clone(),
+                            subscriptions,
+                            futures,
+                            rejections,
+                            value: value.clone(),
+                            client: Some(c),
+                        };
+                    }
                 }
             }
+            let url = m.get("url").cloned().unwrap_or(Value::Null);
+            let subscriptions = match m.get("subscriptions") {
+                Some(Value::Dict(s)) => Arc::clone(s),
+                _ => Default::default(),
+            };
+            let futures = m.get("futures").cloned().unwrap_or(Value::Null);
+            let rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
+            return ClientHandle {
+                url,
+                subscriptions,
+                futures,
+                rejections,
+                value: value.clone(),
+                client: None,
+            };
         }
-        handle
+        ClientHandle {
+            url: Value::Null,
+            subscriptions: Default::default(),
+            futures: Value::Null,
+            rejections: Value::Null,
+            value: value.clone(),
+            client: None,
+        }
+    }
+
+    #[inline]
+    fn with_live_client<R>(&self, f: impl FnOnce(&ClientState) -> R) -> Option<R> {
+        if let Some(c) = &self.client {
+            if !c.is_closed() {
+                return Some(f(c));
+            }
+        }
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                return Some(f(&c));
+            }
+        }
+        None
     }
 
     pub fn url(&self) -> Option<String> {
@@ -1179,71 +1496,68 @@ impl ClientHandle {
 
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         let value = value.into();
-        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) {
-            if let Some(c) = get_client(u) {
-                c.resolve(h, value.clone());
-            }
+        if let Some(h) = hash.into() {
+            self.with_live_client(|c| c.resolve(h, value.clone()));
         }
         value
     }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         let err = err.into();
-        if let Value::Str(u) = &self.url {
-            if let Some(c) = get_client(u) {
-                match hash.into() {
-                    Some(h) => c.reject(h, err.clone()),
-                    None => c.reject_pending_futures(err.clone()),
-                }
-            }
-        }
+        let h = hash.into();
+        self.with_live_client(|c| match h {
+            Some(h) => c.reject(h, err.clone()),
+            None => c.reject_pending_futures(err.clone()),
+        });
         err
     }
     pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) {
-        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_ohlcv(h, tick); } }
+        if let Some(h) = hash.into() {
+            self.with_live_client(|c| c.resolve_ohlcv(h, tick));
+        }
     }
     pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
-        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_list(h, list); } }
+        if let Some(h) = hash.into() {
+            self.with_live_client(|c| c.resolve_list(h, list));
+        }
     }
     pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) {
-        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_dict(h, dict); } }
+        if let Some(h) = hash.into() {
+            self.with_live_client(|c| c.resolve_dict(h, dict));
+        }
     }
     pub fn send(&self, args: &[Value]) -> Value {
-        if let Value::Str(u) = &self.url {
-            if let Some(c) = get_client(u) {
-                let payload = match args.get(0) {
-                    Some(Value::Str(s)) => s.to_string(),
-                    Some(v) => serde_json::Value::from(v).to_string(),
-                    None => String::new(),
-                };
-                c.send_text(payload);
-            }
-        }
+        self.with_live_client(|c| {
+            let payload = match args.get(0) {
+                Some(Value::Str(s)) => s.to_string(),
+                Some(v) => serde_json::Value::from(v).to_string(),
+                None => String::new(),
+            };
+            c.send_text(payload);
+        });
         Value::Null
     }
     pub fn reset(&self, error: impl Into<Value>) -> Value {
         let error = error.into();
-        if let Value::Str(u) = &self.url {
-            if let Some(c) = get_client(u) {
-                if matches!(error, Value::Null) {
-                    c.reset();
-                } else {
-                    c.reset_with_error(error);
-                }
+        self.with_live_client(|c| {
+            if matches!(error, Value::Null) {
+                c.reset();
+            } else {
+                c.reset_with_error(error);
             }
-        }
+        });
         Value::Null
     }
     pub fn on_pong(&self) {
-        if let Value::Str(u) = &self.url { if let Some(c) = get_client(u) { c.on_pong(); } }
+        self.with_live_client(|c| c.on_pong());
     }
     pub fn set_last_pong(&self, ts: impl crate::value::ScalarArg) {
-        if let (Value::Str(u), Some(ms)) = (&self.url, scalar_as_i64(ts)) {
-            if let Some(c) = get_client(u) { c.set_last_pong(ms); }
+        if let Some(ms) = scalar_as_i64(ts) {
+            self.with_live_client(|c| c.set_last_pong(ms));
         }
     }
     pub fn set_keep_alive(&self, ms: impl crate::value::ScalarArg) {
-        if let (Value::Str(u), Some(ka)) = (&self.url, scalar_as_i64(ms)) {
-            if let Some(c) = get_client(u) { c.set_keep_alive(ka); }
+        if let Some(ka) = scalar_as_i64(ms) {
+            self.with_live_client(|c| c.set_keep_alive(ka));
         }
     }
     pub fn as_map(&self) -> Option<&indexmap::IndexMap<String, Value>> {
@@ -1262,12 +1576,13 @@ impl ClientHandle {
     /// `delete client.futures[key]`: drops the live client's entry and the handle's snapshot entry.
     pub fn remove_future<'k>(&mut self, key: impl Into<Option<&'k str>>) {
         if let Some(k) = key.into() {
-            if let Value::Str(u) = &self.url {
-                if let Some(c) = get_client(u) {
-                    let ks = k.to_string();
-                    c.with_mut(move |core| { core.futures.remove(&ks); });
-                }
-            }
+            self.with_live_client(|c| {
+                c.with_mut(|core| {
+                    if core.futures.remove(k) {
+                        core.futures_cache = None;
+                    }
+                });
+            });
             if let Value::Dict(m) = &mut self.futures {
                 Arc::make_mut(m).shift_remove(k);
             }
@@ -1277,12 +1592,9 @@ impl ClientHandle {
     /// `delete client.rejections[key]`: drops the live client's entry and the handle's snapshot entry.
     pub fn remove_rejection<'k>(&mut self, key: impl Into<Option<&'k str>>) {
         if let Some(k) = key.into() {
-            if let Value::Str(u) = &self.url {
-                if let Some(c) = get_client(u) {
-                    let ks = k.to_string();
-                    c.with_mut(move |core| { core.rejections.remove(&ks); });
-                }
-            }
+            self.with_live_client(|c| {
+                c.with_mut(|core| { core.rejections.remove(k); });
+            });
             if let Value::Dict(m) = &mut self.rejections {
                 Arc::make_mut(m).shift_remove(k);
             }
@@ -1314,7 +1626,18 @@ impl ClientHandle {
     /// `client.subscriptions|futures` as the live registry serves it now (what `get_value(&client, ..)` reads),
     /// so a key test after another writer touched the client sees that write; the snapshot without a url.
     fn field(&self, k: &str) -> Option<Value> {
-        match &self.url { Value::Str(u) => Some(client_field_live(u, k)), _ => None }
+        if matches!(self.url, Value::Str(_)) {
+            Some(match self.with_live_client(|c| match k {
+                "futures" => c.futures_value(),
+                "rejections" => c.rejections_value(),
+                _ => c.subscriptions_value(),
+            }) {
+                Some(v) => v,
+                None => Value::Map(indexmap::IndexMap::new()),
+            })
+        } else {
+            None
+        }
     }
     /// `key in client.subscriptions`, read live.
     pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { let key: Option<&str> = key.into(); key.is_some_and(|k| self.live_subscriptions().contains_key(k)) }
@@ -1963,9 +2286,8 @@ mod tests {
         }
         // Wait for the reader, not just the sender, to finish the burst.
         tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            let mut rx = client.waiter();
-            while client.with(|c| c.incoming.len()) < 50 {
-                rx.changed().await.unwrap();
+            while client.inbound_len() < 50 {
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
             }
         }).await.expect("all 50 frames queued");
 
@@ -1973,8 +2295,133 @@ mod tests {
         let result = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
         assert_eq!(result, Value::from("50"));
         assert_eq!(core.seen, (1..=50).map(|id| Value::from(id.to_string())).collect::<Vec<_>>());
-        assert_eq!(client.with(|c| c.incoming.len()), 0);
+        assert_eq!(client.inbound_len(), 0);
         drop_client(&url);
+    }
+
+    #[tokio::test]
+    async fn watch_drive_loop_idle_to_burst_caps_at_1024_frames() {
+        use crate::exchange::ExchangeRuntime;
+        struct IdleBurstCapCore {
+            exchange: crate::exchange::Exchange,
+            seen: Vec<Value>,
+            frame1_entered: Arc<Notify>,
+            burst_queued: Arc<Notify>,
+        }
+        impl std::ops::Deref for IdleBurstCapCore {
+            type Target = crate::exchange::Exchange;
+            fn deref(&self) -> &Self::Target { &self.exchange }
+        }
+        impl std::ops::DerefMut for IdleBurstCapCore {
+            fn deref_mut(&mut self) -> &mut Self::Target { &mut self.exchange }
+        }
+        impl crate::exchange::DerivedExchange for IdleBurstCapCore {}
+        impl crate::exchange_generated::ExchangeBase for IdleBurstCapCore {
+            fn call_dynamic<'a>(
+                &'a mut self,
+                method: &'a str,
+                args: &'a [Value],
+            ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>> {
+                Box::pin(async move {
+                    match method {
+                        "handle_message" => {
+                            let client = args.get(0).cloned().unwrap_or(Value::Null);
+                            let message = args.get(1).cloned().unwrap_or(Value::Null);
+                            if self.seen.is_empty() {
+                                self.frame1_entered.notify_one();
+                                self.burst_queued.notified().await;
+                            }
+                            let last = message.at("last").to_owned();
+                            self.seen.push(last.clone());
+                            ClientHandle::from_value(&client).resolve(last, "ticker");
+                            Value::Null
+                        }
+                        _ => self.call_dynamic_base(method, args).await,
+                    }
+                })
+            }
+        }
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        let (client, mut server) = tokio::join!(ensure_client(&url, None, true), async {
+            let (stream, _) = listener.accept().await.unwrap();
+            let _ = stream.set_nodelay(true);
+            tokio_tungstenite::accept_async(stream).await.unwrap()
+        });
+        let client = client.expect("connect");
+        let frame1_entered = Arc::new(Notify::new());
+        let burst_queued = Arc::new(Notify::new());
+        let server_done = Arc::new(Notify::new());
+        let f1_s = frame1_entered.clone();
+        let bq_s = burst_queued.clone();
+        let sd_s = server_done.clone();
+        let client_s = client.clone();
+        let server_task = tokio::spawn(async move {
+            // Wait until the idle watch() is parked inside `next_message().await`
+            // (which holds `inbound_rx` while awaiting `rx.recv().await`).
+            tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                while !client_s.has_pending_futures() || client_s.inbound_rx.try_lock().is_ok() {
+                    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                }
+            }).await.expect("watch parked on idle next_message");
+            // Send frame 1 to wake the idle watch, then queue 1,029 more frames
+            // while frame 1 is paused inside handle_message (1,030 total).
+            server.send(WsMessage::Text(r#"{"channel":"ticker","last":"1"}"#.to_string())).await.unwrap();
+            f1_s.notified().await;
+            for id in 2..=1030 {
+                let msg = format!(r#"{{"channel":"ticker","last":"{id}"}}"#);
+                server.send(WsMessage::Text(msg)).await.unwrap();
+            }
+            tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                while client_s.inbound_len() < 1029 {
+                    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                }
+            }).await.expect("all 1029 burst frames queued");
+            bq_s.notify_one();
+            sd_s.notified().await;
+            drop(server);
+        });
+
+        let mut core = IdleBurstCapCore {
+            exchange: crate::exchange::Exchange::default(),
+            seen: Vec::new(),
+            frame1_entered,
+            burst_queued,
+        };
+        let result = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
+        assert_eq!(result, Value::from("1024"));
+        assert_eq!(core.seen.len(), 1024, "idle-to-burst wake must cap total frames at 1024, not 1025");
+        assert_eq!(client.inbound_len(), 6);
+
+        let result2 = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
+        assert_eq!(result2, Value::from("1030"));
+        assert_eq!(core.seen.len(), 1030);
+        assert_eq!(client.inbound_len(), 0);
+
+        server_done.notify_one();
+        let _ = server_task.await;
+        drop_client(&url);
+    }
+
+    #[tokio::test]
+    async fn drop_client_unblocks_waiting_next_message() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        let (client, _server) = tokio::join!(ensure_client(&url, None, true), async {
+            let (stream, _) = listener.accept().await.unwrap();
+            tokio_tungstenite::accept_async(stream).await.unwrap()
+        });
+        let client = client.expect("connect");
+        let url_drop = url.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            drop_client(&url_drop);
+        });
+        let got = tokio::time::timeout(std::time::Duration::from_secs(2), client.next_message())
+            .await
+            .expect("next_message should wake on drop_client");
+        assert_eq!(got, None);
     }
 
     #[tokio::test]
