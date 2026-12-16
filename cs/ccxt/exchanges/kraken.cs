@@ -1497,7 +1497,7 @@ public partial class kraken : Exchange
         }
         string flags = this.safeString(orderOmitted, "oflags", "");
         bool? isPostOnly = ((flags).IndexOf("post") > (-1L));
-        double? average = this.safeNumber(orderOmitted, "price");
+        string average = this.safeString(orderOmitted, "price");
         if ((marketResolved != null))
         {
             symbol = this.safeString(marketResolved, "symbol");
