@@ -182,6 +182,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
             "fetch_open_interest" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_open_interest(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from(args.get(1).cloned().unwrap_or(crate::Value::Null))).await) }),
             "fetch_funding_history" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_funding_history(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from(args.get(3).cloned().unwrap_or(crate::Value::Null))).await) }),
             "reserve_request_weight" => return Box::pin(async move { Value::from(self.reserve_request_weight((args.get(0).unwrap_or(&crate::Value::Null)).as_f64(), (if let Value::Dict(__d) = args.get(1).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
+            "set_funding_premium_formulas" => return Box::pin(async move { Value::from(self.set_funding_premium_formulas((if let Value::Dict(__d) = args.get(0).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() }), (if let Value::Dict(__d) = args.get(1).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
             "approve_agent" => return Box::pin(async move { Value::from(self.approve_agent((args.get(0).unwrap_or(&crate::Value::Null)).as_text().as_deref().unwrap_or("").to_string(), (args.get(1).unwrap_or(&crate::Value::Null)).as_text().map(std::borrow::Cow::into_owned), (if let Value::Dict(__d) = args.get(2).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
             "noop" => return Box::pin(async move { Value::from(self.noop((args.get(0).unwrap_or(&crate::Value::Null)).as_i64(), (if let Value::Dict(__d) = args.get(1).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
             "claim_rewards" => return Box::pin(async move { Value::from(self.claim_rewards((if let Value::Dict(__d) = args.get(0).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
@@ -4568,6 +4569,63 @@ impl Hyperliquid {
         let mut signature: crate::value::Dict = self.sign_l1_action(action.clone(), nonce, None, None);
         { let __key = ("action").to_string(); let __item = Value::from(action.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
         { let __key = ("signature").to_string(); let __item = Value::from(signature.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
+        let mut response: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __a0 = Value::from(self.extend_t(&(request.clone()), &[&(params.clone())])); self.call_method(Value::Str("private_post_exchange".into()), &[&__a0]).await }).unwrap_or_default();
+        return response.clone();
+    }
+
+    pub async fn set_funding_premium_formulas(&mut self, mut formulas: crate::value::Dict, mut params: crate::value::Dict) -> crate::value::Dict {
+        let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+        let mut formulaIds: crate::value::Dict = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("impactMid".to_string(), Value::from("m")); __m.insert("impactSpread".to_string(), Value::from("s")); __m.insert("m".to_string(), Value::from("m")); __m.insert("s".to_string(), Value::from("s")); std::sync::Arc::new(__m) };
+        let mut keys: crate::value::List = { let __d = formulas.clone(); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } std::sync::Arc::new(__ks) };
+        let mut formulasByAsset: crate::value::Dict = crate::value::Dict::default();
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((keys.clone()).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut key: String = { let __v = { let __i = i; if __i >= 0 { (keys.clone()).get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null } }; if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                let mut formula: String = self.safe_string_opt(&(formulas.clone()), &(key.clone()), &[]).unwrap_or_default();
+                let mut formulaId: Option<String> = self.safe_string_opt(&(formulaIds.clone()), &(formula.clone()), &[]);
+                if (formulaId.clone()).is_none() {
+                    panic!("{}", crate::exchange_errors::bad_request(format!("{}{}{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ", formula.clone(), " for ", key.clone())));
+                }
+                let mut market: Option<crate::value::Dict> = self.safe_dict_or_o(&(self.markets.clone()), &(key.clone()), Value::Null);
+                let mut asset: String = { let __d = key.clone(); self.safe_string_k_opt(&(market.clone()), "baseName", &[&__d]).unwrap_or_default() };
+                { let __key = asset.clone(); let __item = Value::from(formulaId.clone()); std::sync::Arc::make_mut(&mut formulasByAsset).insert(__key, __item); }
+            }
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        let mut assets: crate::value::List = self.sort(Value::Arr({ let __d = formulasByAsset.clone(); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } std::sync::Arc::new(__ks) }), &[]);
+        let assetsLength: i64 = ((assets.clone()).len() as i64);
+        if ((assetsLength) == (0i64)) {
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setFundingPremiumFormulas() requires at least one asset in the formulas argument")));
+        }
+        let mut sortedFormulas: crate::value::List = crate::value::List::default();
+        {
+            let mut i: i64 = 0i64;
+            let __end_4: i64 = assetsLength;
+            let __step_5: i64 = 1i64;
+            let mut __first_6 = true;
+            while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                let mut asset: String = { let __v = { let __i = i; if __i >= 0 { (assets.clone()).get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null } }; if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                std::sync::Arc::make_mut(&mut sortedFormulas).push(Value::Arr(std::sync::Arc::new(vec![Value::from(asset.clone()), Value::from(self.safe_string_opt(&(formulasByAsset.clone()), &(asset.clone()), &[]))])));
+            }
+        }
+        let nonce: i64 = self.incrementing_nonce();
+        let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("nonce".to_string(), Value::from(nonce)); std::sync::Arc::new(__m) };
+        let mut action: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("type".to_string(), Value::from("perpDeploy")); __m.insert("setFundingPremiumFormulas".to_string(), Value::Arr(sortedFormulas.clone())); std::sync::Arc::new(__m) };
+        let mut signature: crate::value::Dict = self.sign_l1_action(action.clone(), nonce, None, None);
+        { let __key = ("action").to_string(); let __item = Value::from(action.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
+        { let __key = ("signature").to_string(); let __item = Value::from(signature.clone()); std::sync::Arc::make_mut(&mut request).insert(__key, __item); }
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
         let mut response: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __a0 = Value::from(self.extend_t(&(request.clone()), &[&(params.clone())])); self.call_method(Value::Str("private_post_exchange".into()), &[&__a0]).await }).unwrap_or_default();
         return response.clone();
     }
