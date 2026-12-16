@@ -3914,8 +3914,20 @@ export class BaseExchange {
         throw new NotSupported (this.id + ' unWatchTradesForSymbols() is not supported yet');
     }
 
+    /**
+     * Builds a fallback error message with a WebSocket class hint for REST instances when available.
+     * @ignore
+     */
+    getWsMethodNotSupportedMessage (methodName: string): string {
+        let message = this.id + ' ' + methodName + '() is not supported yet';
+        if (this.pro && !this.safeBool (this.has, 'ws', false)) {
+            message += '. This instance is the REST exchange class. To use WebSocket methods, try the Pro/WS exchange class, such as ccxt.pro.' + this.id + '.';
+        }
+        return message;
+    }
+
     async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
-        throw new NotSupported (this.id + ' watchOHLCVForSymbols() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchOHLCVForSymbols'));
     }
 
     async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
@@ -5756,7 +5768,7 @@ export class BaseExchange {
     }
 
     async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
-        throw new NotSupported (this.id + ' watchOHLCV() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchOHLCV'));
     }
 
     convertTradingViewToOHLCV (ohlcvs: NullableDict, timestamp: string = 't', open: string = 'o', high: string = 'h', low: string = 'l', close: string = 'c', volume: string = 'v', ms: boolean = false): OHLCV[] {
@@ -7256,7 +7268,7 @@ export class BaseExchange {
     }
 
     async watchBalance (params: Dict = {}): Promise<Balances> {
-        throw new NotSupported (this.id + ' watchBalance() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchBalance'));
     }
 
     async fetchPartialBalance (part: string, params: Dict = {}): Promise<Balance> {
@@ -9910,11 +9922,11 @@ export default class Exchange extends BaseExchange {
     }
 
     async watchMyTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchMyTradesForSymbols() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchMyTradesForSymbols'));
     }
 
     async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchTradesForSymbols() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchTradesForSymbols'));
     }
 
     async fetchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
@@ -9975,11 +9987,11 @@ export default class Exchange extends BaseExchange {
     }
 
     async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        throw new NotSupported (this.id + ' watchOrderBookForSymbols() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchOrderBookForSymbols'));
     }
 
     async watchOrdersForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' watchOrdersForSymbols() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchOrdersForSymbols'));
     }
 
     async cancelAllOrdersWs (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
@@ -10374,7 +10386,7 @@ export default class Exchange extends BaseExchange {
     }
 
     async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchTrades() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchTrades'));
     }
 
     async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
@@ -10397,7 +10409,7 @@ export default class Exchange extends BaseExchange {
     }
 
     async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        throw new NotSupported (this.id + ' watchOrderBook() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchOrderBook'));
     }
 
     async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
@@ -10477,7 +10489,7 @@ export default class Exchange extends BaseExchange {
     }
 
     async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
-        throw new NotSupported (this.id + ' watchTicker() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchTicker'));
     }
 
     async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
@@ -10788,7 +10800,7 @@ export default class Exchange extends BaseExchange {
     }
 
     async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' watchOrders() is not supported yet');
+        throw new NotSupported (this.getWsMethodNotSupportedMessage ('watchOrders'));
     }
 
     async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
