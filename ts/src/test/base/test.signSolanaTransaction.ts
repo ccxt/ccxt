@@ -1,5 +1,6 @@
 import assert from 'assert';
 import ccxt from '../../../ccxt.js';
+import Precise from '../../base/Precise.js';
 
 function testSignSolanaTransaction () {
 
@@ -31,11 +32,16 @@ function testSignSolanaTransaction () {
         'privateKey': secretJsonArray,
     });
     assert (exchangeJsonArray.signSolanaMessage (message) === messageSignature);
-    assert (exchange.parseHexByte ('00') === 0);
-    assert (exchange.parseHexByte ('ff') === 255);
-    assert (exchange.parseHexByte ('g1') === -1);
-    assert (exchange.parseHexByte ('f') === -1);
-    assert (exchange.parseHexByte ('') === -1);
+    const zeroByte = exchange.parseHexByte ('00');
+    assert (Precise.stringEq (exchange.numberToString (zeroByte), '0'));
+    const maxByte = exchange.parseHexByte ('ff');
+    assert (Precise.stringEq (exchange.numberToString (maxByte), '255'));
+    const invalidByte = exchange.parseHexByte ('g1');
+    assert (Precise.stringEq (exchange.numberToString (invalidByte), '-1'));
+    const shortByte = exchange.parseHexByte ('f');
+    assert (Precise.stringEq (exchange.numberToString (shortByte), '-1'));
+    const emptyByte = exchange.parseHexByte ('');
+    assert (Precise.stringEq (exchange.numberToString (emptyByte), '-1'));
 
     // single-signature transaction: [0x01][64 zero bytes][message "solana-test-message-bytes"]
     const unsignedSingle = 'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABzb2xhbmEtdGVzdC1tZXNzYWdlLWJ5dGVz';
