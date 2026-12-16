@@ -7,10 +7,10 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\onetrading as Exchange;
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\ExchangeError;
+use ccxt\BadRequest;
+use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -22,7 +22,7 @@ class onetrading extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'onetrading',
             'name' => 'One Trading',
-            'countries' => array( 'AT' ), // Austria
+            'countries' => array('AT'),
             'rateLimit' => 300,
             'version' => 'v1',
             'pro' => true,
@@ -160,52 +160,110 @@ class onetrading extends Exchange {
                     'private' => 'https://api.onetrading.com/fast',
                 ),
                 'www' => 'https://onetrading.com/',
-                'doc' => array(
-                    'https://docs.onetrading.com',
-                ),
+                'doc' => array('https://docs.onetrading.com'),
                 'fees' => 'https://onetrading.com/fees',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'currencies' => array( 'cost' => 1 ),
-                        'candlesticks/{instrument_code}' => array( 'cost' => 1 ),
-                        'fees' => array( 'cost' => 1 ),
-                        'instruments' => array( 'cost' => 1 ),
-                        'order-book/{instrument_code}' => array( 'cost' => 1 ),
-                        'market-ticker' => array( 'cost' => 1 ),
-                        'market-ticker/{instrument_code}' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
-                        'funding-rate' => array( 'cost' => 1 ),
-                        'funding-rate/history' => array( 'cost' => 1 ),
-                        'funding-rate/settings' => array( 'cost' => 1 ),
+                        'currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'candlesticks/{instrument_code}' => array(
+                            'cost' => 1,
+                        ),
+                        'fees' => array(
+                            'cost' => 1,
+                        ),
+                        'instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'order-book/{instrument_code}' => array(
+                            'cost' => 1,
+                        ),
+                        'market-ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'market-ticker/{instrument_code}' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'funding-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'funding-rate/history' => array(
+                            'cost' => 1,
+                        ),
+                        'funding-rate/settings' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account/balances' => array( 'cost' => 1 ),
-                        'account/fees' => array( 'cost' => 1 ),
-                        'account/orders' => array( 'cost' => 1 ),
-                        'account/orders/{order_id}' => array( 'cost' => 1 ),
-                        'account/orders/client/{client_id}' => array( 'cost' => 1 ),
-                        'account/orders/{order_id}/trades' => array( 'cost' => 1 ),
-                        'account/trades' => array( 'cost' => 1 ),
-                        'account/trade/{trade_id}' => array( 'cost' => 1 ),
-                        'account/futures/summary' => array( 'cost' => 1 ),
-                        'account/futures/positions' => array( 'cost' => 1 ),
-                        'account/futures/positions-history' => array( 'cost' => 1 ),
-                        'account/futures/positions/{position_id}/trades' => array( 'cost' => 1 ),
-                        'account/futures/positions/{position_id}/funding-payments' => array( 'cost' => 1 ),
-                        'account/futures/funding-payments' => array( 'cost' => 1 ),
+                        'account/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'account/fees' => array(
+                            'cost' => 1,
+                        ),
+                        'account/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'account/orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/orders/client/{client_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/orders/{order_id}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'account/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'account/trade/{trade_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/futures/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'account/futures/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'account/futures/positions-history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/futures/positions/{position_id}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'account/futures/positions/{position_id}/funding-payments' => array(
+                            'cost' => 1,
+                        ),
+                        'account/futures/funding-payments' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'account/orders' => array( 'cost' => 1 ),
-                        'subaccounts/transfers' => array( 'cost' => 1 ),
+                        'account/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccounts/transfers' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'account/orders' => array( 'cost' => 1 ),
-                        'account/orders/{order_id}' => array( 'cost' => 1 ),
-                        'account/orders/client/{client_id}' => array( 'cost' => 1 ),
+                        'account/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'account/orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/orders/client/{client_id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -219,22 +277,22 @@ class onetrading extends Exchange {
                         // volume in BTC
                         array(
                             'taker' => array(
-                                array( $this->parse_number('0'), $this->parse_number('0.0015') ),
-                                array( $this->parse_number('100'), $this->parse_number('0.0013') ),
-                                array( $this->parse_number('250'), $this->parse_number('0.0013') ),
-                                array( $this->parse_number('1000'), $this->parse_number('0.001') ),
-                                array( $this->parse_number('5000'), $this->parse_number('0.0009') ),
-                                array( $this->parse_number('10000'), $this->parse_number('0.00075') ),
-                                array( $this->parse_number('20000'), $this->parse_number('0.00065') ),
+                                array($this->parse_number('0'), $this->parse_number('0.0015')),
+                                array($this->parse_number('100'), $this->parse_number('0.0013')),
+                                array($this->parse_number('250'), $this->parse_number('0.0013')),
+                                array($this->parse_number('1000'), $this->parse_number('0.001')),
+                                array($this->parse_number('5000'), $this->parse_number('0.0009')),
+                                array($this->parse_number('10000'), $this->parse_number('0.00075')),
+                                array($this->parse_number('20000'), $this->parse_number('0.00065')),
                             ),
                             'maker' => array(
-                                array( $this->parse_number('0'), $this->parse_number('0.001') ),
-                                array( $this->parse_number('100'), $this->parse_number('0.001') ),
-                                array( $this->parse_number('250'), $this->parse_number('0.0009') ),
-                                array( $this->parse_number('1000'), $this->parse_number('0.00075') ),
-                                array( $this->parse_number('5000'), $this->parse_number('0.0006') ),
-                                array( $this->parse_number('10000'), $this->parse_number('0.0005') ),
-                                array( $this->parse_number('20000'), $this->parse_number('0.0005') ),
+                                array($this->parse_number('0'), $this->parse_number('0.001')),
+                                array($this->parse_number('100'), $this->parse_number('0.001')),
+                                array($this->parse_number('250'), $this->parse_number('0.0009')),
+                                array($this->parse_number('1000'), $this->parse_number('0.00075')),
+                                array($this->parse_number('5000'), $this->parse_number('0.0006')),
+                                array($this->parse_number('10000'), $this->parse_number('0.0005')),
+                                array($this->parse_number('20000'), $this->parse_number('0.0005')),
                             ),
                         ),
                     ),
@@ -330,15 +388,15 @@ class onetrading extends Exchange {
                 ),
             ),
             'commonCurrencies' => array(
-                'MIOTA' => 'IOTA', // https://github.com/ccxt/ccxt/issues/7487
+                'MIOTA' => 'IOTA',
             ),
             // exchange-specific options
             'options' => array(
                 'mica' => true,
                 'fetchTradingFees' => array(
-                    'method' => 'fetchPrivateTradingFees', // or 'fetchPublicTradingFees'
+                    'method' => 'fetchPrivateTradingFees',
                 ),
-                'fiat' => array( 'EUR', 'CHF' ),
+                'fiat' => array('EUR', 'CHF'),
             ),
             'features' => array(
                 'spot' => array(
@@ -369,8 +427,8 @@ class onetrading extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 30, // days between start-end
+                        'daysBack' => 100000,
+                        'untilDays' => 30,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -382,18 +440,18 @@ class onetrading extends Exchange {
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'untilDays' => 30, // days between start-end
+                        'untilDays' => 30,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
-                    'fetchOrders' => null, // todo
+                    'fetchOrders' => null,
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'daysBackCanceled' => 1 / 12, // todo
-                        'untilDays' => 30, // days between start-end
+                        'daysBack' => 100000,
+                        'daysBackCanceled' => 1 / 12,
+                        'untilDays' => 30,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -479,8 +537,14 @@ class onetrading extends Exchange {
             'withdraw' => null,
             'deposit' => null,
             'limits' => array(
-                'amount' => array( 'min' => null, 'max' => null ),
-                'withdraw' => array( 'min' => null, 'max' => null ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'withdraw' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
             ),
             'networks' => array(),
         ));
@@ -608,26 +672,31 @@ class onetrading extends Exchange {
         } elseif ($isFuture) {
             $marketType = 'future';
         }
+        $settle = $isContract ? $quote : null;
+        $settleId = $isContract ? $quoteId : null;
+        $linear = $isContract ? true : null;
+        $inverse = $isContract ? false : null;
+        $contractSize = $isContract ? $this->parse_number('1') : null;
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
             'base' => $base,
             'quote' => $quote,
-            'settle' => $isContract ? $quote : null,
+            'settle' => $settle,
             'baseId' => $baseId,
             'quoteId' => $quoteId,
-            'settleId' => $isContract ? $quoteId : null,
+            'settleId' => $settleId,
             'type' => $marketType,
             'spot' => !$isContract,
             'margin' => false,
             'swap' => $isPerp,
             'future' => $isFuture,
             'option' => false,
-            'active' => ($state === 'ACTIVE') || ($state === 'POST_ONLY'), // POST_ONLY markets accept maker orders and reject taker orders — deliberately flagged tradeable rather than hidden, ccxt has no partial-trading flag
+            'active' => ($state === 'ACTIVE') || ($state === 'POST_ONLY'),
             'contract' => $isContract,
-            'linear' => $isContract ? true : null,
-            'inverse' => $isContract ? false : null,
-            'contractSize' => $isContract ? $this->parse_number('1') : null,
+            'linear' => $linear,
+            'inverse' => $inverse,
+            'contractSize' => $contractSize,
             'expiry' => $expiry,
             'expiryDatetime' => $this->iso8601($expiry),
             'strike' => null,
@@ -671,13 +740,13 @@ class onetrading extends Exchange {
          * @see https://docs.onetrading.com/rest/trading/fees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] fetchPrivateTradingFees or fetchPublicTradingFees
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @param {string} [$params.method] fetchPrivateTradingFees or fetchPublicTradingFees
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         $method = $this->safe_string($params, 'method');
         $paramsOmitted = $this->omit($params, 'method');
         if ($method === null) {
-            $options = $this->safe_dict($this->options, 'fetchTradingFees', array());
+            $options = $this->options['fetchTradingFees'];
             $method = $this->safe_string($options, 'method', 'fetchPrivateTradingFees');
         }
         if ($method === 'fetchPrivateTradingFees') {
@@ -753,7 +822,7 @@ class onetrading extends Exchange {
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $market = $this->market($symbol);
-            $tierObject = ($this->safe_bool($market, 'spot', false)) ? $firstSpotTier : $firstFuturesTier;
+            $tierObject = ($market['spot']) ? $firstSpotTier : $firstFuturesTier;
             $result[$symbol] = array(
                 'info' => $spotFees,
                 'symbol' => $symbol,
@@ -825,8 +894,8 @@ class onetrading extends Exchange {
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $market = $this->market($symbol);
-            $makerFee = ($this->safe_bool($market, 'spot', false)) ? $spotMakerFee : $futuresMakerFee;
-            $takerFee = ($this->safe_bool($market, 'spot', false)) ? $spotTakerFee : $futuresTakerFee;
+            $makerFee = ($market['spot']) ? $spotMakerFee : $futuresMakerFee;
+            $takerFee = ($market['spot']) ? $spotTakerFee : $futuresTakerFee;
             $result[$symbol] = array(
                 'info' => $response,
                 'symbol' => $symbol,
@@ -850,8 +919,8 @@ class onetrading extends Exchange {
             $maker = $this->safe_string($tier, 'maker_fee');
             $maker = Precise::string_div($maker, '100');
             $taker = Precise::string_div($taker, '100');
-            $makerFees[] = array( $volume, $this->parse_number($maker) );
-            $takerFees[] = array( $volume, $this->parse_number($taker) );
+            $makerFees[] = array($volume, $this->parse_number($maker));
+            $takerFees[] = array($volume, $this->parse_number($taker));
         }
         return array(
             'maker' => $makerFees,
@@ -918,13 +987,13 @@ class onetrading extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.onetrading.com/rest/public/market-ticker-instrument
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -963,11 +1032,11 @@ class onetrading extends Exchange {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.onetrading.com/rest/public/market-$ticker
+         * @see https://docs.onetrading.com/rest/public/market-ticker
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -998,7 +1067,7 @@ class onetrading extends Exchange {
         $rawTickers = $this->to_array($response);
         for ($i = 0; $i < count($rawTickers); $i++) {
             $ticker = $this->parse_ticker($this->safe_dict($rawTickers, $i, array()));
-            $symbol = $this->safe_string($ticker, 'symbol');
+            $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $result[$symbol] = $ticker;
             }
@@ -1016,10 +1085,10 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/public/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1027,12 +1096,6 @@ class onetrading extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'instrument_code' => $market['id'],
-            // level 1 means only the best bid and ask
-            // level 2 is a compiled order book up to market precision
-            // level 3 is a full orderbook
-            // if you wish to get regular updates about orderbooks please use the Websocket channel
-            // heavy usage of this endpoint may result in limited access according to rate limits rules
-            // 'level': 3, // default
         );
         if ($limit !== null) {
             $request['depth'] = $limit;
@@ -1153,11 +1216,11 @@ class onetrading extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.onetrading.com/rest/public/candlesticks
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1191,7 +1254,7 @@ class onetrading extends Exchange {
             $request['from'] = $this->iso8601($now - $limitResolved * $duration);
         } else {
             $request['from'] = $this->iso8601($since);
-            $request['to'] = $this->iso8601($this->sum($since, $limitResolved * $duration));
+            $request['to'] = $this->iso8601(($since + ($limitResolved * $duration)));
         }
         $response = Async\await($this->publicGetCandlesticksInstrumentCode($this->extend($request, $params)));
         //
@@ -1289,7 +1352,9 @@ class onetrading extends Exchange {
 
     public function parse_balance(array $response): array {
         $balances = $this->safe_list($response, 'balances', array());
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($balances); $i++) {
             $balance = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($balance, 'currency_code');
@@ -1315,7 +1380,7 @@ class onetrading extends Exchange {
          * @see https://docs.onetrading.com/rest/trading/balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1485,14 +1550,14 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] onetrading only does stop limit orders and does not do stop $market
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] onetrading only does stop limit orders and does not do stop market
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1502,21 +1567,15 @@ class onetrading extends Exchange {
         $this->check_required_argument('createOrder', $side, 'side');
         $request = array(
             'instrument_code' => $market['id'],
-            'type' => $uppercaseType, // LIMIT, MARKET, STOP
-            'side' => strtoupper($side), // or SELL
+            'type' => $uppercaseType,
+            'side' => strtoupper($side),
             'amount' => $this->amount_to_precision($symbol, $amount),
-            // "price": "1234.5678", // required for LIMIT and STOP orders
-            // "client_id": "d75fb03b-b599-49e9-b926-3f0b6d103206", // optional
-            // "time_in_force": "GOOD_TILL_CANCELLED", // limit orders only, GOOD_TILL_CANCELLED, GOOD_TILL_TIME, IMMEDIATE_OR_CANCELLED and FILL_OR_KILL
-            // "expire_after": "2020-07-02T19:40:13Z", // required for GOOD_TILL_TIME
-            // "is_post_only": false, // limit orders only, optional
-            // "trigger_price": "1234.5678" // required for stop orders
         );
         $priceIsRequired = false;
         if ($uppercaseType === 'LIMIT' || $uppercaseType === 'STOP') {
             $priceIsRequired = true;
         }
-        $triggerPrice = $this->safe_number_n($params, array( 'triggerPrice', 'trigger_price', 'stopPrice' ));
+        $triggerPrice = $this->safe_number_n($params, array('triggerPrice', 'trigger_price', 'stopPrice'));
         if ($triggerPrice !== null) {
             if ($uppercaseType === 'MARKET') {
                 throw new BadRequest($this->id . ' createOrder() cannot place stop market orders, only stop limit');
@@ -1533,9 +1592,9 @@ class onetrading extends Exchange {
         if ($clientOrderId !== null) {
             $request['client_id'] = $clientOrderId;
         }
-        $triggerKeys = ($triggerPrice !== null) ? array( 'triggerPrice', 'trigger_price', 'stopPrice' ) : array();
-        $clientOrderIdKeys = ($clientOrderId !== null) ? array( 'clientOrderId', 'client_id' ) : array();
-        $paramsOmitted = $this->omit($params, $this->array_concat($this->array_concat($triggerKeys, $clientOrderIdKeys), array( 'timeInForce' )));
+        $triggerKeys = ($triggerPrice !== null) ? array('triggerPrice', 'trigger_price', 'stopPrice') : array();
+        $clientOrderIdKeys = ($clientOrderId !== null) ? array('clientOrderId', 'client_id') : array();
+        $paramsOmitted = $this->omit($params, array_merge(array_merge($triggerKeys, $clientOrderIdKeys), array('timeInForce')));
         $timeInForce = $this->safe_string_2($params, 'timeInForce', 'time_in_force', 'GOOD_TILL_CANCELLED');
         $request['time_in_force'] = $timeInForce;
         $response = Async\await($this->privatePostAccountOrders($this->extend($request, $paramsOmitted)));
@@ -1565,37 +1624,27 @@ class onetrading extends Exchange {
         /**
          * cancels an open order
          *
-         * @see https://docs.onetrading.com/rest/trading/cancel-order-order-$id
-         * @see https://docs.onetrading.com/rest/trading/cancel-order-client-$id
+         * @see https://docs.onetrading.com/rest/trading/cancel-order-order-id
+         * @see https://docs.onetrading.com/rest/trading/cancel-order-client-id
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_id');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'client_id' ));
-        $method = 'privateDeleteAccountOrdersOrderId';
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'client_id'));
         $request = array();
-        if ($clientOrderId !== null) {
-            $method = 'privateDeleteAccountOrdersClientClientId';
-            $request['client_id'] = $clientOrderId;
-        } else {
-            $request['order_id'] = $id;
-        }
-        $response = null;
-        if ($method === 'privateDeleteAccountOrdersOrderId') {
-            $response = Async\await($this->privateDeleteAccountOrdersOrderId($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->privateDeleteAccountOrdersClientClientId($this->extend($request, $paramsOmitted)));
-        }
-        //
         // responds with an empty body
-        //
-        return $this->parse_order($this->extend(array(), $response));
+        if ($clientOrderId !== null) {
+            $request['client_id'] = $clientOrderId;
+            return $this->parse_order($this->extend(array(), Async\await($this->privateDeleteAccountOrdersClientClientId($this->extend($request, $paramsOmitted)))));
+        }
+        $request['order_id'] = $id;
+        return $this->parse_order($this->extend(array(), Async\await($this->privateDeleteAccountOrdersOrderId($this->extend($request, $paramsOmitted)))));
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1608,9 +1657,9 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/cancel-all-orders
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1626,7 +1675,11 @@ class onetrading extends Exchange {
         //         "a10e9bd1-8f72-4cfe-9f1b-7f1c8a9bd8ee"
         //     ]
         //
-        return array( $this->safe_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1639,10 +1692,10 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/cancel-all-orders
          *
-         * @param {string[]} $ids $order $ids
-         * @param {string} $symbol unified market $symbol, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1656,8 +1709,10 @@ class onetrading extends Exchange {
         //         "a10e9bd1-8f72-4cfe-9f1b-7f1c8a9bd8ee"
         //     ]
         //
-        $order = $this->safe_order(array( 'info' => $response ));
-        return array( $order );
+        $order = $this->safe_order(array(
+            'info' => $response,
+        ));
+        return array($order);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1668,12 +1723,12 @@ class onetrading extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://docs.onetrading.com/rest/trading/get-order-order-$id
+         * @see https://docs.onetrading.com/rest/trading/get-order-order-id
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} $symbol not used by onetrading fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1736,26 +1791,17 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/get-orders
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open orders for, the maximum window between $since and $until is 30 days
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for, the maximum window between since and until is 30 days
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry to fetch
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry to fetch
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'from': this.iso8601 (since),
-            // 'to': this.iso8601 (this.milliseconds ()), // max range is 30 days
-            // 'instrument_code': market['id'],
-            // 'with_cancelled_and_rejected': false, // default is false, orders which have been cancelled by the user before being filled or rejected by the system as invalid, additionally, all inactive filled orders which would return with "with_just_filled_inactive"
-            // 'with_just_filled_inactive': false, // orders which have been filled and are no longer open, use of "with_cancelled_and_rejected" extends "with_just_filled_inactive" and in case both are specified the latter is ignored
-            // 'with_just_orders': false, // do not return any trades corresponding to the orders, it may be significantly faster and should be used if user is not interesting in trade information
-            // 'max_page_size': 100,
-            // 'cursor': 'string', // pointer specifying the position from which the next pages should be returned
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -1866,15 +1912,15 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/get-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch orders for, the maximum window between $since and until is 30 days
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for, the maximum window between since and until is 30 days
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry to fetch
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry to fetch
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
-            'with_cancelled_and_rejected' => true, // default is false, orders which have been cancelled by the user before being filled or rejected by the system as invalid, additionally, all inactive filled orders which would return with "with_just_filled_inactive"
+            'with_cancelled_and_rejected' => true,
         );
         return Async\await($this->fetch_open_orders($symbol, $since, $limit, $this->extend($request, $params)));
     }
@@ -1889,20 +1935,18 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/get-trades-for-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array(
             'order_id' => $id,
-            // 'max_page_size': 100,
-            // 'cursor': 'string', // pointer specifying the position from which the next pages should be returned
         );
         if ($limit !== null) {
             $request['max_page_size'] = $limit;
@@ -1956,23 +2000,17 @@ class onetrading extends Exchange {
          *
          * @see https://docs.onetrading.com/rest/trading/get-trades
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch trades for, the maximum window between $since and $until is 30 days, when $until is omitted the exchange defaults to 7 days after $since
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for, the maximum window between since and until is 30 days, when until is omitted the exchange defaults to 7 days after since
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry to fetch
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry to fetch
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'from': this.iso8601 (since),
-            // 'to': this.iso8601 (this.milliseconds ()), // max range is 30 days
-            // 'instrument_code': market['id'],
-            // 'max_page_size': 100,
-            // 'cursor': 'string', // pointer specifying the position from which the next pages should be returned
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -2045,14 +2083,22 @@ class onetrading extends Exchange {
             $bodyJson = ($method === 'POST') ? $this->json($query) : null;
             if ($method === 'POST') {
                 $headersSigned['Content-Type'] = 'application/json';
-            } else {
-                if (count($query) > 0) {
-                    $url .= '?' . $this->urlencode($query);
-                }
+            } elseif (count($query) > 0) {
+                $url .= '?' . $this->urlencode($query);
             }
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodyJson, 'headers' => $headersSigned );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodyJson,
+                'headers' => $headersSigned,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

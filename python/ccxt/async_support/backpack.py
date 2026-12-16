@@ -5,22 +5,22 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.backpack import ImplicitAPI
-from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, MarketInterface
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, FundingRate, FundingRateHistory, Int, Market, MarketInterface, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OperationRejected
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import OperationFailed
-from ccxt.base.errors import NetworkError
-from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import NetworkError
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -31,8 +31,8 @@ class backpack(Exchange, ImplicitAPI):
         return self.deep_extend(super(backpack, self).describe(), {
             'id': 'backpack',
             'name': 'Backpack',
-            'countries': ['JP'],  # Japan
-            'rateLimit': 50,  # 20 times per second
+            'countries': ['JP'],
+            'rateLimit': 50,
             'version': 'v1',
             'certified': False,
             'pro': True,
@@ -169,90 +169,238 @@ class backpack(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'api/v1/assets': {'cost': 1},  # done
-                        'api/v1/collateral': {'cost': 1},  # not used
-                        'api/v1/borrowLend/markets': {'cost': 1},
-                        'api/v1/borrowLend/markets/history': {'cost': 1},
-                        'api/v1/borrowLend/apy': {'cost': 1},
-                        'api/v1/markets': {'cost': 1},  # done
-                        'api/v1/market': {'cost': 1},  # not used
-                        'api/v1/ticker': {'cost': 1},  # done
-                        'api/v1/tickers': {'cost': 1},  # done
-                        'api/v1/depth': {'cost': 1},  # done
-                        'api/v1/prediction': {'cost': 1},
-                        'api/v1/prediction/tags': {'cost': 1},
-                        'api/v1/market-sessions': {'cost': 1},
-                        'api/v1/market-holidays': {'cost': 1},
-                        'api/v1/stockSessions': {'cost': 1},
-                        'api/v1/stockHolidays': {'cost': 1},
-                        'api/v1/stockIndicativeQuote': {'cost': 1},
-                        'api/v1/securities': {'cost': 1},
-                        'api/v1/klines': {'cost': 1},  # done
-                        'api/v1/markPrices': {'cost': 1},  # done
-                        'api/v1/openInterest': {'cost': 1},  # done
-                        'api/v1/fundingRates': {'cost': 1},  # done
-                        'api/v1/status': {'cost': 1},  # done
-                        'api/v1/ping': {'cost': 1},  # todo check if it is needed for ws
-                        'api/v1/time': {'cost': 1},  # done
-                        'api/v1/wallets': {'cost': 1},  # not used
-                        'api/v1/trades': {'cost': 1},  # done
-                        'api/v1/trades/history': {'cost': 1},  # done
+                        'api/v1/assets': {
+                            'cost': 1,
+                        },
+                        'api/v1/collateral': {
+                            'cost': 1,
+                        },
+                        'api/v1/borrowLend/markets': {
+                            'cost': 1,
+                        },
+                        'api/v1/borrowLend/markets/history': {
+                            'cost': 1,
+                        },
+                        'api/v1/borrowLend/apy': {
+                            'cost': 1,
+                        },
+                        'api/v1/markets': {
+                            'cost': 1,
+                        },
+                        'api/v1/market': {
+                            'cost': 1,
+                        },
+                        'api/v1/ticker': {
+                            'cost': 1,
+                        },
+                        'api/v1/tickers': {
+                            'cost': 1,
+                        },
+                        'api/v1/depth': {
+                            'cost': 1,
+                        },
+                        'api/v1/prediction': {
+                            'cost': 1,
+                        },
+                        'api/v1/prediction/tags': {
+                            'cost': 1,
+                        },
+                        'api/v1/market-sessions': {
+                            'cost': 1,
+                        },
+                        'api/v1/market-holidays': {
+                            'cost': 1,
+                        },
+                        'api/v1/stockSessions': {
+                            'cost': 1,
+                        },
+                        'api/v1/stockHolidays': {
+                            'cost': 1,
+                        },
+                        'api/v1/stockIndicativeQuote': {
+                            'cost': 1,
+                        },
+                        'api/v1/securities': {
+                            'cost': 1,
+                        },
+                        'api/v1/klines': {
+                            'cost': 1,
+                        },
+                        'api/v1/markPrices': {
+                            'cost': 1,
+                        },
+                        'api/v1/openInterest': {
+                            'cost': 1,
+                        },
+                        'api/v1/fundingRates': {
+                            'cost': 1,
+                        },
+                        'api/v1/status': {
+                            'cost': 1,
+                        },
+                        'api/v1/ping': {
+                            'cost': 1,
+                        },
+                        'api/v1/time': {
+                            'cost': 1,
+                        },
+                        'api/v1/wallets': {
+                            'cost': 1,
+                        },
+                        'api/v1/trades': {
+                            'cost': 1,
+                        },
+                        'api/v1/trades/history': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'api/v1/account': {'cost': 1},  # todo fetchTradingFee
-                        'api/v1/account/limits/borrow': {'cost': 1},  # not used
-                        'api/v1/account/limits/order': {'cost': 1},  # not used
-                        'api/v1/account/limits/withdrawal': {'cost': 1},  # not used
-                        'api/v1/borrowLend/positions': {'cost': 1},  # todo fetchBorrowInterest
-                        'api/v1/borrowLend/position/liquidationPrice': {'cost': 1},
-                        'api/v1/capital': {'cost': 1},  # done
-                        'api/v1/capital/collateral': {'cost': 1},  # not used
-                        'wapi/v1/capital/deposits': {'cost': 1},  # done
-                        'wapi/v1/capital/deposit/address': {'cost': 1},  # done
-                        'wapi/v1/capital/withdrawals': {'cost': 1},  # todo complete after withdrawal
-                        'api/v1/position': {'cost': 1},  # done but todo check if all is right
-                        'wapi/v1/history/borrowLend': {'cost': 1},  # not used
-                        'wapi/v1/history/interest': {'cost': 1},  # not used
-                        'wapi/v1/history/borrowLend/positions': {'cost': 1},  # not used
-                        'wapi/v1/history/dust': {'cost': 1},  # not used
-                        'wapi/v1/history/fills': {'cost': 1},  # done
-                        'wapi/v1/history/funding': {'cost': 1},  # done
-                        'wapi/v1/history/position': {'cost': 1},
-                        'wapi/v1/history/orders': {'cost': 1},  # done
-                        'api/v1/rfqs': {'cost': 1},
-                        'wapi/v1/history/rfq': {'cost': 1},
-                        'wapi/v1/history/quote': {'cost': 1},
-                        'wapi/v1/history/rfq/fill': {'cost': 1},
-                        'wapi/v1/history/quote/fill': {'cost': 1},
-                        'wapi/v1/history/settlement': {'cost': 1},
-                        'wapi/v1/history/strategies': {'cost': 1},
-                        'api/v1/strategy': {'cost': 1},
-                        'api/v1/strategies': {'cost': 1},
-                        'api/v1/order': {'cost': 1},  # done
-                        'api/v1/orders': {'cost': 1},  # done
+                        'api/v1/account': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/limits/borrow': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/limits/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/limits/withdrawal': {
+                            'cost': 1,
+                        },
+                        'api/v1/borrowLend/positions': {
+                            'cost': 1,
+                        },
+                        'api/v1/borrowLend/position/liquidationPrice': {
+                            'cost': 1,
+                        },
+                        'api/v1/capital': {
+                            'cost': 1,
+                        },
+                        'api/v1/capital/collateral': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/capital/deposits': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/capital/deposit/address': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/capital/withdrawals': {
+                            'cost': 1,
+                        },
+                        'api/v1/position': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/borrowLend': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/interest': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/borrowLend/positions': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/dust': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/fills': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/funding': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/position': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/orders': {
+                            'cost': 1,
+                        },
+                        'api/v1/rfqs': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/rfq': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/quote': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/rfq/fill': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/quote/fill': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/settlement': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/history/strategies': {
+                            'cost': 1,
+                        },
+                        'api/v1/strategy': {
+                            'cost': 1,
+                        },
+                        'api/v1/strategies': {
+                            'cost': 1,
+                        },
+                        'api/v1/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/orders': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'api/v1/account/convertDust': {'cost': 1},
-                        'api/v1/borrowLend': {'cost': 1},  # todo borrowCrossMargin
-                        'wapi/v1/capital/withdrawals': {'cost': 1},  # todo complete after withdrawal
-                        'api/v1/order': {'cost': 1},  # done
-                        'api/v1/orders': {'cost': 1},  # done
-                        'api/v1/rfq': {'cost': 1},
-                        'api/v1/rfq/accept': {'cost': 1},
-                        'api/v1/rfq/cancel': {'cost': 1},
-                        'api/v1/rfq/quote': {'cost': 1},
-                        'api/v1/strategy': {'cost': 1},
+                        'api/v1/account/convertDust': {
+                            'cost': 1,
+                        },
+                        'api/v1/borrowLend': {
+                            'cost': 1,
+                        },
+                        'wapi/v1/capital/withdrawals': {
+                            'cost': 1,
+                        },
+                        'api/v1/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/orders': {
+                            'cost': 1,
+                        },
+                        'api/v1/rfq': {
+                            'cost': 1,
+                        },
+                        'api/v1/rfq/accept': {
+                            'cost': 1,
+                        },
+                        'api/v1/rfq/cancel': {
+                            'cost': 1,
+                        },
+                        'api/v1/rfq/quote': {
+                            'cost': 1,
+                        },
+                        'api/v1/strategy': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'api/v1/order': {'cost': 1},  # done
-                        'api/v1/orders': {'cost': 1},  # done
-                        'api/v1/strategy': {'cost': 1},
-                        'api/v1/strategies': {'cost': 1},
+                        'api/v1/order': {
+                            'cost': 1,
+                        },
+                        'api/v1/orders': {
+                            'cost': 1,
+                        },
+                        'api/v1/strategy': {
+                            'cost': 1,
+                        },
+                        'api/v1/strategies': {
+                            'cost': 1,
+                        },
                     },
                     'patch': {
-                        'api/v1/account': {'cost': 1},
+                        'api/v1/account': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -445,12 +593,12 @@ class backpack(Exchange, ImplicitAPI):
                         'POST': 'withdraw',
                     },
                 },
-                'recvWindow': 5000,  # default is 5000, max is 60000
+                'recvWindow': 5000,
                 'brokerId': '',
                 'currencyIdsListForParseMarket': None,
                 'broker': '',
-                'timeDifference': 0,  # the difference between system clock and the exchange server clock in milliseconds
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'networks': {
                     'APT': 'Aptos',
                     'ARBITRUM': 'Arbitrum',
@@ -516,7 +664,7 @@ class backpack(Exchange, ImplicitAPI):
                     'INSUFFICIENT_SUPPLY': InsufficientFunds,
                     'INVALID_ASSET': BadRequest,
                     'INVALID_MARKET': BadSymbol,
-                    'INVALID_PRICE': InvalidOrder,  # {"code":"INVALID_PRICE","message":"Price is too far from the last active price"}
+                    'INVALID_PRICE': InvalidOrder,
                     'INVALID_POSITION_ID': BadRequest,
                     'INVALID_QUANTITY': BadRequest,
                     'INVALID_RANGE': BadRequest,
@@ -624,16 +772,17 @@ class backpack(Exchange, ImplicitAPI):
         active = None
         deposit = None
         withdraw = None
-        if self.is_empty(parsedNetworks):  # if networks are not provided
+        if self.is_empty(parsedNetworks):
             if not stock:
                 active = False
             deposit = False
             withdraw = False
+        assetType = 'stock' if (stock) else 'crypto'
         return self.safe_currency_structure({
             'id': currencyId,
             'code': code,
             'precision': None,
-            'type': 'stock' if (stock) else 'crypto',
+            'type': assetType,
             'name': self.safe_string(rawCurrency, 'displayName'),
             'active': active,
             'deposit': deposit,
@@ -662,7 +811,7 @@ class backpack(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.stock]: return tokenized stock markets only
-        :param string|str[] [params.marketType]: market types to discover: spot, swap or stock
+        :param str|str[] [params.marketType]: market types to discover: spot, swap or stock
         :returns dict[]: an array of objects representing market data
         """
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
@@ -677,35 +826,39 @@ class backpack(Exchange, ImplicitAPI):
             defaultTypes.append('PERP')
             defaultTypes.append('RFQ')
         requestedTypes = self.safe_list(query, 'marketType', defaultTypes)
-        aliases = {'spot': 'SPOT', 'swap': 'PERP', 'stock': 'RFQ'}
+        aliases = {
+            'spot': 'SPOT',
+            'swap': 'PERP',
+            'stock': 'RFQ',
+        }
         supportedTypes = ['SPOT', 'PERP', 'RFQ']
         marketTypes = []
         for i in range(0, len(requestedTypes)):
             requestedType = self.safe_string(requestedTypes, i, '')
             normalizedType = self.safe_string(aliases, requestedType, requestedType)
-            if not self.in_array(normalizedType, supportedTypes):
+            if (normalizedType not in supportedTypes):
                 raise BadRequest(self.id + ' fetchMarkets() unsupported marketType ' + requestedType)
-            if not self.in_array(normalizedType, marketTypes):
+            if (normalizedType not in marketTypes):
                 marketTypes.append(normalizedType)
-        includeRfq = self.in_array('RFQ', marketTypes)
+        includeRfq = ('RFQ' in marketTypes)
         marketQuery = self.omit(query, 'marketType')
         if 'marketType' in query:
             marketQuery['marketType'] = marketTypes
         response = await self.publicGetApiV1Markets(marketQuery)
-        securities = []
-        if includeRfq:
-            securities = await self.fetch_securities()
+        securities = self.to_array(await self.request_market_securities(includeRfq))
         securityById = self.index_by(securities, 'asset')
         markets = []
         marketIds = {}
         for i in range(0, len(response)):
             rawMarket = self.safe_dict(response, i, {})
             rawType = self.safe_string(rawMarket, 'marketType', '')
-            if not self.in_array(rawType, marketTypes):
+            if (rawType not in marketTypes):
                 continue
-            baseId = self.safe_string(rawMarket, 'baseSymbol')
-            security = self.safe_dict(securityById, baseId)
-            market = self.parse_market(rawMarket if (security is None) else self.extend(rawMarket, {'security': security}))
+            security = self.safe_dict(securityById, self.safe_string(rawMarket, 'baseSymbol'))
+            marketData = rawMarket if (security is None) else self.extend(rawMarket, {
+                'security': security,
+            })
+            market = self.parse_market(marketData)
             if market is not None:
                 marketId = self.safe_string(market, 'id')
                 if (marketId is None) or (marketId in marketIds):
@@ -721,7 +874,14 @@ class backpack(Exchange, ImplicitAPI):
                     continue
                 marketId = assetId + '_USDC_RFQ'
                 if not (marketId in marketIds):
-                    market = self.parse_market({'symbol': marketId, 'baseSymbol': assetId, 'quoteSymbol': 'USDC', 'marketType': 'RFQ', 'rwaMarketType': 'STOCK', 'security': security})
+                    market = self.parse_market({
+                        'symbol': marketId,
+                        'baseSymbol': assetId,
+                        'quoteSymbol': 'USDC',
+                        'marketType': 'RFQ',
+                        'rwaMarketType': 'STOCK',
+                        'security': security,
+                    })
                     if market is not None:
                         marketIds[marketId] = True
                         markets.append(market)
@@ -919,6 +1079,7 @@ class backpack(Exchange, ImplicitAPI):
         orderBookState = self.safe_string(market, 'orderBookState')
         # RFQ active means listed, not currently in session; an explicit order book state takes precedence.
         active = ((id is not None) or (self.safe_string(security, 'asset') is not None)) if (rfq and (orderBookState is None)) else (orderBookState == 'Open')
+        executionModel = 'rfq' if (rfq) else None
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -932,7 +1093,7 @@ class backpack(Exchange, ImplicitAPI):
             'spot': type == 'spot',
             'margin': (type == 'spot') and not stock and not rfq,
             'stock': stock,
-            'executionModel': 'rfq' if (rfq) else None,
+            'executionModel': executionModel,
             'swap': type == 'swap',
             'future': False,
             'option': False,
@@ -940,8 +1101,8 @@ class backpack(Exchange, ImplicitAPI):
             'contract': type != 'spot',
             'linear': linear,
             'inverse': inverse,
-            'taker': None,  # todo check commission
-            'maker': None,  # todo check commission
+            'taker': None,
+            'maker': None,
             'contractSize': contractSize,
             'expiry': None,
             'expiryDatetime': None,
@@ -975,7 +1136,7 @@ class backpack(Exchange, ImplicitAPI):
 
     def handle_stock_params(self, methodName: str, params: dict, market: Market = None) -> list:
         """
- @ignore
+        @ignore
         resolves the stock market filter
         :param str methodName: calling method
         :param dict params: exchange-specific parameters
@@ -990,9 +1151,14 @@ class backpack(Exchange, ImplicitAPI):
             return [True, query]
         return [False, query]
 
+    async def request_market_securities(self, includeRfq: bool) -> list[dict]:
+        if includeRfq is True:
+            return await self.fetch_securities()
+        return []
+
     async def fetch_securities(self, params: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         fetches stock security metadata and session-specific share quantity constraints
 
         https://docs.backpack.exchange/#tag/Stocks/operation/get_securities
@@ -1006,7 +1172,7 @@ class backpack(Exchange, ImplicitAPI):
 
     async def fetch_stock_indicative_quote(self, symbol: Str, side: OrderSide, amount: float, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         fetches a size-specific indicative stock quote without submitting or accepting an RFQ
 
         https://docs.backpack.exchange/#tag/Stocks/operation/get_stock_indicative_quote
@@ -1028,12 +1194,16 @@ class backpack(Exchange, ImplicitAPI):
         amountString = self.number_to_string(amount)
         if (amountString is None) or not Precise.string_gt(amountString, '0'):
             raise InvalidOrder(self.id + ' fetchStockIndicativeQuote() requires a positive base share quantity')
-        request = {'symbol': market['baseId'], 'side': self.encode_order_side(side), 'quantity': self.number_to_string(amount)}
+        request = {
+            'symbol': market['baseId'],
+            'side': self.encode_order_side(side),
+            'quantity': self.number_to_string(amount),
+        }
         return await self.publicGetApiV1StockIndicativeQuote(self.extend(query, request))
 
     def rfq_conversion_market(self, fromCode: str, toCode: str) -> MarketInterface:
         """
- @ignore
+        @ignore
         resolves a stock RFQ market for a currency conversion pair
         :param str fromCode: source currency code
         :param str toCode: destination currency code
@@ -1056,7 +1226,7 @@ class backpack(Exchange, ImplicitAPI):
 
     def parse_conversion(self, order: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
         """
- @ignore
+        @ignore
         converts a submitted or accepted RFQ order into a conversion structure
         :param dict order: parsed RFQ order
         :param dict [fromCurrency]: source currency
@@ -1073,15 +1243,17 @@ class backpack(Exchange, ImplicitAPI):
         cost = self.safe_number(order, 'cost')
         fee = self.safe_dict(order, 'fee')
         timestamp = self.safe_integer(order, 'timestamp')
+        fromAmount = filled if (fromIsBase) else cost
+        toAmount = cost if (fromIsBase) else filled
         return {
             'info': self.safe_dict(order, 'info'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'id': self.safe_string(order, 'id'),
             'fromCurrency': self.safe_currency_code(fromCode),
-            'fromAmount': filled if (fromIsBase) else cost,
+            'fromAmount': fromAmount,
             'toCurrency': self.safe_currency_code(toCode),
-            'toAmount': cost if (fromIsBase) else filled,
+            'toAmount': toAmount,
             'price': self.safe_number_2(order, 'average', 'price'),
             'fee': self.safe_number(fee, 'cost'),
         }
@@ -1108,7 +1280,9 @@ class backpack(Exchange, ImplicitAPI):
         fromIsBase = fromCode == self.safe_string(market, 'base')
         side = 'sell' if (fromIsBase) else 'buy'
         if not fromIsBase:
-            initialQuote = await self.fetch_stock_indicative_quote(marketSymbol, side, 1, {'stock': True})
+            initialQuote = await self.fetch_stock_indicative_quote(marketSymbol, side, 1, {
+                'stock': True,
+            })
             initialPrice = self.safe_string(initialQuote, 'price')
             if not self.safe_bool(initialQuote, 'available', False) or (initialPrice is None):
                 raise InvalidOrder(self.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + self.safe_string(initialQuote, 'reason', 'priceUnavailable'))
@@ -1124,7 +1298,9 @@ class backpack(Exchange, ImplicitAPI):
             amountString = preciseQuantity
             if not Precise.string_gt(amountString, '0'):
                 raise InvalidOrder(self.id + ' fetchConvertQuote() amount is too small for one stock increment')
-        quote = await self.fetch_stock_indicative_quote(marketSymbol, side, self.parse_number(amountString), {'stock': True})
+        quote = await self.fetch_stock_indicative_quote(marketSymbol, side, self.parse_number(amountString), {
+            'stock': True,
+        })
         if not self.safe_bool(quote, 'available', False) or (self.safe_string(quote, 'price') is None):
             raise InvalidOrder(self.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + self.safe_string(quote, 'reason', 'priceUnavailable'))
         if not fromIsBase:
@@ -1136,7 +1312,9 @@ class backpack(Exchange, ImplicitAPI):
                 if (reducedQuantity is None) or not Precise.string_gt(reducedQuantity, '0'):
                     raise InvalidOrder(self.id + ' fetchConvertQuote() amount is too small for one stock increment')
                 amountString = reducedQuantity
-                quote = await self.fetch_stock_indicative_quote(marketSymbol, side, self.parse_number(amountString), {'stock': True})
+                quote = await self.fetch_stock_indicative_quote(marketSymbol, side, self.parse_number(amountString), {
+                    'stock': True,
+                })
                 if not self.safe_bool(quote, 'available', False) or (self.safe_string(quote, 'price') is None):
                     raise InvalidOrder(self.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + self.safe_string(quote, 'reason', 'priceUnavailable'))
             finalQuoteQuantity = self.safe_string(quote, 'quoteQuantity')
@@ -1146,15 +1324,17 @@ class backpack(Exchange, ImplicitAPI):
         baseAmount = self.parse_number(amountString)
         fromCurrency = self.safe_currency_code(fromCode)
         toCurrency = self.safe_currency_code(toCode)
+        fromAmount = baseAmount if (fromIsBase) else quoteAmount
+        toAmount = quoteAmount if (fromIsBase) else baseAmount
         return {
             'info': quote,
             'timestamp': self.safe_integer(quote, 'publishedAt'),
             'datetime': self.iso8601(self.safe_integer(quote, 'publishedAt')),
             'id': None,
             'fromCurrency': fromCurrency,
-            'fromAmount': baseAmount if (fromIsBase) else quoteAmount,
+            'fromAmount': fromAmount,
             'toCurrency': toCurrency,
-            'toAmount': quoteAmount if (fromIsBase) else baseAmount,
+            'toAmount': toAmount,
             'price': self.safe_number(quote, 'price'),
             'fee': None,
         }
@@ -1171,7 +1351,7 @@ class backpack(Exchange, ImplicitAPI):
         :param str toCode: the currency to convert to
         :param float [amount]: amount in units of the from currency
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.quoteId]: accept self quote for RFQ id supplied as id
+        :param str [params.quoteId]: accept this quote for RFQ id supplied as id
         :param float [params.price]: price bound from fetchConvertQuote; required when buying stock
         :param float [params.baseAmount]: stock quantity when converting quote currency to stock
         :param int [params.clientOrderId]: requester client identifier for a newly submitted RFQ
@@ -1198,7 +1378,9 @@ class backpack(Exchange, ImplicitAPI):
                 quantity = self.number_to_string(baseAmount)
             else:
                 if (price is None) or not Precise.string_gt(self.number_to_string(price), '0'):
-                    indicative = await self.fetch_stock_indicative_quote(self.safe_symbol(None, market), side, 1, {'stock': True})
+                    indicative = await self.fetch_stock_indicative_quote(self.safe_symbol(None, market), side, 1, {
+                        'stock': True,
+                    })
                     if not self.safe_bool(indicative, 'available', False):
                         raise InvalidOrder(self.id + ' createConvertTrade() stock indicative quote unavailable: ' + self.safe_string(indicative, 'reason', 'priceUnavailable'))
                     price = self.safe_number(indicative, 'price')
@@ -1210,7 +1392,9 @@ class backpack(Exchange, ImplicitAPI):
                     raise InvalidOrder(self.id + ' createConvertTrade() could not determine a stock quantity')
                 quantity = preciseQuantity
             if (price is None) or not Precise.string_gt(self.number_to_string(price), '0'):
-                indicative = await self.fetch_stock_indicative_quote(self.safe_symbol(None, market), side, self.parse_number(quantity), {'stock': True})
+                indicative = await self.fetch_stock_indicative_quote(self.safe_symbol(None, market), side, self.parse_number(quantity), {
+                    'stock': True,
+                })
                 if not self.safe_bool(indicative, 'available', False):
                     raise InvalidOrder(self.id + ' createConvertTrade() stock indicative quote unavailable: ' + self.safe_string(indicative, 'reason', 'priceUnavailable'))
                 price = self.safe_number(indicative, 'price')
@@ -1231,16 +1415,20 @@ class backpack(Exchange, ImplicitAPI):
                     raise InvalidOrder(self.id + ' createConvertTrade() stock quantity exceeds the quote-currency amount')
         clientOrderId = self.safe_integer(query, 'clientOrderId')
         if clientOrderId is None:
-            clientOrderId = self.safe_integer({'id': id}, 'id')
+            clientOrderId = self.safe_integer({
+                'id': id,
+            }, 'id')
         orderParams = self.omit(query, ['price', 'baseAmount', 'quoteId', 'clientOrderId'])
         if clientOrderId is not None:
             orderParams['clientOrderId'] = clientOrderId
-        order = await self.create_rfq_order(self.safe_symbol(None, market), 'market', side, self.parse_number(quantity), price, self.extend(orderParams, {'stock': True}))
+        order = await self.create_rfq_order(self.safe_symbol(None, market), 'market', side, self.parse_number(quantity), price, self.extend(orderParams, {
+            'stock': True,
+        }))
         return self.parse_conversion(order, self.currency(fromCode), self.currency(toCode))
 
     def stock_data_request(self, methodName: str, params: dict, market: Market = None) -> dict:
         """
- @ignore
+        @ignore
         resolves venue or external stock statistics without treating RFQs as an order book
         :param str methodName: calling method
         :param dict params: exchange-specific parameters
@@ -1278,12 +1466,12 @@ class backpack(Exchange, ImplicitAPI):
             if isRfq:
                 request['symbol'] = self.safe_string(market, 'baseId', '') + '_' + self.safe_string(market, 'quoteId', '')
             else:
-                request['symbol'] = self.safe_string(market, 'id')
+                request['symbol'] = market['id']
         return request
 
     def filter_stock_structures(self, entries: list[dict]) -> list:
         """
- @ignore
+        @ignore
         filters parsed account structures by securities metadata, never by RFQ execution alone
         :param Array entries: parsed trades or orders
         :returns Array: tokenized stock structures
@@ -1300,13 +1488,8 @@ class backpack(Exchange, ImplicitAPI):
         types = {
             'SPOT': 'spot',
             'PERP': 'swap',
-            # current types are described in the docs, but the exchange returns only 'SPOT' and 'PERP'
-            # 'IPERP': 'swap',
-            # 'DATED': 'swap',
-            # 'PREDICTION': 'swap',
-            # 'RFQ': 'swap',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -1328,6 +1511,8 @@ class backpack(Exchange, ImplicitAPI):
         symbolsLength = 0
         if symbols is not None:
             symbolsLength = len(symbols)
+        if self.markets is None:
+            raise ExchangeError(self.id + ' markets not loaded')
         symbolsResolved = list(self.markets.keys())
         if symbolsLength != 0:
             symbolsResolved = self.market_symbols(symbols, None, False)
@@ -1344,15 +1529,19 @@ class backpack(Exchange, ImplicitAPI):
         needsExternalRfqTickers = (source == 'Venue') and (self.safe_string(query, 'source') is None) and hasRfqSymbol and not stockExplicitlyDisabled
         requestParams = query
         if (source == 'External') and (stockOnly or hasStockSymbol) and not stockExplicitlyDisabled:
-            requestParams = self.extend(query, {'stock': True})
+            requestParams = self.extend(query, {
+                'stock': True,
+            })
         request = self.stock_data_request('fetchTickers', requestParams)
         response = await self.publicGetApiV1Tickers(request)
         tickers = self.parse_tickers(response)
         responseById = self.index_by(response, 'symbol')
-        externalResponse = []
         externalResponseById = {}
         if needsExternalRfqTickers or (source == 'External'):
-            externalParams = self.extend(query, {'stock': True, 'source': 'External'})
+            externalParams = self.extend(query, {
+                'stock': True,
+                'source': 'External',
+            })
             externalResponse = await self.publicGetApiV1Tickers(self.stock_data_request('fetchTickers', externalParams))
             externalResponseById = self.index_by(externalResponse, 'symbol')
         result = {}
@@ -1458,7 +1647,7 @@ class backpack(Exchange, ImplicitAPI):
         https://docs.backpack.exchange/#tag/Markets/operation/get_depth
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return(default 100, max 500)
+        :param int [limit]: the maximum amount of order book entries to return (default 100, max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.stock]: selects a tokenized stock spot order book; inferred from symbol when omitted
         :param str [params.source]: Venue, External provider depth is not supported
@@ -1492,8 +1681,8 @@ class backpack(Exchange, ImplicitAPI):
         orderbook = self.parse_order_book(response, symbol, timestamp)
         orderbook['nonce'] = self.safe_integer(response, 'lastUpdateId')
         if limit is not None:
-            orderbook['bids'] = self.array_slice(orderbook['bids'], 0, limit)
-            orderbook['asks'] = self.array_slice(orderbook['asks'], 0, limit)
+            orderbook['bids'] = orderbook['bids'][0:limit]
+            orderbook['asks'] = orderbook['asks'][0:limit]
         return orderbook
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -1505,7 +1694,7 @@ class backpack(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in milliseconds of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch(default 100)
+        :param int [limit]: the maximum amount of candles to fetch (default 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.stock]: selects tokenized stock data; inferred from symbol when omitted
         :param str [params.source]: Venue or External; RFQ symbols default to External
@@ -1520,7 +1709,10 @@ class backpack(Exchange, ImplicitAPI):
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         duration = self.parse_timeframe(timeframe) * 1000
         dataRequest = self.stock_data_request('fetchOHLCV', params, market)
-        request = {'symbol': self.safe_string(dataRequest, 'symbol'), 'interval': interval}
+        request = {
+            'symbol': self.safe_string(dataRequest, 'symbol'),
+            'interval': interval,
+        }
         until, paramsUntil = self.handle_option_integer_and_params(self.omit(dataRequest, 'symbol'), 'fetchOHLCV', 'until')
         windowLimit = 100
         if limit is not None:
@@ -1537,7 +1729,7 @@ class backpack(Exchange, ImplicitAPI):
             startSeconds = self.parse_to_int(since / 1000)
         endSeconds = self.parse_to_int(untilResolved / 1000)
         if (since is not None) and (until is None):
-            windowEnd = self.parse_to_int(self.sum(since, windowLength))
+            windowEnd = self.parse_to_int((since + windowLength))
             cappedEnd = now if (windowEnd > now) else windowEnd
             endSeconds = self.parse_to_int(cappedEnd / 1000)
         request['startTime'] = startSeconds
@@ -1550,7 +1742,7 @@ class backpack(Exchange, ImplicitAPI):
         ohlcvs = self.to_array(response)
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     [
         #         {
@@ -1589,7 +1781,7 @@ class backpack(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             raise BadRequest(self.id + ' fetchFundingRate() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -1641,12 +1833,12 @@ class backpack(Exchange, ImplicitAPI):
 
         :param str symbol: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             raise BadRequest(self.id + ' fetchOpenInterest() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -1722,7 +1914,7 @@ class backpack(Exchange, ImplicitAPI):
                 'datetime': datetime,
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1750,14 +1942,12 @@ class backpack(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 1000)  # api maximum 1000
-        response = None
         offset = self.safe_integer(query, 'offset')
         if offset is not None:
-            response = await self.publicGetApiV1TradesHistory(self.extend(request, query))
-        else:
-            response = await self.publicGetApiV1Trades(self.extend(request, query))
-        responseList = self.to_array(response)
-        return self.parse_trades(responseList, market, since, limit)
+            history = await self.publicGetApiV1TradesHistory(self.extend(request, query))
+            return self.parse_trades(history, market, since, limit)
+        trades = await self.publicGetApiV1Trades(self.extend(request, query))
+        return self.parse_trades(trades, market, since, limit)
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1768,7 +1958,7 @@ class backpack(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for, locally filtered for RFQ history pages
-        :param int [limit]: the maximum number of trades structures to retrieve(default 100, max 1000)
+        :param int [limit]: the maximum number of trades structures to retrieve (default 100, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for, locally filtered for RFQ history pages
         :param boolean [params.stock]: selects tokenized stock fills; inferred from symbol when omitted
@@ -1785,7 +1975,7 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         stockValue, query = self.handle_stock_params('fetchMyTrades', params, market)
         stock = (stockValue is True)
         rfq = self.safe_bool(query, 'rfq', False) or (self.safe_string(self.safe_dict(market, 'info'), 'marketType') == 'RFQ')
@@ -1797,16 +1987,19 @@ class backpack(Exchange, ImplicitAPI):
         if rfq or aggregate:
             rfqRequest = {}
             if market is not None:
-                rfqRequest['symbol'] = self.safe_string(market, 'id')
+                rfqRequest['symbol'] = market['id']
             if limit is not None:
                 rfqRequest['limit'] = min(limit, 1000)
             rfqParams = self.omit(accountParams, ['assetClass', 'marketType', 'from', 'to'])
             rfqResponse = await self.privateGetWapiV1HistoryRfqFill(self.extend(rfqRequest, rfqParams))
             rfqTrades = self.parse_trades(rfqResponse, market, since)
             if aggregate:
-                venueParams = self.extend(self.omit(accountParams, ['rfqId', 'quoteId', 'deferredSettlement']), {'assetClass': 'STOCK', 'stock': False})
+                venueParams = self.extend(self.omit(accountParams, ['rfqId', 'quoteId', 'deferredSettlement']), {
+                    'assetClass': 'STOCK',
+                    'stock': False,
+                })
                 venueTrades = await self.fetch_my_trades(None, since, limit, venueParams)
-                rfqTrades = self.array_concat(rfqTrades, venueTrades)
+                rfqTrades = (rfqTrades + venueTrades)
             if stock:
                 rfqTrades = self.filter_stock_structures(rfqTrades)
             filtered = []
@@ -2019,8 +2212,7 @@ class backpack(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2041,10 +2233,10 @@ class backpack(Exchange, ImplicitAPI):
         https://docs.backpack.exchange/#tag/Capital/operation/get_withdrawals
 
         :param str code: unified currency code of the currency transferred
-        :param int [since]: the earliest time in ms to fetch transfers for(default 24 hours ago)
-        :param int [limit]: the maximum number of transfer structures to retrieve(default 50, max 200)
+        :param int [since]: the earliest time in ms to fetch transfers for (default 24 hours ago)
+        :param int [limit]: the maximum number of transfer structures to retrieve (default 50, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms to fetch transfers for(default time now)
+        :param int [params.until]: the latest time in ms to fetch transfers for (default time now)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -2074,7 +2266,7 @@ class backpack(Exchange, ImplicitAPI):
         :param str address: the address to withdraw to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-        :param str params['network']: the network to withdraw on(mandatory)
+        :param str params['network']: the network to withdraw on (mandatory)
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
@@ -2089,7 +2281,7 @@ class backpack(Exchange, ImplicitAPI):
         if tag is not None:
             request['clientId'] = tag  # memo or tag
         networkCode, query = self.handle_network_code_and_params(paramsWithdrawTag)
-        networkId = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+        networkId = self.network_code_to_id(networkCode, currency['code'])
         if networkId is None:
             raise BadRequest(self.id + ' withdraw() requires a network parameter')
         request['blockchain'] = networkId
@@ -2227,13 +2419,13 @@ class backpack(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.backpack.exchange/#tag/Capital/operation/get_deposit_address
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.networkCode]: the network to fetch the deposit address(mandatory)
+        :param str [params.networkCode]: the network to fetch the deposit address (mandatory)
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         if self.markets is None:
@@ -2243,7 +2435,7 @@ class backpack(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires a network parameter, see https://docs.ccxt.com/?id=network-codes')
         currency = self.currency(code)
         request = {
-            'blockchain': self.network_code_to_id(networkCode, self.safe_string(currency, 'code')),
+            'blockchain': self.network_code_to_id(networkCode, currency['code']),
         }
         response = await self.privateGetWapiV1CapitalDepositAddress(self.extend(request, paramsNetworkCode))
         return self.parse_deposit_address(response, currency)
@@ -2260,7 +2452,7 @@ class backpack(Exchange, ImplicitAPI):
         return {
             'info': depositAddress,
             'currency': currencyResolved['code'],
-            'network': None,  # network is not returned by the API
+            'network': None,
             'address': address,
             'tag': None,
         }
@@ -2280,7 +2472,7 @@ class backpack(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.cost]: venue market orders only, quote-currency cost instead of amount
         :param boolean [params.stock]: selects tokenized stock spot or RFQ execution; inferred from symbol when omitted
-        :param str [params.executionMode]: RFQ only, Immediate(default) or AwaitAccept for manually accepted limit RFQs
+        :param str [params.executionMode]: RFQ only, Immediate (default) or AwaitAccept for manually accepted limit RFQs
         :param int [params.orderExpiryTime]: RFQ only, resting Immediate RFQ expiry in milliseconds
         :param int [params.clientOrderId]: a unique id for the order
         :param boolean [params.postOnly]: venue orders only, True to place a post only order
@@ -2304,7 +2496,9 @@ class backpack(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         stock, query = self.handle_stock_params('createOrder', params, market)
-        orderParams = self.extend(query, {'stock': stock})
+        orderParams = self.extend(query, {
+            'stock': stock,
+        })
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             rfqResponse = await self.create_rfq_order(symbol, type, side, amount, price, orderParams)
             return rfqResponse
@@ -2314,7 +2508,7 @@ class backpack(Exchange, ImplicitAPI):
 
     async def create_rfq_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
- @ignore
+        @ignore
         submits a base-quantity RFQ, with explicit market orders using an indicative execution bound
 
         https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
@@ -2325,7 +2519,7 @@ class backpack(Exchange, ImplicitAPI):
         :param float amount: base quantity
         :param float [price]: required limit price, or optional market execution bound
         :param dict [params]: extra exchange-specific parameters
-        :param str [params.executionMode]: Immediate(default and required) to enforce the execution price bound
+        :param str [params.executionMode]: Immediate (default and required) to enforce the execution price bound
         :param int [params.orderExpiryTime]: exchange-specific resting RFQ expiry in milliseconds
         :param int [params.clientOrderId]: requester client identifier
         :returns dict: an [order structure](https://docs.ccxt.com/#/?id=order-structure)
@@ -2343,7 +2537,19 @@ class backpack(Exchange, ImplicitAPI):
         amountString = self.number_to_string(amount)
         if (amountString is None) or not Precise.string_gt(amountString, '0'):
             raise InvalidOrder(self.id + ' createOrder() RFQs require a positive base quantity')
-        unsupported = ['cost', 'quoteQuantity', 'postOnly', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'reduceOnly', 'timeInForce', 'selfTradePrevention']
+        unsupported = [
+            'cost',
+            'quoteQuantity',
+            'postOnly',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+            'reduceOnly',
+            'timeInForce',
+            'selfTradePrevention',
+        ]
         for i in range(0, len(unsupported)):
             key = unsupported[i]
             if key in paramsResolved:
@@ -2362,7 +2568,9 @@ class backpack(Exchange, ImplicitAPI):
             if (limitPrice is None) or not Precise.string_gt(limitPrice, '0'):
                 raise InvalidOrder(self.id + ' createOrder() limit RFQs require a positive price')
         if market['stock'] is True:
-            indicative = await self.fetch_stock_indicative_quote(symbol, side, amount, {'stock': False})
+            indicative = await self.fetch_stock_indicative_quote(symbol, side, amount, {
+                'stock': False,
+            })
             indicativePrice = self.safe_string(indicative, 'price')
             if not self.safe_bool(indicative, 'available', False) or (indicativePrice is None):
                 raise InvalidOrder(self.id + ' createOrder() stock indicative quote unavailable: ' + self.safe_string(indicative, 'reason', 'priceUnavailable'))
@@ -2382,7 +2590,13 @@ class backpack(Exchange, ImplicitAPI):
             raise InvalidOrder(self.id + ' createOrder() RFQ price must be positive')
         if (self.safe_integer(params, 'orderExpiryTime') is not None) and (executionMode != 'Immediate'):
             raise InvalidOrder(self.id + ' createOrder() resting RFQs require Immediate execution')
-        request = {'symbol': market['id'], 'side': self.encode_order_side(side), 'quantity': quantity, 'price': limitPrice, 'executionMode': executionMode}
+        request = {
+            'symbol': market['id'],
+            'side': self.encode_order_side(side),
+            'quantity': quantity,
+            'price': limitPrice,
+            'executionMode': executionMode,
+        }
         clientOrderId = self.safe_integer(params, 'clientOrderId')
         if clientOrderId is not None:
             request['clientId'] = clientOrderId
@@ -2394,7 +2608,7 @@ class backpack(Exchange, ImplicitAPI):
 
     async def accept_rfq_quote(self, id: str, quoteId: str, symbol: str, params: dict = {}) -> Order:
         """
- @ignore
+        @ignore
         explicitly accepts a selected current best quote, which may bind funds before settlement
 
         https://docs.backpack.exchange/#tag/RFQ/operation/accept_quote
@@ -2410,7 +2624,10 @@ class backpack(Exchange, ImplicitAPI):
         _, query = self.handle_stock_params('acceptRfqQuote', params, market)
         if self.safe_string(market['info'], 'marketType') != 'RFQ':
             raise BadSymbol(self.id + ' acceptRfqQuote() requires an RFQ market')
-        request = {'rfqId': id, 'quoteId': quoteId}
+        request = {
+            'rfqId': id,
+            'quoteId': quoteId,
+        }
         response = await self.privatePostApiV1RfqAccept(self.extend(query, request))
         return self.parse_order(response, market)
 
@@ -2449,7 +2666,7 @@ class backpack(Exchange, ImplicitAPI):
 
     def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds a venue order-book request and rejects RFQ batch execution
         :param str symbol: unified market symbol
         :param str type: order type
@@ -2557,7 +2774,7 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         stockValue, query = self.handle_stock_params('fetchOpenOrders', params, market)
         stock = (stockValue is True)
         rfq = self.safe_bool(query, 'rfq', False) or (self.safe_string(self.safe_dict(market, 'info'), 'marketType') == 'RFQ')
@@ -2567,10 +2784,13 @@ class backpack(Exchange, ImplicitAPI):
         response = []
         if not rfq:
             venueParams = self.omit(accountParams, ['rfqId', 'deferredSettlement'])
-            response = await self.privateGetApiV1Orders(self.extend(request, venueParams))
+            venueOrders = await self.privateGetApiV1Orders(self.extend(request, venueParams))
+            for i in range(0, len(venueOrders)):
+                response.append(venueOrders[i])
         if rfq or (stock and (market is None)):
-            rfqResponse = await self.privateGetApiV1Rfqs(self.extend(request, self.omit(accountParams, 'marketType')))
-            response = self.array_concat(response, rfqResponse)
+            rfqOrders = await self.privateGetApiV1Rfqs(self.extend(request, self.omit(accountParams, 'marketType')))
+            for j in range(0, len(rfqOrders)):
+                response.append(rfqOrders[j])
         orders = self.parse_orders(response, market, since)
         if stock:
             orders = self.filter_stock_structures(orders)
@@ -2596,10 +2816,13 @@ class backpack(Exchange, ImplicitAPI):
         market = self.market(symbol)
         _, query = self.handle_stock_params('fetchOpenOrder', params, market)
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
-            rfqResponse = await self.privateGetApiV1Rfqs(self.extend(query, {'symbol': market['id'], 'rfqId': id}))
+            rfqResponse = await self.privateGetApiV1Rfqs(self.extend(query, {
+                'symbol': market['id'],
+                'rfqId': id,
+            }))
             for i in range(0, len(rfqResponse)):
                 order = self.parse_order(self.safe_dict(rfqResponse, i, {}), market)
-                if self.safe_string(order, 'id') == id:
+                if order['id'] == id:
                     return order
             raise OrderNotFound(self.id + ' fetchOpenOrder() RFQ ' + id + ' not found')
         request = {
@@ -2629,22 +2852,29 @@ class backpack(Exchange, ImplicitAPI):
         market = self.market(symbol)
         stockSelected, query = self.handle_stock_params('fetchOrder', params, market)
         rfq = self.safe_string(market['info'], 'marketType') == 'RFQ'
-        request = {'symbol': market['id']}
+        request = {
+            'symbol': market['id'],
+        }
         if rfq:
             request['rfqId'] = id
         else:
             request['orderId'] = id
-        response = []
-        if rfq:
-            response = await self.privateGetWapiV1HistoryRfq(self.extend(query, request))
-        else:
-            response = await self.privateGetWapiV1HistoryOrders(self.extend(query, request))
+        response = await self.request_order_history(rfq, self.extend(query, request))
         for i in range(0, len(response)):
             order = self.parse_order(self.safe_dict(response, i, {}), market)
-            if self.safe_string(order, 'id') == id:
+            if order['id'] == id:
                 return order
-        openOrderParams = self.extend(query, {'stock': stockSelected})
+        openOrderParams = self.extend(query, {
+            'stock': stockSelected,
+        })
         return await self.fetch_open_order(id, symbol, openOrderParams)
+
+    async def request_order_history(self, rfq: bool, request: dict) -> list:
+        if rfq:
+            rfqOrders = await self.privateGetWapiV1HistoryRfq(request)
+            return rfqOrders
+        venueOrders = await self.privateGetWapiV1HistoryOrders(request)
+        return venueOrders
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2717,7 +2947,7 @@ class backpack(Exchange, ImplicitAPI):
 
         :param str [symbol]: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for, locally filtered on retrieved pages
-        :param int [limit]: the maximum number of order structures to retrieve(default 100, max 1000)
+        :param int [limit]: the maximum number of order structures to retrieve (default 100, max 1000)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.stock]: selects tokenized stock orders; inferred from symbol when provided, otherwise selects both venue/RFQ records
         :param boolean [params.rfq]: selects requester RFQ history only, inferred from RFQ symbols
@@ -2732,7 +2962,7 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         if limit is not None:
             request['limit'] = limit
         stockValue, query = self.handle_stock_params('fetchOrders', params, market)
@@ -2744,10 +2974,13 @@ class backpack(Exchange, ImplicitAPI):
         response = []
         if not rfq:
             venueParams = self.omit(accountParams, ['rfqId', 'status', 'side', 'deferredSettlement'])
-            response = await self.privateGetWapiV1HistoryOrders(self.extend(request, venueParams))
+            venueOrders = await self.privateGetWapiV1HistoryOrders(self.extend(request, venueParams))
+            for i in range(0, len(venueOrders)):
+                response.append(venueOrders[i])
         if rfq or (stock and (market is None)):
-            rfqResponse = await self.privateGetWapiV1HistoryRfq(self.extend(request, self.omit(accountParams, 'marketType')))
-            response = self.array_concat(response, rfqResponse)
+            rfqOrders = await self.privateGetWapiV1HistoryRfq(self.extend(request, self.omit(accountParams, 'marketType')))
+            for j in range(0, len(rfqOrders)):
+                response.append(rfqOrders[j])
         orders = self.parse_orders(response, market, since)
         if stock:
             orders = self.filter_stock_structures(orders)
@@ -3029,10 +3262,10 @@ class backpack(Exchange, ImplicitAPI):
         https://docs.backpack.exchange/#tag/History/operation/get_funding_payments
 
         :param str symbol: unified symbol of the market to fetch trades for
-        :param int [since]: timestamp in ms of the earliest trade to fetch(default 24 hours ago)
-        :param int [limit]: the maximum amount of trades to fetch(default 200, max 500)
+        :param int [since]: timestamp in ms of the earliest trade to fetch (default 24 hours ago)
+        :param int [limit]: the maximum amount of trades to fetch (default 200, max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest trade to fetch(default now)
+        :param int [params.until]: timestamp in ms of the latest trade to fetch (default now)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -3041,7 +3274,7 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         if limit is not None:
             request['limit'] = limit
         response = await self.privateGetWapiV1HistoryFunding(self.extend(request, params))
@@ -3086,7 +3319,7 @@ class backpack(Exchange, ImplicitAPI):
         endpoint = '/' + path
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         sortedParams = params if isinstance(params, list) else self.keysort(self.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName']))
         headersSigned = {}
         bodySigned = None
@@ -3094,11 +3327,10 @@ class backpack(Exchange, ImplicitAPI):
             self.check_required_credentials()
             ts = self.number_to_string(self.nonce())
             recvWindow = self.safe_string_2(self.options, 'recvWindow', 'X-Window', '5000')
-            optionInstructions = self.safe_dict(self.options, 'instructions', {})
-            optionPathInstructions = self.safe_dict(optionInstructions, path, {})
-            instruction = self.safe_string(optionPathInstructions, method, '')
+            optionInstructions = self.options['instructions']
+            instruction = self.safe_string(self.safe_dict(optionInstructions, path, {}), method, '')
             payload = ''
-            if (path == 'api/v1/orders') and (method == 'POST'):  # for createOrders
+            if (path == 'api/v1/orders') and (method == 'POST'):
                 batchParams = sortedParams if isinstance(sortedParams, list) else []
                 payload = self.generate_batch_payload(batchParams, ts, recvWindow, instruction)
             else:
@@ -3107,7 +3339,7 @@ class backpack(Exchange, ImplicitAPI):
                     queryString += '&'
                 payload = 'instruction=' + instruction + '&' + queryString + 'timestamp=' + ts + '&window=' + recvWindow
             secretBytes = self.base64_to_binary(self.secret)
-            seed = self.array_slice(secretBytes, 0, 32)
+            seed = secretBytes[0:32]
             signature = self.eddsa(self.encode(payload), seed, 'ed25519')
             headersSigned = {
                 'X-Timestamp': ts,
@@ -3128,9 +3360,14 @@ class backpack(Exchange, ImplicitAPI):
         bodyResolved = None
         if (apiName == 'private') and (method != 'GET'):
             bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def generate_batch_payload(self, params: list[object], ts: str, recvWindow: str, instruction: str) -> str:
+    def generate_batch_payload(self, params: list, ts: str, recvWindow: str, instruction: str) -> str:
         payload = ''
         paramsLength = len(params)
         for i in range(0, paramsLength):
@@ -3142,7 +3379,7 @@ class backpack(Exchange, ImplicitAPI):
                 payload += 'timestamp=' + ts + '&window=' + recvWindow
         return payload
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

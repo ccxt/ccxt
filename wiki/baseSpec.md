@@ -7496,6 +7496,25 @@ set the level of leverage for a market
 
 ---
 
+<a name="setFundingPremiumFormulas" id="setfundingpremiumformulas"></a>
+
+## setFundingPremiumFormulas
+sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+
+**Kind**: instance   
+**Returns**: <code>object</code> - a response object
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| formulas | <code>object</code> | Yes | a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's') |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#setfundingpremiumformulas)
+
+---
+
 <a name="setLeverage" id="setleverage"></a>
 
 ## setLeverage

@@ -1615,20 +1615,14 @@ class cex extends cex$1["default"] {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
-        let transfer = undefined;
-        if (toAccount !== '' && fromAccount !== '') {
-            transfer = await this.transferBetweenSubAccounts(code, amount, fromAccount, toAccount, params);
-        }
-        else {
-            transfer = await this.transferBetweenMainAndSubAccount(code, amount, fromAccount, toAccount, params);
-        }
+        const betweenSubAccounts = (toAccount !== '') && (fromAccount !== '');
+        const transfer = betweenSubAccounts ? await this.transferBetweenSubAccounts(code, amount, fromAccount, toAccount, params) : await this.transferBetweenMainAndSubAccount(code, amount, fromAccount, toAccount, params);
         const fillResponseFromRequest = this.handleOption('transfer', 'fillResponseFromRequest', true);
-        const filled = {};
         if (fillResponseFromRequest === true) {
-            filled['fromAccount'] = fromAccount;
-            filled['toAccount'] = toAccount;
+            transfer['fromAccount'] = fromAccount;
+            transfer['toAccount'] = toAccount;
         }
-        return this.extend(transfer, filled);
+        return transfer;
     }
     async transferBetweenMainAndSubAccount(code, amount, fromAccount, toAccount, params = {}) {
         if (this.markets === undefined) {
@@ -1644,13 +1638,8 @@ class cex extends cex$1["default"] {
             'accountId': targetAccount,
             'clientTxId': guid,
         };
-        let response = undefined;
-        if (fromMain) {
-            response = await this.privatePostDoDepositFundsFromWallet(this.extend(request, params));
-        }
-        else {
-            response = await this.privatePostDoWithdrawalFundsToWallet(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = fromMain ? await this.privatePostDoDepositFundsFromWallet(query) : await this.privatePostDoWithdrawalFundsToWallet(query);
         // both endpoints return the same structure, the only difference is that
         // the "accountId" is filled with the "subAccount"
         //
@@ -1750,7 +1739,7 @@ class cex extends cex$1["default"] {
         const request = {
             'accountId': accountId,
             'currency': currency['id'], // documentation is wrong about this param
-            'blockchain': this.networkCodeToId(networkCode, this.safeString(currency, 'code')),
+            'blockchain': this.networkCodeToId(networkCode, currency['code']),
         };
         const response = await this.privatePostGetDepositAddress(this.extend(request, paramsNetworkCode));
         //

@@ -52,7 +52,7 @@ export default class lbank extends lbankRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (lbank does not acknowledge it)
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<boolean>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -109,7 +109,7 @@ export default class lbank extends lbankRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (lbank does not acknowledge it)
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<boolean>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict | List, market?: Market): Trade;
     /**

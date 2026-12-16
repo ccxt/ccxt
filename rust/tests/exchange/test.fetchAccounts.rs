@@ -9,17 +9,11 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchAccounts(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchAccounts".into());
-    let accounts: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_accounts", vec![]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), accounts.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (accounts.len() as i64) } {
-        testAccount(exchange.clone(), skippedProperties.clone(), method.clone(), accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
-    }
+    let mut method = Value::Str("fetchAccounts".into());
+    let mut accounts = crate::live_dispatch::dispatch(&mut exchange, "fetch_accounts", vec![]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), accounts.clone()]);
+    for i in 0i64..(accounts.len() as i64) {
+        testAccount(exchange.clone(), skippedProperties.clone(), method.clone(), accounts.read(&Value::Int(i)));
     }
     return Value::Bool(true);
-
-    Value::Null
 }

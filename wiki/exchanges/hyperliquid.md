@@ -64,6 +64,7 @@
 * [fetchOpenInterest](#fetchopeninterest)
 * [fetchFundingHistory](#fetchfundinghistory)
 * [reserveRequestWeight](#reserverequestweight)
+* [setFundingPremiumFormulas](#setfundingpremiumformulas)
 * [approveAgent](#approveagent)
 * [noop](#noop)
 * [claimRewards](#claimrewards)
@@ -1571,6 +1572,27 @@ Instead of trading to increase the address based rate limits, this action allows
 
 ```javascript
 hyperliquid.reserveRequestWeight (weight, params?)
+```
+
+
+<a name="setFundingPremiumFormulas" id="setfundingpremiumformulas"></a>
+
+### setFundingPremiumFormulas{docsify-ignore}
+sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| formulas | <code>object</code> | Yes | a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's') |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.setFundingPremiumFormulas (formulas, params?)
 ```
 
 

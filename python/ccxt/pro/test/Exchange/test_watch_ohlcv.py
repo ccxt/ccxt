@@ -37,7 +37,7 @@ async def test_watch_ohlcv(exchange, skipped_properties, symbol):
         try:
             response = await exchange.watch_ohlcv(symbol, chosen_timeframe_key, since, limit)
             if response is None:
-                raise Error(exchange.id + ' watch returned undefined response')
+                raise Exception(exchange.id + ' watch returned undefined response')
         except Exception as e:
             if not test_shared_methods.is_temporary_failure(e):
                 raise e

@@ -649,12 +649,13 @@ class latoken extends latoken$1["default"] {
                 };
             }
         }
+        const currencyTypeValue = isCrypto ? 'crypto' : 'other';
         return this.safeCurrencyStructure({
             'id': id,
             'code': code,
             'info': currency,
             'name': this.safeString(currency, 'name'),
-            'type': isCrypto ? 'crypto' : 'other',
+            'type': currencyTypeValue,
             'active': this.safeString(currency, 'status') === 'CURRENCY_STATUS_ACTIVE',
             'deposit': undefined,
             'withdraw': undefined,
@@ -716,7 +717,7 @@ class latoken extends latoken$1["default"] {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const types = this.safeDict(this.options, 'types', {});
+        const types = this.options['types'];
         const accountType = this.safeString(types, type, type);
         const balancesByType = this.groupBy(response, 'type');
         const balances = this.safeList(balancesByType, accountType, []);
@@ -1100,7 +1101,7 @@ class latoken extends latoken$1["default"] {
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     async fetchTradingFee(symbol, params = {}) {
-        const options = this.safeDict(this.options, 'fetchTradingFee', {});
+        const options = this.options['fetchTradingFee'];
         const defaultMethod = this.safeString(options, 'method', 'fetchPrivateTradingFee');
         const method = this.safeString(params, 'method', defaultMethod);
         const paramsOmitted = this.omit(params, 'method');
@@ -1194,16 +1195,13 @@ class latoken extends latoken$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response = [];
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            response = await this.privateGetAuthTradePairCurrencyQuote(this.extend(request, params));
         }
-        else {
-            response = await this.privateGetAuthTrade(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (symbol !== undefined) ? await this.privateGetAuthTradePairCurrencyQuote(requestParams) : await this.privateGetAuthTrade(requestParams);
         //
         //     [
         //         {
@@ -1374,7 +1372,6 @@ class latoken extends latoken$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let response;
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
         // privateGetAuthOrderActive doesn't work even though its listed at https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrders
@@ -1383,12 +1380,8 @@ class latoken extends latoken$1["default"] {
             'currency': market['baseId'],
             'quote': market['quoteId'],
         };
-        if (isTrigger === true) {
-            response = await this.privateGetAuthStopOrderPairCurrencyQuoteActive(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privateGetAuthOrderPairCurrencyQuoteActive(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (isTrigger === true) ? await this.privateGetAuthStopOrderPairCurrencyQuoteActive(requestParams) : await this.privateGetAuthOrderPairCurrencyQuoteActive(requestParams);
         //
         //     [
         //         {
@@ -1444,25 +1437,18 @@ class latoken extends latoken$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            if (isTrigger === true) {
-                response = await this.privateGetAuthStopOrderPairCurrencyQuote(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privateGetAuthOrderPairCurrencyQuote(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privateGetAuthStopOrderPairCurrencyQuote(requestParams) : await this.privateGetAuthOrderPairCurrencyQuote(requestParams);
+            return this.parseOrders(response, market, since, limit);
         }
         else {
-            if (isTrigger === true) {
-                response = await this.privateGetAuthStopOrder(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privateGetAuthOrder(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privateGetAuthStopOrder(requestParams) : await this.privateGetAuthOrder(requestParams);
+            return this.parseOrders(response, market, since, limit);
         }
         //
         //     [
@@ -1486,7 +1472,6 @@ class latoken extends latoken$1["default"] {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit);
     }
     /**
      * @method
@@ -1509,13 +1494,8 @@ class latoken extends latoken$1["default"] {
         };
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
-        let response;
-        if (isTrigger === true) {
-            response = await this.privateGetAuthStopOrderGetOrderId(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privateGetAuthOrderGetOrderId(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (isTrigger === true) ? await this.privateGetAuthStopOrderGetOrderId(requestParams) : await this.privateGetAuthOrderGetOrderId(requestParams);
         //
         //     {
         //         "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
@@ -1581,14 +1561,11 @@ class latoken extends latoken$1["default"] {
         }
         const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
         const paramsOmitted = this.omit(params, ['triggerPrice', 'stopPrice']);
-        let response;
         if (triggerPrice !== undefined) {
             request['stopPrice'] = this.priceToPrecision(symbol, triggerPrice);
-            response = await this.privatePostAuthStopOrderPlace(this.extend(request, paramsOmitted));
         }
-        else {
-            response = await this.privatePostAuthOrderPlace(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (triggerPrice !== undefined) ? await this.privatePostAuthStopOrderPlace(requestParams) : await this.privatePostAuthOrderPlace(requestParams);
         //
         //    {
         //        "baseCurrency": "f7dac554-8139-4ff6-841f-0e586a5984a0",
@@ -1624,13 +1601,8 @@ class latoken extends latoken$1["default"] {
         };
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
-        let response;
-        if (isTrigger === true) {
-            response = await this.privatePostAuthStopOrderCancel(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostAuthOrderCancel(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (isTrigger === true) ? await this.privatePostAuthStopOrderCancel(requestParams) : await this.privatePostAuthOrderCancel(requestParams);
         //
         //     {
         //         "id": "12345678-1234-1244-1244-123456789012",
@@ -1664,25 +1636,18 @@ class latoken extends latoken$1["default"] {
         let market = undefined;
         const isTrigger = this.safeBool2(params, 'trigger', 'stop');
         const paramsOmitted = this.omit(params, ['stop', 'trigger']);
-        let response;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            if (isTrigger === true) {
-                response = await this.privatePostAuthStopOrderCancelAllCurrencyQuote(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostAuthOrderCancelAllCurrencyQuote(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privatePostAuthStopOrderCancelAllCurrencyQuote(requestParams) : await this.privatePostAuthOrderCancelAllCurrencyQuote(requestParams);
+            return [this.safeOrder({ 'info': response })];
         }
         else {
-            if (isTrigger === true) {
-                response = await this.privatePostAuthStopOrderCancelAll(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostAuthOrderCancelAll(this.extend(request, paramsOmitted));
-            }
+            const requestParams = this.extend(request, paramsOmitted);
+            const response = (isTrigger === true) ? await this.privatePostAuthStopOrderCancelAll(requestParams) : await this.privatePostAuthOrderCancelAll(requestParams);
+            return [this.safeOrder({ 'info': response })];
         }
         //
         //     {
@@ -1690,11 +1655,6 @@ class latoken extends latoken$1["default"] {
         //         "status":"SUCCESS"
         //     }
         //
-        return [
-            this.safeOrder({
-                'info': response,
-            }),
-        ];
     }
     /**
      * @method
@@ -1906,15 +1866,17 @@ class latoken extends latoken$1["default"] {
             'recipient': toAccount,
             'value': this.currencyToPrecision(code, amount),
         };
-        let response;
         if (toAccount.indexOf('@') >= 0) {
-            response = await this.privatePostAuthTransferEmail(this.extend(request, params));
+            const response = await this.privatePostAuthTransferEmail(this.extend(request, params));
+            return this.parseTransfer(response);
         }
         else if (toAccount.length === 36) {
-            response = await this.privatePostAuthTransferId(this.extend(request, params));
+            const response = await this.privatePostAuthTransferId(this.extend(request, params));
+            return this.parseTransfer(response);
         }
         else {
-            response = await this.privatePostAuthTransferPhone(this.extend(request, params));
+            const response = await this.privatePostAuthTransferPhone(this.extend(request, params));
+            return this.parseTransfer(response);
         }
         //
         //     {
@@ -1938,7 +1900,6 @@ class latoken extends latoken$1["default"] {
         //         "fee": 0
         //     }
         //
-        return this.parseTransfer(response);
     }
     parseTransfer(transfer, currency = undefined) {
         //
@@ -2015,7 +1976,7 @@ class latoken extends latoken$1["default"] {
                 requestBody = this.json(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

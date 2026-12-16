@@ -19,7 +19,6 @@ async def example_with_fetch_trades():
     generated_bars = exch.build_ohlcvc(trades, timeframe, since, limit)
     # you can ignore 6th index ("count" field) from ohlcv entries, which is not part of OHLCV standard structure and is just added internally by `buildOHLCVC` method
     print('[REST] Constructed', len(generated_bars), 'bars from trades: ', generated_bars)
-
     await exch.close()
 
 async def example_with_watch_trades():
@@ -49,13 +48,9 @@ async def example_with_watch_trades():
                 collected_trades = exch.filter_by_since_limit(collected_trades, bar_timestamp)
         # Note: first bar would carry incomplete values, please read comment in "buildOHLCVCFromWatchTrades" method definition for further explanation
         print('[WS] Constructed', len(collected_bars), 'bars from', symbol, 'trades: ', collected_bars)
-
-
     await exch.close()
 
 asyncio.run(example_with_fetch_trades())
-
-
 
 asyncio.run(example_with_watch_trades())
 

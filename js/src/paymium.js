@@ -620,7 +620,7 @@ export default class paymium extends Exchange {
         return this.milliseconds();
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
-        const baseApiUrl = this.safeString(this.urls['api'], 'rest');
+        const baseApiUrl = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
@@ -668,8 +668,7 @@ export default class paymium extends Exchange {
         if (response === undefined) {
             return undefined;
         }
-        const errors = this.safeValue(response, 'errors');
-        if (errors !== undefined) {
+        if ((this.safeList(response, 'errors') !== undefined) || (this.safeDict(response, 'errors') !== undefined) || (this.safeString(response, 'errors') !== undefined)) {
             throw new ExchangeError(this.id + ' ' + this.json(response));
         }
         return undefined;

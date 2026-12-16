@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -29,8 +31,6 @@ async def example():
         market = markets[i]
         if market['info']['hip3']:
             print(market['symbol'], 'from DEX')
-
     await exchange.close()
-
 
 asyncio.run(example())

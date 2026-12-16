@@ -13,9 +13,9 @@ class bullish extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bullish',
             'name' => 'Bullish',
-            'countries' => array( 'DE' ),
+            'countries' => array('DE'),
             'version' => 'v3',
-            'rateLimit' => 20, // 50 requests per second
+            'rateLimit' => 20,
             'pro' => true,
             'has' => array(
                 'CORS' => null,
@@ -143,91 +143,233 @@ class bullish extends Exchange {
                 ),
                 'www' => 'https://bullish.com/',
                 'referral' => '',
-                'doc' => array(
-                    'https://api.exchange.bullish.com/docs/api/rest/',
-                ),
+                'doc' => array('https://api.exchange.bullish.com/docs/api/rest/'),
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'v1/nonce' => array( 'cost' => 1 ),
-                        'v1/time' => array( 'cost' => 1 ),
-                        'v1/assets' => array( 'cost' => 1 ),
-                        'v1/assets/{symbol}' => array( 'cost' => 1 ),
-                        'v1/vol-grids' => array( 'cost' => 1 ),
-                        'v1/assets/{symbol}/vol-grid' => array( 'cost' => 1 ),
-                        'v1/markets' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}' => array( 'cost' => 1 ),
-                        'v1/history/markets' => array( 'cost' => 1 ),
-                        'v1/history/markets/{symbol}' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}/orderbook/hybrid' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}/trades' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}/tick' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}/candle' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}/auctions' => array( 'cost' => 1 ),
-                        'v1/markets/{symbol}/auctions/noii' => array( 'cost' => 1 ),
-                        'v1/history/markets/{symbol}/trades' => array( 'cost' => 1 ),
-                        'v1/history/markets/{symbol}/funding-rate' => array( 'cost' => 1 ),
-                        'v1/history/markets/{symbol}/auctions' => array( 'cost' => 1 ),
-                        'v1/history/option-trades' => array( 'cost' => 1 ),
-                        'v1/index-prices' => array( 'cost' => 1 ),
-                        'v1/index-prices/{assetSymbol}' => array( 'cost' => 1 ),
-                        'v1/expiry-prices/{symbol}' => array( 'cost' => 1 ),
-                        'v1/option-ladder' => array( 'cost' => 1 ),
-                        'v1/option-ladder/{symbol}' => array( 'cost' => 1 ),
+                        'v1/nonce' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/time' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/assets/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/vol-grids' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/assets/{symbol}/vol-grid' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/markets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/markets/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}/orderbook/hybrid' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}/tick' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}/candle' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}/auctions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{symbol}/auctions/noii' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/markets/{symbol}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/markets/{symbol}/funding-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/markets/{symbol}/auctions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/option-trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/index-prices' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/index-prices/{assetSymbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/expiry-prices/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/option-ladder' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/option-ladder/{symbol}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'v2/orders' => array( 'cost' => 1 ),
-                        'v2/history/orders' => array( 'cost' => 1 ),
-                        'v2/orders/{orderId}' => array( 'cost' => 1 ),
-                        'v2/orders/client-order-id/{clientOrderId}' => array( 'cost' => 1 ),
-                        'v2/amm-instructions' => array( 'cost' => 1 ),
-                        'v2/amm-instructions/{instructionId}' => array( 'cost' => 1 ),
-                        'v1/wallets/transactions' => array( 'cost' => 1 ),
-                        'v1/wallets/limits/{symbol}' => array( 'cost' => 1 ),
-                        'v1/wallets/deposit-instructions/crypto/{symbol}' => array( 'cost' => 1 ),
-                        'v1/wallets/withdrawal-instructions/crypto/{symbol}' => array( 'cost' => 1 ),
-                        'v1/wallets/deposit-instructions/fiat/{symbol}' => array( 'cost' => 1 ),
-                        'v1/wallets/withdrawal-instructions/fiat/{symbol}' => array( 'cost' => 1 ),
-                        'v1/wallets/self-hosted/verification-attempts' => array( 'cost' => 1 ),
-                        'v1/trades' => array( 'cost' => 5 ),
-                        'v1/history/trades' => array( 'cost' => 5 ),
-                        'v1/trades/{tradeId}' => array( 'cost' => 5 ),
-                        'v1/trades/client-order-id/{clientOrderId}' => array( 'cost' => 1 ),
-                        'v1/accounts/asset' => array( 'cost' => 1 ),
-                        'v1/accounts/asset/{symbol}' => array( 'cost' => 1 ),
-                        'v1/users/logout' => array( 'cost' => 1 ),
-                        'v1/users/hmac/login' => array( 'cost' => 1 ),
-                        'v1/accounts/trading-accounts' => array( 'cost' => 1 ),
-                        'v1/accounts/trading-accounts/{tradingAccountId}' => array( 'cost' => 1 ),
-                        'v1/derivatives-positions' => array( 'cost' => 1 ),
-                        'v1/history/derivatives-settlement' => array( 'cost' => 1 ),
-                        'v1/history/transfer' => array( 'cost' => 1 ),
-                        'v1/history/borrow-interest' => array( 'cost' => 1 ),
-                        'v2/mmp-configuration' => array( 'cost' => 1 ),
-                        'v2/otc-trades' => array( 'cost' => 1 ),
-                        'v2/otc-trades/{otcTradeId}' => array( 'cost' => 1 ),
-                        'v2/otc-trades/unconfirmed-trade' => array( 'cost' => 1 ),
-                        'v2/otc-trades/delegated-accounts' => array( 'cost' => 1 ),
-                        'v2/idb/delegated-accounts' => array( 'cost' => 1 ),
-                        'v2/idb/otc-trades' => array( 'cost' => 1 ),
+                        'v2/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/history/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/orders/{orderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/orders/client-order-id/{clientOrderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/amm-instructions' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/amm-instructions/{instructionId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/limits/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/deposit-instructions/crypto/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/withdrawal-instructions/crypto/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/deposit-instructions/fiat/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/withdrawal-instructions/fiat/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/self-hosted/verification-attempts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/history/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/trades/{tradeId}' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/trades/client-order-id/{clientOrderId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/accounts/asset' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/accounts/asset/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/users/logout' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/users/hmac/login' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/accounts/trading-accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/accounts/trading-accounts/{tradingAccountId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/derivatives-positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/derivatives-settlement' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/history/borrow-interest' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/mmp-configuration' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/otc-trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/otc-trades/{otcTradeId}' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/otc-trades/unconfirmed-trade' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/otc-trades/delegated-accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/idb/delegated-accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/idb/otc-trades' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'v2/orders' => array( 'cost' => 5 ),
-                        'v2/command' => array( 'cost' => 5 ),
-                        'v2/amm-instructions' => array( 'cost' => 1 ),
-                        'v1/wallets/withdrawal' => array( 'cost' => 1 ),
-                        'v2/users/login' => array( 'cost' => 1 ),
-                        'v1/simulate-portfolio-margin' => array( 'cost' => 1 ),
-                        'v1/bulk-simulate-portfolio-margin' => array( 'cost' => 1 ),
-                        'v1/wallets/self-hosted/initiate' => array( 'cost' => 1 ),
-                        'v2/mmp-configuration' => array( 'cost' => 1 ),
-                        'v2/otc-trades' => array( 'cost' => 1 ),
-                        'v2/otc-command' => array( 'cost' => 1 ),
-                        'v2/idb/otc-trades' => array( 'cost' => 1 ),
-                        'v2/idb/otc-command' => array( 'cost' => 1 ),
+                        'v2/orders' => array(
+                            'cost' => 5,
+                        ),
+                        'v2/command' => array(
+                            'cost' => 5,
+                        ),
+                        'v2/amm-instructions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/users/login' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/simulate-portfolio-margin' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/bulk-simulate-portfolio-margin' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallets/self-hosted/initiate' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/mmp-configuration' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/otc-trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/otc-command' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/idb/otc-trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/idb/otc-command' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -243,8 +385,8 @@ class bullish extends Exchange {
             'precisionMode' => TICK_SIZE,
             // exchange-specific options
             'options' => array(
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'networks' => array(
                     'BTC' => 'BTC',
                     'EOS' => 'EOS',
@@ -363,89 +505,89 @@ class bullish extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '1' => '\\ccxt\\BadRequest', // Unknown symbol
-                    '5' => '\\ccxt\\InvalidOrder', // Unknown order
-                    '6' => '\\ccxt\\DuplicateOrderId', // Duplicate order
-                    '13' => '\\ccxt\\BadRequest', // Incorrect quantity
-                    '15' => '\\ccxt\\BadRequest', // Invalid account
-                    '18' => '\\ccxt\\BadRequest', // Invalid price
-                    '1002' => '\\ccxt\\BadRequest', // Unable to place request
-                    '2001' => '\\ccxt\\BadRequest', // Bad incoming request
-                    '2002' => '\\ccxt\\BadRequest', // Invalid user's client id
-                    '2003' => '\\ccxt\\BadRequest', // Invalid handle
-                    '2004' => '\\ccxt\\BadRequest', // Invalid quantity
-                    '2005' => '\\ccxt\\ExchangeError', // Unknown error
-                    '2006' => '\\ccxt\\BadRequest', // Invalid account type, //  account must be spot
-                    '2007' => '\\ccxt\\BadRequest', // Account already exist
-                    '2008' => '\\ccxt\\BadRequest', // Invalid side, //  side must me from buy or sell
-                    '2009' => '\\ccxt\\BadSymbol', // Invalid market
-                    '2010' => '\\ccxt\\AuthenticationError', // Account doesn't exist
-                    '2011' => '\\ccxt\\AuthenticationError', // Account types are different
-                    '2012' => '\\ccxt\\BadRequest', // Invalid price
-                    '2013' => '\\ccxt\\InvalidOrder', // Invalid order type, //  type must be from limit, //  market, //  stop-limit
-                    '2015' => '\\ccxt\\OperationRejected', // Exceeded maximum amount of allowed open margin orders
-                    '2016' => '\\ccxt\\BadRequest', // Unknown request type
-                    '2017' => '\\ccxt\\BadRequest', // Invalid order id
-                    '2018' => '\\ccxt\\BadRequest', // Unknown time in force option
-                    '2020' => '\\ccxt\\PermissionDenied', // Margin trading is not allowed
-                    '2021' => '\\ccxt\\OperationRejected', // Exceeded maximum amount of allowed open spot orders
-                    '2029' => '\\ccxt\\InvalidNonce', // Invalid request id
-                    '2035' => '\\ccxt\\InvalidNonce', // Invalid nonce
-                    '3001' => '\\ccxt\\InsufficientFunds', // Account doesn't have sufficient balance
-                    '3002' => '\\ccxt\\OrderNotFound', // Order is not found
-                    '3003' => '\\ccxt\\PermissionDenied', // Borrowing is unavailable
-                    '3004' => '\\ccxt\\InsufficientFunds', // Unable to adjust balance
-                    '3005' => '\\ccxt\\InsufficientFunds', // Insufficient balance
-                    '3006' => '\\ccxt\\InsufficientFunds', // Insufficient collateral
-                    '3007' => '\\ccxt\\DuplicateOrderId', // Duplicated order id
-                    '3031' => '\\ccxt\\BadRequest', // Price is out of range
-                    '3032' => '\\ccxt\\BadRequest', // Order is either closed or rejected
-                    '3033' => '\\ccxt\\PermissionDenied', // Leverage increase not permitted
-                    '3034' => '\\ccxt\\RateLimitExceeded', // Rate limit exceeded
-                    '3035' => '\\ccxt\\RateLimitExceeded', // Global rate limit exceeded
-                    '3047' => '\\ccxt\\OperationRejected', // Leverage increase not permitted
-                    '3048' => '\\ccxt\\OperationRejected', // Reached max borrowing
-                    '3049' => '\\ccxt\\OperationRejected', // No more open loans available
-                    '3051' => '\\ccxt\\InsufficientFunds', // Insufficient iou balance
-                    '3052' => '\\ccxt\\InsufficientFunds', // Insufficient uoi balance
-                    '3063' => '\\ccxt\\BadRequest', // Missing request id
-                    '3064' => '\\ccxt\\OrderNotFillable', // Incoming order failed to make or take
-                    '3065' => '\\ccxt\\MarketClosed', // Market open interest limit exceeded
-                    '3066' => '\\ccxt\\ExchangeError', // Account concentration limit exceeded
-                    '3067' => '\\ccxt\\MarketClosed', // MarketClosed
-                    '6007' => '\\ccxt\\InvalidOrder', // Self cross prevention
-                    '6011' => '\\ccxt\\InvalidOrder', // Self cross prevention amend
-                    '6012' => '\\ccxt\\InvalidOrder', // Stop limit amend
-                    '6013' => '\\ccxt\\InvalidOrder', // Partially filled
-                    '8301' => '\\ccxt\\ExchangeError', // Unexpected Error
-                    '8305' => '\\ccxt\\ExchangeError', // Withdraw assertion failed
-                    '8306' => '\\ccxt\\ExchangeError', // Custody bad user
-                    '8307' => '\\ccxt\\ExchangeError', // Unexpected withdraw exception
-                    '8310' => '\\ccxt\\InvalidAddress', // Cannot find withdrawal destination
-                    '8311' => '\\ccxt\\BadRequest', // Missing fields in withdraw
-                    '8313' => '\\ccxt\\BadRequest', // Unsupported coin
-                    '8315' => '\\ccxt\\OperationRejected', // Crypto deposit not found
-                    '8316' => '\\ccxt\\OperationRejected', // Unable to allocate deposit address
-                    '8317' => '\\ccxt\\OperationRejected', // Swift code is on the restricted list
-                    '8318' => '\\ccxt\\NotSupported', // Unsupported operation
-                    '8319' => '\\ccxt\\NotSupported', // Custody operation has been disabled
-                    '8320' => '\\ccxt\\InvalidAddress', // Address failed validation
-                    '8322' => '\\ccxt\\BadRequest', // Bad withdrawal amount
-                    '8327' => '\\ccxt\\AuthenticationError', // Invalid Login
-                    '8329' => '\\ccxt\\ExchangeError', // Unexpected destination exception
-                    '8331' => '\\ccxt\\InvalidAddress', // Invalid Destination
-                    '8332' => '\\ccxt\\BadRequest', // Bad network specified
-                    '8333' => '\\ccxt\\BadRequest', // Bad symbol specified
-                    '8334' => '\\ccxt\\BadRequest', // Bad authentication type
-                    '8335' => '\\ccxt\\InvalidAddress', // Withdrawal destination does not belong to user
-                    '8336' => '\\ccxt\\InvalidAddress', // Withdrawal destination not whitelisted
-                    '8399' => '\\ccxt\\ExchangeError', // Unknown error
+                    '1' => '\\ccxt\\BadRequest',
+                    '5' => '\\ccxt\\InvalidOrder',
+                    '6' => '\\ccxt\\DuplicateOrderId',
+                    '13' => '\\ccxt\\BadRequest',
+                    '15' => '\\ccxt\\BadRequest',
+                    '18' => '\\ccxt\\BadRequest',
+                    '1002' => '\\ccxt\\BadRequest',
+                    '2001' => '\\ccxt\\BadRequest',
+                    '2002' => '\\ccxt\\BadRequest',
+                    '2003' => '\\ccxt\\BadRequest',
+                    '2004' => '\\ccxt\\BadRequest',
+                    '2005' => '\\ccxt\\ExchangeError',
+                    '2006' => '\\ccxt\\BadRequest',
+                    '2007' => '\\ccxt\\BadRequest',
+                    '2008' => '\\ccxt\\BadRequest',
+                    '2009' => '\\ccxt\\BadSymbol',
+                    '2010' => '\\ccxt\\AuthenticationError',
+                    '2011' => '\\ccxt\\AuthenticationError',
+                    '2012' => '\\ccxt\\BadRequest',
+                    '2013' => '\\ccxt\\InvalidOrder',
+                    '2015' => '\\ccxt\\OperationRejected',
+                    '2016' => '\\ccxt\\BadRequest',
+                    '2017' => '\\ccxt\\BadRequest',
+                    '2018' => '\\ccxt\\BadRequest',
+                    '2020' => '\\ccxt\\PermissionDenied',
+                    '2021' => '\\ccxt\\OperationRejected',
+                    '2029' => '\\ccxt\\InvalidNonce',
+                    '2035' => '\\ccxt\\InvalidNonce',
+                    '3001' => '\\ccxt\\InsufficientFunds',
+                    '3002' => '\\ccxt\\OrderNotFound',
+                    '3003' => '\\ccxt\\PermissionDenied',
+                    '3004' => '\\ccxt\\InsufficientFunds',
+                    '3005' => '\\ccxt\\InsufficientFunds',
+                    '3006' => '\\ccxt\\InsufficientFunds',
+                    '3007' => '\\ccxt\\DuplicateOrderId',
+                    '3031' => '\\ccxt\\BadRequest',
+                    '3032' => '\\ccxt\\BadRequest',
+                    '3033' => '\\ccxt\\PermissionDenied',
+                    '3034' => '\\ccxt\\RateLimitExceeded',
+                    '3035' => '\\ccxt\\RateLimitExceeded',
+                    '3047' => '\\ccxt\\OperationRejected',
+                    '3048' => '\\ccxt\\OperationRejected',
+                    '3049' => '\\ccxt\\OperationRejected',
+                    '3051' => '\\ccxt\\InsufficientFunds',
+                    '3052' => '\\ccxt\\InsufficientFunds',
+                    '3063' => '\\ccxt\\BadRequest',
+                    '3064' => '\\ccxt\\OrderNotFillable',
+                    '3065' => '\\ccxt\\MarketClosed',
+                    '3066' => '\\ccxt\\ExchangeError',
+                    '3067' => '\\ccxt\\MarketClosed',
+                    '6007' => '\\ccxt\\InvalidOrder',
+                    '6011' => '\\ccxt\\InvalidOrder',
+                    '6012' => '\\ccxt\\InvalidOrder',
+                    '6013' => '\\ccxt\\InvalidOrder',
+                    '8301' => '\\ccxt\\ExchangeError',
+                    '8305' => '\\ccxt\\ExchangeError',
+                    '8306' => '\\ccxt\\ExchangeError',
+                    '8307' => '\\ccxt\\ExchangeError',
+                    '8310' => '\\ccxt\\InvalidAddress',
+                    '8311' => '\\ccxt\\BadRequest',
+                    '8313' => '\\ccxt\\BadRequest',
+                    '8315' => '\\ccxt\\OperationRejected',
+                    '8316' => '\\ccxt\\OperationRejected',
+                    '8317' => '\\ccxt\\OperationRejected',
+                    '8318' => '\\ccxt\\NotSupported',
+                    '8319' => '\\ccxt\\NotSupported',
+                    '8320' => '\\ccxt\\InvalidAddress',
+                    '8322' => '\\ccxt\\BadRequest',
+                    '8327' => '\\ccxt\\AuthenticationError',
+                    '8329' => '\\ccxt\\ExchangeError',
+                    '8331' => '\\ccxt\\InvalidAddress',
+                    '8332' => '\\ccxt\\BadRequest',
+                    '8333' => '\\ccxt\\BadRequest',
+                    '8334' => '\\ccxt\\BadRequest',
+                    '8335' => '\\ccxt\\InvalidAddress',
+                    '8336' => '\\ccxt\\InvalidAddress',
+                    '8399' => '\\ccxt\\ExchangeError',
                 ),
                 'broad' => array(
                     'HttpInvalidParameterException' => '\\ccxt\\BadRequest',
-                    'UNAUTHORIZED_COMMAND' => '\\ccxt\\AuthenticationError', // {"message":"Unauthorized to execute command","raw":null,"errorCode":6105,"errorCodeName":"UNAUTHORIZED_COMMAND"}
-                    'QUERY_FILTER_ERROR' => '\\ccxt\\BadRequest', // {"message":"Field 'settlementDatetime' cannot be filtered","errorCode":23001,"errorCodeName":"QUERY_FILTER_ERROR"}
-                    'INVALID_SYMBOL' => '\\ccxt\\BadSymbol', // {"message":"Invalid symbol provided","errorCode":28004,"errorCodeName":"INVALID_SYMBOL"}
+                    'UNAUTHORIZED_COMMAND' => '\\ccxt\\AuthenticationError',
+                    'QUERY_FILTER_ERROR' => '\\ccxt\\BadRequest',
+                    'INVALID_SYMBOL' => '\\ccxt\\BadSymbol',
                 ),
             ),
         ));
@@ -542,8 +684,14 @@ class bullish extends Exchange {
             'fee' => $this->safe_number($rawCurrency, 'minFee'),
             'precision' => $this->parse_number($this->parse_precision($precision)),
             'limits' => array(
-                'amount' => array( 'min' => null, 'max' => null ),
-                'withdraw' => array( 'min' => null, 'max' => null ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'withdraw' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
             ),
             'networks' => array(),
             'type' => 'crypto',
@@ -846,7 +994,7 @@ class bullish extends Exchange {
                 }
             }
         }
-        $tradingFees = $this->safe_dict($this->fees, 'trading', array());
+        $tradingFees = $this->fees['trading'];
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -917,12 +1065,12 @@ class bullish extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-$symbol-/orderbook/hybrid
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/orderbook/hybrid
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return (not used by bullish)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -957,18 +1105,18 @@ class bullish extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-$symbol-/trades
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-$symbol-/trades
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/trades
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-symbol-/trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch (max 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1012,15 +1160,15 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/trades
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for
-         * @param {string} [$params->orderId] the order id to fetch trades for
-         * @param {string} [$params->clientOrderId] the client order id to fetch trades for
-         * @param {string} [$params->tradingAccountId] the trading account id to fetch trades for
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @param {string} [$params.orderId] the order id to fetch trades for
+         * @param {string} [$params.clientOrderId] the client order id to fetch trades for
+         * @param {string} [$params.tradingAccountId] the trading account id to fetch trades for
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1036,6 +1184,7 @@ class bullish extends Exchange {
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         if ($clientOrderId !== null) {
             $response = $this->privateGetV1TradesClientOrderIdClientOrderId($this->extend($request, $params));
+            return $this->parse_trades($response, $market, $since, $limit);
         } else {
             list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
             if ($paginate) {
@@ -1067,8 +1216,8 @@ class bullish extends Exchange {
             //     ]
             //
             $response = $this->privateGetV1HistoryTrades($this->extend($request, $paramsSinceAndUntil));
+            return $this->parse_trades($response, $market, $since, $limit);
         }
-        return $this->parse_trades($response, $market, $since, $limit);
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1077,13 +1226,13 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/trades
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] the client order $id to fetch trades for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @param {string} [$params.clientOrderId] the client order id to fetch trades for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1159,7 +1308,10 @@ class bullish extends Exchange {
         $feeCost = $this->safe_number($trade, 'quoteFee');
         $fee = null;
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         $takerOrMaker = null;
         if ($isTaker) {
@@ -1187,13 +1339,13 @@ class bullish extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-$symbol-/tick
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/tick
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1311,7 +1463,7 @@ class bullish extends Exchange {
         ), $marketResolved);
     }
 
-    public function safe_deterministic_call(string $method, ?string $symbol = null, ?int $since = null, ?int $limit = null, ?string $timeframe = null, $params = array()) {
+    public function safe_deterministic_call(string $method, ?string $symbol = null, ?int $since = null, ?int $limit = null, ?string $timeframe = null, $params = array()): array {
         list($maxRetries, $paramsMaxRetries) = $this->handle_option_integer_and_params($params, $method, 'maxRetries', 3);
         if (($method !== 'fetchOHLCV') && ($method !== 'fetchFundingRateHistory') && ($method !== 'fetchTrades')) {
             throw new NotSupported($this->id . ' safeDeterministicCall() does not support the ' . $method . ' method');
@@ -1350,17 +1502,17 @@ class bullish extends Exchange {
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-$symbol-/candle
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/candle
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (max 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest entry
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1394,7 +1546,7 @@ class bullish extends Exchange {
         } elseif (($since === null) && ($untilParam !== null)) {
             $startTime = $untilParam - $maxDelta;
         } elseif ($untilParam === null) {
-            $until = $this->sum($startTime, $maxDelta);
+            $until = (($startTime ?? 0) + $maxDelta);
         }
         $request['createdAtDatetime[gte]'] = $this->iso8601($startTime);
         $request['createdAtDatetime[lte]'] = $this->iso8601($until);
@@ -1431,13 +1583,13 @@ class bullish extends Exchange {
         /**
          * fetches historical funding rate prices
          *
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-$symbol-/funding-rate
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-symbol-/funding-rate
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] not sent to exchange api, exchange api always returns the most recent data, only used to filter exchange $response
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] not sent to exchange api, exchange api always returns the most recent data, only used to filter exchange response
          * @param {int} [$limit] the maximum amount of funding rate structures to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -1452,7 +1604,7 @@ class bullish extends Exchange {
             return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPagination, $maxLimit);
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchFundingRateHistory() supports swap markets only');
         }
         $request = array(
@@ -1488,7 +1640,7 @@ class bullish extends Exchange {
                 'datetime' => $datetime,
             );
         }
-        return $this->filter_by_symbol_since_limit($this->sort_by($rates, 'timestamp'), $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($this->sort_by($rates, 'timestamp'), $market['symbol'], $since, $limit);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1498,17 +1650,17 @@ class bullish extends Exchange {
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve (5, 25, 50, 100, default is 25)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest order to fetch
-         * @param {string} [$params->tradingAccountId] the trading account id (mandatory parameter)
-         * @param {string} [$params->orderId] the id of the order to fetch for
-         * @param {string} [$params->clientOrderId] the client id of the order to fetch for
-         * @param {string} [$params->status] filter by order status, 'OPEN', 'CANCELLED', 'CLOSED', 'REJECTED'
-         * @param {bool} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order to fetch
+         * @param {string} [$params.tradingAccountId] the trading account id (mandatory parameter)
+         * @param {string} [$params.orderId] the id of the order to fetch for
+         * @param {string} [$params.clientOrderId] the client id of the order to fetch for
+         * @param {string} [$params.status] filter by order status, 'OPEN', 'CANCELLED', 'CLOSED', 'REJECTED'
+         * @param {bool} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1531,7 +1683,6 @@ class bullish extends Exchange {
             $request['_pageSize'] = $this->get_closest_limit($limit);
         }
         list($methodResolved, $paramsMethod) = $this->handle_option_string_and_params($paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders');
-        $response = array();
         if ($methodResolved === 'privateGetV2Orders') {
             //
             //     [
@@ -1563,12 +1714,13 @@ class bullish extends Exchange {
             //     ]
             //
             $response = $this->privateGetV2Orders($this->extend($request, $paramsMethod));
+            return $this->parse_orders($response, $market, $since, $limit);
         } elseif ($methodResolved === 'privateGetV2HistoryOrders') {
             $response = $this->privateGetV2HistoryOrders($this->extend($request, $paramsMethod));
+            return $this->parse_orders($response, $market, $since, $limit);
         } else {
             throw new BadRequest($this->id . ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"');
         }
-        return $this->parse_orders($response, $market, $since, $limit);
     }
 
     public function handle_pagination_params(string $method, ?int $since = null, $params = array()): array {
@@ -1579,10 +1731,14 @@ class bullish extends Exchange {
             throw new BadRequest($this->id . ' ' . $method . '() only allows fetching entries up to 90 days in the past');
         }
         $paramsOmitted = $this->omit($params, 'paginate');
-        $paramsExtended = $this->extend($paramsOmitted, array( 'paginationDirection' => 'backward' ));
+        $paramsExtended = $this->extend($paramsOmitted, array(
+            'paginationDirection' => 'backward',
+        ));
         $until = $this->safe_integer($paramsExtended, 'until');
         if ($until === null) {
-            return $this->extend($paramsExtended, array( 'until' => $now ));
+            return $this->extend($paramsExtended, array(
+                'until' => $now,
+            ));
         }
         return $paramsExtended;
     }
@@ -1607,7 +1763,7 @@ class bullish extends Exchange {
                 if ($since > $latestSince) {
                     $until = $now;
                 } else {
-                    $until = $this->sum($since, $timeDelta);
+                    $until = ($since + $timeDelta);
                 }
             }
             $timeParams[$sinceKey] = $this->iso8601($sinceResolved);
@@ -1639,12 +1795,12 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->tradingAccountId the trading account id (mandatory parameter)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} $params.tradingAccountId the trading account id (mandatory parameter)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'status' => 'OPEN',
@@ -1658,16 +1814,16 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
          *
-         * @param {string} $symbol unified market $symbol of the canceled orders
+         * @param {string} $symbol unified market symbol of the canceled orders
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] the max number of canceled orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tradingAccountId] the trading account id (mandatory parameter)
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.tradingAccountId] the trading account id (mandatory parameter)
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'status' => 'CANCELLED',
-            'method' => 'privateGetV2Orders', // current endpoint distinguishes between CLOSED and CANCELLED orders
+            'method' => 'privateGetV2Orders',
         );
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params));
     }
@@ -1678,16 +1834,16 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
          *
-         * @param {string} $symbol unified market $symbol of the closed orders
+         * @param {string} $symbol unified market symbol of the closed orders
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] the max number of closed orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->tradingAccountId the trading account id (mandatory parameter)
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} $params.tradingAccountId the trading account id (mandatory parameter)
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'status' => 'CLOSED',
-            'method' => 'privateGetV2Orders', // current endpoint distinguishes between CLOSED and CANCELLED orders
+            'method' => 'privateGetV2Orders',
         );
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params));
     }
@@ -1698,16 +1854,16 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
          *
-         * @param {string} $symbol unified market $symbol of the closed orders
+         * @param {string} $symbol unified market symbol of the closed orders
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] the max number of closed orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tradingAccountId] the trading account id (mandatory parameter)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.tradingAccountId] the trading account id (mandatory parameter)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $request = array(
             'status' => 'CLOSED',
-            'method' => 'privateGetV2HistoryOrders', // current endpoint returns both CLOSED and CANCELLED orders
+            'method' => 'privateGetV2HistoryOrders',
         );
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params));
     }
@@ -1718,11 +1874,11 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v2/orders/-orderId-
          *
-         * @param {string} $id the order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->traidingAccountId] the trading account $id (mandatory parameter)
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.traidingAccountId] the trading account id (mandatory parameter)
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1772,19 +1928,19 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/orders
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or 'STOP_LIMIT' or 'POST_ONLY'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a custom client order id
-         * @param {float} [$params->triggerPrice] the $price at which a stop order is triggered at
-         * @param {string} [$params->timeInForce] the time in force for the order, either 'GTC' (Good Till Cancelled) or 'IOC' (Immediate or Cancel), default is 'GTC'
-         * @param {bool} [$params->allowBorrow] if true, the order will be allowed to borrow assets to fulfill the order (default is false)
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
-         * @param {string} $params->traidingAccountId the trading account id (mandatory parameter)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a custom client order id
+         * @param {float} [$params.triggerPrice] the price at which a stop order is triggered at
+         * @param {string} [$params.timeInForce] the time in force for the order, either 'GTC' (Good Till Cancelled) or 'IOC' (Immediate or Cancel), default is 'GTC'
+         * @param {bool} [$params.allowBorrow] if true, the order will be allowed to borrow assets to fulfill the order (default is false)
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
+         * @param {string} $params.traidingAccountId the trading account id (mandatory parameter)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1793,7 +1949,7 @@ class bullish extends Exchange {
         $request = array(
             'commandType' => 'V3CreateOrder',
             'symbol' => $market['id'],
-            'side' => strtoupper($side),
+            'side' => strtoupper(($side)),
             'quantity' => $this->amount_to_precision($symbol, $amount),
             'tradingAccountId' => $tradingAccountId,
         );
@@ -1804,7 +1960,9 @@ class bullish extends Exchange {
             $orderType = 'POST_ONLY';
         }
         list($timeInForce, $paramsTimeInForceRaw) = $this->handle_option_string_and_params($paramsPostOnly, 'createOrder', 'timeInForce', 'GTC'); // is mandatory
-        $paramsTimeInForce = $this->extend($paramsTimeInForceRaw, array( 'timeInForce' => strtoupper($timeInForce) ));
+        $paramsTimeInForce = $this->extend($paramsTimeInForceRaw, array(
+            'timeInForce' => strtoupper($timeInForce),
+        ));
         if (!$isMarketOrder) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1836,17 +1994,17 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-amend
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market to create an order in
          * @param {string} [$type] 'limit' or 'POST_ONLY'
          * @param {string} [$side] not used by bullish editOrder
          * @param {float} [$amount] how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price for the order, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price for the order, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->traidingAccountId] the trading account $id (mandatory parameter)
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
-         * @param {string} [$params->clientOrderId] a unique identifier for the order, automatically generated if not sent
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.traidingAccountId] the trading account id (mandatory parameter)
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
+         * @param {string} [$params.clientOrderId] a unique identifier for the order, automatically generated if not sent
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1885,12 +2043,12 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-cancellations
          *
-         * @param {string} [$id] order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} [$id] order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->commandType the command type, default is 'V3CancelOrder' (mandatory parameter)
-         * @param {string} [$params->traidingAccountId] the trading account $id (mandatory parameter)
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} $params.commandType the command type, default is 'V3CancelOrder' (mandatory parameter)
+         * @param {string} [$params.traidingAccountId] the trading account id (mandatory parameter)
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1919,14 +2077,14 @@ class bullish extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open $orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-cancellations
          *
-         * @param {string} [$symbol] alpaca cancelAllOrders cannot setting $symbol, it will cancel all open $orders
+         * @param {string} [$symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->traidingAccountId the trading account id (mandatory parameter)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} $params.traidingAccountId the trading account id (mandatory parameter)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $this->handle_token();
@@ -1949,7 +2107,7 @@ class bullish extends Exchange {
         //         "requestId": "633900538459062272"
         //     }
         //
-        $orders = array( $response );
+        $orders = array($response);
         return $this->parse_orders($orders, $market);
     }
 
@@ -2004,7 +2162,8 @@ class bullish extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($order, 'symbol');
-        $marketResolved = $this->safe_market(($market === null) ? $marketId : null, $market);
+        $marketIdArg = ($market === null) ? $marketId : null;
+        $marketResolved = $this->safe_market($marketIdArg, $market);
         $symbol = $this->safe_symbol($marketId, $marketResolved);
         $id = $this->safe_string($order, 'orderId');
         $timestamp = $this->safe_integer($order, 'createdAtTimestamp');
@@ -2081,11 +2240,11 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/transactions
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2147,15 +2306,15 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v1/wallets/withdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} $params->timestamp the timestamp of the withdrawal $request (mandatory)
-         * @param {string} $params->nonce the nonce of the withdrawal $request (mandatory)
-         * @param {string} $params->network network for withdraw (mandatory)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} $params.timestamp the timestamp of the withdrawal request (mandatory)
+         * @param {string} $params.nonce the nonce of the withdrawal request (mandatory)
+         * @param {string} $params.network network for withdraw (mandatory)
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2311,7 +2470,7 @@ class bullish extends Exchange {
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--trading-accounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         $this->load_markets();
         $this->handle_token();
@@ -2409,14 +2568,14 @@ class bullish extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/deposit-instructions/crypto/-symbol-
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] $network for deposit address
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] network for deposit address
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2445,7 +2604,7 @@ class bullish extends Exchange {
             // some currencies have multiple networks
             if ($network === null) {
                 // use default network if not specified and multiple are available
-                $network = $this->safe_string($this->safe_dict($this->options, 'defaultNetworks', array()), $code, $this->safe_string($this->options, 'defaultNetwork'));
+                $network = $this->safe_string($this->options['defaultNetworks'], $code, $this->safe_string($this->options, 'defaultNetwork'));
             }
             if ($network !== null) {
                 // find the entry that matches the network or return first entry if not found and user did not specify a network
@@ -2487,9 +2646,9 @@ class bullish extends Exchange {
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/accounts/asset/-symbol-
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->tradingAccountId the trading account id (mandatory parameter)
-         * @param {string} [$params->code] unified $currency $code, default is null
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} $params.tradingAccountId the trading account id (mandatory parameter)
+         * @param {string} [$params.code] unified currency code, default is undefined
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2526,7 +2685,9 @@ class bullish extends Exchange {
     }
 
     public function parse_balance_for_single_currency(array $response, ?string $code): array {
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $account = $this->account();
         $account['free'] = $this->safe_string($response, 'availableQuantity');
         $account['used'] = $this->safe_string($response, 'lockedQuantity');
@@ -2559,10 +2720,10 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/derivatives-positions
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->tradingAccountId the trading account id
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} $params.tradingAccountId the trading account id
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2666,13 +2827,13 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/transfer
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfer structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} $params->until the latest time in ms to fetch transfers for (default time now)
-         * @param {string} $params->tradingAccountId the trading account id
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {int} $params.until the latest time in ms to fetch transfers for (default time now)
+         * @param {string} $params.tradingAccountId the trading account id
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2696,7 +2857,9 @@ class bullish extends Exchange {
         $untilMissing = ($since === null) && ($until === null);
         $paramsUntil = $paramsPaginate;
         if ($untilMissing) {
-            $paramsUntil = $this->extend($paramsPaginate, array( 'until' => $this->milliseconds() ));
+            $paramsUntil = $this->extend($paramsPaginate, array(
+                'until' => $this->milliseconds(),
+            ));
         }
         $paramsSinceAndUntil = $this->handle_since_and_until($since, $paramsUntil);
         if ($limit !== null) {
@@ -2724,16 +2887,16 @@ class bullish extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v1/command-commandType-V1TransferAsset
          *
-         * @param {string} $code unified $currency $codeåå
-         * @param {float} $amount amount to $transfer
-         * @param {string} $fromAccount account ID to $transfer from
-         * @param {string} $toAccount account ID to $transfer to
+         * @param {string} $code unified currency codeåå
+         * @param {float} $amount amount to transfer
+         * @param {string} $fromAccount account ID to transfer from
+         * @param {string} $toAccount account ID to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2822,13 +2985,13 @@ class bullish extends Exchange {
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/borrow-interest
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] timestamp for the earliest borrow rate
-         * @param {int} [$limit] the maximum number of ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures~ to retrieve
+         * @param {int} [$limit] the maximum number of {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures} to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} $params->until the latest time in ms to fetch entries for
-         * @param {string} $params->tradingAccountId the trading account id
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures~
+         * @param {int} $params.until the latest time in ms to fetch entries for
+         * @param {string} $params.tradingAccountId the trading account id
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures}
          */
         $this->load_markets();
         $this->handle_token();
@@ -2896,13 +3059,13 @@ class bullish extends Exchange {
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
         /**
-         * fetches the open interest of a specific $market
+         * fetches the open interest of a specific market
          *
-         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-$symbol-/tick
+         * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/tick
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the open interest for
+         * @param {string} $symbol unified symbol of the market to fetch the open interest for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=ticker-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=ticker-structure open interest structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3018,8 +3181,8 @@ class bullish extends Exchange {
         $url = $apiUrl . $endpoint;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $nonce = (string) $this->microseconds();
-            $timestamp = (string) $this->get_timestamp();
+            $nonce = ((string) $this->microseconds());
+            $timestamp = ((string) $this->get_timestamp());
             $headers = array();
             if ($method === 'GET') {
                 $payload = $timestamp . $nonce . $method . '/trading-api/' . $path;
@@ -3051,7 +3214,6 @@ class bullish extends Exchange {
                     throw new AuthenticationError($this->id . ' requires a token, please call signIn() first');
                 }
                 $headers['Authorization'] = 'Bearer ' . $this->token;
-                // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
             $requestHeaders = $headers;
         }
@@ -3061,17 +3223,22 @@ class bullish extends Exchange {
                 $url .= '?' . $query;
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function sign_in($params = array()) {
+    public function sign_in($params = array()): string {
         /**
          * sign in, must be called prior to using other authenticated methods
          *
          * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--add-authenticated-request-header
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return $response from exchange
+         * @return response from exchange
          */
         $response = $this->privateGetV1UsersHmacLogin($params);
         //
@@ -3088,7 +3255,7 @@ class bullish extends Exchange {
         } else {
             $this->token = '';
         }
-        $this->options['tokenExpires'] = $this->sum($this->milliseconds(), 1000 * 60 * 60 * 24); // token expires in 24 hours
+        $this->options['tokenExpires'] = ($this->milliseconds() + (1000 * 60 * 60 * 24)); // token expires in 24 hours
         return $token;
     }
 

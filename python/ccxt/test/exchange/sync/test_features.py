@@ -39,7 +39,6 @@ def test_features(exchange, skipped_properties):
                     test_features_inner(exchange, skipped_properties, sub_value)
     return True
 
-
 def test_features_inner(exchange, skipped_properties, feature_obj):
     format = {
         'sandbox': False,
@@ -69,6 +68,7 @@ def test_features_inner(exchange, skipped_properties, feature_obj):
                 'GTD': False,
             },
             'hedged': False,
+            # exchange-supported features
             'trailing': False,
         },
         'createOrders': {

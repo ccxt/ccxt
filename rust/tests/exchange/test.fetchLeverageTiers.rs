@@ -9,32 +9,17 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchLeverageTiers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchLeverageTiers".into());
-    let tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::from(vec![symbol.clone()])]).await;
-    // const format = {
-    //     'RAY/USDT': [
-    //       {},
-    //     ],
-    // }
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), tiers.clone(), symbol.clone()]);
-    let tierKeys: Value = Value::Array(tiers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tierKeys.clone(), symbol.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (tierKeys.len() as i64) } {
-        let tiersForSymbol: Value = exchange.safe_list(&tiers, tierKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[Value::from(vec![])]);
-        crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiersForSymbol.clone(), symbol.clone()]);
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (tiersForSymbol.len() as i64) } {
-            testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiersForSymbol.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
+    let mut method = Value::Str("fetchLeverageTiers".into());
+    let mut tiers = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::Array(vec![symbol.clone()])]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[method.clone(), tiers.clone(), symbol.clone()]);
+    let mut tierKeys = tiers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), Value::Array(tierKeys.clone()), symbol.clone()]);
+    for i in 0i64..(tierKeys.len() as i64) {
+        let mut tiersForSymbol = exchange.safe_list(&tiers, tierKeys.get(i as usize).cloned().unwrap_or(Value::Null), &[Value::Array(Vec::<Value>::new())]);
+        crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), tiersForSymbol.clone(), symbol.clone()]);
+        for j in 0i64..(tiersForSymbol.len() as i64) {
+            testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiersForSymbol.read(&Value::Int(j)));
         }
-        }
-    }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

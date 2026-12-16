@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # watch and handle constinuosly
@@ -22,7 +24,6 @@ async def watch_positions_continuously(exchange):
             print(e)
             break
 
-
 # start exchanges and fetch OHLCV loop
 async def start_exchange(exchange_name, config):
     ex = getattr(ccxt, exchange_name)(config)
@@ -31,9 +32,7 @@ async def start_exchange(exchange_name, config):
     await asyncio.gather(*promises)
     await ex.close()
 
-
-# main function    await ex.close()
-
+# main function
 async def example():
     exchanges = {
         'binanceusdm': {
@@ -56,7 +55,5 @@ async def example():
         config = exchanges[exchange_name]
         promises.append(start_exchange(exchange_name, config))
     await asyncio.gather(*promises)
-
-
 
 asyncio.run(example())

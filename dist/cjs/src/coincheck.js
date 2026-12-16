@@ -986,7 +986,7 @@ class coincheck extends coincheck$1["default"] {
         const apiName = api[0];
         let bodySigned = undefined;
         let headersSigned = undefined;
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

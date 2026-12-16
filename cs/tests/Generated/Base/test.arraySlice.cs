@@ -7,20 +7,20 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testArraySlice()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            List<object> arr = new List<object>() {"a", "b", "c", "d", "e", "f"};
-            // the second argument is the end index (exclusive), not a length
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 0, 2), new List<object>() {"a", "b"});
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 2, 4), new List<object>() {"c", "d"});
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 3, 6), new List<object>() {"d", "e", "f"});
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 2), new List<object>() {"c", "d", "e", "f"});
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, -2), new List<object>() {"e", "f"});
-            // an end index of 0 is a valid (empty) range, not "no end index"
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 0, 0), new List<object>() {});
-            AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 3, 3), new List<object>() {});
-        }
+    public void testArraySlice()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        List<object> arr = new List<object> {"a", "b", "c", "d", "e", "f"};
+        // the second argument is the end index (exclusive), not a length
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 0, 2), new List<object> {"a", "b"});
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 2, 4), new List<object> {"c", "d"});
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 3, 6), new List<object> {"d", "e", "f"});
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 2), new List<object> {"c", "d", "e", "f"});
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, (-2)), new List<object> {"e", "f"});
+        // an end index of 0 is a valid (empty) range, not "no end index"
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 0, 0), new List<object> {});
+        AssertDeepEqual(exchange, null, "testArraySlice", exchange.arraySlice(arr, 3, 3), new List<object> {});
+    }
 }

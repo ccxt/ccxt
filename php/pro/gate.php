@@ -6,11 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
 use ccxt\ChecksumError;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -115,7 +115,7 @@ class gate extends \ccxt\async\gate {
                 'ws' => array(
                     'options' => array(
                         'headers' => array(
-                            'X-Gate-Size-Decimal' => '1', // contract sizes are pushed as decimal strings instead of rounded-down integers
+                            'X-Gate-Size-Decimal' => '1',
                         ),
                     ),
                 ),
@@ -125,20 +125,20 @@ class gate extends \ccxt\async\gate {
                 'watchTickerSubscriptions' => array(),
                 'watchOrderBookSubscriptions' => array(),
                 'watchTicker' => array(
-                    'name' => 'tickers', // or book_ticker
+                    'name' => 'tickers',
                 ),
                 'watchOrderBook' => array(
-                    'snapshotDelay' => 10, // how many deltas to cache before fetching a snapshot
+                    'snapshotDelay' => 10,
                     'snapshotMaxRetries' => 3,
                     'checksum' => true,
                 ),
                 'watchBalance' => array(
-                    'settle' => 'usdt', // or btc
-                    'spot' => 'spot.balances', // spot.margin_balances, spot.funding_balances or spot.cross_balances
+                    'settle' => 'usdt',
+                    'spot' => 'spot.balances',
                 ),
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
             ),
             'exceptions' => array(
@@ -162,39 +162,38 @@ class gate extends \ccxt\async\gate {
 
     private function do_create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
+         * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-place
+         * @see https://www.gate.io/docs/developers/futures/ws/en/#order-place
          *
-         * @see https://www.gate.io/docs/developers/apiv4/ws/en/#$order-place
-         * @see https://www.gate.io/docs/developers/futures/ws/en/#$order-place
-         *
-         * Create an $order on the exchange
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * Create an order on the exchange
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $type 'limit' or 'market' *"market" is contract only*
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount the $amount of currency to trade
-         * @param {float} [$price] *ignored in "market" orders* the $price at which the $order is to be fulfilled at in units of the quote currency
+         * @param {float} $amount the amount of currency to trade
+         * @param {float} [$price] *ignored in "market" orders* the price at which the order is to be fulfilled at in units of the quote currency
          * @param {array} [$params]  extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->stopPrice] The $price at which a trigger $order is triggered at
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO"
-         * @param {float} [$params->stopLossPrice] The $price at which a stop loss $order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price at which a take profit $order is triggered at
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {int} [$params->iceberg] Amount to display for the iceberg $order, Null or 0 for normal orders, Set to -1 to hide the $order completely
-         * @param {string} [$params->text] User defined information
-         * @param {string} [$params->account] *spot and margin only* "spot", "margin" or "cross_margin"
-         * @param {bool} [$params->auto_borrow] *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient $amount if balance is not enough
-         * @param {string} [$params->settle] *contract only* Unified Currency Code for settle currency
-         * @param {bool} [$params->reduceOnly] *contract only* Indicates if this $order is to reduce the size of a position
-         * @param {bool} [$params->close] *contract only* Set as true to close the position, with size set to 0
-         * @param {bool} [$params->auto_size] *contract only* Set $side to close dual-mode position, close_long closes the long $side, while close_short the short one, size also needs to be set to 0
-         * @param {int} [$params->price_type] *contract only* 0 latest deal $price, 1 mark $price, 2 index $price
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @return {array|null} ~@link https://docs.ccxt.com/?id=$order-structure An $order structure~
+         * @param {float} [$params.stopPrice] The price at which a trigger order is triggered at
+         * @param {string} [$params.timeInForce] "GTC", "IOC", or "PO"
+         * @param {float} [$params.stopLossPrice] The price at which a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price at which a take profit order is triggered at
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {int} [$params.iceberg] Amount to display for the iceberg order, Null or 0 for normal orders, Set to -1 to hide the order completely
+         * @param {string} [$params.text] User defined information
+         * @param {string} [$params.account] *spot and margin only* "spot", "margin" or "cross_margin"
+         * @param {bool} [$params.auto_borrow] *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
+         * @param {string} [$params.settle] *contract only* Unified Currency Code for settle currency
+         * @param {bool} [$params.reduceOnly] *contract only* Indicates if this order is to reduce the size of a position
+         * @param {bool} [$params.close] *contract only* Set as true to close the position, with size set to 0
+         * @param {bool} [$params.auto_size] *contract only* Set side to close dual-mode position, close_long closes the long side, while close_short the short one, size also needs to be set to 0
+         * @param {int} [$params.price_type] *contract only* 0 latest deal price, 1 mark price, 2 index price
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @return {array|undefined} {@link https://docs.ccxt.com/?id=order-structure An order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.order_place';
         $url = $this->get_url_by_market($market);
@@ -212,18 +211,18 @@ class gate extends \ccxt\async\gate {
 
     private function do_create_orders_ws(array $orders, $params = array()) {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-batch-place
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, type, side, amount, price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = $this->createOrdersRequest($orders, $params);
+        $request = $this->create_orders_request($orders, $params);
         $symbol = null;
         for ($i = 0; $i < count($orders); $i++) {
             if ($i === 0) {
@@ -231,7 +230,7 @@ class gate extends \ccxt\async\gate {
             }
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' createOrdersWs is not supported for swap markets');
         }
         // todo add swap support
@@ -254,10 +253,10 @@ class gate extends \ccxt\async\gate {
          * @see https://www.gate.com/docs/developers/futures/ws/en/#cancel-matched-open-orders
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-cancel-all-with-specified-currency-pair
          *
-         * @param {string} $symbol unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to use, defaults to spot.order_cancel_cp or futures.order_cancel_cp
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.channel] the channel to use, defaults to spot.order_cancel_cp or futures.order_cancel_cp
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrdersWs() requires a symbol argument');
@@ -271,9 +270,9 @@ class gate extends \ccxt\async\gate {
         $channel = $messageType . '.order_cancel_cp';
         list($channelOption, $paramsChannel) = $this->handle_option_string_and_params($params, 'cancelAllOrdersWs', 'channel', $channel);
         $url = $this->get_url_by_market($market);
-        $paramsOmitted = $this->omit($paramsChannel, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsChannel, array('stop', 'trigger'));
         list($type, $query) = $this->handle_market_type_and_params('cancelAllOrders', $market, $paramsOmitted);
-        list($request, $requestParams) = ($type === 'spot') ? $this->multiOrderSpotPrepareRequest($market, $trigger, $query) : $this->prepareRequest($market, $type, $query);
+        list($request, $requestParams) = ($type === 'spot') ? $this->multi_order_spot_prepare_request($market, $trigger, $query) : $this->prepare_request($market, $type, $query);
         Async\await($this->authenticate($url, $messageType));
         $rawOrders = Async\await($this->request_private($url, $this->extend($request, $requestParams), $channelOption));
         return $this->parse_orders($rawOrders, $market);
@@ -290,11 +289,11 @@ class gate extends \ccxt\async\gate {
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-cancel
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-cancel
          *
-         * @param {string} $id Order $id
-         * @param {string} $symbol Unified $market $symbol
+         * @param {string} $id Order id
+         * @param {string} $symbol Unified market symbol
          * @param {array} [$params] Parameters specified by the exchange api
-         * @param {bool} [$params->trigger] True if the order to be cancelled is a $trigger order
-         * @return An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {bool} [$params.trigger] True if the order to be cancelled is a trigger order
+         * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -305,15 +304,17 @@ class gate extends \ccxt\async\gate {
         } else {
             $market = $this->market($symbol);
         }
-        $trigger = $this->safe_bool_n($params, array( 'is_stop_order', 'stop', 'trigger' ), false);
-        $paramsOmitted = $this->omit($params, array( 'is_stop_order', 'stop', 'trigger' ));
+        $trigger = $this->safe_bool_n($params, array('is_stop_order', 'stop', 'trigger'), false);
+        $paramsOmitted = $this->omit($params, array('is_stop_order', 'stop', 'trigger'));
         list($type, $query) = $this->handle_market_type_and_params('cancelOrder', $market, $paramsOmitted);
-        list($request, $requestParams) = ($type === 'spot' || $type === 'margin') ? $this->spotOrderPrepareRequest($market, $trigger, $query) : $this->prepareRequest($market, $type, $query);
+        list($request, $requestParams) = ($type === 'spot' || $type === 'margin') ? $this->spot_order_prepare_request($market, $trigger, $query) : $this->prepare_request($market, $type, $query);
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.order_cancel';
         $url = $this->get_url_by_market($market);
         Async\await($this->authenticate($url, $messageType));
-        $orderRequest = $this->extend($request, array( 'order_id' => (string) $id ));
+        $orderRequest = $this->extend($request, array(
+            'order_id' => ((string) $id),
+        ));
         $res = Async\await($this->request_private($url, $this->extend($orderRequest, $requestParams), $channel));
         return $this->parse_order($this->extend(array(), $res), $market);
     }
@@ -324,19 +325,19 @@ class gate extends \ccxt\async\gate {
 
     private function do_edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade order, gate currently only supports the modification of the $price or $amount fields
+         * edit a trade order, gate currently only supports the modification of the price or amount fields
          *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-amend
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-amend
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -362,14 +363,14 @@ class gate extends \ccxt\async\gate {
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-status
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-status
          *
-         * @param {string} $id Order $id
-         * @param {string} $symbol Unified $market $symbol, *required for spot and margin*
+         * @param {string} $id Order id
+         * @param {string} $symbol Unified market symbol, *required for spot and margin*
          * @param {array} [$params] Parameters specified by the exchange api
-         * @param {bool} [$params->trigger] True if the order being fetched is a trigger order
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {string} [$params->type] 'spot', 'swap', or 'future', if not provided $this->options['defaultMarginMode'] is used
-         * @param {string} [$params->settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - $market settle currency is used if $symbol !== null, default="usdt" for swap and "btc" for future
-         * @return An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {bool} [$params.trigger] True if the order being fetched is a trigger order
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {string} [$params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
+         * @param {string} [$params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
+         * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -380,7 +381,7 @@ class gate extends \ccxt\async\gate {
         } else {
             $market = $this->market($symbol);
         }
-        list($request, $requestParams) = $this->fetchOrderRequest($id, $symbol, $params);
+        list($request, $requestParams) = $this->fetch_order_request($id, $symbol, $params);
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.order_status';
         $url = $this->get_url_by_market($market);
@@ -399,11 +400,11 @@ class gate extends \ccxt\async\gate {
          *
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-list
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_status_ws('open', $symbol, $since, $limit, $params));
     }
@@ -418,11 +419,11 @@ class gate extends \ccxt\async\gate {
          *
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-list
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_status_ws('finished', $symbol, $since, $limit, $params));
     }
@@ -433,18 +434,17 @@ class gate extends \ccxt\async\gate {
 
     private function do_fetch_orders_by_status_ws(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.gate.io/docs/developers/futures/ws/en/#order-list
          *
-         * fetches information on multiple $orders made by the user by $status
-         * @param {string} $status requested order $status
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int|null} [$since] the earliest time in ms to fetch $orders for
-         * @param {int|null} [$limit] the maximum number of order structures to retrieve
+         * fetches information on multiple orders made by the user by status
+         * @param {string} $status requested order status
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int|undefined} [$since] the earliest time in ms to fetch orders for
+         * @param {int|undefined} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->orderId] order id to begin at
-         * @param {int} [$params->limit] the maximum number of order structures to retrieve
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.orderId] order id to begin at
+         * @param {int} [$params.limit] the maximum number of order structures to retrieve
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -453,13 +453,13 @@ class gate extends \ccxt\async\gate {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            if (!$this->safe_bool($market, 'swap', false)) {
+            $symbolResolved = $market['symbol'];
+            if (!$market['swap']) {
                 throw new NotSupported($this->id . ' fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets');
             }
         }
-        list($request, $requestParams) = $this->prepareOrdersByStatusRequest($status, $symbolResolved, $since, $limit, $params);
-        $newRequest = $this->omit($request, array( 'settle' ));
+        list($request, $requestParams) = $this->prepare_orders_by_status_request($status, $symbolResolved, $since, $limit, $params);
+        $newRequest = $this->omit($request, array('settle'));
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.order_list';
         $url = $this->get_url_by_market($market);
@@ -477,23 +477,23 @@ class gate extends \ccxt\async\gate {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-$channel
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-channel
          * @see https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-v2-api
          * @see https://www.gate.com/docs/developers/futures/ws/en/#order-book-api
          * @see https://www.gate.com/docs/developers/futures/ws/en/#order-book-v2-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#order-book-api
-         * @see https://www.gate.com/docs/developers/options/ws/en/#order-book-$channel
+         * @see https://www.gate.com/docs/developers/options/ws/en/#order-book-channel
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $url = $this->get_url_by_market($market);
         $isEuUrl = mb_strpos($url, 'gateeu') !== false;
@@ -507,13 +507,13 @@ class gate extends \ccxt\async\gate {
         $messageHash = 'orderbook' . ':' . $symbolValue;
         // max 100 atm, max 50 for options
         $limitResolved = $this->parse_to_int(100);
-        if (($this->safe_bool($market, 'spot', false)) || ($messageType === 'options')) {
+        if (($market['spot']) || ($messageType === 'options')) {
             $limitResolved = $this->parse_to_int(50);
         }
         if ($limit !== null) {
             $limitResolved = $this->parse_to_int($limit);
         }
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             // the subscription limit seeds the rest snapshot, gateeu returns an empty book above 100
             $maxSpotLimit = $this->parse_to_int($this->handle_option('fetchOrderBook', 'maxSpotLimit', 1000));
             $limitResolved = $this->parse_to_int(min($limitResolved, $maxSpotLimit));
@@ -522,18 +522,18 @@ class gate extends \ccxt\async\gate {
         $channel = '';
         if ($isEuUrl) {
             $channel = 'spot.order_book_update';
-            $payload = array( $marketId, $interval );
-        } elseif ($this->safe_bool($market, 'spot', false)) {
+            $payload = array($marketId, $interval);
+        } elseif ($market['spot']) {
             $channel = 'spot.obu';
             $finalInterval = $interval;
-            if ($limitResolved === 400) {
+            if (in_array($limitResolved, array(400, 400.0), true)) {
                 $finalInterval = '400';
             }
-            $payload = array( 'ob.' . $marketId . '.' . $finalInterval );
+            $payload = array('ob.' . $marketId . '.' . $finalInterval);
         } else {
             $channel = $messageType . '.order_book_update';
-            $payload = array( $marketId, $interval );
-            $stringLimit = (string) $limitResolved;
+            $payload = array($marketId, $interval);
+            $stringLimit = ((string) $limitResolved);
             $payload[] = $stringLimit;
         }
         $subscription = array(
@@ -551,16 +551,16 @@ class gate extends \ccxt\async\gate {
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $url = $this->get_url_by_market($market);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $isEuUrl = mb_strpos($url, 'gateeu') !== false;
         $isNonEuSpot = ($market['spot'] === true) && !$isEuUrl;
@@ -572,7 +572,8 @@ class gate extends \ccxt\async\gate {
         list($intervalOption, $paramsInterval) = $this->handle_option_string_and_params($params, 'watchOrderBook', 'interval', $interval);
         $messageType = $this->get_type_by_market($market);
         $limitParam = $this->safe_integer($paramsInterval, 'limit');
-        $limit = $this->parse_to_int(($this->safe_bool($market, 'spot', false)) ? 50 : 100); // max 100 atm
+        $defaultLimit = ($market['spot']) ? 50 : 100;
+        $limit = $this->parse_to_int($defaultLimit); // max 100 atm
         if ($messageType === 'options') {
             $limit = $this->parse_to_int(50); // max 50 for options
         }
@@ -583,26 +584,26 @@ class gate extends \ccxt\async\gate {
         $channel = '';
         if ($isEuUrl) {
             $channel = 'spot.order_book_update';
-            $payload = array( $marketId, $intervalOption );
-        } elseif ($this->safe_bool($market, 'spot', false)) {
+            $payload = array($marketId, $intervalOption);
+        } elseif ($market['spot']) {
             $channel = 'spot.obu';
             $finalInterval = $intervalOption;
-            if ($limit === 400) {
+            if (in_array($limit, array(400, 400.0), true)) {
                 $finalInterval = '400';
             }
-            $payload = array( 'ob.' . $marketId . '.' . $finalInterval );
+            $payload = array('ob.' . $marketId . '.' . $finalInterval);
         } else {
             $channel = $messageType . '.order_book_update';
-            $payload = array( $marketId, $intervalOption );
-            $stringLimit = (string) $limit;
+            $payload = array($marketId, $intervalOption);
+            $stringLimit = ((string) $limit);
             $payload[] = $stringLimit;
         }
         $subMessageHash = 'orderbook' . ':' . $symbolValue;
         $messageHash = 'unsubscribe:orderbook' . ':' . $symbolValue;
-        return Async\await($this->un_subscribe_public_multiple($url, 'orderbook', array( $symbolValue ), array( $messageHash ), array( $subMessageHash ), $payload, $channel, $paramsInterval));
+        return Async\await($this->un_subscribe_public_multiple($url, 'orderbook', array($symbolValue), array($messageHash), array($subMessageHash), $payload, $channel, $paramsInterval));
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, ?array $subscription = null) {
+    public function handle_order_book_subscription(Client $client, array $message, ?array $subscription = null): void {
         $symbol = $this->safe_string($subscription, 'symbol');
         $limit = $this->safe_integer($subscription, 'limit');
         if ($symbol !== null) {
@@ -615,7 +616,7 @@ class gate extends \ccxt\async\gate {
         }
     }
 
-    public function handle_new_spot_order_book(Client $client, array $message) {
+    public function handle_new_spot_order_book(Client $client, array $message): void {
         //
         //   {
         //      "channel":"spot.obu",
@@ -650,15 +651,15 @@ class gate extends \ccxt\async\gate {
         $marketId = $this->safe_string($marketIdParts, 1);
         $symbol = $this->safe_symbol($marketId, null, '_', 'spot');
         $messageHash = 'orderbook:' . $symbol;
-        if ($this->safe_value($this->orderbooks, $symbol) === null) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book(array(), 1000);
         }
         $orderbook = $this->orderbooks[$symbol];
         if ($full) {
-            $snapshopt = $this->parse_order_book($result, $symbol, null, 'b', 'a');
-            $snapshopt['nonce'] = $this->safe_integer($result, 'u');
-            $snapshopt['timestamp'] = $this->safe_integer($result, 't');
-            $orderbook->reset($snapshopt);
+            $snapshot = $this->parse_order_book($result, $symbol, null, 'b', 'a');
+            $snapshot['nonce'] = $this->safe_integer($result, 'u');
+            $snapshot['timestamp'] = $this->safe_integer($result, 't');
+            $orderbook->reset($snapshot);
         } else {
             $nonce = $this->safe_integer($orderbook, 'nonce');
             $deltaStart = $this->safe_integer($result, 'u');
@@ -670,7 +671,7 @@ class gate extends \ccxt\async\gate {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // spot
         //
@@ -742,14 +743,15 @@ class gate extends \ccxt\async\gate {
         $marketId = $this->safe_string($delta, 's');
         $symbol = $this->safe_symbol($marketId, null, '_', $marketType);
         $messageHash = 'orderbook:' . $symbol;
-        $storedOrderBook = $this->safe_value($this->orderbooks, $symbol, $this->order_book(array()));
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            $this->orderbooks[$symbol] = $this->order_book(array());
+        }
+        $storedOrderBook = $this->orderbooks[$symbol];
         $nonce = $this->safe_integer($storedOrderBook, 'nonce');
         if ($nonce === null) {
-            $cacheLength = 0;
-            if ($storedOrderBook !== null) {
-                $storedCacheLength = count($storedOrderBook->cache);
-                $cacheLength = $this->parse_to_int($storedCacheLength);
-            }
+            $cache = $storedOrderBook->cache;
+            $storedCacheLength = count($cache);
+            $cacheLength = $this->parse_to_int($storedCacheLength);
             $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 10));
             $waitAmount = 0;
             if ($isSpot) {
@@ -798,10 +800,10 @@ class gate extends \ccxt\async\gate {
         return count($cache);
     }
 
-    public function handle_bid_asks(mixed $bookSide, array $bidAsks) {
+    public function handle_bid_asks(mixed $bookSide, array $bidAsks): void {
         for ($i = 0; $i < count($bidAsks); $i++) {
             $bidAsk = $bidAsks[$i];
-            if ((gettype($bidAsk) === 'array' && array_keys($bidAsk) === array_keys(array_keys($bidAsk)))) {
+            if (gettype($bidAsk) === 'array' && array_is_list($bidAsk)) {
                 $bookSide->storeArray($this->parse_order_book_bid_ask($bidAsk));
             } else {
                 $price = $this->safe_number($bidAsk, 'p');
@@ -811,15 +813,16 @@ class gate extends \ccxt\async\gate {
         }
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         $timestamp = $this->safe_integer($delta, 't');
         $orderbook['timestamp'] = $timestamp;
         $orderbook['datetime'] = $this->iso8601($timestamp);
         $orderbook['nonce'] = $this->safe_integer($delta, 'u');
         $bids = $this->safe_list($delta, 'b', array());
         $asks = $this->safe_list($delta, 'a', array());
-        $storedBids = $orderbook['bids'];
-        $storedAsks = $orderbook['asks'];
+        $sides = $orderbook;
+        $storedBids = $sides['bids'];
+        $storedAsks = $sides['asks'];
         $this->handle_bid_asks($storedBids, $bids);
         $this->handle_bid_asks($storedAsks, $asks);
     }
@@ -830,29 +833,27 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
          *
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $params['callerMethodName'] = 'watchTicker';
-        $result = Async\await($this->watch_tickers(array( $symbolValue ), $params));
+        $result = Async\await($this->watch_tickers(array($symbolValue), $params));
         return $this->safe_dict($result, $symbolValue);
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
         /**
-         *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -860,9 +861,11 @@ class gate extends \ccxt\async\gate {
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return $this->subscribe_watch_tickers_and_bids_asks($symbols, 'watchTickers', $this->extend(array( 'method' => 'tickers' ), $params));
+        return $this->subscribe_watch_tickers_and_bids_asks($symbols, 'watchTickers', $this->extend(array(
+            'method' => 'tickers',
+        ), $params));
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -871,17 +874,16 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
          *
          * unWatches a price ticker
-         * @param {string} $symbol unified $symbol of the market to unwatch the ticker for
+         * @param {string} $symbol unified symbol of the market to unwatch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
     public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -890,17 +892,18 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
          *
          * unWatches the price tickers of a list of markets
-         * @param {string[]} $symbols unified $symbols of the markets to unwatch the tickers for
+         * @param {string[]} $symbols unified symbols of the markets to unwatch the tickers for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchTickers', 'ticker', 'ticker', $this->extend(array( 'method' => 'tickers' ), $params)));
+        return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchTickers', 'ticker', 'ticker', $this->extend(array(
+            'method' => 'tickers',
+        ), $params)));
     }
 
     public function handle_ticker(Client $client, array $message): void {
@@ -931,17 +934,18 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
          * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
          *
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return Async\await($this->subscribe_watch_tickers_and_bids_asks($symbols, 'watchBidsAsks', $this->extend(array( 'method' => 'book_ticker' ), $params)));
+        return Async\await($this->subscribe_watch_tickers_and_bids_asks($symbols, 'watchBidsAsks', $this->extend(array(
+            'method' => 'book_ticker',
+        ), $params)));
     }
 
     public function un_watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
@@ -950,16 +954,17 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
          * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
          *
-         * unWatches best bid & ask for $symbols
-         * @param {string[]} $symbols unified $symbols of the markets to unwatch the best bid & ask for
+         * unWatches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbols of the markets to unwatch the best bid & ask for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchBidsAsks', 'bidask', 'bidsasks', $this->extend(array( 'method' => 'book_ticker' ), $params)));
+        return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchBidsAsks', 'bidask', 'bidsasks', $this->extend(array(
+            'method' => 'book_ticker',
+        ), $params)));
     }
 
     public function handle_bid_ask(Client $client, array $message): void {
@@ -1034,13 +1039,13 @@ class gate extends \ccxt\async\gate {
     private function do_un_subscribe_tickers_and_bids_asks(?array $symbols, string $callerMethodName, string $prefix, string $topic, $params = array()) {
         /**
          * @ignore
-         * unsubscribes from the tickers or book_ticker $channel of a list of markets, the cache of each $symbol is cleared when gate acknowledges it
-         * @param {string[]} $symbols unified $symbols of the markets to unsubscribe from
-         * @param {string} $callerMethodName the watch method whose options hold the $channel name
-         * @param {string} $prefix the message hash $prefix of the subscription, 'ticker' or 'bidask'
+         * unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {string} $callerMethodName the watch method whose options hold the channel name
+         * @param {string} $prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
          * @param {string} $topic the cache to clear, 'ticker' or 'bidsasks'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] the $channel name, 'tickers' or 'book_ticker'
+         * @param {string} [$params.method] the channel name, 'tickers' or 'book_ticker'
          * @return {any} status of the unwatch request
          */
         if ($this->markets === null) {
@@ -1077,7 +1082,7 @@ class gate extends \ccxt\async\gate {
             $results = $resultList;
         } else {
             $rawTicker = $this->safe_dict($message, 'result', array());
-            $results = array( $rawTicker );
+            $results = array($rawTicker);
         }
         $isTicker = ($objectName === 'ticker'); // whether ticker or bid-ask
         for ($i = 0; $i < count($results); $i++) {
@@ -1085,17 +1090,15 @@ class gate extends \ccxt\async\gate {
             $market = $this->safe_market($marketId, null, '_', $marketType);
             $parsedItem = $this->parse_ticker($this->safe_dict($results, $i, array()), $market);
             $symbol = $parsedItem['symbol'];
-            if ($isTicker) {
-                if ($symbol !== null) {
+            if ($symbol !== null) {
+                if ($isTicker) {
                     $this->tickers[$symbol] = $parsedItem;
-                }
-            } else {
-                if ($symbol !== null) {
+                } else {
                     $this->bidsasks[$symbol] = $parsedItem;
                 }
+                $messageHash = $objectName . ':' . $symbol;
+                $client->resolve($parsedItem, $messageHash);
             }
-            $messageHash = $objectName . ':' . $symbol;
-            $client->resolve($parsedItem, $messageHash);
         }
     }
 
@@ -1105,20 +1108,19 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.gate.com/docs/developers/apiv4/ws/en/#public-trades-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#trades-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#trades-api
          * @see https://www.gate.com/docs/developers/options/ws/en/#public-contract-trades-channel
          *
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1127,18 +1129,17 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#public-trades-channel
+         * @see https://www.gate.com/docs/developers/futures/ws/en/#trades-api
+         * @see https://www.gate.com/docs/developers/delivery/ws/en/#trades-api
+         * @see https://www.gate.com/docs/developers/options/ws/en/#public-contract-trades-channel
          *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#public-$trades-$channel
-         * @see https://www.gate.com/docs/developers/futures/ws/en/#$trades-api
-         * @see https://www.gate.com/docs/developers/delivery/ws/en/#$trades-api
-         * @see https://www.gate.com/docs/developers/options/ws/en/#public-contract-$trades-$channel
-         *
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1170,10 +1171,10 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
-         * @param {string[]} $symbols unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1200,15 +1201,15 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         // {
         //     "time": 1648725035,
@@ -1225,28 +1226,34 @@ class gate extends \ccxt\async\gate {
         //     }]
         // }
         //
-        $rawResult = $this->safe_value($message, 'result');
-        $tradeRows = $this->safe_list($message, 'result');
+        $rows = $this->safe_list($message, 'result');
         $result = array();
-        if ($tradeRows !== null) {
-            $result = $tradeRows;
+        if ($rows !== null) {
+            $result = $rows;
         } else {
-            $result = array( $rawResult );
+            $row = $this->safe_dict($message, 'result');
+            if ($row === null) {
+                return;
+            }
+            $result = array($row);
         }
         $parsedTrades = $this->parse_trades($result);
         for ($i = 0; $i < count($parsedTrades); $i++) {
             $trade = $parsedTrades[$i];
             $symbol = $this->safe_string($trade, 'symbol', '');
-            $cachedTrades = $this->safe_value($this->trades, $symbol);
-            if ($cachedTrades === null) {
-                $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                $cachedTrades = new ArrayCache($limit);
-                if ($symbol !== '') {
-                    $this->trades[$symbol] = $cachedTrades;
-                }
-            }
-            $cachedTrades->append($trade);
             $hash = 'trades:' . $symbol;
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+                $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
+                $trades = new ArrayCache($limit);
+                if ($symbol === '') {
+                    $trades->append($trade);
+                    $client->resolve($trades, $hash);
+                    continue;
+                }
+                $this->trades[$symbol] = $trades;
+            }
+            $cachedTrades = $this->trades[$symbol];
+            $cachedTrades->append($trade);
             $client->resolve($cachedTrades, $hash);
         }
     }
@@ -1257,13 +1264,12 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-$channel
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
          *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1275,14 +1281,14 @@ class gate extends \ccxt\async\gate {
         }
         // todo add options support
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $messageType = $this->get_type_by_market($market);
         $channel = $messageType . '.candlesticks';
         $messageHash = 'candles:' . $interval . ':' . $market['symbol'];
         $url = $this->get_url_by_market($market);
-        $payload = array( $interval, $marketId );
+        $payload = array($interval, $marketId);
         $ohlcv = Async\await($this->subscribe_public($url, $messageHash, $payload, $channel, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -1297,22 +1303,21 @@ class gate extends \ccxt\async\gate {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-$channel
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
          *
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {any} status of the unsubscription $request
+         * @return {any} status of the unsubscription request
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $messageType = $this->get_type_by_market($market);
@@ -1326,7 +1331,7 @@ class gate extends \ccxt\async\gate {
             'time' => $this->seconds(),
             'channel' => $channel,
             'event' => 'unsubscribe',
-            'payload' => array( $interval, $marketId ),
+            'payload' => array($interval, $marketId),
         );
         // mirrors the subscription shape base cleanCache() expects for ohlcv
         // (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
@@ -1337,20 +1342,23 @@ class gate extends \ccxt\async\gate {
         // an unsupported timeframe falls back to the caller's key, matching
         // the previous no-op cleanup instead of an undefined cache key
         $cacheTimeframe = $this->find_timeframe($interval);
+        $resolvedTimeframe = ($cacheTimeframe !== null) ? $cacheTimeframe : $timeframe;
         $subscription = array(
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'topic' => 'ohlcv',
             'unsubscribe' => true,
-            'symbols' => array( $symbolValue ),
-            'symbolsAndTimeframes' => array( array( $symbolValue, ($cacheTimeframe !== null) ? $cacheTimeframe : $timeframe ) ),
-            'messageHashes' => array( $messageHash ),
-            'subMessageHashes' => array( $subMessageHash ),
+            'symbols' => array($symbolValue),
+            'symbolsAndTimeframes' => array(
+                array($symbolValue, $resolvedTimeframe),
+            ),
+            'messageHashes' => array($messageHash),
+            'subMessageHashes' => array($subMessageHash),
         );
         $message = $this->extend($request, $params);
-        return Async\await($this->watch_multiple($url, array( $messageHash ), $message, array( $messageHash ), $subscription));
+        return Async\await($this->watch_multiple($url, array($messageHash), $message, array($messageHash), $subscription));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // {
         //     "time": 1606292600,
@@ -1376,12 +1384,16 @@ class gate extends \ccxt\async\gate {
         if ($rawMarketType === 'spot') {
             $marketType = 'spot';
         }
-        $resultList = $this->safe_list($message, 'result');
+        $rows = $this->safe_list($message, 'result');
         $result = array();
-        if ($resultList !== null) {
-            $result = $this->safe_list($message, 'result', array());
+        if ($rows !== null) {
+            $result = $rows;
         } else {
-            $result = array( $this->safe_value($message, 'result') );
+            $row = $this->safe_dict($message, 'result');
+            if ($row === null) {
+                return;
+            }
+            $result = array($row);
         }
         $marketIds = array();
         for ($i = 0; $i < count($result); $i++) {
@@ -1408,26 +1420,34 @@ class gate extends \ccxt\async\gate {
                     $this->safe_number($ohlcv, 'a'),
                 );
             }
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-            if ($stored === null) {
-                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                if ($symbol !== null && $timeframe !== null) {
-                    $this->ohlcvs[$symbol][$timeframe] = $stored;
-                }
-            }
-            $stored->append($parsed);
             $marketIds[$symbol] = $timeframe;
+            if ($timeframe === null) {
+                continue;
+            }
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+            }
+            $stored = $this->ohlcvs[$symbol][$timeframe];
+            $stored->append($parsed);
         }
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $symbol = $keys[$i];
             $timeframe = $this->safe_string($marketIds, $symbol);
             $interval = $this->find_timeframe($timeframe);
-            $hash = 'candles' . ':' . $interval . ':' . $symbol;
-            $symbolOhlcv = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $interval);
-            $client->resolve($symbolOhlcv, $hash);
+            if ($interval !== null) {
+                $hash = 'candles' . ':' . $interval . ':' . $symbol;
+                $byTimeframe = $this->safe_dict($this->ohlcvs, $symbol, array());
+                if (is_array($byTimeframe) && array_key_exists($interval ?? '', $byTimeframe)) {
+                    $symbolOhlcv = $this->ohlcvs[$symbol][$interval];
+                    $client->resolve($symbolOhlcv, $hash);
+                } else {
+                    $client->resolve(null, $hash);
+                }
+            }
         }
     }
 
@@ -1437,18 +1457,17 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#user-trades-channel
+         * @see https://www.gate.com/docs/developers/futures/ws/en/#user-trades-api
+         * @see https://www.gate.com/docs/developers/delivery/ws/en/#user-trades-api
+         * @see https://www.gate.com/docs/developers/options/ws/en/#user-trades-channel
          *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#user-$trades-$channel
-         * @see https://www.gate.com/docs/developers/futures/ws/en/#user-$trades-api
-         * @see https://www.gate.com/docs/developers/delivery/ws/en/#user-$trades-api
-         * @see https://www.gate.com/docs/developers/options/ws/en/#user-$trades-$channel
-         *
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1475,7 +1494,7 @@ class gate extends \ccxt\async\gate {
         }
         $isInverse = ($subType === 'inverse');
         $url = $this->get_url_by_market_type($type, $isInverse);
-        $payload = array( $marketId );
+        $payload = array($marketId);
         // uid required for non spot markets
         $requiresUid = ($type !== 'spot');
         $trades = Async\await($this->subscribe_private($url, $messageHash, $payload, $channel, $paramsSubType, $requiresUid));
@@ -1486,7 +1505,7 @@ class gate extends \ccxt\async\gate {
         return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limitResolved, true);
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // {
         //     "time": 1543205083,
@@ -1528,7 +1547,7 @@ class gate extends \ccxt\async\gate {
                 $marketIds[$symbol] = true;
             }
         }
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $market = $keys[$i];
             $hash = 'myTrades:' . $market;
@@ -1545,13 +1564,13 @@ class gate extends \ccxt\async\gate {
         /**
          * watch balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#spot-balance-$channel
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#spot-balance-channel
          * @see https://www.gate.com/docs/developers/futures/ws/en/#balances-api
          * @see https://www.gate.com/docs/developers/delivery/ws/en/#balances-api
-         * @see https://www.gate.com/docs/developers/options/ws/en/#balances-$channel
+         * @see https://www.gate.com/docs/developers/options/ws/en/#balances-channel
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1574,7 +1593,7 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->subscribe_private($url, $messageHash, null, $channel, $paramsSubType, $requiresUid));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot order fill
         //     {
@@ -1677,15 +1696,14 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://www.gate.io/docs/developers/futures/ws/en/#positions-subscription
+         * @see https://www.gate.io/docs/developers/delivery/ws/en/#positions-subscription
+         * @see https://www.gate.io/docs/developers/options/ws/en/#positions-channel
          *
-         * @see https://www.gate.io/docs/developers/futures/ws/en/#$positions-subscription
-         * @see https://www.gate.io/docs/developers/delivery/ws/en/#$positions-subscription
-         * @see https://www.gate.io/docs/developers/options/ws/en/#$positions-$channel
-         *
-         * watch all open $positions
-         * @param {string[]} [$symbols] list of unified $market $symbols to watch $positions for
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
-         * @param {int} [$limit] the maximum number of $positions to retrieve
+         * watch all open positions
+         * @param {string[]} [$symbols] list of unified market symbols to watch positions for
+         * @param {int} [$since] the earliest time in ms to fetch positions for
+         * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -1694,7 +1712,7 @@ class gate extends \ccxt\async\gate {
         }
         $market = null;
         $symbolsNormalized = $this->market_symbols($symbols);
-        $payload = array( '!' . 'all' );
+        $payload = array('!' . 'all');
         if (!$this->is_empty($symbolsNormalized)) {
             $market = $this->get_market_from_symbols($symbolsNormalized);
         }
@@ -1728,18 +1746,18 @@ class gate extends \ccxt\async\gate {
         $this->set_positions_cache($client, $type, $symbolsNormalized);
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
         $awaitPositionsSnapshot = $this->handle_option('watchPositions', 'awaitPositionsSnapshot', true);
-        $cache = $this->safe_value($this->positionsByType, $type);
-        if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && ($cache === null)) {
+        if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && !(is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType))) {
             return Async\await($client->future($type . ':fetchPositionsSnapshot'));
         }
         $positions = Async\await($this->subscribe_private($url, $messageHash, $payload, $channel, $query, true));
         if ($this->newUpdates) {
             return $positions;
         }
-        return $this->filter_by_symbols_since_limit($this->safe_value($this->positionsByType, $type), $symbolsNormalized, $since, $limit, true);
+        $cache = (is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType)) ? $this->positionsByType[$type] : null;
+        return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, string $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, string $type, ?array $symbols = null): void {
         if (is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType)) {
             return;
         }
@@ -1755,14 +1773,16 @@ class gate extends \ccxt\async\gate {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_positions_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $type);
     }
 
     private function do_load_positions_snapshot(Client $client, string $messageHash, string $type) {
-        $positions = Async\await($this->fetch_positions(null, array( 'type' => $type )));
-        $this->positionsByType[$type] = new ArrayCacheBySymbolBySide();
-        $cache = $this->positionsByType[$type];
+        $positions = Async\await($this->fetch_positions(null, array(
+            'type' => $type,
+        )));
+        $cache = new ArrayCacheBySymbolBySide();
+        $this->positionsByType[$type] = $cache;
         for ($i = 0; $i < count($positions); $i++) {
             $position = $positions[$i];
             $contracts = $this->safe_number($position, 'contracts', 0);
@@ -1778,7 +1798,7 @@ class gate extends \ccxt\async\gate {
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //    {
         //        time: 1693158497,
@@ -1866,22 +1886,22 @@ class gate extends \ccxt\async\gate {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
-         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#$orders-$channel
-         * @see https://www.gate.com/docs/developers/futures/ws/en/#$orders-api
-         * @see https://www.gate.com/docs/developers/delivery/ws/en/#$orders-api
-         * @see https://www.gate.com/docs/developers/options/ws/en/#$orders-$channel
+         * @see https://www.gate.com/docs/developers/apiv4/ws/en/#orders-channel
+         * @see https://www.gate.com/docs/developers/futures/ws/en/#orders-api
+         * @see https://www.gate.com/docs/developers/delivery/ws/en/#orders-api
+         * @see https://www.gate.com/docs/developers/options/ws/en/#orders-channel
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] spot, margin, swap, future, or option. Required if listening to all symbols.
-         * @param {boolean} [$params->isInverse] if future, listen to inverse or linear contracts
-         * @param {boolean} [$params->trigger] set to true to watch trigger $orders, spot.priceorders and futures.autoorders channels, see https://github.com/ccxt/ccxt/issues/27202
-         * @param {boolean} [$params->stop] alias of $params->trigger
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] spot, margin, swap, future, or option. Required if listening to all symbols.
+         * @param {boolean} [$params.isInverse] if future, listen to inverse or linear contracts
+         * @param {boolean} [$params.trigger] set to true to watch trigger orders, spot.priceorders and futures.autoorders channels, see https://github.com/ccxt/ccxt/issues/27202
+         * @param {boolean} [$params.stop] alias of params.trigger
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1919,12 +1939,12 @@ class gate extends \ccxt\async\gate {
         if ($isTrigger === true) {
             $messageHash = 'triggerOrders';
         }
-        $payload = array( '!' . 'all' );
+        $payload = array('!' . 'all');
         if ($market !== null) {
             $mid = $this->safe_string($market, 'id');
             if ($mid !== null) {
                 $messageHash .= ':' . $mid;
-                $payload = array( $mid );
+                $payload = array($mid);
             }
         }
         $subType = null;
@@ -1941,7 +1961,7 @@ class gate extends \ccxt\async\gate {
         return $this->filter_by_since_limit($orders, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "time": 1774613210,
@@ -2017,12 +2037,12 @@ class gate extends \ccxt\async\gate {
             $stored->append($parsed);
             $symbol = $this->safe_string($parsed, 'symbol');
             $market = $this->market($symbol);
-            $marketId = $this->safe_string($market, 'id');
+            $marketId = $market['id'];
             if ($marketId !== null) {
                 $marketIds[$marketId] = true;
             }
         }
-        $keys = is_array($marketIds) ? array_keys($marketIds) : array();
+        $keys = (is_array($marketIds) ? array_keys($marketIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $messageHash = $hashPrefix . ':' . $keys[$i];
             $client->resolve($stored, $messageHash);
@@ -2042,13 +2062,13 @@ class gate extends \ccxt\async\gate {
          * @see https://www.gate.io/docs/developers/delivery/ws/en/#liquidates-api
          * @see https://www.gate.io/docs/developers/options/ws/en/#liquidates-channel
          *
-         * @param {string} $symbol unified CCXT market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the bitmex api endpoint
          * @return {array} an array of {@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure liquidation structures}
          */
-        return Async\await($this->watch_my_liquidations_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_my_liquidations_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_my_liquidations_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2061,9 +2081,9 @@ class gate extends \ccxt\async\gate {
          *
          * @see https://www.gate.io/docs/developers/futures/ws/en/#liquidates-api
          * @see https://www.gate.io/docs/developers/delivery/ws/en/#liquidates-api
-         * @see https://www.gate.io/docs/developers/options/ws/en/#liquidates-$channel
+         * @see https://www.gate.io/docs/developers/options/ws/en/#liquidates-channel
          *
-         * @param {string[]} $symbols unified CCXT $market $symbols
+         * @param {string[]} $symbols unified CCXT market symbols
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the gate api endpoint
@@ -2100,7 +2120,7 @@ class gate extends \ccxt\async\gate {
                 throw new BadRequest($this->id . ' watchMyLiquidationsForSymbols() only allows one symbol at a time. To listen to several symbols call watchMyLiquidationsForSymbols() several times.');
             }
             $messageHash = 'myLiquidations::' . $symbolsNormalized[0];
-            $payload[] = $market['id'];
+            $payload[] = $this->safe_string($market, 'id');
         }
         $channel = $typeId . '.liquidates';
         $newLiquidations = Async\await($this->subscribe_private($url, $messageHash, $payload, $channel, $query, true));
@@ -2110,7 +2130,7 @@ class gate extends \ccxt\async\gate {
         return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_liquidation(Client $client, array $message) {
+    public function handle_liquidation(Client $client, array $message): void {
         //
         // future / delivery
         //     {
@@ -2174,7 +2194,7 @@ class gate extends \ccxt\async\gate {
                 $liquidationsBySymbol[$symbol] = $symbolLiquidations;
             }
         }
-        $symbols = is_array($liquidationsBySymbol) ? array_keys($liquidationsBySymbol) : array();
+        $symbols = (is_array($liquidationsBySymbol) ? array_keys($liquidationsBySymbol) : array());
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $client->resolve($liquidationsBySymbol[$symbol], 'myLiquidations::' . $symbol);
@@ -2290,7 +2310,7 @@ class gate extends \ccxt\async\gate {
         $errs = $this->safe_dict($data, 'errs');
         $error = $this->safe_dict($message, 'error', $errs);
         $code = $this->safe_string_2($error, 'code', 'label');
-        $id = $this->safe_string_n($message, array( 'id', 'requestId', 'request_id' ));
+        $id = $this->safe_string_n($message, array('id', 'requestId', 'request_id'));
         if ($error !== null) {
             $messageHash = $this->safe_string($client->subscriptions, $id);
             try {
@@ -2333,11 +2353,11 @@ class gate extends \ccxt\async\gate {
         return false;
     }
 
-    public function handle_balance_subscription(Client $client, array $message, ?array $subscription = null) {
+    public function handle_balance_subscription(Client $client, array $message, ?array $subscription = null): void {
         $this->balance = array();
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         $channel = $this->safe_string($message, 'channel');
         $methods = array(
             'balance' => array($this, 'handle_balance_subscription'),
@@ -2351,18 +2371,16 @@ class gate extends \ccxt\async\gate {
         }
         if (is_array($methods) && array_key_exists($channel ?? '', $methods)) {
             $subscriptionHash = $this->safe_string($client->subscriptions, $id);
-            $subscription = $this->safe_value($client->subscriptions, $subscriptionHash);
+            $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
             $method = $methods[$channel];
             $method($client, $message, $subscription);
         }
-        if (is_array($client->subscriptions) && array_key_exists($id ?? '', $client->subscriptions)) {
-            if ($id !== null) {
-                unset($client->subscriptions[$id]);
-            }
+        if ($this->safe_string($client->subscriptions, $id) !== null) {
+            unset($client->subscriptions[$id]);
         }
     }
 
-    public function handle_un_subscribe(Client $client, array $message) {
+    public function handle_un_subscribe(Client $client, array $message): void {
         //
         // {
         //     "time":1725534679,
@@ -2382,25 +2400,25 @@ class gate extends \ccxt\async\gate {
         // }
         //
         $id = $this->safe_string($message, 'id');
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $messageHash = $keys[$i];
             if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
                 continue;
-                // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (str_starts_with($messageHash, 'unsubscribe')) {
-                $subscription = $client->subscriptions[$messageHash];
+                $subscription = $this->safe_dict($client->subscriptions, $messageHash);
                 $subId = $this->safe_string($subscription, 'id');
                 if ($id !== $subId) {
                     continue;
                 }
-                $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
+                $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
                 $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
                 if ($messageHashes !== null) {
                     for ($j = 0; $j < count($messageHashes); $j++) {
                         $unsubHash = $messageHashes[$j];
-                        $subHash = $subMessageHashes[$j];
+                        $subHash = $this->safe_string($subMessageHashes, $j);
                         $this->clean_unsubscription($client, $subHash, $unsubHash);
                     }
                 }
@@ -2409,7 +2427,7 @@ class gate extends \ccxt\async\gate {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // subscribe
         //    {
@@ -2523,8 +2541,8 @@ class gate extends \ccxt\async\gate {
             'usertrades' => array($this, 'handle_my_trades'),
             'candlesticks' => array($this, 'handle_ohlcv'),
             'orders' => array($this, 'handle_order'),
-            'autoorders' => array($this, 'handle_order'), // futures trigger orders, see https://github.com/ccxt/ccxt/issues/27202
-            'priceorders' => array($this, 'handle_order'), // spot trigger orders
+            'autoorders' => array($this, 'handle_order'),
+            'priceorders' => array($this, 'handle_order'),
             'positions' => array($this, 'handle_positions'),
             'tickers' => array($this, 'handle_ticker'),
             'book_ticker' => array($this, 'handle_bid_ask'),
@@ -2533,8 +2551,8 @@ class gate extends \ccxt\async\gate {
             'balances' => array($this, 'handle_balance'),
             'liquidates' => array($this, 'handle_liquidation'),
         );
-        $method = $this->safe_value($v4Methods, $channelType);
-        if ($method !== null) {
+        if (($channelType !== null) && (is_array($v4Methods) && array_key_exists($channelType ?? '', $v4Methods))) {
+            $method = $v4Methods[$channelType];
             $method($client, $message);
         }
         $requestId = $this->safe_string($message, 'request_id');
@@ -2543,27 +2561,31 @@ class gate extends \ccxt\async\gate {
             return;
         }
         if ($requestId !== null) {
-            $data = $this->safe_dict($message, 'data');
-            // use safeValue as result may be Array or an Object
-            $result = $this->safe_value($data, 'result');
             $ack = $this->safe_bool($message, 'ack', false);
             if (!$ack) {
-                $client->resolve($result, $requestId);
+                $data = $this->safe_dict($message, 'data');
+                $rows = $this->safe_list($data, 'result');
+                if ($rows !== null) {
+                    $client->resolve($rows, $requestId);
+                } else {
+                    $client->resolve($this->safe_dict($data, 'result'), $requestId);
+                }
             }
         }
     }
 
-    public function get_url_by_market(mixed $market): string {
+    public function get_url_by_market(?array $market): string {
+        $marketType = $this->safe_string($market, 'type');
         if ($this->safe_bool($market, 'contract', false)) {
             $settleKey = ($this->safe_bool($market, 'linear', false)) ? 'usdt' : 'btc';
-            $contractUrl = $this->safe_string($this->safe_dict($this->urls['api'], $market['type']), $settleKey, '');
+            $contractUrl = $this->safe_string($this->safe_dict($this->urls['api'], $marketType), $settleKey, '');
             return $contractUrl;
         }
-        $spotUrl = $this->safe_string($this->urls['api'], $market['type'], '');
+        $spotUrl = $this->safe_string($this->urls['api'], $marketType, '');
         return $spotUrl;
     }
 
-    public function get_type_by_market(array $market): string {
+    public function get_type_by_market(?array $market): string {
         if ($this->safe_bool($market, 'spot', false)) {
             return 'spot';
         } elseif ($this->safe_bool($market, 'option', false)) {
@@ -2605,13 +2627,13 @@ class gate extends \ccxt\async\gate {
     public function request_id(): int {
         // their support said that reqid must be an int32, not documented
         $this->lock_id();
-        $reqid = $this->sum($this->safe_integer($this->options, 'reqid', 0), 1);
+        $reqid = ($this->safe_integer($this->options, 'reqid', 0) + 1);
         $this->options['reqid'] = $reqid;
         $this->unlock_id();
         return $reqid;
     }
 
-    public function subscribe_public(?string $url, string $messageHash, array $payload, ?string $channel, $params = array(), ?array $subscription = null) {
+    public function subscribe_public(?string $url, string $messageHash, array $payload, ?string $channel, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_subscribe_public(...))($url, $messageHash, $payload, $channel, $params, $subscription);
     }
 
@@ -2628,7 +2650,7 @@ class gate extends \ccxt\async\gate {
         if ($subscription !== null) {
             $client = $this->client($url);
             if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
-                $tempSubscriptionHash = (string) $requestId;
+                $tempSubscriptionHash = ((string) $requestId);
                 $client->subscriptions[$tempSubscriptionHash] = $messageHash;
             }
         }
@@ -2636,7 +2658,7 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
     }
 
-    public function subscribe_public_multiple(?string $url, array $messageHashes, array $payload, ?string $channel, $params = array()) {
+    public function subscribe_public_multiple(?string $url, array $messageHashes, array $payload, ?string $channel, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_public_multiple(...))($url, $messageHashes, $payload, $channel, $params);
     }
 
@@ -2654,11 +2676,11 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes));
     }
 
-    public function un_subscribe_public_multiple(?string $url, string $topic, array $symbols, array $messageHashes, array $subMessageHashes, mixed $payload, ?string $channel, $params = array()) {
+    public function un_subscribe_public_multiple(?string $url, string $topic, array $symbols, array $messageHashes, array $subMessageHashes, array $payload, ?string $channel, $params = array()): PromiseInterface {
         return Async\async(self::do_un_subscribe_public_multiple(...))($url, $topic, $symbols, $messageHashes, $subMessageHashes, $payload, $channel, $params);
     }
 
-    private function do_un_subscribe_public_multiple(?string $url, string $topic, array $symbols, array $messageHashes, array $subMessageHashes, mixed $payload, ?string $channel, $params = array()) {
+    private function do_un_subscribe_public_multiple(?string $url, string $topic, array $symbols, array $messageHashes, array $subMessageHashes, array $payload, ?string $channel, $params = array()) {
         $requestId = $this->request_id();
         $time = $this->seconds();
         $request = array(
@@ -2669,7 +2691,7 @@ class gate extends \ccxt\async\gate {
             'payload' => $payload,
         );
         $sub = array(
-            'id' => (string) $requestId,
+            'id' => ((string) $requestId),
             'topic' => $topic,
             'unsubscribe' => true,
             'messageHashes' => $messageHashes,
@@ -2680,29 +2702,31 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes, $sub));
     }
 
-    public function authenticate(?string $url, ?string $messageType) {
+    public function authenticate(?string $url, string $messageType): PromiseInterface {
         return Async\async(self::do_authenticate(...))($url, $messageType);
     }
 
-    private function do_authenticate(?string $url, ?string $messageType) {
+    private function do_authenticate(?string $url, string $messageType) {
         $channel = $messageType . '.login';
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_string($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             return Async\await($this->request_private($url, array(), $channel, $messageHash));
         }
         return $future;
     }
 
-    public function handle_authentication_message(Client $client, array $message) {
+    public function handle_authentication_message(Client $client, array $message): void {
         $messageHash = 'authenticated';
-        $future = $this->safe_value($client->futures, $messageHash);
-        $future->resolve(true);
+        if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+            $future = $client->futures[$messageHash];
+            $future->resolve(true);
+        }
     }
 
-    public function request_private(?string $url, array $reqParams, ?string $channel, ?string $requestId = null) {
+    public function request_private(?string $url, array $reqParams, ?string $channel, ?string $requestId = null): PromiseInterface {
         return Async\async(self::do_request_private(...))($url, $reqParams, $channel, $requestId);
     }
 
@@ -2710,17 +2734,17 @@ class gate extends \ccxt\async\gate {
         $this->check_required_credentials();
         // uid is required for some subscriptions only so it's not a part of required credentials
         $event = 'api';
-        $requestIdResolved = ($requestId === null) ? (string) $this->request_id() : $requestId;
+        $requestIdResolved = ($requestId === null) ? ((string) $this->request_id()) : $requestId;
         $messageHash = $requestIdResolved;
         $time = $this->seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        $channelString = $this->safe_string(array( $channel ), 0, '');
-        $signatureParts = array( $event, $channelString, $this->json($reqParams), (string) $time );
+        $channelString = $this->safe_string(array($channel), 0, '');
+        $signatureParts = array($event, $channelString, $this->json($reqParams), ((string) $time));
         $signatureString = implode("\n", $signatureParts); // eslint-disable-line quotes
         $signature = $this->hmac($this->encode($signatureString), $this->encode($this->secret), 'sha512', 'hex');
         $payload = array(
             'req_id' => $requestIdResolved,
-            'timestamp' => (string) $time,
+            'timestamp' => ((string) $time),
             'api_key' => $this->apiKey,
             'signature' => $signature,
             'req_param' => $reqParams,
@@ -2740,24 +2764,24 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $requestIdResolved));
     }
 
-    public function subscribe_private(?string $url, string $messageHash, mixed $payload, ?string $channel, array $params, ?bool $requiresUid = false) {
+    public function subscribe_private(?string $url, string $messageHash, ?array $payload, string $channel, array $params, ?bool $requiresUid = false): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($url, $messageHash, $payload, $channel, $params, $requiresUid);
     }
 
-    private function do_subscribe_private(?string $url, string $messageHash, mixed $payload, ?string $channel, array $params, ?bool $requiresUid = false) {
+    private function do_subscribe_private(?string $url, string $messageHash, ?array $payload, string $channel, array $params, ?bool $requiresUid = false) {
         $this->check_required_credentials();
         // uid is required for some subscriptions only so it's not a part of required credentials
         if ($requiresUid) {
-            if ($this->uid === null || strlen($this->uid) === 0) {
+            if ($this->uid === null || $this->uid === '') {
                 throw new ArgumentsRequired($this->id . ' requires uid to subscribe');
             }
         }
-        $idArray = array( $this->uid );
+        $idArray = array($this->uid);
         $noPayload = ($payload === null);
-        $payloadWithUid = $noPayload ? $idArray : $this->array_concat($idArray, $payload);
+        $payloadWithUid = $noPayload ? $idArray : array_merge($idArray, ($payload ?? array()));
         $time = $this->seconds();
         $event = 'subscribe';
-        $signaturePayload = 'channel=' . $channel . '&' . 'event=' . $event . '&' . 'time=' . (string) $time;
+        $signaturePayload = 'channel=' . $channel . '&' . 'event=' . $event . '&' . 'time=' . ((string) $time);
         $signature = $this->hmac($this->encode($signaturePayload), $this->encode($this->secret), 'sha512', 'hex');
         $auth = array(
             'method' => 'api_key',
@@ -2779,7 +2803,7 @@ class gate extends \ccxt\async\gate {
         }
         $client = $this->client($url);
         if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
-            $tempSubscriptionHash = (string) $requestId;
+            $tempSubscriptionHash = ((string) $requestId);
             // in case of authenticationError we will throw
             $client->subscriptions[$tempSubscriptionHash] = $messageHash;
         }

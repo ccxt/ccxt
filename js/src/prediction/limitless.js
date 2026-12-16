@@ -488,10 +488,11 @@ export default class limitless extends Exchange {
         const outcomesLength = outcomes.length;
         // effectively-final copy for the market object literal below (reassigned in the loop)
         const marketResolvedOutcome = resolvedOutcome;
+        const marketType = (outcomesLength > 2) ? 'categorical' : 'binary';
         return {
             'id': slug,
             'market': marketSymbol,
-            'marketType': (outcomesLength > 2) ? 'categorical' : 'binary',
+            'marketType': marketType,
             'executionModel': 'clob',
             'collateral': 'USDC',
             'base': slug,
@@ -1400,10 +1401,7 @@ export default class limitless extends Exchange {
         //         }
         //     ]
         //
-        let responseRows = [];
-        if (Array.isArray(response)) {
-            responseRows = response;
-        }
+        const responseRows = this.parseListResponse(response);
         const rawHistory = this.safeList(response, 'data', this.safeList(response, 'prices', responseRows));
         let history = rawHistory;
         const rawHistoryLength = rawHistory.length;
@@ -1491,7 +1489,10 @@ export default class limitless extends Exchange {
         }
         const result = [];
         for (let i = 0; i < bucketOrder.length; i++) {
-            result.push(this.safeValue(candles, bucketOrder[i]));
+            const candle = this.safeList(candles, bucketOrder[i]);
+            if (candle !== undefined) {
+                result.push([candle[0], candle[1], candle[2], candle[3], candle[4], candle[5]]);
+            }
         }
         return this.filterBySinceLimit(result, since, limit, 0);
     }
@@ -3017,6 +3018,18 @@ export default class limitless extends Exchange {
         const postParams = this.omit(searchParams, ['tags']);
         return this.applyEventFetchParams(result, postParams, queries);
     }
+    // Categories and the per-outcome historical price series arrive as bare lists.
+    parseListResponse(response) {
+        const rows = [];
+        let items = [];
+        if (Array.isArray(response)) {
+            items = response;
+        }
+        for (let i = 0; i < items.length; i++) {
+            rows.push(this.safeDict(items, i, {}));
+        }
+        return rows;
+    }
     /**
      * @ignore
      * @method
@@ -3035,15 +3048,16 @@ export default class limitless extends Exchange {
         let page = 1;
         while (true) {
             const request = { 'page': page, 'limit': pageSize };
-            let response = undefined;
+            let data = [];
             if (categoryId !== undefined) {
                 request['categoryId'] = categoryId;
-                response = await this.limitlessPublicGetMarketsActiveCategoryId(this.extend(request, rest));
+                const response = await this.limitlessPublicGetMarketsActiveCategoryId(this.extend(request, rest));
+                data = this.safeList(response, 'data', []);
             }
             else {
-                response = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
+                const response = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
+                data = this.safeList(response, 'data', []);
             }
-            const data = this.safeList(response, 'data', []);
             const dataLength = data.length;
             if (dataLength === 0) {
                 break;
@@ -3074,10 +3088,7 @@ export default class limitless extends Exchange {
      */
     async fetchRawMarketsByTags(tags, params = {}) {
         const categoriesResponse = await this.limitlessPublicGetCategories();
-        let categories = [];
-        if (Array.isArray(categoriesResponse)) {
-            categories = categoriesResponse;
-        }
+        const categories = this.parseListResponse(categoriesResponse);
         const wanted = [];
         for (let i = 0; i < tags.length; i++) {
             const tag = this.safeString(tags, i, '');
@@ -3138,7 +3149,7 @@ export default class limitless extends Exchange {
      */
     sign(path, api = ['limitless'], method = 'GET', params = {}) {
         const apiGroup = api[0];
-        const baseUrl = this.safeString(this.urls['api'], apiGroup, this.safeString(this.urls['api'], 'limitless', ''));
+        const baseUrl = this.safeString(this.urls['api'], apiGroup, this.urls['api']['limitless']);
         let url = '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
         const querystring = this.urlencodeWithArrayRepeat(query);
@@ -3160,8 +3171,9 @@ export default class limitless extends Exchange {
             }
             this.checkRequiredCredentials();
             const timestamp = this.iso8601(this.milliseconds());
+            const timestampStr = (timestamp !== undefined) ? timestamp : '';
             const newline = "\n"; // eslint-disable-line quotes
-            const payload = timestamp + newline + method + newline + url + newline + bodyString;
+            const payload = timestampStr + newline + method + newline + url + newline + bodyString;
             const signature = this.hmac(this.encode(payload), this.base64ToBinary(this.secret), sha256, 'base64');
             headersValue = this.extend(headersValue, {
                 'lmts-timestamp': timestamp,

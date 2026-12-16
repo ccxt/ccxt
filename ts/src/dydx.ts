@@ -7,7 +7,7 @@ import Exchange from './abstract/dydx.js';
 import { ArgumentsRequired, NotSupported, ExchangeError, InsufficientFunds, InvalidOrder, BadRequest } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import Precise from './base/Precise.js';
-import type { Account, Balances, Currency, Dict, FundingRateHistory, Int, LedgerEntry, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Trade, Transaction, TransferEntry, int, Endpoint, Bool } from './base/types.js';
+import type { Account, Balances, Currency, Dict, FundingRateHistory, Int, LedgerEntry, List, Market, NullableDict, NullableList, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Trade, Transaction, TransferEntry, int, Endpoint, Bool } from './base/types.js';
 import { ecdsa } from './base/functions/crypto.js';
 
 // ---------------------------------------------------------------------------
@@ -718,7 +718,7 @@ export default class dydx extends Exchange {
         return this.parseTrades (rows, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         // {
         //     "startedAt": "2025-07-25T09:47:00.000Z",
@@ -1217,7 +1217,7 @@ export default class dydx extends Exchange {
         return this.parsePositions (rows, symbols);
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         return this.hash (message, keccak, 'hex');
     }
 
@@ -1228,11 +1228,11 @@ export default class dydx extends Exchange {
         return {
             'r': r.padStart (64, '0'),
             's': s.padStart (64, '0'),
-            'v': this.sum (27, signature['v']),
+            'v': this.sum (27, this.safeInteger (signature, 'v')),
         };
     }
 
-    signMessage (message: any, privateKey: string): Dict {
+    signMessage (message: string | Uint8Array, privateKey: string): Dict {
         return this.signHash (this.hashMessage (message), privateKey.slice (-64));
     }
 
@@ -1256,7 +1256,7 @@ export default class dydx extends Exchange {
         return signature;
     }
 
-    signDydxTx (privateKey: string, message: Dict, memo: Str, chainId: Str, account: Dict, authenticators: any, fee: NullableDict = undefined): string {
+    signDydxTx (privateKey: string, message: Dict, memo: Str, chainId: Str, account: Dict, authenticators: NullableList, fee: NullableDict = undefined): string {
         const [ encodedTx, signDoc ] = this.encodeDydxTxForSigning (message, memo, chainId, account, authenticators, fee);
         const signature = this.signHash (encodedTx, privateKey);
         const signatureR = this.safeString (signature, 'r', '');
@@ -1281,7 +1281,7 @@ export default class dydx extends Exchange {
             'privateKey': this.binaryToBase16 (derived['privateKey']),
             'publicKey': this.binaryToBase16 (derived['publicKey']),
         };
-        this.options['dydxCredentials'] = credentials;
+        this.extendExchangeOptions ({ 'dydxCredentials': credentials });
         return this.safeDict (this.options, 'dydxCredentials', {});
     }
 
@@ -1315,13 +1315,15 @@ export default class dydx extends Exchange {
         // }
         //
         const response = await this.nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress (request);
-        const account = this.safeDict (response, 'info', {});
-        const pubKey = this.safeDict (account, 'pub_key', {});
-        account['pub_key'] = {
-            // encode with binary key would fail in python
-            'key': pubKey['key'],
-        };
-        this.options['dydxAccount'] = account;
+        const rawAccount = this.safeDict (response, 'info', {});
+        const pubKey = this.safeDict (rawAccount, 'pub_key', {});
+        const account: Dict = this.extend (rawAccount, {
+            'pub_key': {
+                // encode with binary key would fail in python
+                'key': pubKey['key'],
+            },
+        });
+        this.extendExchangeOptions ({ 'dydxAccount': account });
         return this.safeDict (this.options, 'dydxAccount', {});
     }
 
@@ -1551,9 +1553,7 @@ export default class dydx extends Exchange {
         const lastBlockHeight = await this.fetchLatestBlockHeight ();
         // params['latestBlockHeight'] = lastBlockHeight;
         const newParams = this.extend (params, { 'latestBlockHeight': lastBlockHeight });
-        const orderRequestRes = this.createOrderRequest (symbol, type, side, amount, price, newParams);
-        const orderId = orderRequestRes[0];
-        const orderRequest = orderRequestRes[1];
+        const [ orderId, orderRequest ] = this.createOrderRequest (symbol, type, side, amount, price, newParams);
         const chainName = this.safeString (this.options, 'chainName');
         const privateKey: string = this.safeString (credentials, 'privateKey', '');
         const signedTx = this.signDydxTx (privateKey, orderRequest, '', chainName, account, undefined);
@@ -1889,8 +1889,7 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        let rows: Dict[] = [];
-        rows = await this.fetchTransactionsHelper ('fetchLedger', code, since, limit, this.omit (params, 'methodName'));
+        const rows = await this.fetchTransactionsHelper ('fetchLedger', code, since, limit, this.omit (params, 'methodName'));
         return this.parseLedger (rows, currency, since, limit);
     }
 
@@ -1918,7 +1917,7 @@ export default class dydx extends Exchange {
         }
         const defaultFeeDenom = this.safeString (this.options, 'defaultFeeDenom');
         const defaultFeeMultiplier = this.safeString (this.options, 'defaultFeeMultiplier');
-        const feeDenom = this.safeDict (this.options, 'feeDenom', {});
+        const feeDenom: Dict = this.options['feeDenom'];
         let gasPrice: Str = undefined;
         let denom: Str = undefined;
         if (defaultFeeDenom === 'uusdc') {
@@ -2517,7 +2516,7 @@ export default class dydx extends Exchange {
     }
 
     override parseBalance (response: Dict): Balances {
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (response, 'freeCollateral');
         const result: Dict = {
             'info': response,
@@ -2575,7 +2574,7 @@ export default class dydx extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -2603,13 +2602,16 @@ export default class dydx extends Exchange {
         return undefined;
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         // rewrite testnet parameters
-        this.options['chainName'] = 'dydx-testnet-4';
-        this.options['chainId'] = 11155111;
-        const feeDenomDict = this.safeDict (this.options, 'feeDenom', {});
-        feeDenomDict['CHAINTOKEN_DENOM'] = 'adv4tnt';
-        this.options['feeDenom'] = feeDenomDict;
+        const feeDenomDict: Dict = this.extend (this.safeDict (this.options, 'feeDenom', {}), {
+            'CHAINTOKEN_DENOM': 'adv4tnt',
+        });
+        this.extendExchangeOptions ({
+            'chainName': 'dydx-testnet-4',
+            'chainId': 11155111,
+            'feeDenom': feeDenomDict,
+        });
     }
 }
