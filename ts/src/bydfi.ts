@@ -969,14 +969,14 @@ export default class bydfi extends Exchange {
             const response = await this.spotPublicGetDepth (this.extend (request, params));
             const spotTimestamp = this.safeInteger (response, 'timestamp');
             const spotOrderbook = this.parseOrderBook (response, symbol, spotTimestamp);
-            spotOrderbook['nonce'] = this.safeInteger (response, 'lastUpdateId'); // eslint-disable-line ccxt-safe/no-write-through -- Preserve the native type returned by parseOrderBook.
+            spotOrderbook['nonce'] = this.safeInteger (response, 'lastUpdateId');
             return spotOrderbook;
         } else if (this.safeBool (market, 'swap', false)) {
             const response = await this.contractPublicGetDepthSymbol (this.extend (request, params));
             const data = this.safeDict (response, 'data');
             const timestamp = this.safeInteger (data, 'timestamp');
             const swapOrderbook = this.parseOrderBook (data, symbol, timestamp);
-            swapOrderbook['nonce'] = this.safeInteger (data, 'version'); // eslint-disable-line ccxt-safe/no-write-through -- Preserve the native type returned by parseOrderBook.
+            swapOrderbook['nonce'] = this.safeInteger (data, 'version');
             return swapOrderbook;
         }
         throw new NotSupported (this.id + ' fetchOrderBook() does not support ' + this.safeString (market, 'type', '') + ' markets');
@@ -1593,7 +1593,7 @@ export default class bydfi extends Exchange {
             const response = await this.contractPrivateGetPositionPositionMode ();
             const positionMode = this.safeInteger (response, 'data');
             hedged = (positionMode === 1);
-            this.options['hedged'] = hedged; // eslint-disable-line ccxt-safe/no-write-through -- Cache the account position mode on the instance.
+            this.options['hedged'] = hedged;
         }
         return this.extend (params, { 'hedged': hedged });
     }
@@ -3695,7 +3695,7 @@ export default class bydfi extends Exchange {
             'positionMode': mode,
         };
         const response = await this.contractPrivatePostPositionChangePositionMode (this.extend (request, params));
-        this.options['hedged'] = hedged; // eslint-disable-line ccxt-safe/no-write-through -- Cache the account position mode on the instance.
+        this.options['hedged'] = hedged;
         return response;
     }
 
@@ -3712,7 +3712,7 @@ export default class bydfi extends Exchange {
         const response = await this.contractPrivateGetPositionPositionMode (params);
         const positionMode = this.safeInteger (response, 'data');
         const hedged = (positionMode === 1);
-        this.options['hedged'] = hedged; // eslint-disable-line ccxt-safe/no-write-through -- Cache the account position mode on the instance.
+        this.options['hedged'] = hedged;
         return {
             'info': response,
             'hedged': hedged,

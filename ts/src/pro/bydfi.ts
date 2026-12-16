@@ -179,7 +179,7 @@ export default class bydfi extends bydfiRest {
             const unsubscribe = 'unsubscribe:' + key;
             this.cleanUnsubscription (client, key, unsubscribe);
             if (hashPrefix === 'bidask:') {
-                delete this.bidsasks[channel]; // eslint-disable-line ccxt-safe/no-write-through -- Clear only the requested stream.
+                delete this.bidsasks[channel];
             }
         }
     }
@@ -250,8 +250,8 @@ export default class bydfi extends bydfiRest {
         // keep every quote of the original batch in info
         const ticker: Ticker = this.extend (this.parseWsBidAsk (quote), { 'info': message });
         const bidAskHash = 'bidask:' + channel;
-        if (bidAskHash in client.subscriptions) { // eslint-disable-line ccxt-safe/no-write-through -- Cache only subscribed bid/ask streams.
-            this.bidsasks[channel] = ticker; // eslint-disable-line ccxt-safe/no-write-through -- The channel includes the frequency and market.
+        if (bidAskHash in client.subscriptions) {
+            this.bidsasks[channel] = ticker;
             client.resolve (ticker, bidAskHash);
         }
         const tickerHash = 'ticker:' + channel;
@@ -265,7 +265,7 @@ export default class bydfi extends bydfiRest {
         }
         const symbol = this.safeString (result, 'symbol');
         if (symbol !== undefined) {
-            this.tickers[symbol] = result; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+            this.tickers[symbol] = result;
         }
         client.resolve (result, tickerHash);
     }
@@ -300,7 +300,7 @@ export default class bydfi extends bydfiRest {
             const singleTicker = this.extend ({}, this.parseSpotMiniTicker (single, timestamp));
             const singleSymbol = this.safeString (singleTicker, 'symbol');
             if (singleSymbol !== undefined) {
-                this.tickers[singleSymbol] = singleTicker; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+                this.tickers[singleSymbol] = singleTicker;
             }
             client.resolve (singleTicker, singleHash);
             return;
@@ -314,7 +314,7 @@ export default class bydfi extends bydfiRest {
             const symbol = this.safeString (ticker, 'symbol', '');
             updates[symbol] = ticker;
         }
-        const hashes = Object.keys (client.subscriptions); // eslint-disable-line ccxt-safe/no-untyped-enumeration -- Match the requested timezone and symbol list.
+        const hashes = Object.keys (client.subscriptions);
         for (let i = 0; i < hashes.length; i++) {
             const hash = this.safeString (hashes, i, '');
             if (hash.startsWith ('tickers:') && hash.endsWith (':' + channel)) {
@@ -331,7 +331,7 @@ export default class bydfi extends bydfiRest {
                     } else {
                         const cached = this.safeDict (subscription, 'tickers', {});
                         const tickers = this.extend (cached, selected);
-                        client.subscriptions[hash] = this.extend (subscription, { 'tickers': tickers }); // eslint-disable-line ccxt-safe/no-write-through -- Keep caches separate by timezone and symbol list.
+                        client.subscriptions[hash] = this.extend (subscription, { 'tickers': tickers });
                         client.resolve (tickers, messageHash);
                     }
                 }
@@ -354,14 +354,14 @@ export default class bydfi extends bydfiRest {
                 return;
             }
             ticker = this.parseWsTicker (this.safeDictN (message, [ 'd', 'data', 'publicAggreBookTicker' ], {}), market);
-            ticker['timestamp'] = timestamp; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
-            ticker['datetime'] = this.iso8601 (timestamp); // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+            ticker['timestamp'] = timestamp;
+            ticker['datetime'] = this.iso8601 (timestamp);
         } else if (rawTicker !== undefined) {
             ticker = this.parseTicker (this.extend ({}, rawTicker), market);
         } else {
             return;
         }
-        this.tickers[symbol] = ticker; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+        this.tickers[symbol] = ticker;
         client.resolve (ticker, messageHash);
     }
 
@@ -370,7 +370,7 @@ export default class bydfi extends bydfiRest {
      * @description true while the client still has a subscription for the message hash, used to drop pushes that arrive after unsubscribing
      */
     isSubscribed (client: Client, messageHash: string): boolean {
-        return (messageHash in client.subscriptions); // eslint-disable-line ccxt-safe/no-write-through -- Read the native client subscriptions.
+        return (messageHash in client.subscriptions);
     }
 
     /**
@@ -438,7 +438,7 @@ export default class bydfi extends bydfiRest {
             }
             const symbol = this.safeString (ticker, 'symbol');
             if (symbol !== undefined) {
-                this.tickers[symbol] = ticker; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+                this.tickers[symbol] = ticker;
             }
             result.push (ticker);
             const messageHash = 'ticker:' + this.safeString (ticker, 'symbol', '');
@@ -526,9 +526,9 @@ export default class bydfi extends bydfiRest {
         const cached: Dict = {};
         for (let i = 0; i < symbolsLength; i++) {
             const channel = this.safeString (channels, i, '');
-            if (channel in this.bidsasks) { // eslint-disable-line ccxt-safe/no-write-through -- Read only this frequency's quotes.
+            if (channel in this.bidsasks) {
                 const symbol = this.safeString (symbolsNormalized, i, '');
-                cached[symbol] = this.bidsasks[channel]; // eslint-disable-line ccxt-safe/no-raw-index -- Preserve the native ticker type.
+                cached[symbol] = this.bidsasks[channel];
             }
         }
         return cached;
@@ -544,7 +544,7 @@ export default class bydfi extends bydfiRest {
         if (!this.isSubscribed (client, messageHash)) {
             return;
         }
-        this.bidsasks[symbol] = parsedTicker; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+        this.bidsasks[symbol] = parsedTicker;
         client.resolve (parsedTicker, messageHash);
     }
 
@@ -641,7 +641,7 @@ export default class bydfi extends bydfiRest {
         const url = this.getWsUrl ('swap');
         const client = this.client (url);
         // A pending login subscription is not an authentication acknowledgement.
-        if (!('swapAuthenticated' in client.subscriptions)) { // eslint-disable-line ccxt-safe/no-write-through -- Use the native connection's subscription lookup.
+        if (!('swapAuthenticated' in client.subscriptions)) {
             const request = this.getSwapLoginRequest (false, params);
             await this.watch (url, 'swapLogin', request, 'login');
         }
@@ -662,8 +662,8 @@ export default class bydfi extends bydfiRest {
         const request: Dict = { 'method': 'personal.filter', 'param': config };
         await client.send (request);
         // Reapply the last sent configuration once on a new connection.
-        client.subscriptions['personal.filter'] = true; // eslint-disable-line ccxt-safe/no-write-through -- The current connection already has this subscription.
-        this.options['swapPrivate'] = config; // eslint-disable-line ccxt-safe/no-write-through -- Retain the requested filters across reconnects.
+        client.subscriptions['personal.filter'] = true;
+        this.options['swapPrivate'] = config;
         return config;
     }
 
@@ -712,7 +712,7 @@ export default class bydfi extends bydfiRest {
         const client = this.client (this.getWsUrl ('swap'));
         // Linear and inverse markets can share one index subscription.
         const key = messageHash + ':' + this.safeString (market, 'symbol', '');
-        client.subscriptions[key] = true; // eslint-disable-line ccxt-safe/no-write-through -- Track each consumer on this connection.
+        client.subscriptions[key] = true;
         const message = await this.watchSwapPublic ('sub.index.price', messageHash, { 'symbol': marketId });
         return this.extend ({}, this.parseSwapPrice (message, market, 'indexPrice'));
     }
@@ -768,7 +768,7 @@ export default class bydfi extends bydfiRest {
         const client = this.client (this.getWsUrl ('swap'));
         const prefix = 'indexPrice:' + marketId + ':';
         const key = prefix + this.safeString (market, 'symbol', '');
-        delete client.subscriptions[key]; // eslint-disable-line ccxt-safe/no-write-through -- Release only this market's index subscription.
+        delete client.subscriptions[key];
         const subscriptions = Object.keys (client.subscriptions); // eslint-disable-line ccxt-safe/no-untyped-enumeration -- Inspect the live subscription keys.
         for (let i = 0; i < subscriptions.length; i++) {
             const subscription = this.safeString (subscriptions, i, '');
@@ -944,13 +944,13 @@ export default class bydfi extends bydfiRest {
             // one push can still arrive after unsubscribing, it must not recreate the cleaned cache
             return;
         }
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {}); // eslint-disable-line ccxt-safe/no-write-through -- Preserve the per-symbol cache type in Java.
+        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe); // eslint-disable-line ccxt-safe/no-safe-value -- Keep the native ArrayCacheByTimestamp instance.
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
             if (timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored; // eslint-disable-line ccxt-safe/no-write-through, ccxt-safe/no-raw-index -- Let the transpiler handle nested caches directly.
+                this.ohlcvs[symbol][timeframe] = stored;
             }
         }
         stored.append (parsed);
@@ -1033,7 +1033,7 @@ export default class bydfi extends bydfiRest {
      * @description whether another spot ticker stream of the market is still subscribed on the connection
      */
     isSpotTickerStillWatched (client: Client, marketId: string): boolean {
-        const remaining = Object.keys (client.subscriptions); // eslint-disable-line ccxt-safe/no-untyped-enumeration -- Inspect active consumers on this connection.
+        const remaining = Object.keys (client.subscriptions);
         for (let i = 0; i < remaining.length; i++) {
             const hash = remaining[i];
             if (hash.startsWith ('ticker:') && (hash.endsWith ('@' + marketId) || (hash.indexOf ('@' + marketId + '@') >= 0))) {
@@ -1083,7 +1083,7 @@ export default class bydfi extends bydfiRest {
         const symbol = this.safeSymbol (this.safeString (message, 'symbol'), undefined, undefined, 'spot');
         const timestamp = this.safeInteger (message, 'sendTime');
         const snapshot = this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks', 'price', 'quantity');
-        snapshot['nonce'] = this.safeInteger (data, 'version'); // eslint-disable-line ccxt-safe/no-write-through -- The snapshot carries its own version.
+        snapshot['nonce'] = this.safeInteger (data, 'version');
         client.resolve (this.orderBook (snapshot), 'levels:' + channel);
     }
 
@@ -1097,11 +1097,11 @@ export default class bydfi extends bydfiRest {
             // the exchange acknowledges an unsubscription with the same message, it must not recreate the cleaned order book
             return;
         }
-        if (!(symbol in this.orderbooks)) { // eslint-disable-line ccxt-safe/no-write-through -- Preserve the native WsOrderBook type.
-            this.orderbooks[symbol] = this.orderBook ({}); // eslint-disable-line ccxt-safe/no-write-through -- Update the native WsOrderBook cache.
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
         }
-        const orderbook: WsOrderBook = this.orderbooks[symbol]; // eslint-disable-line ccxt-safe/no-raw-index -- Get the native WsOrderBook instance.
-        orderbook['nonce'] = undefined; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+        const orderbook: WsOrderBook = this.orderbooks[symbol];
+        orderbook['nonce'] = undefined;
         orderbook.cache = [];
     }
 
@@ -1146,7 +1146,7 @@ export default class bydfi extends bydfiRest {
         const marketId = this.safeString2 (message, 's', 'symbol');
         const symbol = this.safeSymbol (marketId);
         const messageHash = 'orderbook:' + symbol;
-        const book: WsOrderBook = this.orderbooks[symbol]; // eslint-disable-line ccxt-safe/no-raw-index -- Get the native WsOrderBook instance.
+        const book: WsOrderBook = this.orderbooks[symbol];
         const limit = this.parseToInt (1000);
         let recovered = false;
         try {
@@ -1189,14 +1189,14 @@ export default class bydfi extends bydfiRest {
             return;
         }
         const spot = this.safeString (data, 'fromVersion') !== undefined;
-        if (!(symbol in this.orderbooks)) { // eslint-disable-line ccxt-safe/no-write-through -- Preserve the native WsOrderBook type.
+        if (!(symbol in this.orderbooks)) {
             if (spot) {
-                this.orderbooks[symbol] = this.orderBook (); // eslint-disable-line ccxt-safe/no-write-through -- Spot levels contain price and amount.
+                this.orderbooks[symbol] = this.orderBook ();
             } else {
-                this.orderbooks[symbol] = this.countedOrderBook (); // eslint-disable-line ccxt-safe/no-write-through -- Update the third column for each swap price level.
+                this.orderbooks[symbol] = this.countedOrderBook ();
             }
         }
-        const storedOrderBook: WsOrderBook = this.orderbooks[symbol]; // eslint-disable-line ccxt-safe/no-raw-index -- Get the native WsOrderBook instance.
+        const storedOrderBook: WsOrderBook = this.orderbooks[symbol];
         const nonce = this.safeInteger (storedOrderBook, 'nonce');
         const delta: Dict = this.extend ({}, data);
         delta['timestamp'] = this.safeInteger2 (message, 'ts', 'sendTime');
@@ -1258,18 +1258,16 @@ export default class bydfi extends bydfiRest {
         if ((deltaNonce !== undefined) && (existingNonce !== undefined) && (deltaNonce <= existingNonce)) {
             return;
         }
-        orderbook['nonce'] = deltaNonce; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+        orderbook['nonce'] = deltaNonce;
         const timestamp = this.safeInteger2 (delta, 'timestamp', 'cts');
         if (timestamp !== undefined) {
-            // eslint-disable-next-line ccxt-safe/no-write-through -- Update the native order book in place.
             orderbook['timestamp'] = timestamp;
-            // eslint-disable-next-line ccxt-safe/no-write-through -- Update the native order book in place.
             orderbook['datetime'] = this.iso8601 (timestamp);
         }
         const asks = this.safeList (delta, 'asks', []);
         const bids = this.safeList (delta, 'bids', []);
-        const asksOrderSide = orderbook['asks']; // eslint-disable-line ccxt-safe/no-raw-index -- Read the native cache instance.
-        const bidsOrderSide = orderbook['bids']; // eslint-disable-line ccxt-safe/no-raw-index -- Read the native cache instance.
+        const asksOrderSide = orderbook['asks'];
+        const bidsOrderSide = orderbook['bids'];
         this.handleBooksideDelta (asksOrderSide, asks);
         this.handleBooksideDelta (bidsOrderSide, bids);
     }
@@ -1337,11 +1335,11 @@ export default class bydfi extends bydfiRest {
             // one push can still arrive after unsubscribing, it must not recreate the cleaned cache
             return;
         }
-        if (!(cacheKey in this.trades)) { // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+        if (!(cacheKey in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            this.trades[cacheKey] = new ArrayCache (limit); // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+            this.trades[cacheKey] = new ArrayCache (limit);
         }
-        const stored = this.trades[cacheKey]; // eslint-disable-line ccxt-safe/no-raw-index -- Read the native cache instance.
+        const stored = this.trades[cacheKey];
         const d = this.safeDictN (message, [ 'd', 'publicAggreDeals' ]);
         let dealsBox: Dict = { 'deals': this.safeList (message, 'data', []) };
         if (d !== undefined) {
@@ -1572,7 +1570,7 @@ export default class bydfi extends bydfiRest {
             if (length > limit) {
                 result = this.arraySlice (history, 1);
             }
-            this.options[hash] = result; // eslint-disable-line ccxt-safe/no-write-through -- Keep each trigger family separate from regular orders.
+            this.options[hash] = result;
         }
         client.resolve (order, hash);
         client.resolve (order, hash + ':' + symbol);
@@ -1671,7 +1669,7 @@ export default class bydfi extends bydfiRest {
             parsed = this.parseWsOrder (data as Dict, market);
             const sendTime = this.safeInteger (message, 'sendTime');
             if (sendTime !== undefined) {
-                parsed['lastTradeTimestamp'] = sendTime; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+                parsed['lastTradeTimestamp'] = sendTime;
             }
         } else if (data !== undefined) {
             parsed = this.parseOrder (this.extend ({}, data), market);
@@ -1806,7 +1804,7 @@ export default class bydfi extends bydfiRest {
         const data = this.safeDict (message, 'data', this.safeDict (message, 'privateAccount'));
         const futuresTimestamp = this.safeInteger2 (message, 'ts', 'createTime');
         const timestamp = this.safeInteger (data, 'time', futuresTimestamp);
-        this.balance[type] = this.extend (this.safeDict (this.balance, type, {}), { 'info': data }); // eslint-disable-line ccxt-safe/no-write-through -- Preserve the account cache for each market type.
+        this.balance[type] = this.extend (this.safeDict (this.balance, type, {}), { 'info': data });
         const balance: Dict = this.safeDict (this.balance, type, {});
         balance['timestamp'] = timestamp;
         balance['datetime'] = this.iso8601 (timestamp);
@@ -1822,8 +1820,8 @@ export default class bydfi extends bydfiRest {
         if (code !== undefined) {
             balance[code] = account;
         }
-        this.balance[type] = this.safeBalance (balance); // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
-        client.resolve (this.balance[type], messageHash); // eslint-disable-line ccxt-safe/no-raw-index -- Read the native cache instance.
+        this.balance[type] = this.safeBalance (balance);
+        client.resolve (this.balance[type], messageHash);
     }
 
     /**
@@ -1882,7 +1880,7 @@ export default class bydfi extends bydfiRest {
         const fundingRate = this.parseFundingRate (data);
         const symbol = this.safeString (fundingRate, 'symbol');
         if (symbol !== undefined) {
-            this.fundingRates[symbol] = fundingRate; // eslint-disable-line ccxt-safe/no-write-through -- Update the native cache directly to avoid modifying a copy after transpilation.
+            this.fundingRates[symbol] = fundingRate;
         }
         const messageHash = 'fundingRate:' + this.safeString (fundingRate, 'symbol', '');
         client.resolve (fundingRate, messageHash);
@@ -2164,7 +2162,7 @@ export default class bydfi extends bydfiRest {
                 const symbol = messageHash.replace ('unsubscribe:ticker:', '');
                 if (symbol.indexOf ('unsubscribe') >= 0) {
                     // keep the tickers that are still watched one by one with watchTicker
-                    const tickerSymbols = Object.keys (this.tickers); // eslint-disable-line ccxt-safe/no-untyped-enumeration -- Enumerate the native ticker cache, as hyperliquid does.
+                    const tickerSymbols = Object.keys (this.tickers);
                     const unwatched: string[] = [];
                     for (let j = 0; j < tickerSymbols.length; j++) {
                         const tickerSymbol = tickerSymbols[j];
@@ -2220,18 +2218,18 @@ export default class bydfi extends bydfiRest {
             await client.future (messageHash);
             return this.safeString (this.options, 'listenKey');
         }
-        this.options['listenKeyFetching'] = true; // eslint-disable-line ccxt-safe/no-write-through -- Share authentication state across asynchronous calls.
+        this.options['listenKeyFetching'] = true;
         client.future (messageHash);
         try {
             const response = await this.spotPrivatePostUserDataStream (params);
             listenKey = this.safeString (response, 'listenKey');
         } catch (e) {
-            this.options['listenKeyFetching'] = false; // eslint-disable-line ccxt-safe/no-write-through -- Share authentication state across asynchronous calls.
+            this.options['listenKeyFetching'] = false;
             client.reject (e, messageHash);
             throw e;
         }
-        this.options['listenKeyFetching'] = false; // eslint-disable-line ccxt-safe/no-write-through -- Share authentication state across asynchronous calls.
-        this.options['listenKey'] = listenKey; // eslint-disable-line ccxt-safe/no-write-through -- Update the shared authentication state directly.
+        this.options['listenKeyFetching'] = false;
+        this.options['listenKey'] = listenKey;
         client.resolve (listenKey, messageHash);
         const listenKeyRefreshRate = this.safeInteger (this.options, 'listenKeyRefreshRate', 1200000);
         this.delay (listenKeyRefreshRate, this.keepAliveListenKey, listenKey, params);
@@ -2259,9 +2257,9 @@ export default class bydfi extends bydfiRest {
             }
             const url = wsUrl + '?listenKey=' + listenKey;
             const client = this.client (url);
-            this.options['listenKey'] = undefined; // eslint-disable-line ccxt-safe/no-write-through -- Clear the expired authentication state.
+            this.options['listenKey'] = undefined;
             client.reject (error);
-            delete this.clients[client.url]; // eslint-disable-line ccxt-safe/no-write-through -- Keep the native Client instances for other connections.
+            delete this.clients[client.url];
         }
     }
 
@@ -2276,17 +2274,17 @@ export default class bydfi extends bydfiRest {
             this.handlePong (client, message);
         } else if (msg.indexOf ('Not Subscribed successfully') > -1) {
             const error = new ExchangeError (this.id + ' ' + msg);
-            const subscriptionHashes = Object.keys (client.subscriptions); // eslint-disable-line ccxt-safe/no-untyped-enumeration -- Let the transpiler iterate over Client subscriptions directly.
+            const subscriptionHashes = Object.keys (client.subscriptions);
             let rejected = false;
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];
                 const channelStart = subscriptionHash.indexOf (':spot@');
-                let subscribedChannel = this.safeString (client.subscriptions[subscriptionHash], 'channel'); // eslint-disable-line ccxt-safe/no-raw-index -- Read the native subscription entry from the Client.
+                let subscribedChannel = this.safeString (client.subscriptions[subscriptionHash], 'channel');
                 if (channelStart >= 0) {
                     subscribedChannel = subscriptionHash.slice (channelStart + 1);
                 }
                 if ((subscribedChannel !== undefined) && (msg.indexOf ('[' + subscribedChannel + ']') >= 0)) {
-                    delete client.subscriptions[subscriptionHash]; // eslint-disable-line ccxt-safe/no-write-through -- Remove the rejected subscription from the client.
+                    delete client.subscriptions[subscriptionHash];
                     client.reject (error, subscriptionHash);
                     rejected = true;
                 }
@@ -2336,7 +2334,7 @@ export default class bydfi extends bydfiRest {
 
     override handleTextMessage (client: Client, message: string): void {
         if (message === 'Invalid listen key') {
-            this.options['listenKey'] = undefined; // eslint-disable-line ccxt-safe/no-write-through -- Clear the expired authentication state.
+            this.options['listenKey'] = undefined;
             const error = new AuthenticationError (this.id + ' invalid listen key');
             client.reject (error);
         }
@@ -2484,14 +2482,14 @@ export default class bydfi extends bydfiRest {
         const channelName = this.safeString (message, 'channel');
         if (channelName === 'rs.login') {
             if (this.safeString (message, 'data') === 'success') {
-                client.subscriptions['swapAuthenticated'] = true; // eslint-disable-line ccxt-safe/no-write-through -- Authentication is scoped to this connection.
+                client.subscriptions['swapAuthenticated'] = true;
                 client.resolve (true, 'swapLogin');
             }
             return;
         }
         if (channelName === 'rs.error') {
-            if (!('swapAuthenticated' in client.subscriptions)) { // eslint-disable-line ccxt-safe/no-write-through -- Use the native connection's subscription lookup.
-                delete client.subscriptions['login']; // eslint-disable-line ccxt-safe/no-write-through -- Permit another login after a rejected request.
+            if (!('swapAuthenticated' in client.subscriptions)) {
+                delete client.subscriptions['login'];
             }
             const error = new ExchangeError (this.id + ' ' + this.json (message));
             client.reject (error);
