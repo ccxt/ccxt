@@ -137,7 +137,7 @@ public partial class Exchange
             Dictionary<string, object> market = this.market(symbol);
             string symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
             ccxt.Tickers tickers = await this.FetchMarkPrices(new List<object>() { symbolResolved }, parameters);
-            ccxt.Ticker ticker = ((symbolResolved) is string _key114 && (tickers).tickers?.TryGetValue(_key114, out var _item113) == true ? _item113 : default(ccxt.Ticker));
+            ccxt.Ticker ticker = ((symbolResolved) is string _key108 && (tickers).tickers?.TryGetValue(_key108, out var _item107) == true ? _item107 : default(ccxt.Ticker));
             if (EqualityComparer<ccxt.Ticker>.Default.Equals(ticker, default(ccxt.Ticker)))
             {
                 throw new NullResponse(((this.id + " fetchMarkPrices() could not find a ticker for ") + symbolResolved));
@@ -644,7 +644,7 @@ public partial class Exchange
             Dictionary<string, object> market = this.market(symbol);
             string symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
             ccxt.Tickers tickers = await this.FetchTickersWs(new List<object>() { symbolResolved }, parameters);
-            ccxt.Ticker ticker = ((symbolResolved) is string _key116 && (tickers).tickers?.TryGetValue(_key116, out var _item115) == true ? _item115 : default(ccxt.Ticker));
+            ccxt.Ticker ticker = ((symbolResolved) is string _key110 && (tickers).tickers?.TryGetValue(_key110, out var _item109) == true ? _item109 : default(ccxt.Ticker));
             if (EqualityComparer<ccxt.Ticker>.Default.Equals(ticker, default(ccxt.Ticker)))
             {
                 throw new NullResponse(((this.id + " fetchTickerWs() could not find a ticker for ") + symbolResolved));
@@ -693,9 +693,9 @@ public partial class Exchange
     public async virtual Task<ccxt.OrderBook> FetchRestOrderBookSafe(object symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (Int64?, object) _tuple117 = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "maxRetries", 3);
-        Int64? fetchSnapshotMaxRetries = _tuple117.Item1;
-        IDictionary<string, object> fetchParams = ((IDictionary<string, object>)_tuple117.Item2);
+        (Int64?, object) _tuple111 = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "maxRetries", 3);
+        Int64? fetchSnapshotMaxRetries = _tuple111.Item1;
+        IDictionary<string, object> fetchParams = ((IDictionary<string, object>)_tuple111.Item2);
         for (int i = 0; i < ((int)(fetchSnapshotMaxRetries ?? 0L)); i++)
         {
             try
@@ -727,7 +727,7 @@ public partial class Exchange
             ((this.has != null && this.has.ContainsKey("fetchOpenInterests") ? this.has["fetchOpenInterests"] : null) is not false)))
         {
             ccxt.OpenInterests openInterests = await this.FetchOpenInterests(new List<object>() { symbol }, parameters);
-            ccxt.OpenInterest openInterest = ((symbol) is string _key119 && (openInterests).openInterests?.TryGetValue(_key119, out var _item118) == true ? _item118 : default(ccxt.OpenInterest));
+            ccxt.OpenInterest openInterest = ((symbol) is string _key113 && (openInterests).openInterests?.TryGetValue(_key113, out var _item112) == true ? _item112 : default(ccxt.OpenInterest));
             return openInterest;
         }
         else
@@ -816,7 +816,7 @@ public partial class Exchange
             Dictionary<string, object> market = this.market(symbol);
             string symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
             ccxt.Tickers tickers = await this.FetchTickers(new List<object>() { symbolResolved }, parameters);
-            ccxt.Ticker ticker = ((symbolResolved) is string _key121 && (tickers).tickers?.TryGetValue(_key121, out var _item120) == true ? _item120 : default(ccxt.Ticker));
+            ccxt.Ticker ticker = ((symbolResolved) is string _key115 && (tickers).tickers?.TryGetValue(_key115, out var _item114) == true ? _item114 : default(ccxt.Ticker));
             if (EqualityComparer<ccxt.Ticker>.Default.Equals(ticker, default(ccxt.Ticker)))
             {
                 throw new NullResponse(((this.id + " fetchTickers() could not find a ticker for ") + symbolResolved));
@@ -878,7 +878,7 @@ public partial class Exchange
         // TODO: TypeScript: change method signature by replacing
         // Promise<string> with Promise<Order['status']>.
         ccxt.Order order = await this.FetchOrder(id, symbol, parameters);
-        return (order.status is { Length: > 0 } _text122 ? _text122 : null);
+        return (order.status is { Length: > 0 } _text116 ? _text116 : null);
     }
 
     public async virtual Task<ccxt.Order> FetchUnifiedOrder(object order, IDictionary<string, object> parameters = null)
@@ -1387,7 +1387,7 @@ public partial class Exchange
             throw new NotSupported((this.id + " fetchTradingFee() is not supported yet"));
         }
         ccxt.TradingFees fees = await this.FetchTradingFees(parameters);
-        ccxt.TradingFeeInterface fee = ((symbol) is string _key124 && (fees).tradingFees?.TryGetValue(_key124, out var _item123) == true ? _item123 : default(ccxt.TradingFeeInterface));
+        ccxt.TradingFeeInterface fee = ((symbol) is string _key118 && (fees).tradingFees?.TryGetValue(_key118, out var _item117) == true ? _item117 : default(ccxt.TradingFeeInterface));
         return fee;
     }
 }

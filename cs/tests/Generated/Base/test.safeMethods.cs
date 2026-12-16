@@ -427,6 +427,75 @@ public partial class BaseTest
         Assert((exchange.safeBoolN(inputList, new List<object> {3, 2, 1}) == null));
     }
 
+    public void testNormalizationShortcuts()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        Dictionary<string, object> tradeInput = new Dictionary<string, object> {
+            ["price"] = "2.5",
+            ["amount"] = "4.1",
+        };
+        ccxt.Trade trade = exchange.safeTrade(tradeInput);
+        Assert((exchange.safeNumber(BaseExchange.FromTrade(trade), "cost") == 10.25));
+        IDictionary<string, object> fee = exchange.safeDict(BaseExchange.FromTrade(trade), "fee");
+        // Typed wrappers may represent an empty fee as null.
+        Assert((exchange.safeNumber(fee, "cost") == null));
+        Assert((exchange.safeString(fee, "currency") == null));
+        List<object> tradeFees = exchange.safeList(BaseExchange.FromTrade(trade), "fees");
+        Assert((tradeFees != null));
+        Assert(exchange.isEmpty(tradeFees));
+        Dictionary<string, object> withFeeInput = new Dictionary<string, object> {
+            ["cost"] = "7.5",
+            ["fee"] = new Dictionary<string, object> {
+                ["cost"] = "0.5",
+                ["currency"] = "USD",
+            },
+        };
+        ccxt.Trade withFee = exchange.safeTrade(withFeeInput);
+        Assert((exchange.safeNumber(BaseExchange.FromTrade(withFee), "cost") == 7.5));
+        List<object> fees = exchange.safeList(BaseExchange.FromTrade(withFee), "fees");
+        IDictionary<string, object> singleFee = exchange.safeDict(fees, 0);
+        Assert((exchange.safeNumber(singleFee, "cost") == 0.5));
+        Dictionary<string, object> orderInput = new Dictionary<string, object> {
+            ["type"] = "market",
+            ["filled"] = "2",
+            ["average"] = "3.25",
+            ["trades"] = new List<object> {},
+        };
+        ccxt.Order order = exchange.safeOrder(orderInput);
+        Assert((exchange.safeNumber(BaseExchange.FromOrder(order), "cost") == 6.5));
+        Assert((exchange.safeString(BaseExchange.FromOrder(order), "timeInForce") == "IOC"));
+        List<object> orderTrades = exchange.safeList(BaseExchange.FromOrder(order), "trades");
+        List<object> orderFees = exchange.safeList(BaseExchange.FromOrder(order), "fees");
+        Assert((orderTrades != null));
+        Assert((orderFees != null));
+        Assert(exchange.isEmpty(orderTrades));
+        Assert(exchange.isEmpty(orderFees));
+        Dictionary<string, object> triggeredInput = new Dictionary<string, object> {
+            ["type"] = "market",
+            ["triggerPrice"] = "25.5",
+            ["fee"] = new Dictionary<string, object> {
+                ["cost"] = "1.5",
+            },
+        };
+        ccxt.Order triggered = exchange.safeOrder(triggeredInput);
+        Assert((exchange.safeString(BaseExchange.FromOrder(triggered), "timeInForce") == null));
+        Assert((exchange.safeNumber(BaseExchange.FromOrder(triggered), "triggerPrice") == 25.5));
+        List<object> triggeredFees = exchange.safeList(BaseExchange.FromOrder(triggered), "fees");
+        IDictionary<string, object> triggeredFee = exchange.safeDict(triggeredFees, 0);
+        Assert((exchange.safeNumber(triggeredFee, "cost") == 1.5));
+        Dictionary<string, object> tickerInput = new Dictionary<string, object> {
+            ["last"] = "12.5",
+            ["baseVolume"] = "10",
+            ["symbol"] = "BTC/USD",
+        };
+        ccxt.Ticker ticker = exchange.safeTicker(tickerInput);
+        Assert((exchange.safeNumber(BaseExchange.FromTicker(ticker), "vwap") == null));
+        Assert((exchange.safeNumber(BaseExchange.FromTicker(ticker), "last") == 12.5));
+        Assert((exchange.safeString(BaseExchange.FromTicker(ticker), "symbol") == "BTC/USD"));
+    }
+
     public void testCacheSafeCalls()
     {
         ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
@@ -531,5 +600,6 @@ public partial class BaseTest
         testSafeNumber();
         testSafeBool();
         testCacheSafeCalls();
+        testNormalizationShortcuts();
     }
 }
