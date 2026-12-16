@@ -6800,6 +6800,110 @@
                 "parsedResponse": []
             }
         ],
+        "fetchClmmLimitOrder": [
+            {
+                "description": "retains nonempty typed active-order rows",
+                "method": "fetchClmmLimitOrder",
+                "input": [
+                    "active-order",
+                    "wallet"
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "data": {
+                        "rows": [
+                            {
+                                "pda": "active-order",
+                                "amount": "10",
+                                "filledAmount": "3"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "id": "active-order",
+                    "clientOrderId": null,
+                    "datetime": null,
+                    "timestamp": null,
+                    "lastTradeTimestamp": null,
+                    "status": "open",
+                    "type": "limit",
+                    "side": null,
+                    "price": null,
+                    "average": null,
+                    "amount": 10,
+                    "filled": 3,
+                    "remaining": 7,
+                    "cost": null,
+                    "fee": null,
+                    "reduceOnly": false,
+                    "postOnly": false,
+                    "poolId": null,
+                    "info": {
+                        "pda": "active-order",
+                        "amount": "10",
+                        "filledAmount": "3"
+                    }
+                }
+            },
+            {
+                "description": "searches nonempty typed history after an unmatched active order",
+                "method": "fetchClmmLimitOrder",
+                "input": [
+                    "historical-order",
+                    "wallet"
+                ],
+                "httpResponseByUrl": {
+                    "/limit-order/order/list": {
+                        "success": true,
+                        "data": {
+                            "rows": [
+                                {
+                                    "pda": "other-order"
+                                }
+                            ]
+                        }
+                    },
+                    "/limit-order/history/order/list-by-user": {
+                        "success": true,
+                        "data": {
+                            "rows": [
+                                {
+                                    "pda": "historical-order",
+                                    "amount": "10",
+                                    "filledAmount": "10"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "id": "historical-order",
+                    "clientOrderId": null,
+                    "datetime": null,
+                    "timestamp": null,
+                    "lastTradeTimestamp": null,
+                    "status": "closed",
+                    "type": "limit",
+                    "side": null,
+                    "price": null,
+                    "average": null,
+                    "amount": 10,
+                    "filled": 10,
+                    "remaining": 0,
+                    "cost": null,
+                    "fee": null,
+                    "reduceOnly": false,
+                    "postOnly": false,
+                    "poolId": null,
+                    "info": {
+                        "pda": "historical-order",
+                        "amount": "10",
+                        "filledAmount": "10"
+                    }
+                }
+            }
+        ],
         "fetchClmmLimitOrderHistory": [
             {
                 "description": "fetchClmmLimitOrderHistory for a wallet without limit orders",

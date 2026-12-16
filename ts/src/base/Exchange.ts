@@ -4261,6 +4261,159 @@ export class BaseExchange {
         return !this.valueIsDefined (value) || value === '';
     }
 
+    /**
+     * @ignore
+     * @description extracts the 32-byte ed25519 seed from the privateKey credential as a hex string, accepts a base58-encoded solana secret key of 64 or 32 bytes (the Phantom / solana-keygen export formats) or the raw JSON byte array written by solana-keygen
+     * @returns {string} hex-encoded 32-byte signing seed
+     */
+    solanaSeedHex (): string {
+        if (this.privateKey === undefined) {
+            throw new ArgumentsRequired (this.id + ' signing requires the privateKey credential, a base58-encoded solana secret key or a solana-keygen JSON byte array');
+        }
+        const privateKey = this.privateKey.trim ();
+        let secretHex: string = '';
+        if (privateKey.indexOf ('[') === 0) {
+            // the JSON byte array written by solana-keygen new, split by hand since parseJson is not a base method in every language
+            const openStripped: string = privateKey.replace ('[', '');
+            const byteList: string = openStripped.replace (']', '');
+            const byteValues: string[] = byteList.split (',');
+            const byteCount = byteValues.length;
+            for (let i = 0; i < byteCount; i++) {
+                const byteString: string = byteValues[i];
+                const byteValue = this.parseToInt (byteString.trim ());
+                let hexPair: string = this.intToBase16 (byteValue);
+                if (hexPair.length === 1) {
+                    hexPair = '0' + hexPair;
+                }
+                secretHex = secretHex + hexPair;
+            }
+        } else {
+            secretHex = this.binaryToBase16 (this.base58ToBinary (privateKey));
+        }
+        if (secretHex.length !== 128 && secretHex.length !== 64) {
+            throw new ArgumentsRequired (this.id + ' the privateKey credential must decode to a 64-byte solana secret key or a 32-byte seed');
+        }
+        return secretHex.slice (0, 64);
+    }
+
+    /**
+     * @ignore
+     * @description parses one hex byte pair into its integer value, -1 when the pair is not valid hex
+     * @param {string} hexPair two lowercase hex characters
+     * @returns {int} the byte value, or -1
+     */
+    parseHexByte (hexPair: string): number {
+        const hexDigits = '0123456789abcdef';
+        const byteHex: string = hexPair;
+        let byteValue = -1;
+        if (byteHex.length === 2) {
+            const highHex = byteHex.slice (0, 1);
+            const lowHex = byteHex.slice (1, 2);
+            if (hexDigits.indexOf (highHex) >= 0 && hexDigits.indexOf (lowHex) >= 0) {
+                const high = this.parseToInt (hexDigits.indexOf (highHex));
+                const low = this.parseToInt (hexDigits.indexOf (lowHex));
+                byteValue = this.parseToInt (this.sum (high * 16, low));
+            }
+        }
+        return byteValue;
+    }
+
+    /**
+     * @method
+     * @name exchange#signSolanaTransaction
+     * @description signs a base64-encoded solana transaction with the privateKey credential, placing the signature in the slot of the walletAddress signer (gasless transactions carry a sponsor in the first slot) and preserving all other slots
+     * @param {string} transaction base64-encoded unsigned solana transaction
+     * @returns {string} the base64-encoded signed transaction
+     */
+    signSolanaTransaction (transaction: string): string {
+        const seedHex = this.solanaSeedHex ();
+        const txHex: string = this.binaryToBase16 (this.base64ToBinary (transaction));
+        // solana wire format: [compact-u16 signature count][64-byte signature slots...][message]
+        const numSignatures = this.parseToInt (this.parseHexByte (txHex.slice (0, 2)));
+        if (numSignatures < 1 || numSignatures >= 128) {
+            // a set 0x80 continuation bit would imply a multi-byte compact-u16 count, solana transactions cannot carry that many signatures
+            throw new NotSupported (this.id + ' signSolanaTransaction() could not parse the transaction signature count');
+        }
+        const slotsHexLength = numSignatures * 128;
+        const slotsHexEnd = slotsHexLength + 2;
+        const txHexLength = txHex.length - 0;
+        if (txHexLength <= slotsHexEnd) {
+            throw new NotSupported (this.id + ' signSolanaTransaction() the transaction is shorter than its signature slots');
+        }
+        const countHex = txHex.slice (0, 2);
+        const messageHex = txHex.slice (slotsHexEnd);
+        // the wallet is usually the fee payer in the first slot, but sponsored (gasless)
+        // transactions put the sponsor first — locate the wallet among the required signers
+        // of the message header when the walletAddress credential is configured
+        let slotIndex = 0;
+        if (this.walletAddress !== undefined) {
+            // validate the address alphabet explicitly: an invalid walletAddress (e.g. offline test
+            // placeholders) must fall back to the fee-payer slot instead of throwing inside base58ToBinary,
+            // and exception types differ per language (PHP raises an uncatchable-as-Exception TypeError)
+            const base58Alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+            const walletChars = this.stringToCharsArray (this.walletAddress);
+            const walletCharsLength = walletChars.length;
+            let walletIsBase58 = walletCharsLength > 0;
+            for (let i = 0; i < walletCharsLength; i++) {
+                if (base58Alphabet.indexOf (walletChars[i]) < 0) {
+                    walletIsBase58 = false;
+                    break;
+                }
+            }
+            if (walletIsBase58) {
+                const walletHex = this.binaryToBase16 (this.base58ToBinary (this.walletAddress));
+                // versioned messages carry a prefix byte with the 0x80 bit set before the header
+                const prefixByte = this.parseToInt (this.parseHexByte (messageHex.slice (0, 2)));
+                const unprefixedHex = messageHex.slice (2);
+                const headerHex: string = (prefixByte >= 128) ? unprefixedHex : messageHex;
+                // header: [required signers][readonly signed][readonly unsigned][compact-u16 account count][32-byte accounts...]
+                if (headerHex.length >= 8) {
+                    const numRequired = this.parseToInt (this.parseHexByte (headerHex.slice (0, 2)));
+                    const accountsCount = this.parseToInt (this.parseHexByte (headerHex.slice (6, 8)));
+                    const requiredHeaderHexLength = numRequired * 64 + 8;
+                    if (numRequired > 0 && numRequired <= numSignatures && accountsCount < 128 && headerHex.length >= requiredHeaderHexLength) {
+                        let accountsHex = headerHex.slice (8);
+                        for (let i = 0; i < numRequired; i++) {
+                            const accountHex = accountsHex.slice (0, 64);
+                            accountsHex = accountsHex.slice (64);
+                            if (accountHex === walletHex) {
+                                slotIndex = i;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        const signatureBase64 = eddsa (this.base16ToBinary (messageHex), this.base16ToBinary (seedHex), ed25519);
+        const signatureHex = this.binaryToBase16 (this.base64ToBinary (signatureBase64));
+        let signedHex = countHex;
+        let remainingSlots = txHex.slice (2);
+        for (let i = 0; i < numSignatures; i++) {
+            const slotHex = remainingSlots.slice (0, 128);
+            remainingSlots = remainingSlots.slice (128);
+            if (i === slotIndex) {
+                signedHex = signedHex + signatureHex;
+            } else {
+                signedHex = signedHex + slotHex;
+            }
+        }
+        return this.binaryToBase64 (this.base16ToBinary (signedHex + messageHex));
+    }
+
+    /**
+     * @method
+     * @name exchange#signSolanaMessage
+     * @description signs a plain-text message with the privateKey credential, solana wallet-adapter style
+     * @param {string} message the message text to sign
+     * @returns {string} the base58-encoded ed25519 signature
+     */
+    signSolanaMessage (message: string): string {
+        const seedHex = this.solanaSeedHex ();
+        const signatureBase64 = eddsa (this.stringToBinary (message as string), this.base16ToBinary (seedHex), ed25519);
+        return this.binaryToBase58 (this.base64ToBinary (signatureBase64));
+    }
+
     safeNumberOmitZero (obj: unknown, key: NullableIndexType, defaultValue: Num = undefined): Num {
         const value = this.safeString (obj, key);
         const final = this.parseNumber (this.omitZero (value));

@@ -7,6 +7,127 @@
     ],
     "options": {},
     "methods": {
+        "fetchEventMarkets": [
+            {
+                "description": "reads markets from the response data list",
+                "method": "fetchEventMarkets",
+                "input": [
+                    "event"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "marketId": "market",
+                            "title": "Question",
+                            "status": "open"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "marketId": "market",
+                            "title": "Question",
+                            "status": "open"
+                        },
+                        "id": "market",
+                        "market": "market",
+                        "event": "event",
+                        "base": "market",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "market",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "prediction",
+                        "spot": false,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "prediction": true,
+                        "contract": false,
+                        "linear": false,
+                        "inverse": false,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "precision": {
+                            "amount": 0.000001,
+                            "price": 0.000001
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "percentage": false,
+                        "tierBased": false,
+                        "marketType": "binary",
+                        "executionModel": "amm",
+                        "title": "Question",
+                        "description": null,
+                        "outcomes": [
+                            {
+                                "info": {
+                                    "marketId": "market",
+                                    "title": "Question",
+                                    "status": "open"
+                                },
+                                "outcome": "market:YES",
+                                "outcomeId": "market:YES",
+                                "label": "Yes",
+                                "market": "market",
+                                "marketId": "market",
+                                "event": "event",
+                                "price": null,
+                                "active": true
+                            },
+                            {
+                                "info": {
+                                    "marketId": "market",
+                                    "title": "Question",
+                                    "status": "open"
+                                },
+                                "outcome": "market:NO",
+                                "outcomeId": "market:NO",
+                                "label": "No",
+                                "market": "market",
+                                "marketId": "market",
+                                "event": "event",
+                                "price": null,
+                                "active": true
+                            }
+                        ],
+                        "collateral": "USD",
+                        "active": true,
+                        "closed": false,
+                        "resolved": false,
+                        "volume": null,
+                        "liquidity": null,
+                        "end": null,
+                        "endDatetime": null
+                    }
+                ]
+            },
+            {
+                "description": "reads markets from a nested event dictionary",
+                "method": "fetchEventMarkets",
+                "input": [
+                    "event"
+                ],
+                "httpResponse": {
+                    "data": {
+                        "markets": []
+                    }
+                },
+                "parsedResponse": []
+            }
+        ],
         "fetchClosedOrders": [
             {
                 "description": "fetch closed orders",
