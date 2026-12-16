@@ -735,25 +735,25 @@ export default class btcturk extends Exchange {
             'symbol': market['id'],
             'resolution': tf,
         };
-        const defaultLimit: Int = 100;
-        const maxLimit: Int = 10000;
-        const now = this.milliseconds ();
+        const defaultLimit: int = 100;
+        const maxLimit: int = 10000;
+        const now: int = this.milliseconds ();
         const until = this.safeInteger (params, 'until');
         const paramsWithoutUntil = this.omit (params, 'until');
-        const limitResolved: Int = (limit !== undefined) ? Math.min (limit, maxLimit) : defaultLimit;
-        const duration = this.parseTimeframe (timeframe) * 1000;
-        let sinceValue: Int = since;
-        let untilValue: Int = until;
-        if (untilValue === undefined) {
-            if (sinceValue !== undefined) {
-                untilValue = this.sum (sinceValue, limitResolved * duration);
-                untilValue = (untilValue !== undefined) ? untilValue : now; // odd, but transpiler trick to avoid "possibly undefined"
-            } else {
-                untilValue = now;
-            }
+        const requestedLimit: int = (limit === undefined) ? defaultLimit : limit;
+        const limitResolved: int = (requestedLimit > maxLimit) ? maxLimit : requestedLimit;
+        const duration: int = this.parseTimeframe (timeframe) * 1000;
+        const timeSpan: int = limitResolved * duration;
+        let untilValue: int = now;
+        if (until !== undefined) {
+            untilValue = until;
+        } else if (since !== undefined) {
+            const sinceEnd: int = this.sum (since, timeSpan);
+            untilValue = sinceEnd;
         }
-        if (sinceValue === undefined) {
-            sinceValue = untilValue - limitResolved * duration;
+        let sinceValue: int = untilValue - timeSpan;
+        if (since !== undefined) {
+            sinceValue = since;
         }
         request['to'] = this.parseToInt (untilValue / 1000);
         request['from'] = this.parseToInt (sinceValue / 1000);
