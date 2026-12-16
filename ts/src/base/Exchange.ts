@@ -10095,7 +10095,11 @@ export default class Exchange extends BaseExchange {
      * @returns {object[]} liquidity position structures with id, poolId, owner, type, currency, amount, shares, collateral, debt, and venue data in info
      */
     async fetchLiquidity (poolId: Str = undefined, params: Dict = {}): Promise<Dict[]> {
-        throw new NotSupported (this.id + ' fetchLiquidity() is not supported for pool ' + poolId);
+        let message = this.id + ' fetchLiquidity() is not supported';
+        if (poolId !== undefined) {
+            message += ' for pool ' + poolId;
+        }
+        throw new NotSupported (message);
     }
 
     /**
@@ -10133,7 +10137,11 @@ export default class Exchange extends BaseExchange {
      * @returns {object[]} fee structures with id, poolId, positionId, type, currency, amount, totalAmount, unclaimedAmount, and venue data in info
      */
     async fetchPoolFees (poolId: Str = undefined, params: Dict = {}): Promise<Dict[]> {
-        throw new NotSupported (this.id + ' fetchPoolFees() is not supported for pool ' + poolId);
+        let message = this.id + ' fetchPoolFees() is not supported';
+        if (poolId !== undefined) {
+            message += ' for pool ' + poolId;
+        }
+        throw new NotSupported (message);
     }
 
     /**
