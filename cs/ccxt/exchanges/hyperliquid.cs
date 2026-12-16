@@ -5038,6 +5038,66 @@ public partial class hyperliquid : Exchange
         return response;
     }
 
+    /**
+    * @method
+    * @name hyperliquid#setFundingPremiumFormulas
+    * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+    * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+    * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a response object
+    */
+    public async virtual Task<Dictionary<string, object>> setFundingPremiumFormulas(IDictionary<string, object> formulas, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        await this.loadMarkets();
+        Dictionary<string, object> formulaIds = new Dictionary<string, object>() { { "impactMid", "m" }, { "impactSpread", "s" }, { "m", "m" }, { "s", "s" } };
+        List<object> keys = new List<object>(formulas.Keys);
+        Dictionary<string, object> formulasByAsset = new Dictionary<string, object>() {};
+        for (int i = 0; i < (keys).Count; i++)
+        {
+            string key = ((string)keys[i]);
+            string formula = this.safeString(formulas, key, "");
+            string formulaId = this.safeString(formulaIds, formula);
+            if ((formulaId == null))
+            {
+                throw new BadRequest(((((this.id + " setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ") + formula) + " for ") + key));
+            }
+            IDictionary<string, object> market = this.safeDict(this.markets, key);
+            string asset = this.safeString(market, "baseName", key);
+            formulasByAsset[asset] = formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        List<string> assets = this.sort(new List<object>(formulasByAsset.Keys));
+        Int64 assetsLength = (assets).Count;
+        if ((assetsLength == 0L))
+        {
+            throw new ArgumentsRequired((this.id + " setFundingPremiumFormulas() requires at least one asset in the formulas argument"));
+        }
+        List<object> sortedFormulas = new List<object>();
+        for (int i = 0; i < ((int)assetsLength); i++)
+        {
+            string asset = ((string)assets[i]);
+            sortedFormulas.Add(new List<object>() { asset, this.safeString(formulasByAsset, asset) });
+        }
+        Int64? nonce = this.incrementingNonce();
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "nonce", nonce } };
+        Dictionary<string, object> action = new Dictionary<string, object>() { { "type", "perpDeploy" }, { "setFundingPremiumFormulas", sortedFormulas } };
+        Dictionary<string, object> signature = this.signL1Action(action, (nonce ?? 0L));
+        request["action"] = action;
+        request["signature"] = signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
+        Dictionary<string, object> response = await this.privatePostExchange(this.extend(request, parameters));
+        return response;
+    }
+
     public virtual Dictionary<string, object> buildApproveAgentSig(IDictionary<string, object> message)
     {
         Dictionary<string, object> messageTypes = new Dictionary<string, object>() { { "HyperliquidTransaction:ApproveAgent", new List<object>() { new Dictionary<string, object>() { { "name", "hyperliquidChain" }, { "type", "string" } }, new Dictionary<string, object>() { { "name", "agentAddress" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "agentName" }, { "type", "string" } }, new Dictionary<string, object>() { { "name", "nonce" }, { "type", "uint64" } } } } };
