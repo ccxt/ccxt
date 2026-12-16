@@ -419561,7 +419561,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
         }
         const flags = this.safeString(orderOmitted, 'oflags', '');
         let isPostOnly = flags.indexOf('post') > -1;
-        const average = this.safeNumber(orderOmitted, 'price');
+        const average = this.safeString(orderOmitted, 'price');
         if (marketResolved !== undefined) {
             symbol = this.safeString(marketResolved, 'symbol');
             const feeCost = this.safeString(orderOmitted, 'fee');
