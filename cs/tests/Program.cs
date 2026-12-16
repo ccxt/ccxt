@@ -261,6 +261,9 @@ public class Tests
     {
         await baseTestInstance.testWsClientDrainsInboundBurstBeforeSettling();
         await baseTestInstance.testWsFutureDoesNotHijackReceivingThread();
+        await baseTestInstance.testWsClientLatestWinsDeferredResolveInBurst();
+        await baseTestInstance.testWsClientRejectPreservesWriteOnceSemanticsInBatch();
+        await baseTestInstance.testWsClientDecodesLargeAndFragmentedFramesOver64KiB();
         Helper.Green(" [C#] WebSocketClient backlog drain tests passed");
     }
 
