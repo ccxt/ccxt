@@ -1387,6 +1387,14 @@ impl Exchange {
         crc = !crc;
         if signed { crc as i32 as i64 } else { crc as i64 }
     }
+    /// `decode_bydfi_spot(message)` — BYDFi spot protobuf frames.
+    pub fn decode_bydfi_spot(&self, data: Value) -> Value {
+        bydfi::decode(&crate::exchange::value_to_bytes(&data))
+    }
+    /// `decode_bydfi_contract(message)` — BYDFi swap protobuf frames.
+    pub fn decode_bydfi_contract(&self, data: Value) -> Value {
+        bydfi::decode_contract(&crate::exchange::value_to_bytes(&data))
+    }
     /// `decode_proto_msg(message)` — exchange-specific protobuf decoder for mexc binary frames.
     pub fn decode_proto_msg(&self, args: &[Value]) -> Value {
         match args.get(0) {
@@ -4027,6 +4035,9 @@ mod packb_tests {
         assert_eq!(&one(m16)[..10], "df00010000");
     }
 }
+
+#[path = "protobuf/bydfi.rs"]
+mod bydfi;
 
 /// Minimal protobuf wire-format reader for mexc's `PushDataV3ApiWrapper` frames.
 struct PbReader<'a> {

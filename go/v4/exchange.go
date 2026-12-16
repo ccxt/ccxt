@@ -24,6 +24,7 @@ import (
 
 	starkfelt "github.com/NethermindEth/juno/core/felt"
 	pb "github.com/ccxt/ccxt/go/v4/protoc"
+	bydfipb "github.com/ccxt/ccxt/go/v4/protoc/bydfi"
 	"golang.org/x/net/proxy"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -2742,6 +2743,24 @@ func (this *BaseExchange) DecodeProtoMsg(message any) map[string]any {
 		panic(fmt.Sprintf("failed to unmarshal proto message: %v", err))
 	}
 	jsonBytes, _ := protojson.Marshal(&msg)
+	var v map[string]any
+	_ = json.Unmarshal(jsonBytes, &v)
+	return v
+}
+
+func (this *BaseExchange) DecodeBydfiSpot(message any) map[string]any {
+	return decodeBydfiFrame(message, &bydfipb.PushDataV3ApiWrapper{})
+}
+
+func (this *BaseExchange) DecodeBydfiContract(message any) map[string]any {
+	return decodeBydfiFrame(message, &bydfipb.ContractWrapper{})
+}
+
+func decodeBydfiFrame(message any, msg proto.Message) map[string]any {
+	if err := proto.Unmarshal(message.([]byte), msg); err != nil {
+		panic(fmt.Sprintf("failed to unmarshal bydfi proto message: %v", err))
+	}
+	jsonBytes, _ := protojson.Marshal(msg)
 	var v map[string]any
 	_ = json.Unmarshal(jsonBytes, &v)
 	return v

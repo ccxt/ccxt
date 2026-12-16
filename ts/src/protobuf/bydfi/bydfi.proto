@@ -1,0 +1,216 @@
+// BYDFi Spot V3: https://www.bydfi.com/api-docs/spot-v3/websocket-market-streams/protocol-buffers-integration
+// https://appconfig.bplsdy.com/app/websocket-proto.zip
+// SHA-256: a6f937920fe797957632dfad68f0d1681dc1e142ce77b815cc86e129798e8aa0
+// The 16 files are combined under one package to isolate their runtime descriptors.
+syntax = "proto3";
+
+package bydfi;
+
+option java_package = "com.bydfi.push.common.protobuf";
+option go_package = "github.com/ccxt/ccxt/go/v4/protoc/bydfi";
+option csharp_namespace = "ccxt.protobuf.bydfi";
+option php_namespace = "ccxt\\protobuf\\bydfi";
+option php_metadata_namespace = "ccxt\\protobuf\\bydfi\\GPBMetadata";
+
+message PrivateAccountV3Api {
+  string vcoinName = 1;
+  string coinId = 2;
+  string balanceAmount = 3;
+  string balanceAmountChange = 4;
+  string frozenAmount = 5;
+  string frozenAmountChange = 6;
+  string type = 7;
+  int64 time = 8;
+}
+
+message PrivateDealsV3Api {
+  string price = 1;
+  string quantity = 2;
+  string amount = 3;
+  int32 tradeType = 4;
+  bool isMaker = 5;
+  bool isSelfTrade = 6;
+  string tradeId = 7;
+  string clientOrderId = 8;
+  string orderId = 9;
+  string feeAmount = 10;
+  string feeCurrency = 11;
+  int64 time = 12;
+}
+
+message PrivateOrdersV3Api {
+  string id = 1;
+  string clientId = 2;
+  string price = 3;
+  string quantity = 4;
+  string amount = 5;
+  string avgPrice = 6;
+  int32 orderType = 7;
+  int32 tradeType = 8;
+  bool isMaker = 9;
+  string remainAmount = 10;
+  string remainQuantity = 11;
+  optional string lastDealQuantity = 12;
+  string cumulativeQuantity = 13;
+  string cumulativeAmount = 14;
+  int32 status = 15;
+  int64 createTime = 16;
+  optional string market = 17;
+  optional int32 triggerType = 18;
+  optional string triggerPrice = 19;
+  optional int32 state = 20;
+  optional string ocoId = 21;
+  optional string routeFactor = 22;
+  optional string symbolId = 23;
+  optional string marketId = 24;
+  optional string marketCurrencyId = 25;
+  optional string currencyId = 26;
+}
+
+message PublicAggreBookTickerV3Api {
+  string bidPrice = 1;
+  string bidQuantity = 2;
+  string askPrice = 3;
+  string askQuantity = 4;
+  string version = 5;
+  int64 lastOrderCreateTime = 6;
+}
+
+message PublicAggreDealsV3Api {
+  repeated PublicAggreDealsV3ApiItem deals = 1;
+  string eventType = 2;
+}
+
+message PublicAggreDealsV3ApiItem {
+  string price = 1;
+  string quantity = 2;
+  int32 tradeType = 3;
+  int64 time = 4;
+  string tradeId = 5;
+}
+
+message PublicAggreDepthsV3Api {
+  repeated PublicAggreDepthV3ApiItem asks = 1;
+  repeated PublicAggreDepthV3ApiItem bids = 2;
+  string eventType = 3;
+  string fromVersion = 4;
+  string toVersion = 5;
+  int64 lastOrderCreateTime = 6;
+}
+
+message PublicAggreDepthV3ApiItem {
+  string price = 1;
+  string quantity = 2;
+}
+
+message PublicBookTickerBatchV3Api {
+  repeated PublicBookTickerV3Api items = 1;
+  string version = 2;
+  int64 lastOrderCreateTime = 3;
+}
+
+message PublicBookTickerV3Api {
+  string bidPrice = 1;
+  string bidQuantity = 2;
+  string askPrice = 3;
+  string askQuantity = 4;
+}
+
+message PublicDealsV3Api {
+  repeated PublicDealsV3ApiItem deals = 1;
+  string eventType = 2;
+}
+
+message PublicDealsV3ApiItem {
+  string price = 1;
+  string quantity = 2;
+  int32 tradeType = 3;
+  int64 time = 4;
+}
+
+message PublicIncreaseDepthsBatchV3Api {
+  repeated PublicIncreaseDepthsV3Api items = 1;
+  string eventType = 2;
+}
+
+message PublicIncreaseDepthsV3Api {
+  repeated PublicIncreaseDepthV3ApiItem asks = 1;
+  repeated PublicIncreaseDepthV3ApiItem bids = 2;
+  string eventType = 3;
+  string version = 4;
+}
+
+message PublicIncreaseDepthV3ApiItem {
+  string price = 1;
+  string quantity = 2;
+  int64 time = 3;
+}
+
+message PublicLimitDepthsV3Api {
+  repeated PublicLimitDepthV3ApiItem asks = 1;
+  repeated PublicLimitDepthV3ApiItem bids = 2;
+  string eventType = 3;
+  string version = 4;
+  int64 lastOrderCreateTime = 5;
+}
+
+message PublicLimitDepthV3ApiItem {
+  string price = 1;
+  string quantity = 2;
+}
+
+message PublicMiniTickerV3Api {
+  string symbol = 1;
+  string price = 2;
+  string rate = 3;
+  string zonedRate = 4;
+  string high = 5;
+  string low = 6;
+  string volume = 7;
+  string quantity = 8;
+  string lastCloseRate = 9;
+  string lastCloseZonedRate = 10;
+  string lastCloseHigh = 11;
+  string lastCloseLow = 12;
+}
+
+message PublicMiniTickersV3Api {
+  repeated PublicMiniTickerV3Api items = 1;
+}
+
+message PublicSpotKlineV3Api {
+  string interval = 1;
+  int64 windowStart = 2;
+  string openingPrice = 3;
+  string closingPrice = 4;
+  string highestPrice = 5;
+  string lowestPrice = 6;
+  string volume = 7;
+  string amount = 8;
+  int64 windowEnd = 9;
+}
+
+message PushDataV3ApiWrapper {
+  string channel = 1;
+  oneof body {
+    PublicDealsV3Api publicDeals = 301;
+    PublicIncreaseDepthsV3Api publicIncreaseDepths = 302;
+    PublicLimitDepthsV3Api publicLimitDepths = 303;
+    PrivateOrdersV3Api privateOrders = 304;
+    PublicBookTickerV3Api publicBookTicker = 305;
+    PrivateDealsV3Api privateDeals = 306;
+    PrivateAccountV3Api privateAccount = 307;
+    PublicSpotKlineV3Api publicSpotKline = 308;
+    PublicMiniTickerV3Api publicMiniTicker = 309;
+    PublicMiniTickersV3Api publicMiniTickers = 310;
+    PublicBookTickerBatchV3Api publicBookTickerBatch = 311;
+    PublicIncreaseDepthsBatchV3Api publicIncreaseDepthsBatch = 312;
+    PublicAggreDepthsV3Api publicAggreDepths = 313;
+    PublicAggreDealsV3Api publicAggreDeals = 314;
+    PublicAggreBookTickerV3Api publicAggreBookTicker = 315;
+  }
+  optional string symbol = 3;
+  optional string symbolId = 4;
+  optional int64 createTime = 5;
+  optional int64 sendTime = 6;
+}
