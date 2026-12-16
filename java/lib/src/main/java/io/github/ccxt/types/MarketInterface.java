@@ -34,6 +34,7 @@ public final class MarketInterface extends TypedMap {
     public boolean contract;
     public String settle;
     public String settleId;
+    public String period;
     public Double contractSize;
     public Boolean linear;
     public Boolean inverse;
@@ -94,6 +95,7 @@ public final class MarketInterface extends TypedMap {
         this.contract = Boolean.TRUE.equals(this.raw.get("contract"));
         this.settle = this.raw.get("settle") instanceof String s && !s.isEmpty() ? s : null;
         this.settleId = this.raw.get("settleId") instanceof String s && !s.isEmpty() ? s : null;
+        this.period = this.raw.get("period") instanceof String s && !s.isEmpty() ? s : null;
         this.contractSize = TypeHelper.safeFloat(this.raw, "contractSize");
         this.linear = this.raw.get("linear") instanceof Boolean b ? b : null;
         this.inverse = this.raw.get("inverse") instanceof Boolean b ? b : null;

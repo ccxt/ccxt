@@ -1773,6 +1773,7 @@ export default class htx extends Exchange {
             const settle = this.safeCurrencyCode (settleId);
             let symbol = base + '/' + quote;
             let expiry: Int = undefined;
+            let period: Str = undefined;
             if (contract) {
                 if (inverse === true) {
                     symbol += ':' + base;
@@ -1782,6 +1783,17 @@ export default class htx extends Exchange {
                 if (future) {
                     expiry = this.safeInteger (market, 'delivery_time');
                     symbol += '-' + this.yymmdd (expiry);
+                    const contractType = this.safeString (market, 'contract_type');
+                    const periods: Dict = {
+                        'this_week': 'W',
+                        'next_week': 'W',
+                        'quarter': 'Q',
+                        'next_quarter': 'Q',
+                    };
+                    period = this.safeString (periods, contractType);
+                    if ((expiry !== undefined) && (period !== undefined)) {
+                        symbol += '-' + period;
+                    }
                 }
             }
             const contractSize = this.safeNumber (market, 'contract_size');
@@ -1853,6 +1865,7 @@ export default class htx extends Exchange {
                 'baseId': baseId,
                 'quoteId': quoteId,
                 'settleId': settleId,
+                'period': period,
                 'type': marketType,
                 'spot': spot,
                 'margin': (spot && hasLeverage),

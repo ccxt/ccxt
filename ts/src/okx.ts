@@ -1891,6 +1891,26 @@ export default class okx extends Exchange {
         let expiry: Int = undefined;
         let strikePrice: Str = undefined;
         let optionType: Str = undefined;
+        let period: Str = undefined;
+        let periodSuffix: string = '';
+        if (future && (this.safeInteger (market, 'expTime') !== undefined)) {
+            const alias = this.safeString (market, 'alias');
+            const periods: Dict = {
+                'this_week': 'W',
+                'next_week': 'W',
+                'this_month': 'M',
+                'next_month': 'M',
+                'quarter': 'Q',
+                'next_quarter': 'Q',
+                'third_quarter': 'Q',
+                'fourth_quarter': 'Q',
+            };
+            const periodCode: string = this.safeString (periods, alias, '');
+            if (periodCode !== '') {
+                period = periodCode;
+                periodSuffix = '-' + periodCode;
+            }
+        }
         if (contract) {
             let settledSymbol: string = baseSymbol;
             if (settle !== undefined) {
@@ -1900,7 +1920,7 @@ export default class okx extends Exchange {
             if (future) {
                 expiry = this.safeInteger (market, 'expTime');
                 if (expiry !== undefined) {
-                    symbol = settledSymbol + '-' + this.yymmdd (expiry);
+                    symbol = settledSymbol + '-' + this.yymmdd (expiry) + periodSuffix;
                 }
             } else if (option) {
                 expiry = this.safeInteger (market, 'expTime');
@@ -1908,7 +1928,7 @@ export default class okx extends Exchange {
                 optionType = this.safeString (market, 'optType');
                 if (expiry !== undefined) {
                     if ((strikePrice !== undefined) && (optionType !== undefined)) {
-                        symbol = settledSymbol + '-' + this.yymmdd (expiry) + '-' + strikePrice + '-' + optionType;
+                        symbol = settledSymbol + '-' + this.yymmdd (expiry) + periodSuffix + '-' + strikePrice + '-' + optionType;
                     }
                     optionType = (optionType === 'P') ? 'put' : 'call';
                 }
@@ -1940,6 +1960,7 @@ export default class okx extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
+            'period': period,
             'type': type,
             'spot': spot,
             'margin': spot && leverageAboveOne,
@@ -8317,7 +8338,9 @@ export default class okx extends Exchange {
         // handle unified currency code or symbol
         let currencyId: Str = undefined;
         let market: Market = undefined;
-        if (((this.markets !== undefined) && (symbol in this.markets)) || ((this.markets_by_id !== undefined) && (symbol in this.markets_by_id))) {
+        const symbolParts = symbol.split ('/');
+        const symbolPartsLength = symbolParts.length;
+        if ((symbolPartsLength > 1) || ((this.markets !== undefined) && (symbol in this.markets)) || ((this.markets_by_id !== undefined) && (symbol in this.markets_by_id))) {
             market = this.market (symbol);
             currencyId = this.safeString (market, 'baseId');
         } else {

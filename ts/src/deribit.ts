@@ -556,23 +556,39 @@ export default class deribit extends Exchange {
         }
         // the part of the base before the first underscore, or the whole base when it has none
         const splitBase = this.safeString (baseResolved.split ('_'), 0, '');
-        const strike = this.safeString (optionParts, 2, '');
-        const optionType = this.safeString (optionParts, 3, '');
+        const optionPartsLength = optionParts.length;
+        const lastOptionPart = this.safeString (optionParts, optionPartsLength - 1, '');
+        let period: Str = undefined;
+        let strikeIndex = 2;
+        if (hasSlash && this.inArray (this.safeString (optionParts, 2, ''), [ 'D', 'W', 'M' ])) {
+            period = this.safeString (optionParts, 2);
+            strikeIndex = 3;
+        } else if (hasSlash && this.inArray (lastOptionPart, [ 'D', 'W', 'M' ])) {
+            period = lastOptionPart;
+        }
+        const strike = this.safeString (optionParts, strikeIndex, '');
+        const optionType = this.safeString (optionParts, strikeIndex + 1, '');
         const datetime = this.convertExpireDate (expiry);
         const idDate = this.convertExpireDateToMarketIdDate (expiry);
         if (idDate === undefined) {
             throw new ExchangeError (this.id + ' createExpiredOptionMarket() could not convert the expiry');
         }
+        let unifiedSymbol = splitBase + '/' + quote + ':' + settle + '-' + expiry;
+        if (period !== undefined) {
+            unifiedSymbol = unifiedSymbol + '-' + period;
+        }
+        unifiedSymbol = unifiedSymbol + '-' + strike + '-' + optionType;
         const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
-            'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
+            'symbol': unifiedSymbol,
             'base': baseResolved,
             'quote': quote,
             'settle': settle,
             'baseId': baseResolved,
             'quoteId': quote,
             'settleId': settle,
+            'period': period,
             'active': false,
             'type': 'option',
             'linear': undefined,
@@ -998,12 +1014,23 @@ export default class deribit extends Exchange {
                 }
                 let inverse: Bool = undefined;
                 let linear: Bool = undefined;
+                let period: Str = undefined;
                 if (isSpot) {
                     symbol = base + '/' + quote;
                 } else if (!isComboMarket) {
                     let symbolSuffix = '';
                     if (option || future) {
                         symbolSuffix = '-' + this.yymmdd (expiry, '');
+                        if (settlementPeriod === 'month') {
+                            period = 'M';
+                        } else if (settlementPeriod === 'week') {
+                            period = 'W';
+                        } else if (settlementPeriod === 'day') {
+                            period = 'D';
+                        }
+                        if (period !== undefined) {
+                            symbolSuffix = symbolSuffix + '-' + period;
+                        }
                         if (option) {
                             strike = this.safeNumber (market, 'strike');
                             optionType = this.safeString (market, 'option_type');
@@ -1038,6 +1065,7 @@ export default class deribit extends Exchange {
                     'baseId': baseId,
                     'quoteId': quoteId,
                     'settleId': settleId,
+                    'period': period,
                     'type': type,
                     'spot': isSpot,
                     'margin': false,

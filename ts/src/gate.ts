@@ -1304,20 +1304,33 @@ export default class gate extends Exchange {
             base = this.safeString (marketIdBase, 0, '');
             expiry = (expiry as string).slice (2, 8); // convert 20230728 to 230728
         }
-        const strike = this.safeString (optionParts, 2, '');
-        const optionType = this.safeString (optionParts, 3, '');
+        const optionPartsLength = optionParts.length;
+        const lastOptionPart = this.safeString (optionParts, optionPartsLength - 1, '');
+        let period: Str = undefined;
+        let strikeIndex = 2;
+        let optionTypeIndex = 3;
+        if ((symbol.indexOf ('/') !== -1) && this.inArray (this.safeString (optionParts, 2, ''), [ 'D', 'W', 'M' ])) {
+            period = this.safeString (optionParts, 2);
+            strikeIndex = 3;
+            optionTypeIndex = 4;
+        } else if ((symbol.indexOf ('/') !== -1) && this.inArray (lastOptionPart, [ 'D', 'W', 'M' ])) {
+            period = lastOptionPart;
+        }
+        const strike = this.safeString (optionParts, strikeIndex, '');
+        const optionType = this.safeString (optionParts, optionTypeIndex, '');
         const datetime = this.convertExpireDate (expiry);
         const timestamp = this.parse8601 (datetime);
         const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '_' + quote + '-' + '20' + expiry + '-' + strike + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType,
+            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + ((period === undefined) ? '' : '-' + period) + '-' + strike + '-' + optionType,
             'base': base,
             'quote': quote,
             'settle': settle,
             'baseId': base,
             'quoteId': quote,
             'settleId': settle,
+            'period': period,
             'active': false,
             'type': 'option',
             'linear': undefined,
@@ -1703,9 +1716,23 @@ export default class gate extends Exchange {
         const expiry = this.safeTimestamp (market, 'expire_time');
         let symbol: string = '';
         let marketType: MarketType = 'swap';
+        let period: Str = undefined;
         if (date !== undefined) {
-            symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry, '');
             marketType = 'future';
+            const cycle = this.safeString (market, 'cycle');
+            const periods: Dict = {
+                'WEEKLY': 'W',
+                'BI-WEEKLY': 'BW',
+                'QUARTERLY': 'Q',
+                'BI-QUARTERLY': 'BQ',
+            };
+            const periodCode: string = this.safeString (periods, cycle, '');
+            let periodSuffix: string = '';
+            if (periodCode !== '') {
+                period = periodCode;
+                periodSuffix = '-' + periodCode;
+            }
+            symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry, '') + periodSuffix;
         } else {
             symbol = base + '/' + quote + ':' + settle;
         }
@@ -1740,6 +1767,7 @@ export default class gate extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
+            'period': period,
             'type': marketType,
             'spot': false,
             'margin': false,
@@ -1852,7 +1880,20 @@ export default class gate extends Exchange {
                 if (isCall) {
                     optionType = 'call';
                 }
-                const symbol = base + '/' + quote + ':' + quote + '-' + this.yymmdd (expiry) + '-' + strike + '-' + optionLetter;
+                const tag = this.safeStringUpper (market, 'tag');
+                const periods: Dict = {
+                    'DAY': 'D',
+                    'WEEK': 'W',
+                    'MONTH': 'M',
+                };
+                const periodCode: string = this.safeString (periods, tag, '');
+                let period: Str = undefined;
+                let periodSuffix: string = '';
+                if ((expiry !== undefined) && (periodCode !== '')) {
+                    period = periodCode;
+                    periodSuffix = '-' + periodCode;
+                }
+                const symbol = base + '/' + quote + ':' + quote + '-' + this.yymmdd (expiry) + periodSuffix + '-' + strike + '-' + optionLetter;
                 const priceDeviate = this.safeString (market, 'order_price_deviate');
                 const markPrice = this.safeString (market, 'mark_price');
                 const minMultiplier = Precise.stringSub ('1', priceDeviate);
@@ -1872,6 +1913,7 @@ export default class gate extends Exchange {
                     'baseId': baseId,
                     'quoteId': quoteId,
                     'settleId': quoteId,
+                    'period': period,
                     'type': 'option',
                     'spot': false,
                     'margin': false,

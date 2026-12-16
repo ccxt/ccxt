@@ -621,9 +621,20 @@ export default class coinbaseinternational extends Exchange {
         const active = this.safeBool (market, 'is_active');
         const strike = this.safeNumber (market, 'strike');
         const optionType = this.safeString (market, 'option_type');
+        let period: Str = undefined;
         if (!isComboMarket && (isOption || isFuture)) {
             const expiryString = this.yymmdd (expiry, '');
             symbol = symbol + '-' + expiryString;
+            if (settlementPeriod === 'day') {
+                period = 'D';
+            } else if (settlementPeriod === 'week') {
+                period = 'W';
+            } else if (settlementPeriod === 'month') {
+                period = 'M';
+            }
+            if (period !== undefined) {
+                symbol = symbol + '-' + period;
+            }
         }
         if (!isComboMarket && isOption) {
             let optionTypeLetter = 'P';
@@ -646,6 +657,7 @@ export default class coinbaseinternational extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': marketSettleId,
+            'period': period,
             'type': type,
             'spot': isSpot,
             'margin': false,

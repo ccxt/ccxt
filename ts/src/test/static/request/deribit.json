@@ -66,7 +66,7 @@
                 "method": "fetchTrades",
                 "url": "https://test.deribit.com/api/v2/public/get_last_trades_by_instrument?instrument_name=BTC-26JAN24-39000-C&include_old=true",
                 "input": [
-                    "BTC/USD:BTC-240126-39000-C"
+                    "BTC/USD:BTC-240126-39000-C-M"
                 ]
             },
             {
