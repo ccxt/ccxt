@@ -1824,7 +1824,30 @@ export default class hyperliquid extends hyperliquidRest {
                 }
             }
             const error = new ExchangeError (this.id + ' ' + ret_msg);
-            client.reject (error);
+            // an error frame carries no request id of its own, but the text
+            // echoes the request it belongs to - if that was a post, only
+            // that post failed; otherwise the frame cannot be tied to a
+            // pending post, and rejecting one would report an order as not
+            // placed while the venue may still accept and ack it, so spare
+            // post futures and reject only the watch futures
+            const echoedStart = ret_msg.indexOf ('{');
+            if (echoedStart >= 0) {
+                const echoed = this.parseJson (ret_msg.slice (echoedStart));
+                if (echoed !== undefined) {
+                    const echoedId = this.safeString (echoed, 'id');
+                    if ((this.safeString (echoed, 'method') === 'post') && (echoedId !== undefined)) {
+                        client.reject (error, 'post:' + echoedId);
+                        return true;
+                    }
+                }
+            }
+            const messageHashes = Object.keys (client.futures);
+            for (let i = 0; i < messageHashes.length; i++) {
+                const messageHash = messageHashes[i];
+                if (messageHash.indexOf ('post:') !== 0) {
+                    client.reject (error, messageHash);
+                }
+            }
             return true;
         }
         const data = this.safeDict (message, 'data', {});
