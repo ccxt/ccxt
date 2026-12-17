@@ -8,28 +8,28 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testLiquidation(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("contracts".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("contractSize".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("price".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("baseValue".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("quoteValue".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()))]));
-    let mut emptyAllowedFor = vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("quoteValue".into()), Value::Str("baseValue".into()), Value::Str("previousClose".into()), Value::Str("price".into()), Value::Str("contractSize".into()), Value::Str("contracts".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    let mut logText = crate::tests_support::shared::log_template(&exchange, method.clone(), entry.clone());
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("contracts".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("contractSize".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("price".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("baseValue".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("quoteValue".into()), Value::Str("0".into())]);
-    let mut contracts = exchange.safe_string(&entry, Value::Str("contracts".into()), &[]);
-    let mut contractSize = exchange.safe_string(&entry, Value::Str("contractSize".into()), &[]);
-    let mut price = exchange.safe_string(&entry, Value::Str("price".into()), &[]);
-    let mut baseValue = exchange.safe_string(&entry, Value::Str("baseValue".into()), &[]);
-    if ((((contracts != Value::Null) && (contracts != Value::Str("".into()))) && (contractSize != Value::Null)) && (contractSize != Value::Str("".into()))) {
+pub fn testLiquidation(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, symbol: Option<&str>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("contracts".to_string(), exchange.parse_number("1.234", &[])), ("contractSize".to_string(), exchange.parse_number("1.234", &[])), ("price".to_string(), exchange.parse_number("1.234", &[])), ("baseValue".to_string(), exchange.parse_number("1.234", &[])), ("quoteValue".to_string(), exchange.parse_number("1.234", &[])), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("quoteValue".into()), Value::Str("baseValue".into()), Value::Str("previousClose".into()), Value::Str("price".into()), Value::Str("contractSize".into()), Value::Str("contracts".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    let logText = crate::tests_support::shared::log_template(exchange, Value::from(method), Value::from(entry));
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("contracts".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("contractSize".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("price".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("baseValue".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("quoteValue".into()), Value::Str("0".into())]);
+    let contracts = exchange.safe_string_opt(entry, "contracts", &[]);
+    let contractSize = exchange.safe_string_opt(entry, "contractSize", &[]);
+    let price = exchange.safe_string_opt(entry, "price", &[]);
+    let baseValue = exchange.safe_string_opt(entry, "baseValue", &[]);
+    if (((contracts.is_some() && (contracts.as_deref() != Some(""))) && contractSize.is_some()) && (contractSize.as_deref() != Some(""))) {
         assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringEq(&baseValue, &ccxt::precise::Precise::stringMul(&contracts, &contractSize))));
-        if ((price != Value::Null) && (price != Value::Str("".into()))) {
+        if (price.is_some() && (price.as_deref() != Some(""))) {
             assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringEq(&baseValue, &ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringMul(&contracts, &contractSize), &price))));
         }
     }
-    if ((method == Value::Str("watchLiquidations".into())) || (method == Value::Str("fetchLiquidations".into()))) {
-        crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
+    if ((method == "watchLiquidations") || (method == "fetchLiquidations")) {
+        crate::tests_support::shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
     }
 }

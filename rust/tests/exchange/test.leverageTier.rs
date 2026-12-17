@@ -8,13 +8,13 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testLeverageTier(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("tier".to_string(), exchange.parse_number(Value::Str("1".into()), &[])), ("minNotional".to_string(), exchange.parse_number(Value::Str("0".into()), &[])), ("maxNotional".to_string(), exchange.parse_number(Value::Str("5000".into()), &[])), ("maintenanceMarginRate".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[])), ("maxLeverage".to_string(), exchange.parse_number(Value::Str("25".into()), &[])), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
-    let mut emptyAllowedFor = vec![Value::Str("maintenanceMarginRate".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("tier".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("minNotional".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maxNotional".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maxLeverage".into()), Value::Str("1".into())]);
-    crate::tests_support::shared::assert_less_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maintenanceMarginRate".into()), Value::Str("1".into())]);
+pub fn testLeverageTier(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("tier".to_string(), exchange.parse_number("1", &[])), ("minNotional".to_string(), exchange.parse_number("0", &[])), ("maxNotional".to_string(), exchange.parse_number("5000", &[])), ("maintenanceMarginRate".to_string(), exchange.parse_number("0.01", &[])), ("maxLeverage".to_string(), exchange.parse_number("25", &[])), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("maintenanceMarginRate".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("tier".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("minNotional".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maxNotional".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maxLeverage".into()), Value::Str("1".into())]);
+    crate::tests_support::shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maintenanceMarginRate".into()), Value::Str("1".into())]);
 }

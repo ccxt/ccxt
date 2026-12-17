@@ -8,46 +8,48 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchOHLCV(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchOHLCV".into());
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    let mut timeframeKeys = exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+pub async fn testWatchOHLCV(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchOHLCV";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    let timeframeKeys = std::sync::Arc::new(exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
     assert!(((timeframeKeys.len() as i64) > 0i64));
-    let mut chosenTimeframeKey = Value::Str("1m".into());
-    if !(exchange.in_array(chosenTimeframeKey.clone(), Value::Array(timeframeKeys.clone()))) {
-        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).cloned().unwrap_or(Value::Null);
+    let mut chosenTimeframeKey = Some("1m");
+    if !({ let __n = Value::from(chosenTimeframeKey); ccxt::exchange_stubs::ContainerArg::any_item(&(&timeframeKeys), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
+        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).unwrap_or(&ccxt::value::NULL).as_str();
     }
-    let mut limit = 10i64;
-    let mut duration = exchange.parse_timeframe(chosenTimeframeKey.clone());
-    let mut since = ((exchange.milliseconds() - ((duration * limit) * 1000i64)) - 1000i64);
-    let mut maxIdleTime = 5000i64;
-    let mut idle = Value::Bool(false);
-    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&idle.clone()))) {
+    let limit = 10i64;
+    let duration = exchange.parse_timeframe(chosenTimeframeKey);
+    let since = ((exchange.milliseconds() - ((duration * limit) * 1000i64)) - 1000i64);
+    let maxIdleTime = 5000i64;
+    let mut idle = false;
+    while ((now < ends) && !(idle)) {
         let mut response = Value::Null;
-        let mut success = Value::Bool(true);
-        let mut startTime = exchange.milliseconds();
+        let mut success = true;
+        let startTime = exchange.milliseconds();
         let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_ohlcv", vec![symbol.clone(), chosenTimeframeKey.clone(), Value::Int(since), Value::Int(limit)]).await;
-            if (response == Value::Null) {
-                panic!("{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" watch returned undefined response".into()))));
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_ohlcv", vec![Value::from(symbol), Value::from(chosenTimeframeKey), Value::Int(since), Value::Int(limit)]).await;
+            if matches!(&response, Value::Null) {
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
         })).await;
         if let Err(__panic) = __result {
             let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            success = Value::Bool(false);
+            success = false;
         }
-        now = Value::Int(exchange.milliseconds());
-        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
-            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
+        now = exchange.milliseconds();
+        if (success && !matches!(&response, Value::Null)) {
+            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response.clone(), Value::from(symbol)]);
             for i in 0i64..(response.len() as i64) {
-                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_list(&response, Value::Int(i), &[Value::Array(Vec::<Value>::new())]), symbol.clone(), now.clone());
+                { let __v0 = Value::Arr(if let Value::Arr(__a) = exchange.safe_list(&response, Value::Int(i), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() }); testOHLCV(&exchange, skippedProperties, method, match &__v0 { Value::Arr(a) => Some(a), _ => None }, symbol, now) };
             }
-            if ((now.clone().as_f64().unwrap_or(f64::NAN) - (startTime as f64)) > (maxIdleTime as f64)) {
-                idle = Value::Bool(true);
+            if (((now - startTime) as f64) > (maxIdleTime as f64)) {
+                idle = true;
             }
         }
     }

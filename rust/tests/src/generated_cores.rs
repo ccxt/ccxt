@@ -73,6 +73,7 @@ pub(crate) use ccxt::exchanges::{
     independentreserve::Independentreserve,
     indodax::Indodax,
     interactivebrokers::Interactivebrokers,
+    kalshi::Kalshi,
     kraken::Kraken,
     krakenfutures::Krakenfutures,
     kucoin::Kucoin,
@@ -112,7 +113,6 @@ pub(crate) use ccxt::exchanges::{
 };
 
 pub(crate) use ccxt::prediction::{
-    kalshi::Kalshi,
     limitless::Limitless,
     myriad::Myriad,
     opinion::Opinion,

@@ -9,12 +9,12 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testToArray() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut obj1 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(3i64)), ("c".to_string(), Value::Int(2i64))]));
-    let mut obj2 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Str("x".into())), ("b".to_string(), Value::Int(2i64))]));
-    let mut result1 = exchange.to_array(obj1.clone());
-    let mut result2 = exchange.to_array(obj2.clone());
-    assert!((Value::Int((result1.len() as i64)) == Value::Int(3i64)));
-    assert!((Value::Int((result2.len() as i64)) == Value::Int(2i64)));
-    assert!(((exchange.in_array(Value::Int(1i64), result1.clone()) && exchange.in_array(Value::Int(3i64), result1.clone())) && exchange.in_array(Value::Int(2i64), result1.clone())));
-    assert!((exchange.in_array(Value::Str("x".into()), result2.clone()) && exchange.in_array(Value::Int(2i64), result2.clone())));
+    let obj1 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(3i64)), ("c".to_string(), Value::Int(2i64))]));
+    let obj2 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Str("x".into())), ("b".to_string(), Value::Int(2i64))]));
+    let result1 = exchange.to_array(obj1);
+    let result2 = exchange.to_array(obj2);
+    assert!(((result1.len() as i64) == 3i64));
+    assert!(((result2.len() as i64) == 2i64));
+    assert!(((exchange.in_array(1i64, &result1) && exchange.in_array(3i64, &result1)) && exchange.in_array(2i64, &result1)));
+    assert!((exchange.in_array("x", &result2) && exchange.in_array(2i64, &result2)));
 }

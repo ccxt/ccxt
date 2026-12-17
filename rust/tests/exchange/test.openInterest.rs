@@ -8,12 +8,12 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOpenInterest(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("BTC/USDT".into())), ("openInterestAmount".to_string(), exchange.parse_number(Value::Str("3544581864.598".into()), &[])), ("openInterestValue".to_string(), exchange.parse_number(Value::Str("3544581864.598".into()), &[])), ("timestamp".to_string(), Value::Int(1649373600000i64)), ("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into())), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
-    let mut emptyAllowedFor = vec![Value::Str("symbol".into()), Value::Str("timestamp".into()), Value::Str("openInterestAmount".into()), Value::Str("openInterestValue".into()), Value::Str("datetime".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into())]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("openInterestAmount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("openInterestValue".into()), Value::Str("0".into())]);
+pub fn testOpenInterest(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("BTC/USDT".into())), ("openInterestAmount".to_string(), exchange.parse_number("3544581864.598", &[])), ("openInterestValue".to_string(), exchange.parse_number("3544581864.598", &[])), ("timestamp".to_string(), Value::Int(1649373600000i64)), ("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into())), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("symbol".into()), Value::Str("timestamp".into()), Value::Str("openInterestAmount".into()), Value::Str("openInterestValue".into()), Value::Str("datetime".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into())]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("openInterestAmount".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("openInterestValue".into()), Value::Str("0".into())]);
 }

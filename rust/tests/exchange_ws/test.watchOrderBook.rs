@@ -8,32 +8,34 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchOrderBook(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchOrderBook".into());
-    let mut maxIdleTime = 5000i64;
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    let mut idle = Value::Bool(false);
-    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&idle.clone()))) {
+pub async fn testWatchOrderBook(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchOrderBook";
+    let maxIdleTime = 5000i64;
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    let mut idle = false;
+    while ((now < ends) && !(idle)) {
         let mut response = Value::Null;
-        let mut success = Value::Bool(true);
-        let mut startTime = exchange.milliseconds();
+        let mut success = true;
+        let startTime = exchange.milliseconds();
         let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book", vec![symbol.clone()]).await;
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book", vec![Value::from(symbol)]).await;
         })).await;
         if let Err(__panic) = __result {
             let e = ccxt::error::CaughtError::from_panic(__panic);
-            if (!(crate::tests_support::shared::is_temporary_failure(e.clone())) && !(e.is_instance_of("InvalidNonce"))) {
-                panic!("{}", Value::from(e.clone()));
+            if (!((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) && !(e.is_instance_of("InvalidNonce"))) {
+                panic!("{}", e);
             }
-            success = Value::Bool(false);
+            success = false;
         }
-        now = Value::Int(exchange.milliseconds());
-        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
-            testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), symbol.clone());
-            let mut elapsed = (now.clone().as_f64().unwrap_or(f64::NAN) - (startTime as f64));
-            if (elapsed > (maxIdleTime as f64)) {
-                idle = Value::Bool(true);
+        now = exchange.milliseconds();
+        if (success && !matches!(&response, Value::Null)) {
+            testOrderBook(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None }, symbol);
+            let elapsed = (now - startTime);
+            if (elapsed > maxIdleTime) {
+                idle = true;
             }
         }
     }

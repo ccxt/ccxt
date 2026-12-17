@@ -9,6 +9,6 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUnique() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testUnique".into()), exchange.unique(Value::Array(Vec::<Value>::new())), Value::Array(Vec::<Value>::new())]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testUnique".into()), Value::Arr(exchange.sort(exchange.unique(Value::Array(vec![Value::Str("a".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("a".into()), Value::Str("c".into())])), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testUnique".into()), exchange.unique(Value::Array(Vec::<Value>::new())), Value::Array(Vec::<Value>::new())]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testUnique".into()), Value::Arr(exchange.sort(exchange.unique(Value::Array(vec![Value::Str("a".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("a".into()), Value::Str("c".into())])), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
 }

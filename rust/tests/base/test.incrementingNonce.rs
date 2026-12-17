@@ -9,11 +9,11 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIncrementingNonce() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut seed = 9999999999999i64;
-    { let __v = Value::Int(seed); std::sync::Arc::make_mut(&mut exchange.options).insert(Value::Str("lastNonce".into()).to_string(), __v); };
-    let mut first = exchange.incrementing_nonce();
-    let mut second = exchange.incrementing_nonce();
+    let seed = 9999999999999i64;
+    { let __v = Value::Int(seed); std::sync::Arc::make_mut(&mut exchange.options).insert("lastNonce".to_string(), __v); };
+    let first = exchange.incrementing_nonce();
+    let second = exchange.incrementing_nonce();
     assert!((first > seed));
-    assert!((Value::Int(second) == Value::Int((first + 1i64))));
+    assert!((&Value::Int(second) == &Value::Int((first + 1i64))));
     assert!((second > first));
 }

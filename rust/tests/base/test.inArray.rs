@@ -9,9 +9,9 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testInArray() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
-    let mut array = vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)];
-    assert!(exchange.in_array(Value::Int(1i64), Value::Array(array.clone())));
-    assert!(exchange.in_array(Value::Int(2i64), Value::Array(array.clone())));
-    assert!(exchange.in_array(Value::Int(3i64), Value::Array(array.clone())));
-    assert!(!(exchange.in_array(Value::Int(4i64), Value::Array(array.clone()))));
+    let array = std::sync::Arc::new(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]);
+    assert!(exchange.in_array(1i64, &array));
+    assert!(exchange.in_array(2i64, &array));
+    assert!(exchange.in_array(3i64, &array));
+    assert!(!(exchange.in_array(4i64, &array)));
 }

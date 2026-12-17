@@ -8,18 +8,19 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOrderBooks(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method = Value::Str("fetchOrderBooks".into());
-    let mut symbols = exchange.symbols();
-    assert!((symbols != Value::Null));
-    let mut symbol = symbols.read(&Value::Int(0i64));
-    let mut orderBooks = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol.clone()])]).await;
-    crate::tests_support::shared::assert_dictionary_response(&exchange, &[method.clone(), orderBooks.clone()]);
-    let mut orderBookKeys = orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+pub async fn testFetchOrderBooks(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchOrderBooks";
+    let symbols = exchange.symbols();
+    assert!(!matches!(&symbols, Value::Null));
+    let symbol = symbols.read(&Value::Int(0i64));
+    let orderBooks = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol])]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), orderBooks.clone()]);
+    let orderBookKeys = std::sync::Arc::new(orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
     assert!(((orderBookKeys.len() as i64) > 0i64));
     for i in 0i64..(orderBookKeys.len() as i64) {
-        let mut symbolInner = orderBookKeys.get(i as usize).cloned().unwrap_or(Value::Null);
-        testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&orderBooks, symbolInner.clone(), &[]), symbolInner.clone());
+        let symbolInner = orderBookKeys.get(i as usize).and_then(Value::as_str);
+        { let __v0 = exchange.safe_value(&orderBooks, symbolInner, &[]); testOrderBook(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbolInner) };
     }
     return Value::Bool(true);
 }

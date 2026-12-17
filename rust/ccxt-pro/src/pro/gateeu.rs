@@ -82,8 +82,8 @@ impl Gateeu {
         // the ws describe-data must be applied on top of the rest describe,
         // otherwise the explicit-undefined watch* defaults of the rest 'has'
         // block wipe the parent's ws capability flags in the deep extend
-        let mut extended: crate::value::Dict = self.deep_extend_t(restDescribe.clone(), &[&(parentWsDescribe.clone())]);
-        return self.deep_extend_t(extended.clone(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("gateeu")); __m.insert("name".to_string(), Value::from("Gate EU")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("EU")]))); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("api".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("ws".to_string(), Value::from("wss://ws.gateeu.com/v4")); __m.insert("spot".to_string(), Value::from("wss://api.gateeu.com/ws/v4/")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+        let mut extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&(parentWsDescribe)]);
+        return self.deep_extend_t(extended, &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("gateeu")); __m.insert("name".to_string(), Value::from("Gate EU")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("EU")]))); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("ws".to_string(), Value::from("wss://ws.gateeu.com/v4")); __m.insert("spot".to_string(), Value::from("wss://api.gateeu.com/ws/v4/")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
     }
 
 }

@@ -8,16 +8,18 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOpenOrders(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchOpenOrders".into());
-    let mut orders = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_orders", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), orders.clone(), symbol.clone()]);
-    let mut now = exchange.milliseconds();
+pub async fn testFetchOpenOrders(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchOpenOrders";
+    let orders = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_orders", vec![Value::from(symbol)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), orders.clone(), Value::from(symbol)]);
+    let now = exchange.milliseconds();
     for i in 0i64..(orders.len() as i64) {
-        let mut order = orders.read(&Value::Int(i));
-        testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), order.clone(), symbol.clone(), Value::Int(now));
-        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), order.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("open".into())])]);
+        let order = orders.read(&Value::Int(i));
+        testOrder(&exchange, skippedProperties, method, match &order { Value::Dict(d) => Some(d), _ => None }, symbol, now);
+        crate::tests_support::shared::assert_in_array(&exchange, &[Value::from(skippedProperties), Value::from(method), order, Value::Str("status".into()), Value::Array(vec![Value::Str("open".into())])]);
     }
-    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), orders.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), orders]);
     return Value::Bool(true);
 }
