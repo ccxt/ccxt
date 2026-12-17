@@ -2984,7 +2984,7 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
                 slotArgs.push(convertTypedArgToBaseArg(ctx, args[i], slotKindMap[parentSlot.fixedParams[i]], i, slotBindings, parentSlot.mutSelf));
             }
             const parentRef = parentSlot.mutSelf ? '&mut self.parent' : '&self.parent';
-            const rawCall = `DerivedExchange::${parentSlot.rustName}(${parentRef}${slotArgs.length ? ', ' + slotArgs.join(', ') : ''})`;
+            const rawCall = `crate::exchange::DerivedExchange::${parentSlot.rustName}(${parentRef}${slotArgs.length ? ', ' + slotArgs.join(', ') : ''})`;
             const keepDict = parentSlot.slotRetTy === 'OptDict' && (parentSig.retTy === 'Market' || parentSig.retTy === 'OptMarket' || parentSig.retTy === 'Currency' || parentSig.retTy === 'OptCurrency');
             const outTy: RustTy = keepDict ? 'OptDict' : parentSig.retTy;
             const resExpr = outTy === 'Void' ? `{ ${rawCall}; }` : (keepDict ? rawCall : coerce(typed(rawCall, parentSlot.slotRetTy), outTy));
@@ -3124,7 +3124,7 @@ function printSuperCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 's
                 slotArgs.push(convertTypedArgToBaseArg(ctx, args[i], slotKindMap[superSlot.fixedParams[i]], i, slotBindings, superSlot.mutSelf));
             }
             const parentRef = superSlot.mutSelf ? '&mut self.parent' : '&self.parent';
-            const rawCall = `DerivedExchange::${superSlot.rustName}(${parentRef}${slotArgs.length ? ', ' + slotArgs.join(', ') : ''})`;
+            const rawCall = `crate::exchange::DerivedExchange::${superSlot.rustName}(${parentRef}${slotArgs.length ? ', ' + slotArgs.join(', ') : ''})`;
             const keepDict = superSlot.slotRetTy === 'OptDict' && (sig.retTy === 'Market' || sig.retTy === 'OptMarket' || sig.retTy === 'Currency' || sig.retTy === 'OptCurrency');
             const outTy: RustTy = keepDict ? 'OptDict' : sig.retTy;
             const resExpr = outTy === 'Void' ? `{ ${rawCall}; }` : (keepDict ? rawCall : coerce(typed(rawCall, superSlot.slotRetTy), outTy));

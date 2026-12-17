@@ -253,7 +253,7 @@ export class RustPrinter implements IRPrinter {
         lines.push('use indexmap::IndexMap;');
         lines.push('use crate::{Config, ExchangeError, Params, Result};');
         lines.push('use crate::error::CaughtError;');
-        lines.push('use crate::exchange::{CallDynamicChecked, DerivedExchange, Exchange, ExchangeRuntime};');
+        lines.push('use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};');
         lines.push('use crate::exchange_generated::ExchangeBase;');
         lines.push('use crate::exchange_stubs::enqueue_spawn_refs;');
         if (this.isWs || this.isPrediction) {
@@ -417,7 +417,7 @@ export class RustPrinter implements IRPrinter {
 
     private emitDerivedExchangeImpl(lines: string[]): void {
         const name = this.structName;
-        lines.push(`impl DerivedExchange for ${name} {`);
+        lines.push(`impl crate::exchange::DerivedExchange for ${name} {`);
         if (this.parentExchangeId) {
             lines.push('    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }');
             lines.push('    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }');

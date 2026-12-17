@@ -35,7 +35,7 @@ const ASYNC_VIRTUAL = new Set([
 ]);
 
 const EXCHANGE_HEAD = `pub trait ExchangeBase:
-    DerivedExchange
+    crate::exchange::DerivedExchange
     + DerefMut<Target = Exchange>
     + Send
     + Sized
@@ -90,7 +90,7 @@ use futures::FutureExt;
 use indexmap::IndexMap;
 use crate::{Config, ExchangeError, Params, Result};
 use crate::error::CaughtError;
-use crate::exchange::{CallDynamicChecked, DerivedExchange, Exchange, ExchangeRuntime};
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_stubs::{
     enqueue_spawn_refs, resolve_safe_currency, resolve_safe_currency_code,
     resolve_safe_market, resolve_safe_symbol,
@@ -204,11 +204,11 @@ function bodyReferencesParam(m: IRMethod, paramName: string): boolean {
 function staticDispatch(lines: string[], name: string, args: string[]): void {
     const slot = DERIVED_EXCHANGE_SLOTS[name];
     if (!slot) return;
-    lines.push(`        // virtual-dispatch (static: DerivedExchange::${name}(self, ...))`);
+    lines.push(`        // virtual-dispatch (static: crate::exchange::DerivedExchange::${name}(self, ...))`);
     if (slotBorrowsFirstDict(name) && !args[0].endsWith('.as_dict()')) {
         args[0] = `(${args[0]}).as_dict()`;
     }
-    const call = `DerivedExchange::${name}(${['self', ...args].join(', ')})`;
+    const call = `crate::exchange::DerivedExchange::${name}(${['self', ...args].join(', ')})`;
     if (SUPER_SHIMS.has(name)) lines.push(`        ${call}`);
     else if (slot.retType === 'Value') lines.push(`        { let __v = ${call}; if !matches!(__v, Value::Null) { return __v; } }`);
     else if (name === 'handle_errors') lines.push(`        { let __v = ${call}; if __v.is_some() { return __v; } }`);
