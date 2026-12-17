@@ -17,8 +17,6 @@
 //! aliasing. Each client owns its own `std::sync::Mutex<ClientCore>` (never
 //! held across `.await`) and its own unbounded inbound `Message` channel.
 
-#![allow(dead_code)]
-
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, RwLock};
@@ -109,15 +107,12 @@ struct ClientCore {
     /// settled value, not consume it) and because settling one must also clear
     /// its `futures` entry so the NEXT cycle can elect a fresh leader.
     flights: HashMap<String, FlightSlot>,
-    connected: bool,
-    closed: bool,
     last_pong_ms: i64,
     keep_alive_ms: Option<i64>,
     /// Static-WS-test mock transport. When `mock` is set, `send_text` records the
     /// (JSON-parsed) outgoing frame into `mock_sent` instead of relying on a
     /// socket, and no real connection is ever opened. `ws_test_completed` is the
     /// watch side's done-flag the frame injector's rejection loop polls.
-    mock: bool,
     mock_sent: Vec<Value>,
     ws_test_completed: bool,
     /// Wakeup channel for this client's waiters (mock `next_message`,
@@ -207,6 +202,19 @@ enum ConnectClaim {
 fn bump(c: &mut ClientCore) {
     let next = *c.gen_tx.borrow() + 1;
     let _ = c.gen_tx.send(next);
+}
+
+fn clear_core_state(c: &mut ClientCore) {
+    c.resolved.clear();
+    c.resolved_ohlcv.clear();
+    c.resolved_list.clear();
+    c.resolved_dict.clear();
+    c.rejections.clear();
+    c.subscriptions.clear();
+    c.subscriptions_cache = None;
+    c.futures.clear();
+    c.futures_cache = None;
+    c.flights.clear();
 }
 
 /// Settle an open single-flight and clear its `futures` entry, so the next
@@ -323,7 +331,7 @@ impl ClientState {
     #[cfg(test)]
     fn push_incoming(&self, v: Value) {
         self.with(|c| {
-            if c.mock {
+            if self.is_mock() {
                 c.mock_incoming.push_back(v);
                 bump(c);
             } else if let Some(tx) = &c.pending_in_tx {
@@ -348,7 +356,7 @@ impl ClientState {
         if self.mock.load(Ordering::Acquire) {
             let mut rx = self.waiter();
             loop {
-                let (next, closed) = self.with(|c| (c.mock_incoming.pop_front(), c.closed));
+                let (next, closed) = self.with(|c| (c.mock_incoming.pop_front(), self.is_closed()));
                 if next.is_some() {
                     return next;
                 }
@@ -571,7 +579,7 @@ impl ClientState {
         // Static-WS-test mock transport: record the frame (JSON-parsed, like the
         // TS `client.connection.send` stub) instead of hitting a socket.
         self.with(|c| {
-            if c.mock {
+            if self.is_mock() {
                 c.mock_sent.push(parse_text(&s));
                 return true;
             }
@@ -641,8 +649,6 @@ impl ClientState {
     /// wake reader and any `gen_rx` waiters).
     fn close_local(&self) {
         self.with_mut(|c| {
-            c.closed = true;
-            c.connected = false;
             c.outgoing = None;
             c.pending_in_tx = None;
             self.connected.store(false, Ordering::Release);
@@ -668,18 +674,7 @@ impl ClientState {
     /// Internal wipe only — the transpiled `client.reset(error)` goes through
     /// `reset_with_error` below, which delivers the error first.
     pub fn reset(&self) {
-        self.with_mut(|c| {
-            c.resolved.clear();
-            c.resolved_ohlcv.clear();
-            c.resolved_list.clear();
-            c.resolved_dict.clear();
-            c.rejections.clear();
-            c.subscriptions.clear();
-            c.subscriptions_cache = None;
-            c.futures.clear();
-            c.futures_cache = None;
-            c.flights.clear();
-        });
+        self.with_mut(clear_core_state);
     }
 
     /// TS `client.reset(error)` — reject every pending future/flight with the
@@ -1000,10 +995,8 @@ pub async fn ensure_client_with_options(
     validate_server_ssl: bool,
 ) -> Result<Arc<ClientState>, String> {
     // Fast path: already-connected live client (zero Mutex lock, zero waiter clone).
-    if let Some(state) = get_client(url) {
-        if state.connected.load(Ordering::Acquire) {
-            return Ok(state);
-        }
+    if let Some(state) = get_connected_client(url) {
+        return Ok(state);
     }
     let state = ensure_slot(url);
     // The per-client lock elects exactly one dialer per slot; a caller that loses the
@@ -1012,9 +1005,9 @@ pub async fn ensure_client_with_options(
     loop {
         let mut rx = state.waiter();
         match state.with(|c| {
-            if c.closed {
+            if state.is_closed() {
                 ConnectClaim::Closed
-            } else if c.connected {
+            } else if state.connected.load(Ordering::Acquire) {
                 ConnectClaim::Connected
             } else if c.connecting {
                 ConnectClaim::Wait
@@ -1057,7 +1050,7 @@ pub async fn ensure_client_with_options(
     };
     let (mut write, mut read) = ws.split();
     let channels = state.with(|c| {
-        if c.closed {
+        if state.is_closed() {
             return Err(format!("[NetworkError] ws {url} closed while connecting"));
         }
         match (c.pending_rx.take(), c.pending_in_tx.take()) {
@@ -1118,13 +1111,7 @@ pub async fn ensure_client_with_options(
         // Mark closed BEFORE dropping `in_tx`: any consumer drains all pre-close
         // frames already in the channel before observing `Disconnected`/`None`,
         // and once `None` is observed `closed` is already visible.
-        st.with_mut(|c| {
-            c.connected = false;
-            c.closed = true;
-            c.outgoing = None;
-            st.connected.store(false, Ordering::Release);
-            st.closed.store(true, Ordering::Release);
-        });
+        st.close_local();
         drop(in_tx);
         let mut map = WS_CLIENTS.write().unwrap_or_else(|e| e.into_inner());
         if map.get(&st.url).is_some_and(|e| Arc::ptr_eq(e, &st)) {
@@ -1150,7 +1137,6 @@ pub async fn ensure_client_with_options(
     });
 
     state.with_mut(|c| {
-        c.connected = true;
         c.connecting = false;
         state.connected.store(true, Ordering::Release);
     });
@@ -1202,11 +1188,8 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             futures: HashSet::new(),
             futures_cache: None,
             flights: HashMap::new(),
-            connected: false,
-            closed: false,
             last_pong_ms: now_ms(),
             keep_alive_ms: None,
-            mock: false,
             mock_sent: Vec::new(),
             ws_test_completed: false,
             gen_tx,
@@ -1250,18 +1233,7 @@ pub fn drop_client(url: &str) {
 pub fn mock_setup(url: &str) {
     let c = ensure_slot(url);
     c.with_mut(|core| {
-        core.resolved.clear();
-        core.resolved_ohlcv.clear();
-        core.resolved_list.clear();
-        core.resolved_dict.clear();
-        core.rejections.clear();
-        core.subscriptions.clear();
-        core.subscriptions_cache = None;
-        core.futures.clear();
-        core.futures_cache = None;
-        core.flights.clear();
-        core.mock = true;
-        core.connected = true;
+        clear_core_state(core);
         core.mock_sent.clear();
         // Discard any messages left unconsumed by a prior test on the same URL
         // (e.g. a heartbeat a watchTrades drive loop returned past before
@@ -1312,7 +1284,6 @@ pub fn client_value(url: &str) -> Value {
 /// Typed client handle for the ws drive loop.
 ///
 /// The drive loop shares one handle across iterations. Registry writes remain live.
-#[allow(dead_code)]
 #[derive(Clone)]
 pub struct ClientHandle {
     /// `client.url` — `Value::Str` when the handle names a url, else `Null`.
@@ -1327,7 +1298,6 @@ pub struct ClientHandle {
     client: Option<Arc<ClientState>>,
 }
 
-#[allow(dead_code)]
 impl ClientHandle {
     pub fn from_value(value: &Value) -> ClientHandle {
         if let Value::Dict(m) = value {
@@ -1579,22 +1549,14 @@ impl ClientHandle {
             _ => return Flight::default(),
         };
         let url = self.url();
-        let led = url.as_deref().is_some_and(|u| begin_flight(u, &hash));
+        // Authentication can park a flight on a pseudo-URL before the real URL is known.
+        let led = url.as_deref().is_some_and(|u| ensure_slot(u).flight_begin(&hash));
         Flight { url, hash: Some(hash), led, entry: false }
     }
     pub fn reusable_future(&self, hash: impl Into<Value>) -> Flight {
         self.future(hash)
     }
 }
-
-/// Open-or-join the single-flight for `hash` on `url`, creating the registry
-/// slot if the client has not been dialed yet (venue `authenticate` parks its
-/// flights on a never-dialed pseudo-url, because the real user-data url embeds
-/// the credential the flight is fetching).
-fn begin_flight(url: &str, hash: &str) -> bool {
-    ensure_slot(url).flight_begin(hash)
-}
-
 
 /// The `Value` a `client.future ()` / `client.reusableFuture ()` call hands
 /// back: enough to find the flight again (its client's url + the hash).
@@ -1669,13 +1631,14 @@ impl From<Flight> for Value {
 impl From<&Value> for Flight {
     fn from(v: &Value) -> Flight {
         let led = matches!(v.at("__ws_flight_led"), Value::Bool(true));
-        let entry = matches!(v.at("__ws_flight_hash"), Value::Null) && future_hash_of(v).is_some();
+        let entry = matches!(v.at("__ws_flight_hash"), Value::Null)
+            && matches!(v.at("__ws_future_hash"), Value::Str(_));
         Flight { url: url_of(v), hash: flight_hash_of(v), led, entry }
     }
 }
 
 impl From<&Flight> for Flight {
-    fn from(f: &Flight) -> Flight { Flight { url: f.url.as_deref().map(str::to_owned), hash: f.hash.as_deref().map(str::to_owned), led: f.led, entry: f.entry } }
+    fn from(f: &Flight) -> Flight { f.clone() }
 }
 
 /// The hash a flight handle refers to. Accepts the `futures_value ()` handle
@@ -1768,14 +1731,6 @@ fn handle_get(map: &Value, key: Option<&str>) -> Value {
     match key {
         Some(k) => map.at(k).to_owned(),
         None => Value::Null,
-    }
-}
-
-/// Extract the hash a future handle (`client.futures[hash]`) resolves/rejects.
-fn future_hash_of(client: &Value) -> Option<String> {
-    match client.at("__ws_future_hash") {
-        Value::Str(s) => Some(s.to_string()),
-        _ => None,
     }
 }
 
