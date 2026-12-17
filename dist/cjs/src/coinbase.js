@@ -541,9 +541,8 @@ class coinbase extends coinbase$1["default"] {
         const defaultMethod = this.safeString(this.options, 'fetchTime', 'v2PublicGetTime');
         const method = this.safeString(params, 'method', defaultMethod);
         const paramsOmitted = this.omit(params, 'method');
-        let response = undefined;
         if (method === 'v2PublicGetTime') {
-            response = await this.v2PublicGetTime(paramsOmitted);
+            const response = await this.v2PublicGetTime(paramsOmitted);
             //
             //     {
             //         "data": {
@@ -552,10 +551,10 @@ class coinbase extends coinbase$1["default"] {
             //         }
             //     }
             //
-            response = this.safeDict(response, 'data', {});
+            return this.safeTimestamp2(this.safeDict(response, 'data', {}), 'epoch', 'epochSeconds');
         }
         else {
-            response = await this.v3PublicGetBrokerageTime(paramsOmitted);
+            const response = await this.v3PublicGetBrokerageTime(paramsOmitted);
             //
             //     {
             //         "iso": "2024-02-27T03:37:14Z",
@@ -563,8 +562,8 @@ class coinbase extends coinbase$1["default"] {
             //         "epochMillis": "1709005034333"
             //     }
             //
+            return this.safeTimestamp2(response, 'epoch', 'epochSeconds');
         }
-        return this.safeTimestamp2(response, 'epoch', 'epochSeconds');
     }
     /**
      * @method
@@ -787,9 +786,11 @@ class coinbase extends coinbase$1["default"] {
         const typeV3 = this.safeString(account, 'name');
         const typeV2 = this.safeString(account, 'type');
         const parts = typeV3.split(' ');
+        const accountId = this.safeString2(account, 'id', 'uuid');
+        const accountType = (active !== undefined) ? this.safeStringLower(parts, 1) : typeV2;
         return {
-            'id': this.safeString2(account, 'id', 'uuid'),
-            'type': (active !== undefined) ? this.safeStringLower(parts, 1) : typeV2,
+            'id': accountId,
+            'type': accountType,
             'code': this.safeCurrencyCode(currencyId),
             'info': account,
         };
@@ -807,9 +808,9 @@ class coinbase extends coinbase$1["default"] {
         let accountId = this.safeString(params, 'account_id');
         const paramsOmitted = this.omit(params, 'account_id');
         if (accountId === undefined) {
-            await this.loadAccounts();
-            for (let i = 0; i < this.accounts.length; i++) {
-                const account = this.accounts[i];
+            const accounts = await this.loadAccounts();
+            for (let i = 0; i < accounts.length; i++) {
+                const account = accounts[i];
                 if ((this.safeString(account, 'code') === code) && (this.safeString(account, 'type') === 'wallet')) {
                     accountId = this.safeString(account, 'id');
                     break;
@@ -921,17 +922,17 @@ class coinbase extends coinbase$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let response = undefined;
+        const response = await this.requestAccountTransactions(method, this.extend(request, paramsValue));
+        return this.parseTransactions(this.safeList(response, 'data', []), undefined, since, limit);
+    }
+    async requestAccountTransactions(method, request) {
         if (method === 'v2PrivateGetAccountsAccountIdTransactions') {
-            response = await this.v2PrivateGetAccountsAccountIdTransactions(this.extend(request, paramsValue));
+            return await this.v2PrivateGetAccountsAccountIdTransactions(request);
         }
         else if (method === 'v2PrivateGetAccountsAccountIdWithdrawals') {
-            response = await this.v2PrivateGetAccountsAccountIdWithdrawals(this.extend(request, paramsValue));
+            return await this.v2PrivateGetAccountsAccountIdWithdrawals(request);
         }
-        else {
-            response = await this.v2PrivateGetAccountsAccountIdDeposits(this.extend(request, paramsValue));
-        }
-        return this.parseTransactions(this.safeList(response, 'data', []), undefined, since, limit);
+        return await this.v2PrivateGetAccountsAccountIdDeposits(request);
     }
     /**
      * @method
@@ -1354,6 +1355,8 @@ class coinbase extends coinbase$1["default"] {
                 side = 'buy';
             }
         }
+        const sideValue = (side === 'unknown_order_side') ? undefined : side;
+        const takerOrMakerValue = (takerOrMaker === 'unknown_liquidity_indicator') ? undefined : takerOrMaker;
         return this.safeTrade({
             'info': trade,
             'id': this.safeString2(trade, 'id', 'trade_id'),
@@ -1362,8 +1365,8 @@ class coinbase extends coinbase$1["default"] {
             'datetime': datetime,
             'symbol': symbol,
             'type': undefined,
-            'side': (side === 'unknown_order_side') ? undefined : side,
-            'takerOrMaker': (takerOrMaker === 'unknown_liquidity_indicator') ? undefined : takerOrMaker,
+            'side': sideValue,
+            'takerOrMaker': takerOrMakerValue,
             'price': priceString,
             'amount': amountString,
             'cost': cost,
@@ -1476,6 +1479,15 @@ class coinbase extends coinbase$1["default"] {
         }
         return result;
     }
+    async requestContractProducts(params = {}) {
+        try {
+            // The separate INTX request for perpetual products is deprecated.
+            return await this.v3PublicGetBrokerageMarketProducts(this.extend(params, { 'product_type': 'FUTURE' }));
+        }
+        catch (e) {
+            return {}; // some users don't have access to contracts
+        }
+    }
     async fetchMarketsV3(params = {}) {
         const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(params, 'fetchMarkets', 'usePrivate', false);
         const spotUnresolvedPromises = [];
@@ -1557,28 +1569,9 @@ class coinbase extends coinbase$1["default"] {
         //    }
         //
         const promises = await Promise.all(spotUnresolvedPromises);
-        let unresolvedContractPromises = [];
-        try {
-            unresolvedContractPromises = [
-                this.v3PublicGetBrokerageMarketProducts(this.extend(paramsUsePrivate, { 'product_type': 'FUTURE' })),
-                // deprecated INTX call, coinbase may return to using this approach for swap markets
-                // this.v3PublicGetBrokerageMarketProducts (this.extend (paramsUsePrivate, { 'product_type': 'FUTURE', 'contract_expiry_type': 'PERPETUAL' })),
-            ];
-        }
-        catch (e) {
-            unresolvedContractPromises = []; // the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
-        }
-        let contractPromises = undefined;
-        try {
-            contractPromises = await Promise.all(unresolvedContractPromises); // some users don't have access to contracts
-        }
-        catch (e) {
-            contractPromises = [];
-        }
+        const contractProducts = await this.requestContractProducts(paramsUsePrivate);
         const spot = this.safeDict(promises, 0, {});
         const fees = this.safeDict(promises, 1, {});
-        const expiringFutures = this.safeDict(contractPromises, 0, {});
-        const perpetualFutures = this.safeDict(contractPromises, 1, {});
         //
         //     {
         //         "total_volume": 0,
@@ -1607,18 +1600,11 @@ class coinbase extends coinbase$1["default"] {
                 result.push(spotMarket);
             }
         }
-        const futureData = this.safeList(expiringFutures, 'products', []);
+        const futureData = this.safeList(contractProducts, 'products', []);
         for (let i = 0; i < futureData.length; i++) {
             const futureMarket = this.parseContractMarket(this.safeDict(futureData, i, {}));
             if (futureMarket !== undefined) {
                 result.push(futureMarket);
-            }
-        }
-        const perpetualData = this.safeList(perpetualFutures, 'products', []);
-        for (let i = 0; i < perpetualData.length; i++) {
-            const perpetualMarket = this.parseContractMarket(this.safeDict(perpetualData, i, {}));
-            if (perpetualMarket !== undefined) {
-                result.push(perpetualMarket);
             }
         }
         const newMarkets = [];
@@ -1679,8 +1665,8 @@ class coinbase extends coinbase$1["default"] {
         const marketType = this.safeStringLower(market, 'product_type');
         const tradingDisabled = this.safeBool(market, 'trading_disabled', false);
         const stablePairs = this.safeList(this.options, 'stablePairs', []);
-        const defaultTakerFee = this.safeNumber(this.fees['trading'], 'taker');
-        const defaultMakerFee = this.safeNumber(this.fees['trading'], 'maker');
+        const defaultTakerFee = this.fees['trading']['taker'];
+        const defaultMakerFee = this.fees['trading']['maker'];
         const takerFee = this.inArray(id, stablePairs) ? 0.00001 : this.safeNumber(feeTier, 'taker_fee_rate', defaultTakerFee);
         const makerFee = this.inArray(id, stablePairs) ? 0.0 : this.safeNumber(feeTier, 'maker_fee_rate', defaultMakerFee);
         return this.safeMarketStructure({
@@ -1892,6 +1878,8 @@ class coinbase extends coinbase$1["default"] {
         // CDE charges a fixed USD fee per side per contract, not a rate; 0.0002 approximates it for nano contracts
         const taker = (takerFeeRate !== undefined && takerFeeRate !== null && takerFeeRate !== 0) ? takerFeeRate : this.parseNumber('0.0002');
         const maker = (makerFeeRate !== undefined && makerFeeRate !== null && makerFeeRate !== 0) ? makerFeeRate : this.parseNumber('0.0002');
+        const expiry = (isSwap) ? undefined : expireTimestamp;
+        const expiryDatetime = (isSwap) ? undefined : expireDateTime;
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
@@ -1914,8 +1902,8 @@ class coinbase extends coinbase$1["default"] {
             'taker': taker,
             'maker': maker,
             'contractSize': contractSize,
-            'expiry': (isSwap) ? undefined : expireTimestamp,
-            'expiryDatetime': (isSwap) ? undefined : expireDateTime,
+            'expiry': expiry,
+            'expiryDatetime': expiryDatetime,
             'strike': undefined,
             'optionType': undefined,
             'precision': {
@@ -2171,6 +2159,13 @@ class coinbase extends coinbase$1["default"] {
         }
         return this.filterByArrayTickers(result, 'symbol', symbolsNormalized);
     }
+    async requestTickerProducts(request, params = {}) {
+        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(params, 'fetchTickers', 'usePrivate', false);
+        if (usePrivate) {
+            return await this.v3PrivateGetBrokerageProducts(this.extend(request, paramsUsePrivate));
+        }
+        return await this.v3PublicGetBrokerageMarketProducts(this.extend(request, paramsUsePrivate));
+    }
     async fetchTickersV3(symbols = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -2184,14 +2179,7 @@ class coinbase extends coinbase$1["default"] {
         if (marketType !== undefined && marketType !== 'default') {
             request['product_type'] = (marketType === 'swap') ? 'FUTURE' : 'SPOT';
         }
-        let response = undefined;
-        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(paramsMarketType, 'fetchTickers', 'usePrivate', false);
-        if (usePrivate) {
-            response = await this.v3PrivateGetBrokerageProducts(this.extend(request, paramsUsePrivate));
-        }
-        else {
-            response = await this.v3PublicGetBrokerageMarketProducts(this.extend(request, paramsUsePrivate));
-        }
+        const response = await this.requestTickerProducts(request, paramsMarketType);
         //
         //     {
         //         "products": [
@@ -2288,6 +2276,13 @@ class coinbase extends coinbase$1["default"] {
         };
         return this.parseTicker(bidAskLast, market);
     }
+    async requestProductTrades(method, request, params = {}) {
+        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(params, method, 'usePrivate', false);
+        if (usePrivate) {
+            return await this.v3PrivateGetBrokerageProductsProductIdTicker(this.extend(request, paramsUsePrivate));
+        }
+        return await this.v3PublicGetBrokerageMarketProductsProductIdTicker(this.extend(request, paramsUsePrivate));
+    }
     async fetchTickerV3(symbol, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -2297,14 +2292,7 @@ class coinbase extends coinbase$1["default"] {
             'product_id': market['id'],
             'limit': 1,
         };
-        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(params, 'fetchTicker', 'usePrivate', false);
-        let response = undefined;
-        if (usePrivate) {
-            response = await this.v3PrivateGetBrokerageProductsProductIdTicker(this.extend(request, paramsUsePrivate));
-        }
-        else {
-            response = await this.v3PublicGetBrokerageMarketProductsProductIdTicker(this.extend(request, paramsUsePrivate));
-        }
+        const response = await this.requestProductTrades('fetchTicker', request, params);
         //
         //     {
         //         "trades": [
@@ -2555,17 +2543,17 @@ class coinbase extends coinbase$1["default"] {
             await this.loadMarkets();
         }
         const request = {};
-        let response = undefined;
         const isV3 = this.safeBool(params, 'v3', false);
         const paramsOmitted = this.omit(params, ['v3']);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, paramsOmitted);
         const method = this.safeString(this.options, 'fetchBalance', 'v3PrivateGetBrokerageAccounts');
+        const balanceParams = this.extend(paramsMarketType, { 'type': marketType });
         if ((marketType === 'future') || (marketType === 'swap')) {
-            response = await this.v3PrivateGetBrokerageCfmBalanceSummary(this.extend(request, paramsMarketType));
+            return this.parseCustomBalance(await this.v3PrivateGetBrokerageCfmBalanceSummary(this.extend(request, paramsMarketType)), balanceParams);
         }
         else if ((isV3) || (method === 'v3PrivateGetBrokerageAccounts')) {
             request['limit'] = 250;
-            response = await this.v3PrivateGetBrokerageAccounts(this.extend(request, paramsMarketType));
+            const response = await this.v3PrivateGetBrokerageAccounts(this.extend(request, paramsMarketType));
             // an explicit params.cursor means the caller pages manually
             if (this.safeString(paramsMarketType, 'cursor') === undefined) {
                 let accounts = this.safeList(response, 'accounts', []);
@@ -2581,17 +2569,17 @@ class coinbase extends coinbase$1["default"] {
                     }
                     cursor = nextCursor;
                 }
-                response = this.extend(response, {
+                const combined = this.extend(response, {
                     'accounts': accounts,
                     'has_next': this.safeBool(page, 'has_next', false),
                     'cursor': this.safeString(page, 'cursor'),
                 });
+                return this.parseCustomBalance(combined, balanceParams);
             }
+            return this.parseCustomBalance(response, balanceParams);
         }
-        else {
-            request['limit'] = 250;
-            response = await this.v2PrivateGetAccounts(this.extend(request, paramsMarketType));
-        }
+        request['limit'] = 250;
+        const accountsV2 = await this.v2PrivateGetAccounts(this.extend(request, paramsMarketType));
         //
         // v2PrivateGetAccounts
         //     {
@@ -2663,7 +2651,7 @@ class coinbase extends coinbase$1["default"] {
         //         "size": 9
         //     }
         //
-        return this.parseCustomBalance(response, this.extend(paramsMarketType, { 'type': marketType }));
+        return this.parseCustomBalance(accountsV2, balanceParams);
     }
     /**
      * @method
@@ -3045,9 +3033,9 @@ class coinbase extends coinbase$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        await this.loadAccounts(false, params);
-        for (let i = 0; i < this.accounts.length; i++) {
-            const account = this.accounts[i];
+        const accounts = await this.loadAccounts(false, params);
+        for (let i = 0; i < accounts.length; i++) {
+            const account = accounts[i];
             if (this.safeString(account, 'code') === code) {
                 return this.safeString(account, 'id');
             }
@@ -3103,7 +3091,7 @@ class coinbase extends coinbase$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'spot', false)) {
+        if (!market['spot']) {
             throw new errors.NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -3144,7 +3132,7 @@ class coinbase extends coinbase$1["default"] {
         }
         const market = this.market(symbol);
         const id = this.safeString(this.options, 'brokerId', 'ccxt');
-        let request = {
+        const request = {
             'client_order_id': id + '-' + this.uuid(),
             'product_id': market['id'],
             'side': side.toUpperCase(),
@@ -3268,7 +3256,7 @@ class coinbase extends coinbase$1["default"] {
             if (isStop || isStopLoss || isTakeProfit) {
                 throw new errors.NotSupported(this.id + ' createOrder() only stop limit orders are supported');
             }
-            if ((this.safeBool(market, 'spot', false)) && (side === 'buy')) {
+            if ((market['spot']) && (side === 'buy')) {
                 let total = undefined;
                 const [createMarketBuyOrderRequiresPrice, paramsRequiresPrice] = this.handleOptionBoolAndParams(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
                 const cost = this.safeNumber(paramsRequiresPrice, 'cost');
@@ -3315,15 +3303,7 @@ class coinbase extends coinbase$1["default"] {
             }
         }
         const paramsOmitted = this.omit(paramsBase, ['timeInForce', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPrice', 'stop_price', 'stopDirection', 'stop_direction', 'clientOrderId', 'postOnly', 'post_only', 'end_time', 'marginMode']);
-        const preview = this.safeBool2(paramsOmitted, 'preview', 'test', false);
-        let response = undefined;
-        if (preview) {
-            request = this.omit(request, 'client_order_id');
-            response = await this.v3PrivatePostBrokerageOrdersPreview(this.extend(request, this.omit(paramsOmitted, ['preview', 'test'])));
-        }
-        else {
-            response = await this.v3PrivatePostBrokerageOrders(this.extend(request, paramsOmitted));
-        }
+        const response = await this.submitBrokerageOrder(request, paramsOmitted);
         //
         // successful order
         //
@@ -3374,6 +3354,14 @@ class coinbase extends coinbase$1["default"] {
         }
         const data = this.safeDict(response, 'success_response', {});
         return this.parseOrder(data, market);
+    }
+    async submitBrokerageOrder(request, params = {}) {
+        const preview = this.safeBool2(params, 'preview', 'test', false);
+        if (preview) {
+            const previewRequest = this.omit(request, 'client_order_id');
+            return await this.v3PrivatePostBrokerageOrdersPreview(this.extend(previewRequest, this.omit(params, ['preview', 'test'])));
+        }
+        return await this.v3PrivatePostBrokerageOrders(this.extend(request, params));
     }
     parseOrder(order, market = undefined) {
         //
@@ -3641,13 +3629,11 @@ class coinbase extends coinbase$1["default"] {
             request['price'] = this.priceToPrecision(symbol, price);
         }
         const preview = this.safeBool2(params, 'preview', 'test', false);
-        let response = undefined;
         if (preview) {
-            response = await this.v3PrivatePostBrokerageOrdersEditPreview(this.extend(request, this.omit(params, ['preview', 'test'])));
+            const previewResponse = await this.v3PrivatePostBrokerageOrdersEditPreview(this.extend(request, this.omit(params, ['preview', 'test'])));
+            return this.parseOrder(this.extend({}, previewResponse), market);
         }
-        else {
-            response = await this.v3PrivatePostBrokerageOrdersEdit(this.extend(request, params));
-        }
+        const response = await this.v3PrivatePostBrokerageOrdersEdit(this.extend(request, params));
         //
         //     {
         //         "success": true,
@@ -4010,14 +3996,13 @@ class coinbase extends coinbase$1["default"] {
         else {
             request['end'] = windowEnd;
         }
-        let response = undefined;
         const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(paramsOmitted, 'fetchOHLCV', 'usePrivate', false);
         if (usePrivate) {
-            response = await this.v3PrivateGetBrokerageProductsProductIdCandles(this.extend(request, paramsUsePrivate));
+            const privateResponse = await this.v3PrivateGetBrokerageProductsProductIdCandles(this.extend(request, paramsUsePrivate));
+            const privateCandles = this.safeList(privateResponse, 'candles', []);
+            return this.parseOHLCVs(privateCandles, market, timeframe, since, limitValue);
         }
-        else {
-            response = await this.v3PublicGetBrokerageMarketProductsProductIdCandles(this.extend(request, paramsUsePrivate));
-        }
+        const response = await this.v3PublicGetBrokerageMarketProductsProductIdCandles(this.extend(request, paramsUsePrivate));
         //
         //     {
         //         "candles": [
@@ -4091,14 +4076,7 @@ class coinbase extends coinbase$1["default"] {
         else if (since !== undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchTrades() requires a `until` parameter when you use `since` argument');
         }
-        let response = undefined;
-        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(paramsUntil, 'fetchTrades', 'usePrivate', false);
-        if (usePrivate) {
-            response = await this.v3PrivateGetBrokerageProductsProductIdTicker(this.extend(request, paramsUsePrivate));
-        }
-        else {
-            response = await this.v3PublicGetBrokerageMarketProductsProductIdTicker(this.extend(request, paramsUsePrivate));
-        }
+        const response = await this.requestProductTrades('fetchTrades', request, paramsUntil);
         //
         //     {
         //         "trades": [
@@ -4115,8 +4093,7 @@ class coinbase extends coinbase$1["default"] {
         //         ]
         //     }
         //
-        const trades = this.safeList(response, 'trades', []);
-        return this.parseTrades(trades, market, since, limit);
+        return this.parseTrades(this.safeList(response, 'trades', []), market, since, limit);
     }
     /**
      * @method
@@ -4214,14 +4191,7 @@ class coinbase extends coinbase$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
-        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(params, 'fetchOrderBook', 'usePrivate', false);
-        if (usePrivate) {
-            response = await this.v3PrivateGetBrokerageProductBook(this.extend(request, paramsUsePrivate));
-        }
-        else {
-            response = await this.v3PublicGetBrokerageMarketProductBook(this.extend(request, paramsUsePrivate));
-        }
+        const response = await this.requestProductBook(request, params);
         //
         //     {
         //         "pricebook": {
@@ -4246,6 +4216,13 @@ class coinbase extends coinbase$1["default"] {
         const time = this.safeString(data, 'time');
         const timestamp = this.parse8601(time);
         return this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks', 'price', 'size');
+    }
+    async requestProductBook(request, params = {}) {
+        const [usePrivate, paramsUsePrivate] = this.handleOptionBoolAndParams(params, 'fetchOrderBook', 'usePrivate', false);
+        if (usePrivate) {
+            return await this.v3PrivateGetBrokerageProductBook(this.extend(request, paramsUsePrivate));
+        }
+        return await this.v3PublicGetBrokerageMarketProductBook(this.extend(request, paramsUsePrivate));
     }
     /**
      * @method
@@ -4406,7 +4383,7 @@ class coinbase extends coinbase$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        const [request, paramsValue] = await this.prepareAccountRequestWithCurrencyCode(this.safeString(currency, 'code'), undefined, params);
+        const [request, paramsValue] = await this.prepareAccountRequestWithCurrencyCode(currency['code'], undefined, params);
         const response = await this.v2PrivateGetAccountsAccountIdAddresses(this.extend(request, paramsValue));
         //
         //    {
@@ -5150,7 +5127,7 @@ class coinbase extends coinbase$1["default"] {
         for (let i = 0; i < this.symbols.length; i++) {
             const symbol = this.safeString(this.symbols, i, '');
             const market = this.market(symbol);
-            if ((isSpot && (this.safeBool(market, 'spot', false))) || (!isSpot && (!this.safeBool(market, 'spot', false)))) {
+            if ((isSpot && (market['spot'])) || (!isSpot && (!market['spot']))) {
                 result[symbol] = {
                     'info': response,
                     'symbol': symbol,
@@ -5321,7 +5298,7 @@ class coinbase extends coinbase$1["default"] {
                 fullPath += '?' + this.urlencodeWithArrayRepeat(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
@@ -5480,7 +5457,8 @@ class coinbase extends coinbase$1["default"] {
             }
         }
         const advancedTrade = this.safeBool(this.options, 'advanced', false);
-        if (!('data' in response) && !advancedTrade) {
+        const envelope = ((response === null) || Array.isArray(response)) ? {} : response;
+        if (!('data' in envelope) && !advancedTrade) {
             throw new errors.ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
         }
         return undefined;

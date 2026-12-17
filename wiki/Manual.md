@@ -1099,14 +1099,17 @@ Each network is an associative array (aka dictionary) with the following keys:
     'baseId':  'btc',         // any string, exchange-specific base currency id
     'quoteId': 'usd',         // any string, exchange-specific quote currency id
     'active':   true,         // boolean, market status
-    'type':    'spot',        // spot for spot, future for expiry futures, swap for perpetual swaps, 'option' for options
+    'type':    'spot',        // spot for spot, future for expiry futures, swap for perpetual swaps, 'option' for options, cfd
     'spot':     true,         // whether the market is a spot market
     'margin':   true,         // whether the market is a margin market
     'future':   false,        // whether the market is a expiring future
     'swap':     false,        // whether the market is a perpetual swap
+    'cfd':      false,        // whether the market is a cfd
     'option':   false,        // whether the market is an option contract
-    'stock':    false,        // whether the market is for a stock
+    'product':  'crypto',     // asset class of the underlying: crypto, forex, stock, etf, bond, commodity, fiat
+    'tokenized':false,        // whether the market is a tokenized representation of an asset (e.g. tokenized stock, tokenized forex...)
     'contract': false,        // whether the market is a future, a perpetual swap, or an option
+    'stock':    false,        // whether the market is for a stock
     'settle':   'USDT',       // the unified currency code that the contract will settle in, only set if `contract` is true
     'settleId': 'usdt',       // the currencyId of that the contract will settle in, only set if `contract` is true
     'contractSize': 1,        // the size of one contract, only used if `contract` is true
@@ -1163,6 +1166,9 @@ Each market is an associative array (aka dictionary) with the following keys:
 - `optionType`. The type of the option, `call` option represents an option with the right to buy and `put` an option with the right to sell.
 - `strike`. Price at which an option can be bought or sold when it is exercised.
 - `stock`. A boolean indicating whether the market represents a stock instrument.
+- `tokenized`. A boolean indicating whether the market represents a tokenized instrument.
+- `cfd`. A boolean indicating whether the market represents a cfd contract.
+- `product`. A string indicating which kind of asset class is the market.
 
 ### Bitget Stock Market Routing
 

@@ -7,25 +7,19 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchTradingFeeAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchTradingFeeBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchTradingFee"
+		outcome1 := <-exchange.(ccxt.IFetchTradingFee).FetchTradingFeeAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		fee := ccxt.StructResultMap(outcome1.Value, ccxt.TradingFeeInterfaceToMap)
+		AssertDictionaryResponse(exchange, method, fee, symbol)
+		TestTradingFee(exchange, skippedProperties, method, symbol, fee)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchTradingFeeBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchTradingFee"
-
-	r := <-exchange.(ccxt.IFetchTradingFee).FetchTradingFeeAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var fee any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		fee = ccxt.StructBox(r.Value, ccxt.TradingFeeInterfaceToMap)
-	}
-	AssertDictionaryResponse(exchange, method, fee, symbol)
-	TestTradingFee(exchange, skippedProperties, method, symbol, fee)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

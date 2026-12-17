@@ -29,6 +29,7 @@ func (this *Bequant) Describe() map[string]any {
 		"urls": map[string]any{
 			"logo": "https://github.com/user-attachments/assets/01e199a6-5c65-4b03-83ab-7f9827c140f9",
 			"api": map[string]any{
+				// v3
 				"public":  "https://api.bequant.io/api/3",
 				"private": "https://api.bequant.io/api/3",
 			},

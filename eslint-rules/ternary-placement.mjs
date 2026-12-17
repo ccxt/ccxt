@@ -139,7 +139,9 @@ export default {
         if (key === undefined && !options.ignoreScope) {
             return {};
         }
-        const baseline = options.baseline || loadBaseline ();
+        const baseline = options.baseline !== undefined
+            ? options.baseline
+            : (process.env.CCXT_SAFE_NO_BASELINE === '1' ? {} : loadBaseline ());
         const allowed = (key !== undefined && baseline[key] !== undefined) ? baseline[key] : 0;
         const findings = [];
         return {

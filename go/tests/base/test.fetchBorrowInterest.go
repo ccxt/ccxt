@@ -7,27 +7,21 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchBorrowInterestAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchBorrowInterestBody(ch, exchange, skippedProperties, code, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchBorrowInterest"
+		outcome1 := <-exchange.FetchBorrowInterestAsync(code, symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		borrowInterest := ccxt.BorrowInterestsToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, borrowInterest, code)
+		for i := 0; i < len(borrowInterest); i++ {
+			TestBorrowInterest(exchange, skippedProperties, method, borrowInterest[i], code, symbol)
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchBorrowInterestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchBorrowInterest"
-
-	r := <-exchange.FetchBorrowInterestAsync(code, symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var borrowInterest []any = nil
-	if r.Value != nil {
-		borrowInterest = ccxt.BorrowInterestsToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, borrowInterest, code)
-	for i := 0; i < len(borrowInterest); i++ {
-		TestBorrowInterest(exchange, skippedProperties, method, borrowInterest[i], code, symbol)
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

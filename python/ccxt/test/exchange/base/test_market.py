@@ -45,10 +45,12 @@ def test_market(exchange, skipped_properties, method, market):
         'settle': 'XYZ',
         'settleId': 'Xyz',
         'precision': {
+            # todo : handle precision types after another PR is merged
             'price': exchange.parse_number('0.001'),
             'amount': exchange.parse_number('0.001'),
             'cost': exchange.parse_number('0.001'),
         },
+        # value limits when placing orders on this market
         'limits': {
             'amount': {
                 'min': exchange.parse_number('0.01'),
@@ -58,6 +60,7 @@ def test_market(exchange, skipped_properties, method, market):
                 'min': exchange.parse_number('0.01'),
                 'max': exchange.parse_number('1000'),
             },
+            # order cost = price * amount
             'cost': {
                 'min': exchange.parse_number('0.01'),
                 'max': exchange.parse_number('1000'),
@@ -78,6 +81,8 @@ def test_market(exchange, skipped_properties, method, market):
     swap = market['swap']
     future = market['future']
     option = market['option']
+    cfd = exchange.safe_bool(market, 'cfd')  # todo mandatory
+    is_cfd = (cfd is not None) and cfd
     index = exchange.safe_bool(market, 'index')  # todo: unify
     is_index = (index is not None) and index
     linear = market['linear']
@@ -124,26 +129,48 @@ def test_market(exchange, skipped_properties, method, market):
     test_shared_methods.assert_greater(exchange, skipped_properties, method, market, 'maker', '-100')
     test_shared_methods.assert_less(exchange, skipped_properties, method, market, 'maker', '100')
     # validate type ('prediction' for prediction-market exchanges)
-    valid_types = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'other']
+    valid_types = [
+        'spot',
+        'margin',
+        'swap',
+        'future',
+        'option',
+        'index',
+        'prediction',
+        'cfd',
+        'other',
+    ]
     test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'type', valid_types)
+    valid_products = [
+        'crypto',
+        'forex',
+        'stock',
+        'etf',
+        'bond',
+        'commodity',
+        'fiat',
+        'other',
+        None,
+    ]
+    test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'product', valid_products)
     # validate subTypes
     valid_sub_types = ['linear', 'inverse', 'quanto', None]
     test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'subType', valid_sub_types)
     # check if 'type' is consistent
-    checked_types = ['spot', 'swap', 'future', 'option']
+    checked_types = ['spot', 'swap', 'future', 'option']  # todo: cfd
     for i in range(0, len(checked_types)):
         type = checked_types[i]
-        if market[type]:
+        if (market)[type] is True:
             assert type == market['type'], 'market.type (' + market['type'] + ') not equal to "' + type + '"' + log_text
     # check if 'subType' is consistent
-    if (swap) or (future):
+    if (swap is True) or (future is True):
         checked_sub_types = ['linear', 'inverse']
         for i in range(0, len(checked_sub_types)):
             sub_type = checked_sub_types[i]
-            if market[sub_type]:
+            if (market)[sub_type] is True:
                 assert sub_type == market['subType'], 'market.subType (' + market['subType'] + ') not equal to "' + sub_type + '"' + log_text
     # margin check (todo: add margin as mandatory, instead of undefined)
-    if spot:
+    if spot is True:
         # for spot market, 'margin' can be either true/false or undefined
         test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'margin', [True, False, None])
     else:
@@ -153,15 +180,15 @@ def test_market(exchange, skipped_properties, method, market):
     is_prediction = (market['type'] == 'prediction')
     if is_prediction:
         # prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert (spot is not True) and (contract is not True) and (future is not True) and (swap is not True) and (option is not True), 'for prediction market, none of spot/contract/future/swap/option should be set' + log_text
-    elif spot:
-        assert (contract is not True) and (linear is None) and (inverse is None) and (option is not True) and (swap is not True) and (future is not True), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' + log_text
+        assert (spot is not True) and (contract is not True) and (future is not True) and (swap is not True) and (option is not True) and (cfd is not True), 'for prediction market, none of spot/contract/future/swap/option/cfd should be set' + log_text
+    elif spot is True:
+        assert (contract is not True) and (linear is None) and (inverse is None) and (option is not True) and (swap is not True) and (future is not True) and (cfd is not True), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' + log_text
     else:
         # if not spot, any of the below should be true
-        assert (contract) and ((future) or (swap) or (option) or (is_index)), 'for non-spot markets, any of (future/swap/option/index) should be set' + log_text
+        assert (contract is True) and ((future is True) or (swap is True) or (option is True) or is_index or is_cfd), 'for non-spot markets, any of (future/swap/option/index/cfd) should be set' + log_text
     contract_size = exchange.safe_string(market, 'contractSize')
     # contract fields
-    if (contract) and not is_inactive_market:
+    if (contract is True) and not is_inactive_market:
         if is_quanto:
             assert linear is False, 'linear must be false when "quanto" is true' + log_text
             assert inverse is False, 'inverse must be false when "quanto" is true' + log_text
@@ -184,14 +211,14 @@ def test_market(exchange, skipped_properties, method, market):
         # settle should be undefined
         assert (market['settle'] is None) and (market['settleId'] is None), '"settle" must be undefined when "contract" is false' + log_text
     # future, swap and option should be mutually exclusive
-    if market['future']:
+    if market['future'] is True:
         assert (market['swap'] is not True) and (market['option'] is not True) and (not is_index), 'market swap and option must be false when "future" is true' + log_text
-    elif market['swap']:
+    elif market['swap'] is True:
         assert (future is not True) and (option is not True), 'market future and option must be false when "swap" is true' + log_text
-    elif market['option']:
+    elif market['option'] is True:
         assert (future is not True) and (swap is not True), 'market future and swap must be false when "option" is true' + log_text
     # check specific fields for options & futures
-    if (option) or (future):
+    if (option is True) or (future is True):
         # future or option markets need 'expiry' and 'expiryDatetime'
         assert market['expiry'] is not None, '"expiry" must be defined when "future" is true' + log_text
         assert market['expiryDatetime'] is not None, '"expiryDatetime" must be defined when "future" is true' + log_text
@@ -199,7 +226,7 @@ def test_market(exchange, skipped_properties, method, market):
         iso_string = exchange.iso8601(market['expiry'])
         assert market['expiryDatetime'] == iso_string, 'expiryDatetime ("' + market['expiryDatetime'] + '") must be equal to expiry in iso8601 format "' + iso_string + '"' + log_text
         test_shared_methods.assert_greater(exchange, skipped_properties, method, market, 'expiry', '0')
-        if option:
+        if option is True:
             # strike should be defined
             assert (('strike' in skipped_properties) or market['strike'] is not None), '"strike" must be defined when "option" is true' + log_text
             test_shared_methods.assert_greater(exchange, skipped_properties, method, market, 'strike', '0')
@@ -210,7 +237,7 @@ def test_market(exchange, skipped_properties, method, market):
             # if not option, then strike and optionType should be undefined
             assert market['strike'] is None, '"strike" must be undefined when "option" is false' + log_text
             assert market['optionType'] is None, '"optionType" must be undefined when "option" is false' + log_text
-    elif spot:
+    elif spot is True:
         # otherwise, expiry needs to be undefined
         assert (market['expiry'] is None) and (market['expiryDatetime'] is None), '"expiry" and "expiryDatetime" must be undefined when it is not future|option market' + log_text
     # check precisions
@@ -237,7 +264,8 @@ def test_market(exchange, skipped_properties, method, market):
         key = limits_keys[i]
         limit_entry = limits[key]
         if is_inactive_market:
-            continue  # check limits
+            # for inactive markets, there might be `0` for min & max values, so we skip
+            continue
         if not ('limits' in skipped_properties):
             # min >= 0
             test_shared_methods.assert_greater_or_equal(exchange, skipped_properties, method, limit_entry, 'min', '0')

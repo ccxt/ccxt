@@ -19,6 +19,8 @@ public abstract class TypedMap extends AbstractMap<String, Object> {
     protected TypedMap(Object raw) {
         if (raw instanceof TypedMap view) {
             this.raw = view.raw;
+        } else if (raw instanceof io.github.ccxt.ws.WsOrderBook book) {
+            this.raw = book.readView();
         } else if (raw instanceof Map<?, ?> m) {
             this.raw = (Map<String, Object>) m;
         } else {
@@ -26,7 +28,7 @@ public abstract class TypedMap extends AbstractMap<String, Object> {
         }
     }
 
-    /** The backing payload map (same identity the core returned). */
+    /** The backing payload map, with snapshot reads for live WebSocket books. */
     public Map<String, Object> raw() { return raw; }
 
     @Override public Set<Map.Entry<String, Object>> entrySet() { return raw.entrySet(); }

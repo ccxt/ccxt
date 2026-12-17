@@ -1,5 +1,5 @@
 import Exchange from './abstract/digifinex.js';
-import type { Balances, Bool, BorrowInterest, CancellationRequest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, Dict, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, NullableDict, DepositWithdrawFees, Status, FundingHistory } from './base/types.js';
+import type { Balances, Bool, BorrowInterest, CancellationRequest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, Dict, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, NullableDict, NullableList, DepositWithdrawFees, Status, FundingHistory } from './base/types.js';
 /**
  * @class digifinex
  * @augments Exchange
@@ -41,6 +41,7 @@ export default class digifinex extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
+    fetchBalanceResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     /**
      * @method
      * @name digifinex#fetchOrderBook
@@ -108,7 +109,7 @@ export default class digifinex extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name digifinex#fetchOHLCV
@@ -144,6 +145,7 @@ export default class digifinex extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitOrder(request: Dict, isSwap: boolean, isMargin: boolean): Promise<Dict>;
     /**
      * @method
      * @name digifinex#createOrders
@@ -179,6 +181,7 @@ export default class digifinex extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    cancelOrderResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     parseCancelOrders(response: Dict, symbolsById?: Dict): Order[];
     /**
      * @method
@@ -220,6 +223,7 @@ export default class digifinex extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOpenOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    fetchOpenOrdersResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     /**
      * @method
      * @name digifinex#fetchOrders
@@ -233,6 +237,7 @@ export default class digifinex extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    fetchOrdersResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     /**
      * @method
      * @name digifinex#fetchOrder
@@ -245,6 +250,7 @@ export default class digifinex extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    fetchOrderResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     /**
      * @method
      * @name digifinex#fetchMyTrades
@@ -258,6 +264,7 @@ export default class digifinex extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    fetchMyTradesResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     parseLedgerEntryType(type: Str): Str;
     parseLedgerEntry(item: Dict, currency?: Currency): LedgerEntry;
     /**
@@ -273,6 +280,7 @@ export default class digifinex extends Exchange {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     fetchLedger(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<LedgerEntry[]>;
+    fetchLedgerResponse(isMargin: boolean, marketType: string, query: Dict): Promise<Dict>;
     parseDepositAddress(depositAddress: Dict, currency?: Currency): DepositAddress;
     /**
      * @method
@@ -360,15 +368,8 @@ export default class digifinex extends Exchange {
      * @returns {object} a list of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     fetchCrossBorrowRates(params?: Dict): Promise<CrossBorrowRates>;
-    parseBorrowRate(info: any, currency?: Currency): {
-        currency: Str;
-        rate: number;
-        period: number;
-        timestamp: undefined;
-        datetime: undefined;
-        info: any;
-    };
-    parseBorrowRates(info: any[], codeKey: string): Dict;
+    parseBorrowRate(info: Dict | List | undefined, currency?: Currency): CrossBorrowRate;
+    parseBorrowRates(info: Dict[], codeKey: string): Dict;
     /**
      * @method
      * @name digifinex#fetchFundingRate
@@ -482,7 +483,7 @@ export default class digifinex extends Exchange {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     fetchMarketLeverageTiers(symbol: string, params?: Dict): Promise<LeverageTier[]>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: Dict, market?: Market): LeverageTier[];
     handleMarginModeAndParams(methodName: string, params: Dict, defaultValue: string): [string, Dict];
     handleMarginModeAndParams(methodName: string, params?: Dict, defaultValue?: Str): [Str, Dict];
     /**
@@ -495,7 +496,7 @@ export default class digifinex extends Exchange {
      * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
-    parseDepositWithdrawFees(response: any, codes?: Strings, currencyIdKey?: Str): any;
+    parseDepositWithdrawFees(response: NullableList, codes?: Strings, currencyIdKey?: Str): DepositWithdrawFees;
     /**
      * @method
      * @name digifinex#addMargin
@@ -548,5 +549,5 @@ export default class digifinex extends Exchange {
      */
     setMarginMode(marginMode: string, symbol?: Str, params?: Dict): Promise<Dict>;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

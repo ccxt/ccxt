@@ -188,6 +188,17 @@ public class BitstampApi extends Exchange
     }
 
     /**
+     * Calls the publicGetMarginTiers endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  publicGetMarginTiers (Object... optionalArgs)
+    {
+        return this.callAsync ("publicGetMarginTiers", optionalArgs);
+    }
+
+    /**
      * Calls the privateGetTravelRuleContacts endpoint.
      *
      * @param optionalArgs the request parameters
@@ -243,6 +254,39 @@ public class BitstampApi extends Exchange
     }
 
     /**
+     * Calls the privateGetTravelRuleContactsContactUuid endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetTravelRuleContactsContactUuid (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetTravelRuleContactsContactUuid", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetTravelRuleSatoshiTest endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetTravelRuleSatoshiTest (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetTravelRuleSatoshiTest", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetTravelRuleSatoshiTestSatoshiTestUid endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetTravelRuleSatoshiTestSatoshiTestUid (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetTravelRuleSatoshiTestSatoshiTestUid", optionalArgs);
+    }
+
+    /**
      * Calls the privateGetCryptoTransactionsDeposits endpoint.
      *
      * @param optionalArgs the request parameters
@@ -295,6 +339,127 @@ public class BitstampApi extends Exchange
     public CompletableFuture<List<Object>>  privateGetTradeHistoryPair (Object... optionalArgs)
     {
         return this.callAsync ("privateGetTradeHistoryPair", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetMyMarkets endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetMyMarkets (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetMyMarkets", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetOpenPositions endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetOpenPositions (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetOpenPositions", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetOpenPositionsMarketSymbol endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetOpenPositionsMarketSymbol (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetOpenPositionsMarketSymbol", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetPositionStatusPositionId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetPositionStatusPositionId (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetPositionStatusPositionId", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetPositionHistory endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetPositionHistory (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetPositionHistory", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetPositionHistoryMarketSymbol endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetPositionHistoryMarketSymbol (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetPositionHistoryMarketSymbol", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetPositionSettlementTransactions endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetPositionSettlementTransactions (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetPositionSettlementTransactions", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetPositionSettlementTransactionsTransactionId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetPositionSettlementTransactionsTransactionId (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetPositionSettlementTransactionsTransactionId", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetMarginInfo endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetMarginInfo (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetMarginInfo", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetLeverageSettings endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetLeverageSettings (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetLeverageSettings", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetCollateralCurrencies endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privateGetCollateralCurrencies (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetCollateralCurrencies", optionalArgs);
     }
 
     /**
@@ -397,6 +562,17 @@ public class BitstampApi extends Exchange
     }
 
     /**
+     * Calls the privatePostCryptoTransactionsDepositsDepositId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object or a JSON array, so this endpoint keeps Object
+     */
+    public CompletableFuture<Object>  privatePostCryptoTransactionsDepositsDepositId (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostCryptoTransactionsDepositsDepositId", optionalArgs);
+    }
+
+    /**
      * Calls the privatePostCryptoTransactionsDepositsDepositIdReject endpoint.
      *
      * @param optionalArgs the request parameters
@@ -416,6 +592,17 @@ public class BitstampApi extends Exchange
     public CompletableFuture<Map<String, Object>>  privatePostOpenOrder (Object... optionalArgs)
     {
         return this.callAsync ("privatePostOpenOrder", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostOpenOrders endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  privatePostOpenOrders (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostOpenOrders", optionalArgs);
     }
 
     /**
@@ -705,6 +892,94 @@ public class BitstampApi extends Exchange
     }
 
     /**
+     * Calls the privatePostInstantConvertAddressNew endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostInstantConvertAddressNew (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostInstantConvertAddressNew", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostInstantConvertAddressInfo endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostInstantConvertAddressInfo (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostInstantConvertAddressInfo", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostClosePosition endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostClosePosition (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostClosePosition", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostClosePositions endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostClosePositions (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostClosePositions", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostAdjustPositionCollateral endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object or a JSON array, so this endpoint keeps Object
+     */
+    public CompletableFuture<Object>  privatePostAdjustPositionCollateral (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostAdjustPositionCollateral", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostCollateralChangeImpact endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostCollateralChangeImpact (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostCollateralChangeImpact", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostEstimatedOrderImpact endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostEstimatedOrderImpact (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostEstimatedOrderImpact", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostLeverageSettings endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostLeverageSettings (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostLeverageSettings", optionalArgs);
+    }
+
+    /**
      * Calls the privatePostBtcUnconfirmed endpoint.
      *
      * @param optionalArgs the request parameters
@@ -768,6 +1043,28 @@ public class BitstampApi extends Exchange
     public CompletableFuture<List<Object>>  privatePostAccountOrderData (Object... optionalArgs)
     {
         return this.callAsync ("privatePostAccountOrderData", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostCurrencyWithdrawal endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostCurrencyWithdrawal (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostCurrencyWithdrawal", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostCurrencyAddress endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostCurrencyAddress (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostCurrencyAddress", optionalArgs);
     }
 
     /**
@@ -2561,6 +2858,28 @@ public class BitstampApi extends Exchange
     public CompletableFuture<Map<String, Object>>  privatePostTravelRuleContacts (Object... optionalArgs)
     {
         return this.callAsync ("privatePostTravelRuleContacts", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostTravelRuleAddresses endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostTravelRuleAddresses (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostTravelRuleAddresses", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostTravelRuleSatoshiTest endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostTravelRuleSatoshiTest (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostTravelRuleSatoshiTest", optionalArgs);
     }
 
     /**

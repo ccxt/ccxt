@@ -7,66 +7,46 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchTickerAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchTickerBody(ch, exchange, skippedProperties, symbol)
-	return ch
-}
-func testWatchTickerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchTicker"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	var maxIdleTime int = 5000
-	var idle bool = false
-	for (now < ends) && !idle {
-		var response any = nil
-		var success bool = true
-		var startTime int64 = exchange.Milliseconds()
-
-		{
-			func() (ret_ any) {
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchTicker"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		maxIdleTime := 5000
+		idle := false
+		for (now < ends) && !idle {
+			var response any
+			success := true
+			startTime := exchange.Milliseconds()
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
+						typed1, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(typed1) {
+							panic(e)
 						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							if !IsTemporaryFailure(eErr) {
-								panic(e)
-							}
-							success = false
-							return nil
-						}()
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.(ccxt.IWatchTicker).WatchTickerAsync(symbol)
-				if r.Err != nil {
-					panic(r.Err)
+				outcome2 := <-exchange.(ccxt.IWatchTicker).WatchTickerAsync(symbol)
+				if outcome2.Err != nil {
+					panic(outcome2.Err)
 				}
-				if ccxt.StructAbsent(r.Value) {
-					response = nil
-				} else {
-					response = ccxt.StructBox(r.Value, ccxt.TickerToMap)
-				}
-				return nil
+				response = ccxt.StructResultMap(outcome2.Value, ccxt.TickerToMap)
 			}()
-
-		}
-		now = exchange.Milliseconds()
-		if (success) && (!IsEqual(response, nil)) {
-			dictVal, isDict := response.(map[string]any)
-			Assert((isDict && dictVal != nil), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
-			TestTicker(exchange, skippedProperties, method, response, symbol)
-			if (now - startTime) > int64(maxIdleTime) {
-				idle = true
+			now = exchange.Milliseconds()
+			if success && !IsEqual(response, nil) {
+				dict4, matches3 := response.(map[string]any)
+				Assert(matches3 && (dict4 != nil), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
+				TestTicker(exchange, skippedProperties, method, response, symbol)
+				if (now - startTime) > int64(maxIdleTime) {
+					idle = true
+				}
 			}
 		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

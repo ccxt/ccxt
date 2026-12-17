@@ -13,8 +13,8 @@ class mudrex extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'mudrex',
             'name' => 'Mudrex',
-            'countries' => array( 'IN' ),
-            'rateLimit' => 100, // 10 req/s default
+            'countries' => array('IN'),
+            'rateLimit' => 100,
             'version' => 'v1',
             'pro' => true,
             'certified' => false,
@@ -93,47 +93,100 @@ class mudrex extends Exchange {
             'api' => array(
                 'market' => array(
                     'get' => array(
-                        'price/kline' => array( 'cost' => 1 ),
-                        'price/mark-kline' => array( 'cost' => 1 ),
+                        'price/kline' => array(
+                            'cost' => 1,
+                        ),
+                        'price/mark-kline' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
-                    'get' => array(
-                    ),
+                    'get' => array(),
                 ),
                 'private' => array(
                     'get' => array(
-                        'futures' => array( 'cost' => 1 ),
-                        'futures/{asset_id}' => array( 'cost' => 1 ),
-                        'wallet/funds' => array( 'cost' => 5 ),
-                        'futures/funds' => array( 'cost' => 5 ),
-                        'futures/transactions' => array( 'cost' => 1 ),
-                        'futures/orders' => array( 'cost' => 1 ),
-                        'futures/orders/history' => array( 'cost' => 1 ),
-                        'futures/orders/{order_id}' => array( 'cost' => 1 ),
-                        'futures/positions' => array( 'cost' => 1 ),
-                        'futures/positions/history' => array( 'cost' => 1 ),
-                        'futures/fee/history' => array( 'cost' => 1 ),
-                        'futures/{asset_id}/leverage' => array( 'cost' => 2 ),
-                        'futures/positions/{position_id}/liq-price' => array( 'cost' => 1 ),
+                        'futures' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/{asset_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet/funds' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/funds' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/orders/history' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/positions/history' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/fee/history' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/{asset_id}/leverage' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/positions/{position_id}/liq-price' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'wallet/futures/transfer' => array( 'cost' => 5 ),
-                        'futures/transfers/inr' => array( 'cost' => 5 ),
-                        'futures/{asset_id}/order' => array( 'cost' => 2 ),
-                        'futures/positions/{position_id}/close' => array( 'cost' => 2 ),
-                        'futures/positions/{position_id}/close/partial' => array( 'cost' => 2 ),
-                        'futures/positions/{position_id}/reverse' => array( 'cost' => 2 ),
-                        'futures/positions/{position_id}/add-margin' => array( 'cost' => 2 ),
-                        'futures/positions/{position_id}/riskorder' => array( 'cost' => 2 ),
-                        'futures/{asset_id}/leverage' => array( 'cost' => 2 ),
+                        'wallet/futures/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/transfers/inr' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/{asset_id}/order' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/positions/{position_id}/close' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/positions/{position_id}/close/partial' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/positions/{position_id}/reverse' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/positions/{position_id}/add-margin' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/positions/{position_id}/riskorder' => array(
+                            'cost' => 2,
+                        ),
+                        'futures/{asset_id}/leverage' => array(
+                            'cost' => 2,
+                        ),
                     ),
                     'patch' => array(
-                        'futures/orders/{order_id}' => array( 'cost' => 1 ),
-                        'futures/positions/{position_id}/riskorder' => array( 'cost' => 2 ),
+                        'futures/orders/{order_id}' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/positions/{position_id}/riskorder' => array(
+                            'cost' => 2,
+                        ),
                     ),
                     'delete' => array(
-                        'futures/orders/{order_id}' => array( 'cost' => 2 ),
+                        'futures/orders/{order_id}' => array(
+                            'cost' => 2,
+                        ),
                     ),
                 ),
             ),
@@ -177,10 +230,9 @@ class mudrex extends Exchange {
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
-        $apiUrls = $this->safe_dict($this->urls, 'api', array());
-        $base = $this->safe_string($apiUrls, $apiName);
+        $base = $this->safe_string($this->urls['api'], $apiName);
         if ($base === null) {
-            throw new ExchangeError($this->id . ' unknown API namespace => ' . $apiName);
+            throw new ExchangeError($this->id . ' unknown API namespace: ' . $apiName);
         }
         $url = $base . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
@@ -199,19 +251,36 @@ class mudrex extends Exchange {
                 $isSymbol = $this->safe_string($query, 'is_symbol');
                 if ($isSymbol !== null) {
                     $query = $this->omit($query, 'is_symbol');
-                    $url .= '?' . $this->urlencode(array( 'is_symbol' => $isSymbol ));
+                    $url .= '?' . $this->urlencode(array(
+                        'is_symbol' => $isSymbol,
+                    ));
                 }
                 if (($methodUpper === 'DELETE') && $this->is_empty($query)) {
-                    return array( 'url' => $url, 'method' => $methodUpper, 'body' => null, 'headers' => $requestHeaders );
+                    return array(
+                        'url' => $url,
+                        'method' => $methodUpper,
+                        'body' => null,
+                        'headers' => $requestHeaders,
+                    );
                 }
                 $bodyStr = $this->json($query);
-                return array( 'url' => $url, 'method' => $methodUpper, 'body' => $bodyStr, 'headers' => $requestHeaders );
+                return array(
+                    'url' => $url,
+                    'method' => $methodUpper,
+                    'body' => $bodyStr,
+                    'headers' => $requestHeaders,
+                );
             }
         }
         if (!$this->is_empty($query)) {
             $url .= '?' . $this->urlencode($query);
         }
-        return array( 'url' => $url, 'method' => $methodUpper, 'body' => null, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $methodUpper,
+            'body' => null,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -263,17 +332,17 @@ class mudrex extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.trade.mudrex.com/docs/historical-kline
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {string} [$params->price] "mark" to fetch mark price candles
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.price] "mark" to fetch mark price candles
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -299,9 +368,9 @@ class mudrex extends Exchange {
         if ($since !== null) {
             $startTime = $this->parse_to_int($since / 1000);
         }
-        $windowEnd = $this->parse_to_int($startTime . $duration * $requestLimit);
+        $windowEnd = $this->parse_to_int($startTime + $duration * $requestLimit);
         $until = $this->safe_integer($params, 'until');
-        $paramsOmitted = $this->omit($params, array( 'price', 'until' ));
+        $paramsOmitted = $this->omit($params, array('price', 'until'));
         $cappedEnd = ($windowEnd > $now) ? $now : $windowEnd;
         $endTime = $this->parse_to_int($cappedEnd);
         if ($until !== null) {
@@ -309,11 +378,8 @@ class mudrex extends Exchange {
         }
         $request['start_time'] = $startTime;
         $request['end_time'] = $endTime;
-        if ($priceType === 'mark') {
-            $response = $this->marketGetPriceMarkKline($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->marketGetPriceKline($this->extend($request, $paramsOmitted));
-        }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($priceType === 'mark') ? $this->marketGetPriceMarkKline($requestParams) : $this->marketGetPriceKline($requestParams);
         //
         //     {
         //         "success": true,
@@ -336,23 +402,25 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
-        return $this->fetch_ohlcv($symbol, $timeframe, $since, $limit, $this->extend($params, array( 'price' => 'mark' )));
+        return $this->fetch_ohlcv($symbol, $timeframe, $since, $limit, $this->extend($params, array(
+            'price' => 'mark',
+        )));
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
          */
@@ -375,7 +443,7 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a dictionary of [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
          */
@@ -399,7 +467,7 @@ class mudrex extends Exchange {
             }
             $m = $this->safe_market($sym);
             $symbol = $this->safe_string($m, 'symbol', '');
-            if ($symbols !== null && !$this->in_array($symbol, $symbols)) {
+            if ($symbols !== null && !in_array($symbol, $symbols, true)) {
                 continue;
             }
             $resultTickers[$symbol] = $this->parse_ticker($this->safe_dict($rows, $i, array()), $m);
@@ -450,7 +518,10 @@ class mudrex extends Exchange {
         $pageLimit = 100;
         $paging = true;
         while ($paging) {
-            $q = $this->extend(array( 'limit' => $pageLimit, 'offset' => $offset ), $params);
+            $q = $this->extend(array(
+                'limit' => $pageLimit,
+                'offset' => $offset,
+            ), $params);
             $response = $this->privateGetFutures($q);
             $dataDict = $this->safe_dict($response, 'data');
             $items = array();
@@ -462,8 +533,8 @@ class mudrex extends Exchange {
                     $items = $this->safe_list($dataDict, 'results', array());
                     $itemsLength = count($items);
                 }
-                if (($itemsLength === 0) && (is_array($dataDict) && array_key_exists('symbol' ?? '', $dataDict))) {
-                    $items = array( $dataDict );
+                if (($itemsLength === 0) && (is_array($dataDict) && array_key_exists('symbol', $dataDict))) {
+                    $items = array($dataDict);
                 }
             } else {
                 $items = $this->safe_list($response, 'data', array());
@@ -480,7 +551,7 @@ class mudrex extends Exchange {
                 $paging = false;
             } else {
                 // this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-                $offset = $this->sum($offset, $pageLimit);
+                $offset = ($offset + $pageLimit);
             }
         }
         $result = array();
@@ -494,7 +565,7 @@ class mudrex extends Exchange {
         $ms = $this->safe_string($asset, 'symbol');
         $base = $ms;
         if ($ms !== null && str_ends_with($ms, 'USDT')) {
-            $base = mb_substr($ms, 0, -4 - 0);
+            $base = mb_substr($ms, 0, -4);
         }
         $quote = 'USDT';
         $settle = 'USDT';
@@ -524,8 +595,8 @@ class mudrex extends Exchange {
             'contract' => true,
             'linear' => true,
             'inverse' => false,
-            'taker' => $this->safe_number($this->fees['trading'], 'taker'),
-            'maker' => $this->safe_number($this->fees['trading'], 'maker'),
+            'taker' => $this->fees['trading']['taker'],
+            'maker' => $this->fees['trading']['maker'],
             'contractSize' => $this->safe_number($asset, 'contract_size', 1),
             'expiry' => null,
             'expiryDatetime' => null,
@@ -561,29 +632,26 @@ class mudrex extends Exchange {
          * @see https://docs.trade.mudrex.com/docs
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'swap' (default) or 'spot' - which wallet balance to fetch
-         * @param {string} [$params->trade_currency] the settlement $currency to query the balance for
+         * @param {string} [$params.type] 'swap' (default) or 'spot' - which wallet balance to fetch
+         * @param {string} [$params.trade_currency] the settlement currency to query the balance for
          * @return {array} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params, 'swap');
-        $requested = $this->safe_string_n($paramsMarketType, array( 'trade_currency', 'tradeCurrency', 'currency' ));
-        $paramsOmitted = $this->omit($paramsMarketType, array( 'trade_currency', 'tradeCurrency', 'currency' ));
+        $requested = $this->safe_string_n($paramsMarketType, array('trade_currency', 'tradeCurrency', 'currency'));
+        $paramsOmitted = $this->omit($paramsMarketType, array('trade_currency', 'tradeCurrency', 'currency'));
         $request = array();
-        $response = null;
         if ($type === 'spot') {
             if ($requested !== null) {
                 $request['currency'] = $requested;
             }
-            $response = $this->privateGetWalletFunds($this->extend($request, $paramsOmitted));
-        } else {
-            if ($requested !== null) {
-                $request['trade_currency'] = $requested;
-            }
-            $response = $this->privateGetFuturesFunds($this->extend($request, $paramsOmitted));
+        } elseif ($requested !== null) {
+            $request['trade_currency'] = $requested;
         }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($type === 'spot') ? $this->privateGetWalletFunds($requestParams) : $this->privateGetFuturesFunds($requestParams);
         $currency = $requested;
         if ($currency === null) {
             $currency = 'USDT';
@@ -591,7 +659,9 @@ class mudrex extends Exchange {
         if ($response === null) {
             throw new NullResponse($this->id . ' fetchBalance() returned empty response');
         }
-        return $this->parse_balance($this->extend($response, array( 'currency' => $currency )));
+        return $this->parse_balance($this->extend($response, array(
+            'currency' => $currency,
+        )));
     }
 
     public function parse_balance(array $response): array {
@@ -617,11 +687,11 @@ class mudrex extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [leverage structure](https://docs.ccxt.com/#/?id=leverage-structure)
          */
@@ -644,17 +714,17 @@ class mudrex extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginType] 'ISOLATED' (default) or 'CROSSED'
-         * @return {array} $response from the exchange
+         * @param {string} [$params.marginType] 'ISOLATED' (default) or 'CROSSED'
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol');
@@ -670,34 +740,34 @@ class mudrex extends Exchange {
             'margin_type' => $marginType,
             'leverage' => $leverage,
         );
-        $paramsOmitted = $this->omit($params, array( 'marginType' ));
+        $paramsOmitted = $this->omit($params, array('marginType'));
         $response = $this->privatePostFuturesAssetIdLeverage($this->extend($request, $paramsOmitted));
         return $response;
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price to fulfill the $order, in units of the quote currency (also required for $market orders on this exchange)
+         * @param {float} [$price] the price to fulfill the order, in units of the quote currency (also required for market orders on this exchange)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->leverage] leverage for the $order, required if setLeverage() was not called beforehand
-         * @param {bool} [$params->reduceOnly] true if the $order is reduce only
-         * @param {array} [$params->takeProfit] *$takeProfit object in $params* containing the trigger $price of the take-profit $order attached to this $order
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *$stopLoss object in $params* containing the trigger $price of the stop-loss $order attached to this $order
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {float} [$params->takeProfitPrice] the trigger $price for a standalone take-profit $order on an existing position (requires $params->positionId)
-         * @param {float} [$params->stopLossPrice] the trigger $price for a standalone stop-loss $order on an existing position (requires $params->positionId)
-         * @param {string} [$params->positionId] the id of the position the standalone stopLossPrice/takeProfitPrice $order is attached to
-         * @param {string} [$params->trade_currency] the settlement currency for the $order
-         * @return {array} an [$order structure](https://docs.ccxt.com/#/?id=$order-structure)
+         * @param {int} [$params.leverage] leverage for the order, required if setLeverage() was not called beforehand
+         * @param {bool} [$params.reduceOnly] true if the order is reduce only
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the trigger price of the take-profit order attached to this order
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the trigger price of the stop-loss order attached to this order
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [$params.takeProfitPrice] the trigger price for a standalone take-profit order on an existing position (requires params.positionId)
+         * @param {float} [$params.stopLossPrice] the trigger price for a standalone stop-loss order on an existing position (requires params.positionId)
+         * @param {string} [$params.positionId] the id of the position the standalone stopLossPrice/takeProfitPrice order is attached to
+         * @param {string} [$params.trade_currency] the settlement currency for the order
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -712,7 +782,7 @@ class mudrex extends Exchange {
             if ($positionId === null) {
                 throw new ArgumentsRequired($this->id . ' createOrder() requires a positionId parameter to place a stopLossPrice or takeProfitPrice order');
             }
-            $paramsOmitted = $this->omit($params, array( 'stopLossPrice', 'takeProfitPrice', 'positionId', 'position_id' ));
+            $paramsOmitted = $this->omit($params, array('stopLossPrice', 'takeProfitPrice', 'positionId', 'position_id'));
             $riskRequest = array(
                 'position_id' => $positionId,
             );
@@ -732,14 +802,16 @@ class mudrex extends Exchange {
         if (($type === 'market') && ($price === null)) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for market orders');
         }
+        $orderType = ($side === 'buy') ? 'LONG' : 'SHORT';
+        $triggerType = ($type === 'market') ? 'MARKET' : 'LIMIT';
         $request = array(
             'asset_id' => $market['id'],
             'is_symbol' => 1,
             'leverage' => $this->number_to_string($lev),
             'quantity' => $this->amount_to_precision($symbol, $amount),
             'order_price' => $this->price_to_precision($symbol, $price),
-            'order_type' => ($side === 'buy') ? 'LONG' : 'SHORT',
-            'trigger_type' => ($type === 'market') ? 'MARKET' : 'LIMIT',
+            'order_type' => $orderType,
+            'trigger_type' => $triggerType,
             'reduce_only' => $this->safe_bool($params, 'reduceOnly', false),
         );
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -747,17 +819,20 @@ class mudrex extends Exchange {
         $stopLoss = $this->safe_dict($params, 'stopLoss');
         if ($takeProfit !== null) {
             $request['is_takeprofit'] = true;
-            $request['takeprofit_price'] = $this->price_to_precision($symbol, $this->safe_string_n($takeProfit, array( 'triggerPrice', 'stopPrice', 'price' )));
+            $request['takeprofit_price'] = $this->price_to_precision($symbol, $this->safe_string_n($takeProfit, array('triggerPrice', 'stopPrice', 'price')));
         }
         if ($stopLoss !== null) {
             $request['is_stoploss'] = true;
-            $request['stoploss_price'] = $this->price_to_precision($symbol, $this->safe_string_n($stopLoss, array( 'triggerPrice', 'stopPrice', 'price' )));
+            $request['stoploss_price'] = $this->price_to_precision($symbol, $this->safe_string_n($stopLoss, array('triggerPrice', 'stopPrice', 'price')));
         }
-        $orderParams = $this->omit($params, array( 'leverage', 'reduceOnly', 'takeProfit', 'stopLoss' ));
+        $orderParams = $this->omit($params, array('leverage', 'reduceOnly', 'takeProfit', 'stopLoss'));
         $response = $this->privatePostFuturesAssetIdOrder($this->extend($request, $orderParams));
         $data = $this->safe_dict($response, 'data', $response);
         // the create response omits the order/trigger type, so parse a merged copy - the base derivations, like timeInForce, need to see them - then keep the untouched raw payload under info
-        $merged = $this->extend($data, array( 'order_type' => $request['order_type'], 'trigger_type' => $request['trigger_type'] ));
+        $merged = $this->extend($data, array(
+            'order_type' => $request['order_type'],
+            'trigger_type' => $request['trigger_type'],
+        ));
         $order = $this->parse_order($merged, $market);
         $order['info'] = $data;
         return $order;
@@ -769,14 +844,14 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -889,10 +964,10 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} An [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -915,10 +990,10 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $id the order $id
-         * @param {string} [$symbol] unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} An [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -938,10 +1013,10 @@ class mudrex extends Exchange {
     public function fetch_orders_by_state(string $state, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * @ignore
-         * fetches a list of $orders filtered by their $state
-         * @param {string} $state the $state of the $orders to fetch
-         * @param {string} [$symbol] unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * fetches a list of orders filtered by their state
+         * @param {string} $state the state of the orders to fetch
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
@@ -954,11 +1029,7 @@ class mudrex extends Exchange {
             $q['limit'] = $limit;
         }
         $request = $this->extend($q, $params);
-        if ($state === 'closed') {
-            $response = $this->privateGetFuturesOrdersHistory($request);
-        } else {
-            $response = $this->privateGetFuturesOrders($request);
-        }
+        $response = ($state === 'closed') ? $this->privateGetFuturesOrdersHistory($request) : $this->privateGetFuturesOrders($request);
         $rows = $this->safe_list($response, 'data', array());
         $market = null;
         if ($symbol !== null) {
@@ -977,7 +1048,7 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -992,7 +1063,7 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1007,7 +1078,7 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1022,9 +1093,9 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->trade_currency] the settlement currency to query positions for
+         * @param {string} [$params.trade_currency] the settlement currency to query positions for
          * @return {array[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
          */
         if ($this->markets === null) {
@@ -1045,15 +1116,15 @@ class mudrex extends Exchange {
 
     public function fetch_positions_history(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches the history of closed $positions
+         * fetches the history of closed positions
          *
          * @see https://docs.trade.mudrex.com/docs/get-position-history
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
+         * @param {string[]} [$symbols] a list of unified market symbols
+         * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of position structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->trade_currency] the settlement currency to filter $positions by
+         * @param {string} [$params.trade_currency] the settlement currency to filter positions by
          * @return {array[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
          */
         if ($this->markets === null) {
@@ -1128,7 +1199,7 @@ class mudrex extends Exchange {
             'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'entryPrice' => $this->safe_number($position, 'entry_price'),
             'markPrice' => null,
-            'lastPrice' => $this->safe_number($position, 'closed_price'), // exit price for closed positions
+            'lastPrice' => $this->safe_number($position, 'closed_price'),
             'notional' => $notional,
             'leverage' => $this->safe_integer($position, 'leverage'),
             'positionMargin' => $this->parse_number($initialMargin),
@@ -1138,7 +1209,7 @@ class mudrex extends Exchange {
             'maintenanceMargin' => $this->safe_number($position, 'maintenance_margin'),
             'maintenanceMarginPercentage' => null,
             'unrealizedPnl' => null,
-            'realizedPnl' => $this->safe_number($position, 'pnl'), // realized pnl for closed positions
+            'realizedPnl' => $this->safe_number($position, 'pnl'),
             'liquidationPrice' => $this->safe_number($position, 'liquidation_price'),
             'marginMode' => 'isolated',
             'percentage' => null,
@@ -1147,15 +1218,15 @@ class mudrex extends Exchange {
 
     public function close_position(string $symbol, ?string $side = null, $params = array()): array {
         /**
-         * closes an open position for a $market
+         * closes an open position for a market
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {string} [$side] 'buy' or 'sell', not required by mudrex
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->position_id] the id of the position to close, resolved from the $symbol if not provided
-         * @param {float} [$params->amount] the $amount to close for a partial close, closes the whole position if not provided
+         * @param {string} [$params.position_id] the id of the position to close, resolved from the symbol if not provided
+         * @param {float} [$params.amount] the amount to close for a partial close, closes the whole position if not provided
          * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($this->markets === null) {
@@ -1165,7 +1236,7 @@ class mudrex extends Exchange {
         $positionId = $this->safe_string($params, 'position_id');
         $amount = $this->safe_string($params, 'amount');
         if ($positionId === null) {
-            $positions = $this->fetch_positions(array( $symbol ), $params);
+            $positions = $this->fetch_positions(array($symbol), $params);
             $candidates = $this->filter_by($positions, 'symbol', $market['symbol']);
             if ($side !== null) {
                 $candidates = $this->filter_by($candidates, 'side', $side);
@@ -1190,12 +1261,12 @@ class mudrex extends Exchange {
             if ($orderType === 'LIMIT' && $lp !== null) {
                 $request['limit_price'] = $lp;
             }
-            $partialParams = $this->omit($params, array( 'order_type', 'limit_price', 'amount', 'position_id' ));
+            $partialParams = $this->omit($params, array('order_type', 'limit_price', 'amount', 'position_id'));
             $partialResponse = $this->privatePostFuturesPositionsPositionIdClosePartial($this->extend($request, $partialParams));
             $partialData = $this->safe_dict($partialResponse, 'data', $partialResponse);
             return $this->parse_order($this->extend(array(), $partialData), $market);
         }
-        $closeParams = $this->omit($params, array( 'position_id' ));
+        $closeParams = $this->omit($params, array('position_id'));
         $response = $this->privatePostFuturesPositionsPositionIdClose($this->extend($request, $closeParams));
         $data = $this->safe_dict($response, 'data', $response);
         return $this->parse_order($this->extend(array(), $data), $market);
@@ -1207,10 +1278,10 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->position_id] the id of the position to add margin to, resolved from the $symbol if not provided
+         * @param {string} [$params.position_id] the id of the position to add margin to, resolved from the symbol if not provided
          * @return {array} a [margin structure](https://docs.ccxt.com/#/?id=add-margin-structure)
          */
         if ($this->markets === null) {
@@ -1218,7 +1289,7 @@ class mudrex extends Exchange {
         }
         $positionId = $this->safe_string($params, 'position_id');
         if ($positionId === null) {
-            $positions = $this->fetch_positions(array( $symbol ), $params);
+            $positions = $this->fetch_positions(array($symbol), $params);
             $matches = $this->filter_by($positions, 'symbol', $symbol);
             $numMatches = count($matches);
             if ($numMatches > 0) {
@@ -1233,7 +1304,7 @@ class mudrex extends Exchange {
             'position_id' => $positionId,
             'margin' => $this->cost_to_precision($symbol, $amount),
         );
-        $paramsOmitted = $this->omit($params, array( 'position_id' ));
+        $paramsOmitted = $this->omit($params, array('position_id'));
         $response = $this->privatePostFuturesPositionsPositionIdAddMargin($this->extend($request, $paramsOmitted));
         return $this->extend($response, array());
     }
@@ -1244,8 +1315,8 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [margin structure](https://docs.ccxt.com/#/?id=reduce-margin-structure)
          */
@@ -1254,16 +1325,16 @@ class mudrex extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all trades made by the user, derived from the TRANSACTION $rows of the fee history endpoint - FUNDING $rows are excluded and each fill's REBATE row is netted into the trade fee
+         * fetch all trades made by the user, derived from the TRANSACTION rows of the fee history endpoint - FUNDING rows are excluded and each fill's REBATE row is netted into the trade fee
          *
          * @see https://docs.trade.mudrex.com/docs/fees
          *
-         * @param {string} [$symbol] unified $market $symbol, applied client-side because the endpoint has no $symbol filter
+         * @param {string} [$symbol] unified market symbol, applied client-side because the endpoint has no symbol filter
          * @param {int} [$since] the earliest time in ms to fetch trades for, applied client-side
-         * @param {int} [$limit] the maximum number of trade structures to retrieve, further pages are requested until the $limit is satisfied, the history ends or the page cap is reached
+         * @param {int} [$limit] the maximum number of trade structures to retrieve, further pages are requested until the limit is satisfied, the history ends or the page cap is reached
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->trade_currency] the settlement currency to filter trades by, 'USDT' (default) or 'INR'
-         * @param {int} [$params->paginationCalls] the maximum number of pages to $request (default 10) - a $symbol with few or no recent fills can exhaust the cap and return fewer than $limit trades
+         * @param {string} [$params.trade_currency] the settlement currency to filter trades by, 'USDT' (default) or 'INR'
+         * @param {int} [$params.paginationCalls] the maximum number of pages to request (default 10) - a symbol with few or no recent fills can exhaust the cap and return fewer than limit trades
          * @return {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
          */
         if ($this->markets === null) {
@@ -1295,7 +1366,7 @@ class mudrex extends Exchange {
                 $allRows[] = $entry;
                 if ($this->safe_string($entry, 'fee_type') === 'TRANSACTION') {
                     // count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
-                    if (($market === null) || ($this->safe_string($entry, 'symbol') === $this->safe_string($market, 'id'))) {
+                    if (($market === null) || ($this->safe_string($entry, 'symbol') === $market['id'])) {
                         $transactionsCount = $transactionsCount + 1;
                     }
                 }
@@ -1306,7 +1377,7 @@ class mudrex extends Exchange {
             if (($limit !== null) && ($dataLength === $pageSize)) {
                 if (($transactionsCount < $limit) && ($calls < $maxCalls)) {
                     // this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-                    $offset = $this->sum($offset, $pageSize);
+                    $offset = ($offset + $pageSize);
                     $paging = true;
                 }
             }
@@ -1343,7 +1414,9 @@ class mudrex extends Exchange {
             if ($rebate === null) {
                 $rows[] = $transactions[$i];
             } else {
-                $rows[] = $this->extend($transactions[$i], array( 'rebate_amount' => $rebate ));
+                $rows[] = $this->extend($transactions[$i], array(
+                    'rebate_amount' => $rebate,
+                ));
             }
         }
         return $this->parse_trades($rows, $market, $since, $limit);
@@ -1419,7 +1492,7 @@ class mudrex extends Exchange {
          *
          * @see https://docs.trade.mudrex.com/docs
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount 'spot' or 'futures'
          * @param {string} $toAccount 'spot' or 'futures'
@@ -1450,11 +1523,8 @@ class mudrex extends Exchange {
                 $useInr = true;
             }
         }
-        if ($useInr) {
-            $response = $this->privatePostFuturesTransfersInr($this->extend($body, $params));
-        } else {
-            $response = $this->privatePostWalletFuturesTransfer($this->extend($body, $params));
-        }
+        $requestParams = $this->extend($body, $params);
+        $response = ($useInr) ? $this->privatePostFuturesTransfersInr($requestParams) : $this->privatePostWalletFuturesTransfer($requestParams);
         $data = $this->safe_dict($response, 'data', $response);
         return array(
             'info' => $response,

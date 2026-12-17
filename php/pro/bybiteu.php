@@ -17,7 +17,7 @@ class bybiteu extends \ccxt\pro\bybit {
         return $this->deep_extend($extended, array(
             'id' => 'bybiteu',
             'name' => 'Bybit EU',
-            'countries' => array( 'EU' ),
+            'countries' => array('EU'),
             'hostname' => 'bybit.eu',
             'certified' => false,
             'urls' => array(

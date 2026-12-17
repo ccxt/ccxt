@@ -6,10 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -59,21 +59,21 @@ class weex extends \ccxt\async\weex {
                 'ws' => array(
                     'options' => array(
                         'headers' => array(
-                            'User-Agent' => 'ccxt', // the exchange requires headers
+                            'User-Agent' => 'ccxt',
                         ),
                     ),
                 ),
                 'watchOHLCV' => array(
-                    'priceType' => 'LAST_PRICE', // or 'MARK_PRICE' for swap markets
+                    'priceType' => 'LAST_PRICE',
                 ),
                 'watchOHLCVForSymbols' => array(
-                    'priceType' => 'LAST_PRICE', // or 'MARK_PRICE' for swap markets
+                    'priceType' => 'LAST_PRICE',
                 ),
                 'watchOrderBook' => array(
-                    'depth' => '200', // or '15'
+                    'depth' => '200',
                 ),
                 'watchOrderBookForSymbols' => array(
-                    'depth' => '200', // or '15'
+                    'depth' => '200',
                 ),
                 'watchBalance' => array(
                     'fetchBalanceSnapshot' => true,
@@ -90,13 +90,13 @@ class weex extends \ccxt\async\weex {
 
     public function request_id(): int {
         $this->lock_id();
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         $this->unlock_id();
         return $requestId;
     }
 
-    public function subscribe_public(array $messageHashes, ?array $channels, bool $isContract = false, $params = array(), array $subscription = array()) {
+    public function subscribe_public(array $messageHashes, ?array $channels, bool $isContract = false, $params = array(), array $subscription = array()): PromiseInterface {
         return Async\async(self::do_subscribe_public(...))($messageHashes, $channels, $isContract, $params, $subscription);
     }
 
@@ -112,7 +112,9 @@ class weex extends \ccxt\async\weex {
             'method' => $method,
             'params' => $channels,
         );
-        $subscriptionExtended = $this->extend($subscription, array( 'id' => (string) $id ));
+        $subscriptionExtended = $this->extend($subscription, array(
+            'id' => ((string) $id),
+        ));
         $type = 'spot';
         if ($isContract) {
             $type = 'contract';
@@ -121,7 +123,7 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($message, $params), $messageHashes, $subscriptionExtended));
     }
 
-    public function subscribe_private(string $messageHash, string $subscribeHash, ?string $channel, bool $isContract = false, $params = array(), array $subscription = array()) {
+    public function subscribe_private(string $messageHash, string $subscribeHash, ?string $channel, bool $isContract = false, $params = array(), array $subscription = array()): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($messageHash, $subscribeHash, $channel, $isContract, $params, $subscription);
     }
 
@@ -141,21 +143,23 @@ class weex extends \ccxt\async\weex {
         $message = array(
             'id' => $id,
             'method' => $method,
-            'params' => array( $channel ),
+            'params' => array($channel),
         );
-        $subscriptionExtended = $this->extend($subscription, array( 'id' => (string) $id ));
+        $subscriptionExtended = $this->extend($subscription, array(
+            'id' => ((string) $id),
+        ));
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($message, $params), $subscribeHash, $subscriptionExtended));
     }
 
-    public function authenticate(string $url) {
+    public function authenticate(string $url): void {
         $this->check_required_credentials();
         if (($this->clients !== null) && (is_array($this->clients) && array_key_exists($url ?? '', $this->clients))) {
             return;
         }
-        $timestamp = (string) $this->nonce();
+        $timestamp = ((string) $this->nonce());
         $payload = $timestamp . '/v3/ws/private';
         $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
-        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsOptions = $this->options['ws'];
         $wsInnerOptions = $this->safe_dict($wsOptions, 'options', array());
         $originalHeaders = $this->safe_dict($wsInnerOptions, 'headers', array());
         $userAgent = $this->safe_string($originalHeaders, 'User-Agent', 'ccxt');
@@ -199,16 +203,16 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Tickers-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Tickers-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] stream to use can be ticker or miniTicker
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.name] stream to use can be ticker or miniTicker
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $params));
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $params));
         return $tickers[$symbolValue];
     }
 
@@ -223,9 +227,9 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Tickers-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Tickers-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -268,11 +272,11 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Tickers-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Tickers-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
     public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -286,9 +290,9 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Tickers-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Tickers-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -321,7 +325,7 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->subscribe_public($unSubHashes, $channels, $isContract, $params, $subscription));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "e": "ticker",
@@ -418,18 +422,18 @@ class weex extends \ccxt\async\weex {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Trades-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Trades-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -438,16 +442,16 @@ class weex extends \ccxt\async\weex {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Trades-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Trades-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -488,11 +492,11 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Trades-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Trades-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -506,9 +510,9 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Trades-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Trades-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -541,7 +545,7 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->subscribe_public($unSubHashes, $channels, $isContract, $params, $subscription));
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "e": "trade",
@@ -637,7 +641,7 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Candlesticks-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Candlesticks-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -647,23 +651,25 @@ class weex extends \ccxt\async\weex {
         $extendedParams = $this->extend($params, array(
             'callerMethodName' => 'watchOHLCV',
         ));
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $since, $limit, $extendedParams));
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $since, $limit, $extendedParams));
         $bySymbol = $result[$symbol];
         return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Candlesticks-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Candlesticks-Channel
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -689,10 +695,10 @@ class weex extends \ccxt\async\weex {
             $data = $this->safe_list($symbolsAndTimeframes, $i);
             $symbolString = $this->safe_string($data, 0, '');
             $market = $this->market($symbolString);
-            if ($this->safe_string($market, 'type') !== $this->safe_string($firstMarket, 'type')) {
+            if ($market['type'] !== $firstMarket['type']) {
                 throw new BadRequest($this->id . ' ' . $callerMethodName . ' market symbols must be of the same type');
             }
-            $symbolString = $this->safe_string($market, 'symbol', '');
+            $symbolString = $market['symbol'];
             $unifiedTimeframe = $this->safe_string($data, 1, '1');
             $interval = $this->safe_string($this->timeframes, $unifiedTimeframe, $unifiedTimeframe);
             $marketId = $this->safe_string($market, 'id', '');
@@ -721,13 +727,15 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Candlesticks-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Candlesticks-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'unWatchOHLCV';
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
     public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
@@ -736,12 +744,12 @@ class weex extends \ccxt\async\weex {
 
     private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
         /**
-         * unWatches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Candlesticks-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Candlesticks-Channel
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -766,10 +774,10 @@ class weex extends \ccxt\async\weex {
             $data = $this->safe_list($symbolsAndTimeframes, $i);
             $symbolString = $this->safe_string($data, 0, '');
             $market = $this->market($symbolString);
-            if ($this->safe_string($market, 'type') !== $this->safe_string($firstMarket, 'type')) {
+            if ($market['type'] !== $firstMarket['type']) {
                 throw new BadRequest($this->id . ' ' . $callerMethodName . ' market symbols must be of the same type');
             }
-            $symbolString = $this->safe_string($market, 'symbol', '');
+            $symbolString = $market['symbol'];
             $unifiedTimeframe = $this->safe_string($data, 1, '1');
             $interval = $this->safe_string($this->timeframes, $unifiedTimeframe, $unifiedTimeframe);
             $marketId = $this->safe_string($market, 'id', '');
@@ -790,7 +798,7 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->subscribe_public($unSubHashes, $channels, $isContract, $paramsPriceType, $subscription));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         e: 'kline',
@@ -821,28 +829,27 @@ class weex extends \ccxt\async\weex {
             return;
         }
         $symbol = $this->safe_string($market, 'symbol', '');
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
         $data = $this->safe_list($message, 'd', array());
         $firstEntry = $this->safe_dict($data, 0, array());
         $interval = $this->safe_string($firstEntry, 'i');
         $timeframe = $this->find_timeframe($interval);
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($symbol !== null && $timeframe !== null) {
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
+        if ($timeframe === null) {
+            return;
         }
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         for ($i = 0; $i < count($data); $i++) {
             $entry = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ws_ohlcv($entry);
             $stored->append($parsed);
         }
         $messageHash = 'ohlcv::' . $symbol . '::' . $timeframe;
-        $resolveData = array( $symbol, $timeframe, $stored );
+        $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -885,15 +892,15 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Depth-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Depth-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $paramsExtended = $this->extend($params, array(
             'callerMethodName' => 'watchOrderBook',
         ));
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $paramsExtended));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $paramsExtended));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -907,10 +914,10 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Depth-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Depth-Channel
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -953,12 +960,12 @@ class weex extends \ccxt\async\weex {
          *
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         $paramsExtended = $this->extend($params, array(
             'callerMethodName' => 'unWatchOrderBook',
         ));
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $paramsExtended));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $paramsExtended));
     }
 
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -972,9 +979,9 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/spot/Websocket/public/Depth-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/public/Depth-Channel
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1010,7 +1017,7 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->subscribe_public($unSubHashes, $channels, $isContract, $paramsDepth, $subscription));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "e": "depth",
@@ -1059,7 +1066,7 @@ class weex extends \ccxt\async\weex {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta);
         $bookside->storeArray($bidAsk);
     }
@@ -1070,13 +1077,13 @@ class weex extends \ccxt\async\weex {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for spot $symbols
+         * watches best bid & ask for spot symbols
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/public/BookTicker-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1115,13 +1122,13 @@ class weex extends \ccxt\async\weex {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unWatches best bid & ask for spot $symbols
+         * unWatches best bid & ask for spot symbols
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/public/BookTicker-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1155,7 +1162,7 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->subscribe_public($unSubHashes, $channels, false, $params, $subscription));
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //         "e": "bookTicker",
@@ -1205,17 +1212,17 @@ class weex extends \ccxt\async\weex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/private/Fill-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/private/Fill-Channel
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] spot or swap, default is spot if $symbol is not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {string} [$params.type] spot or swap, default is spot if symbol is not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1257,8 +1264,8 @@ class weex extends \ccxt\async\weex {
          *
          * @param {string} [$symbol] not used by the exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] spot or swap, default is spot
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] spot or swap, default is spot
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' unWatchMyTrades does not support a symbol argument. Unsubscribing from myTrades is global for all symbols.');
@@ -1273,15 +1280,15 @@ class weex extends \ccxt\async\weex {
         $channel = 'fill';
         $subscription = array(
             'unsubscribe' => true,
-            'messageHashes' => array( $unSubHash ),
-            'subMessageHashes' => array( $subHash ),
+            'messageHashes' => array($unSubHash),
+            'subMessageHashes' => array($subHash),
             'topic' => 'myTrades',
             'subHashIsPrefix' => true,
         );
         return Async\await($this->subscribe_private($unSubHash, $unSubHash, $channel, $isContract, $paramsMarketType, $subscription));
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // spot
         //     {
@@ -1338,14 +1345,14 @@ class weex extends \ccxt\async\weex {
         for ($i = 0; $i < count($data); $i++) {
             $trade = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ws_my_trade($trade);
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($symbol !== null) {
                 $symbols[$symbol] = true;
             }
             $trades->append($parsed);
         }
         $messageHash = 'myTrades';
-        $symbolKeys = is_array($symbols) ? array_keys($symbols) : array();
+        $symbolKeys = (is_array($symbols) ? array_keys($symbols) : array());
         $market = $this->get_market_from_symbols($symbolKeys);
         if ($this->safe_bool($market, 'contract', false)) {
             $messageHash = 'myContractTrades';
@@ -1425,17 +1432,17 @@ class weex extends \ccxt\async\weex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://www.weex.com/api-doc/spot/Websocket/private/Order-Channel
          * @see https://www.weex.com/api-doc/contract/Websocket/private/Order-Channel
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] spot or swap, default is spot if $symbol is not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] spot or swap, default is spot if symbol is not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1477,7 +1484,7 @@ class weex extends \ccxt\async\weex {
          *
          * @param {string} [$symbol] not used by the exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' unWatchOrders does not support a symbol argument. Unsubscribing from orders is global for all symbols.');
@@ -1492,15 +1499,15 @@ class weex extends \ccxt\async\weex {
         $channel = 'orders';
         $subscription = array(
             'unsubscribe' => true,
-            'messageHashes' => array( $unSubHash ),
-            'subMessageHashes' => array( $subHash ),
+            'messageHashes' => array($unSubHash),
+            'subMessageHashes' => array($subHash),
             'topic' => 'orders',
             'subHashIsPrefix' => true,
         );
         return Async\await($this->subscribe_private($unSubHash, $unSubHash, $channel, $isContract, $paramsMarketType, $subscription));
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         "e": "orders",
@@ -1559,13 +1566,13 @@ class weex extends \ccxt\async\weex {
             $rawOrder = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ws_order($rawOrder);
             $orders->append($parsed);
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($symbol !== null) {
                 $symbols[$symbol] = true;
             }
         }
         $messageHash = 'orders';
-        $symbolKeys = is_array($symbols) ? array_keys($symbols) : array();
+        $symbolKeys = (is_array($symbols) ? array_keys($symbols) : array());
         $market = $this->get_market_from_symbols($symbolKeys);
         if ($this->safe_bool($market, 'contract', false)) {
             $messageHash = 'contractOrders';
@@ -1705,7 +1712,7 @@ class weex extends \ccxt\async\weex {
             'id' => $this->safe_string($order, 'id'),
             'clientOrderId' => $this->safe_string($order, 'clientOrderId'),
             'symbol' => $marketResolved['symbol'],
-            'type' => $this->parseOrderType($rawType),
+            'type' => $this->parse_order_type($rawType),
             'timeInForce' => $this->safe_string($order, 'timeInForce'),
             'postOnly' => null,
             'reduceOnly' => $this->safe_bool($order, 'reduceOnly'),
@@ -1742,8 +1749,8 @@ class weex extends \ccxt\async\weex {
          * @see https://www.weex.com/api-doc/contract/Websocket/private/Account-Channel
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', default is 'spot'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] 'spot' or 'swap', default is 'spot'
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1761,7 +1768,7 @@ class weex extends \ccxt\async\weex {
         $this->authenticate($url);
         $client = $this->client($url);
         $this->set_balance_cache($client, $type);
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         $awaitBalanceSnapshot = $this->safe_bool($options, 'awaitBalanceSnapshot', true);
         if (($fetchBalanceSnapshot) && ($awaitBalanceSnapshot)) {
@@ -1770,11 +1777,11 @@ class weex extends \ccxt\async\weex {
         return Async\await($this->subscribe_private($type . ':balance', $type, 'account', $isContract, $paramsMarketType));
     }
 
-    public function set_balance_cache(Client $client, string $type) {
+    public function set_balance_cache(Client $client, string $type): void {
         if ((is_array($client->subscriptions) && array_key_exists($type ?? '', $client->subscriptions)) && (is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             return;
         }
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         if ($fetchBalanceSnapshot) {
             $messageHash = $type . ':fetchBalanceSnapshot';
@@ -1787,7 +1794,7 @@ class weex extends \ccxt\async\weex {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type);
     }
 
@@ -1805,7 +1812,7 @@ class weex extends \ccxt\async\weex {
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot
         //     {
@@ -1897,21 +1904,20 @@ class weex extends \ccxt\async\weex {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.weex.com/api-doc/contract/Websocket/private/Positions-Channel
          *
          * watch all open positions
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of position structures to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->accountNumber] account number to query orders for, required
+         * @param {int} [$params.accountNumber] account number to query orders for, required
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api']['ws'], 'contract', '') . '/private';
+        $url = ($this->urls['api']['ws']['contract']) . '/private';
         $this->authenticate($url);
         $client = $this->client($url);
         $symbolsNormalized = $this->market_symbols($symbols, 'swap', true);
@@ -1935,7 +1941,7 @@ class weex extends \ccxt\async\weex {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, $params = array()) {
+    public function set_positions_cache(Client $client, $params = array()): void {
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', false);
         if ($fetchPositionsSnapshot === true) {
             $messageHash = 'fetchPositionsSnapshot';
@@ -1948,7 +1954,7 @@ class weex extends \ccxt\async\weex {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, array $params) {
+    public function load_positions_snapshot(Client $client, string $messageHash, array $params): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $params);
     }
 
@@ -1976,7 +1982,7 @@ class weex extends \ccxt\async\weex {
          *
          * @see https://www.weex.com/api-doc/contract/Websocket/private/Positions-Channel
          *
-         * @param {string[]} [$symbols] not used by the exchange, unsubscription from positions is global for all $symbols
+         * @param {string[]} [$symbols] not used by the exchange, unsubscription from positions is global for all symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} status of the unwatch request
          */
@@ -1988,15 +1994,15 @@ class weex extends \ccxt\async\weex {
         $channel = 'positions';
         $subscription = array(
             'unsubscribe' => true,
-            'messageHashes' => array( $unSubHash ),
-            'subMessageHashes' => array( $subHash ),
+            'messageHashes' => array($unSubHash),
+            'subMessageHashes' => array($subHash),
             'topic' => 'positions',
             'subHashIsPrefix' => true,
         );
         return Async\await($this->subscribe_private($unSubHash, $unSubHash, $channel, true, $params, $subscription));
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         "e": "positions",
@@ -2077,7 +2083,7 @@ class weex extends \ccxt\async\weex {
         return $market;
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -2094,7 +2100,7 @@ class weex extends \ccxt\async\weex {
         Async\await($client->send($response));
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
@@ -2108,7 +2114,7 @@ class weex extends \ccxt\async\weex {
         $unsubscribe = $this->safe_bool($subscription, 'unsubscribe', false);
         if ($unsubscribe) {
             $subHashIsPrefix = $this->safe_bool($subscription, 'subHashIsPrefix', false);
-            $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
+            $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
             $subHashes = $this->safe_list($subscription, 'subMessageHashes', array());
             if ($messageHashes !== null) {
                 for ($i = 0; $i < count($messageHashes); $i++) {
@@ -2146,7 +2152,7 @@ class weex extends \ccxt\async\weex {
         return false;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         //     { "id": "5", "method": "PONG" }
         //
@@ -2166,7 +2172,7 @@ class weex extends \ccxt\async\weex {
             $this->handle_subscription_status($client, $message);
             return;
         }
-        $event = $this->safe_string_n($message, array( 'e', 'event', 'type' ));
+        $event = $this->safe_string_n($message, array('e', 'event', 'type'));
         if ($event === 'ping') {
             $this->handle_ping($client, $message);
         } elseif ($event === 'ticker') {

@@ -9,9 +9,9 @@ use Exception; // a common import
 use ccxt\async\abstract\woofipro as Exchange;
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\NotSupported;
 use ccxt\BadRequest;
 use ccxt\BadSymbol;
-use ccxt\NotSupported;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -24,7 +24,7 @@ class woofipro extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'woofipro',
             'name' => 'WOOFI PRO',
-            'countries' => array( 'KY' ), // Cayman Islands
+            'countries' => array('KY'),
             'rateLimit' => 100,
             'version' => 'v1',
             'certified' => true,
@@ -139,7 +139,7 @@ class woofipro extends Exchange {
                 'setMarginMode' => true,
                 'setPositionMode' => false,
                 'transfer' => false,
-                'withdraw' => true, // exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://kronosresearch.github.io/wootrade-documents/#token-withdraw
+                'withdraw' => true,
             ),
             'timeframes' => array(
                 '1m' => '1m',
@@ -165,12 +165,8 @@ class woofipro extends Exchange {
                     'private' => 'https://testnet-api-evm.orderly.org',
                 ),
                 'www' => 'https://dex.woo.org',
-                'doc' => array(
-                    'https://orderly.network/docs/build-on-omnichain/building-on-omnichain',
-                ),
-                'fees' => array(
-                    'https://dex.woo.org/en/orderly',
-                ),
+                'doc' => array('https://orderly.network/docs/build-on-omnichain/building-on-omnichain'),
+                'fees' => array('https://dex.woo.org/en/orderly'),
                 'referral' => array(
                     'url' => 'https://dex.woo.org/en/trade?ref=CCXT',
                     'discount' => 0.05,
@@ -180,173 +176,471 @@ class woofipro extends Exchange {
                 'v1' => array(
                     'public' => array(
                         'get' => array(
-                            'public/volume/stats' => array( 'cost' => 1 ),
-                            'public/broker/name' => array( 'cost' => 1 ),
-                            'public/chain_info/{broker_id}' => array( 'cost' => 1 ),
-                            'public/system_info' => array( 'cost' => 1 ),
-                            'public/vault_balance' => array( 'cost' => 1 ),
-                            'public/insurancefund' => array( 'cost' => 1 ),
-                            'public/chain_info' => array( 'cost' => 1 ),
-                            'faucet/usdc' => array( 'cost' => 1 ),
-                            'public/account' => array( 'cost' => 1 ),
-                            'get_account' => array( 'cost' => 1 ),
-                            'registration_nonce' => array( 'cost' => 1 ),
-                            'get_orderly_key' => array( 'cost' => 1 ),
-                            'public/liquidation' => array( 'cost' => 1 ),
-                            'public/liquidated_positions' => array( 'cost' => 1 ),
-                            'public/config' => array( 'cost' => 1 ),
-                            'public/campaign/ranking' => array( 'cost' => 10 ),
-                            'public/campaign/stats' => array( 'cost' => 10 ),
-                            'public/campaign/user' => array( 'cost' => 10 ),
-                            'public/campaign/stats/details' => array( 'cost' => 10 ),
-                            'public/campaigns' => array( 'cost' => 10 ),
-                            'public/points/leaderboard' => array( 'cost' => 1 ),
-                            'client/points' => array( 'cost' => 1 ),
-                            'public/points/epoch' => array( 'cost' => 1 ),
-                            'public/points/epoch_dates' => array( 'cost' => 1 ),
-                            'public/points/rankings' => array( 'cost' => 1 ),
-                            'public/points/stages' => array( 'cost' => 1 ),
-                            'public/referral/check_ref_code' => array( 'cost' => 1 ),
-                            'public/referral/verify_ref_code' => array( 'cost' => 1 ),
-                            'referral/admin_info' => array( 'cost' => 1 ),
-                            'referral/info' => array( 'cost' => 1 ),
-                            'referral/referee_info' => array( 'cost' => 1 ),
-                            'referral/referee_rebate_summary' => array( 'cost' => 1 ),
-                            'referral/referee_history' => array( 'cost' => 1 ),
-                            'referral/referral_history' => array( 'cost' => 1 ),
-                            'referral/rebate_summary' => array( 'cost' => 1 ),
-                            'client/distribution_history' => array( 'cost' => 1 ),
-                            'tv/config' => array( 'cost' => 1 ),
-                            'tv/history' => array( 'cost' => 1 ),
-                            'tv/symbol_info' => array( 'cost' => 1 ),
-                            'tv/kline_history' => array( 'cost' => 1 ),
-                            'public/funding_rate_history' => array( 'cost' => 1 ),
-                            'public/funding_rate/{symbol}' => array( 'cost' => 0.33 ),
-                            'public/funding_rates' => array( 'cost' => 1 ),
-                            'public/info' => array( 'cost' => 1 ),
-                            'public/info/{symbol}' => array( 'cost' => 1 ),
-                            'public/market_trades' => array( 'cost' => 1 ),
-                            'public/token' => array( 'cost' => 1 ),
-                            'public/futures' => array( 'cost' => 1 ),
-                            'public/futures/{symbol}' => array( 'cost' => 1 ),
-                            'staking/valor2/batch_info' => array( 'cost' => 1 ),
-                            'staking/valor2/pool_info' => array( 'cost' => 1 ),
-                            'staking/valor2/revenue_buyback' => array( 'cost' => 1 ),
+                            'public/volume/stats' => array(
+                                'cost' => 1,
+                            ),
+                            'public/broker/name' => array(
+                                'cost' => 1,
+                            ),
+                            'public/chain_info/{broker_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'public/system_info' => array(
+                                'cost' => 1,
+                            ),
+                            'public/vault_balance' => array(
+                                'cost' => 1,
+                            ),
+                            'public/insurancefund' => array(
+                                'cost' => 1,
+                            ),
+                            'public/chain_info' => array(
+                                'cost' => 1,
+                            ),
+                            'faucet/usdc' => array(
+                                'cost' => 1,
+                            ),
+                            'public/account' => array(
+                                'cost' => 1,
+                            ),
+                            'get_account' => array(
+                                'cost' => 1,
+                            ),
+                            'registration_nonce' => array(
+                                'cost' => 1,
+                            ),
+                            'get_orderly_key' => array(
+                                'cost' => 1,
+                            ),
+                            'public/liquidation' => array(
+                                'cost' => 1,
+                            ),
+                            'public/liquidated_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'public/config' => array(
+                                'cost' => 1,
+                            ),
+                            'public/campaign/ranking' => array(
+                                'cost' => 10,
+                            ),
+                            'public/campaign/stats' => array(
+                                'cost' => 10,
+                            ),
+                            'public/campaign/user' => array(
+                                'cost' => 10,
+                            ),
+                            'public/campaign/stats/details' => array(
+                                'cost' => 10,
+                            ),
+                            'public/campaigns' => array(
+                                'cost' => 10,
+                            ),
+                            'public/points/leaderboard' => array(
+                                'cost' => 1,
+                            ),
+                            'client/points' => array(
+                                'cost' => 1,
+                            ),
+                            'public/points/epoch' => array(
+                                'cost' => 1,
+                            ),
+                            'public/points/epoch_dates' => array(
+                                'cost' => 1,
+                            ),
+                            'public/points/rankings' => array(
+                                'cost' => 1,
+                            ),
+                            'public/points/stages' => array(
+                                'cost' => 1,
+                            ),
+                            'public/referral/check_ref_code' => array(
+                                'cost' => 1,
+                            ),
+                            'public/referral/verify_ref_code' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/admin_info' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/info' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/referee_info' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/referee_rebate_summary' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/referee_history' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/referral_history' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/rebate_summary' => array(
+                                'cost' => 1,
+                            ),
+                            'client/distribution_history' => array(
+                                'cost' => 1,
+                            ),
+                            'tv/config' => array(
+                                'cost' => 1,
+                            ),
+                            'tv/history' => array(
+                                'cost' => 1,
+                            ),
+                            'tv/symbol_info' => array(
+                                'cost' => 1,
+                            ),
+                            'tv/kline_history' => array(
+                                'cost' => 1,
+                            ),
+                            'public/funding_rate_history' => array(
+                                'cost' => 1,
+                            ),
+                            'public/funding_rate/{symbol}' => array(
+                                'cost' => 0.33,
+                            ),
+                            'public/funding_rates' => array(
+                                'cost' => 1,
+                            ),
+                            'public/info' => array(
+                                'cost' => 1,
+                            ),
+                            'public/info/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'public/market_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'public/token' => array(
+                                'cost' => 1,
+                            ),
+                            'public/futures' => array(
+                                'cost' => 1,
+                            ),
+                            'public/futures/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'staking/valor2/batch_info' => array(
+                                'cost' => 1,
+                            ),
+                            'staking/valor2/pool_info' => array(
+                                'cost' => 1,
+                            ),
+                            'staking/valor2/revenue_buyback' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'register_account' => array( 'cost' => 1 ),
+                            'register_account' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'client/key_info' => array( 'cost' => 6 ),
-                            'client/orderly_key_ip_restriction' => array( 'cost' => 6 ),
-                            'order/{oid}' => array( 'cost' => 1 ),
-                            'client/order/{client_order_id}' => array( 'cost' => 1 ),
-                            'algo/order/{oid}' => array( 'cost' => 1 ),
-                            'algo/client/order/{client_order_id}' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'algo/orders' => array( 'cost' => 1 ),
-                            'trade/{tid}' => array( 'cost' => 1 ),
-                            'trades' => array( 'cost' => 1 ),
-                            'order/{oid}/trades' => array( 'cost' => 1 ),
-                            'client/liquidator_liquidations' => array( 'cost' => 1 ),
-                            'liquidations' => array( 'cost' => 1 ),
-                            'asset/history' => array( 'cost' => 60 ),
-                            'client/holding' => array( 'cost' => 1 ),
-                            'withdraw_nonce' => array( 'cost' => 1 ),
-                            'settle_nonce' => array( 'cost' => 1 ),
-                            'transfer_nonce' => array( 'cost' => 1 ),
-                            'pnl_settlement/history' => array( 'cost' => 1 ),
-                            'volume/user/daily' => array( 'cost' => 60 ),
-                            'volume/user/stats' => array( 'cost' => 60 ),
-                            'client/statistics' => array( 'cost' => 60 ),
-                            'client/info' => array( 'cost' => 60 ),
-                            'client/statistics/daily' => array( 'cost' => 60 ),
-                            'positions' => array( 'cost' => 3.33 ),
-                            'position/{symbol}' => array( 'cost' => 3.33 ),
-                            'funding_fee/history' => array( 'cost' => 30 ),
-                            'notification/inbox/notifications' => array( 'cost' => 60 ),
-                            'notification/inbox/unread' => array( 'cost' => 60 ),
-                            'volume/broker/daily' => array( 'cost' => 60 ),
-                            'broker/fee_rate/default' => array( 'cost' => 10 ),
-                            'broker/user_info' => array( 'cost' => 10 ),
-                            'broker/daily_fee_revenue' => array( 'cost' => 10 ),
-                            'orderbook/{symbol}' => array( 'cost' => 1 ),
-                            'kline' => array( 'cost' => 1 ),
-                            'client/margin_modes' => array( 'cost' => 1 ),
-                            'client/leverages' => array( 'cost' => 1 ),
-                            'client/points/user_statistics' => array( 'cost' => 1 ),
-                            'staking/valor2/redeem' => array( 'cost' => 1 ),
-                            'referral/multi_level/admin' => array( 'cost' => 1 ),
-                            'referral/multi_level/admin/info' => array( 'cost' => 1 ),
-                            'referral/multi_level/admin/referee_list' => array( 'cost' => 1 ),
-                            'referral/multi_level/admin/summary' => array( 'cost' => 1 ),
-                            'referral/multi_level/max_rebate_rate' => array( 'cost' => 1 ),
-                            'referral/multi_level/rebate_info' => array( 'cost' => 1 ),
-                            'referral/multi_level/referee_list' => array( 'cost' => 1 ),
-                            'referral/multi_level/statistics' => array( 'cost' => 1 ),
-                            'referral/multi_level/volume_prerequisite' => array( 'cost' => 1 ),
+                            'client/key_info' => array(
+                                'cost' => 6,
+                            ),
+                            'client/orderly_key_ip_restriction' => array(
+                                'cost' => 6,
+                            ),
+                            'order/{oid}' => array(
+                                'cost' => 1,
+                            ),
+                            'client/order/{client_order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/order/{oid}' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/client/order/{client_order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/{tid}' => array(
+                                'cost' => 1,
+                            ),
+                            'trades' => array(
+                                'cost' => 1,
+                            ),
+                            'order/{oid}/trades' => array(
+                                'cost' => 1,
+                            ),
+                            'client/liquidator_liquidations' => array(
+                                'cost' => 1,
+                            ),
+                            'liquidations' => array(
+                                'cost' => 1,
+                            ),
+                            'asset/history' => array(
+                                'cost' => 60,
+                            ),
+                            'client/holding' => array(
+                                'cost' => 1,
+                            ),
+                            'withdraw_nonce' => array(
+                                'cost' => 1,
+                            ),
+                            'settle_nonce' => array(
+                                'cost' => 1,
+                            ),
+                            'transfer_nonce' => array(
+                                'cost' => 1,
+                            ),
+                            'pnl_settlement/history' => array(
+                                'cost' => 1,
+                            ),
+                            'volume/user/daily' => array(
+                                'cost' => 60,
+                            ),
+                            'volume/user/stats' => array(
+                                'cost' => 60,
+                            ),
+                            'client/statistics' => array(
+                                'cost' => 60,
+                            ),
+                            'client/info' => array(
+                                'cost' => 60,
+                            ),
+                            'client/statistics/daily' => array(
+                                'cost' => 60,
+                            ),
+                            'positions' => array(
+                                'cost' => 3.33,
+                            ),
+                            'position/{symbol}' => array(
+                                'cost' => 3.33,
+                            ),
+                            'funding_fee/history' => array(
+                                'cost' => 30,
+                            ),
+                            'notification/inbox/notifications' => array(
+                                'cost' => 60,
+                            ),
+                            'notification/inbox/unread' => array(
+                                'cost' => 60,
+                            ),
+                            'volume/broker/daily' => array(
+                                'cost' => 60,
+                            ),
+                            'broker/fee_rate/default' => array(
+                                'cost' => 10,
+                            ),
+                            'broker/user_info' => array(
+                                'cost' => 10,
+                            ),
+                            'broker/daily_fee_revenue' => array(
+                                'cost' => 10,
+                            ),
+                            'orderbook/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'kline' => array(
+                                'cost' => 1,
+                            ),
+                            'client/margin_modes' => array(
+                                'cost' => 1,
+                            ),
+                            'client/leverages' => array(
+                                'cost' => 1,
+                            ),
+                            'client/points/user_statistics' => array(
+                                'cost' => 1,
+                            ),
+                            'staking/valor2/redeem' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/admin' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/admin/info' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/admin/referee_list' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/admin/summary' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/max_rebate_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/rebate_info' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/referee_list' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/statistics' => array(
+                                'cost' => 1,
+                            ),
+                            'referral/multi_level/volume_prerequisite' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'orderly_key' => array( 'cost' => 1 ),
-                            'client/set_orderly_key_ip_restriction' => array( 'cost' => 6 ),
-                            'client/reset_orderly_key_ip_restriction' => array( 'cost' => 6 ),
-                            'order' => array( 'cost' => 1 ),
-                            'batch-order' => array( 'cost' => 10 ),
-                            'algo/order' => array( 'cost' => 1 ),
-                            'liquidation' => array( 'cost' => 1 ),
-                            'claim_insurance_fund' => array( 'cost' => 1 ),
-                            'withdraw_request' => array( 'cost' => 1 ),
-                            'settle_pnl' => array( 'cost' => 1 ),
-                            'notification/inbox/mark_read' => array( 'cost' => 60 ),
-                            'notification/inbox/mark_read_all' => array( 'cost' => 60 ),
-                            'client/leverage' => array( 'cost' => 120 ),
-                            'client/leverages' => array( 'cost' => 120 ),
-                            'client/margin_mode' => array( 'cost' => 1 ),
-                            'position_margin' => array( 'cost' => 1 ),
-                            'client/maintenance_config' => array( 'cost' => 60 ),
-                            'delegate_signer' => array( 'cost' => 10 ),
-                            'delegate_orderly_key' => array( 'cost' => 10 ),
-                            'delegate_settle_pnl' => array( 'cost' => 10 ),
-                            'delegate_withdraw_request' => array( 'cost' => 10 ),
-                            'broker/fee_rate/set' => array( 'cost' => 10 ),
-                            'broker/fee_rate/set_default' => array( 'cost' => 10 ),
-                            'broker/fee_rate/default' => array( 'cost' => 10 ),
-                            'referral/create' => array( 'cost' => 10 ),
-                            'referral/update' => array( 'cost' => 10 ),
-                            'referral/bind' => array( 'cost' => 10 ),
-                            'referral/edit_split' => array( 'cost' => 10 ),
-                            'referral/edit_referee_description' => array( 'cost' => 10 ),
-                            'referral/multi_level/admin' => array( 'cost' => 10 ),
-                            'referral/multi_level/admin/create/affiliate' => array( 'cost' => 10 ),
-                            'referral/multi_level/admin/reset/affiliate' => array( 'cost' => 10 ),
-                            'referral/multi_level/admin/update' => array( 'cost' => 10 ),
-                            'referral/multi_level/admin/update/affiliate' => array( 'cost' => 10 ),
-                            'referral/multi_level/claim_code' => array( 'cost' => 10 ),
-                            'referral/multi_level/rebate_rate/set_default' => array( 'cost' => 10 ),
-                            'referral/multi_level/rebate_rate/update' => array( 'cost' => 10 ),
+                            'orderly_key' => array(
+                                'cost' => 1,
+                            ),
+                            'client/set_orderly_key_ip_restriction' => array(
+                                'cost' => 6,
+                            ),
+                            'client/reset_orderly_key_ip_restriction' => array(
+                                'cost' => 6,
+                            ),
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'batch-order' => array(
+                                'cost' => 10,
+                            ),
+                            'algo/order' => array(
+                                'cost' => 1,
+                            ),
+                            'liquidation' => array(
+                                'cost' => 1,
+                            ),
+                            'claim_insurance_fund' => array(
+                                'cost' => 1,
+                            ),
+                            'withdraw_request' => array(
+                                'cost' => 1,
+                            ),
+                            'settle_pnl' => array(
+                                'cost' => 1,
+                            ),
+                            'notification/inbox/mark_read' => array(
+                                'cost' => 60,
+                            ),
+                            'notification/inbox/mark_read_all' => array(
+                                'cost' => 60,
+                            ),
+                            'client/leverage' => array(
+                                'cost' => 120,
+                            ),
+                            'client/leverages' => array(
+                                'cost' => 120,
+                            ),
+                            'client/margin_mode' => array(
+                                'cost' => 1,
+                            ),
+                            'position_margin' => array(
+                                'cost' => 1,
+                            ),
+                            'client/maintenance_config' => array(
+                                'cost' => 60,
+                            ),
+                            'delegate_signer' => array(
+                                'cost' => 10,
+                            ),
+                            'delegate_orderly_key' => array(
+                                'cost' => 10,
+                            ),
+                            'delegate_settle_pnl' => array(
+                                'cost' => 10,
+                            ),
+                            'delegate_withdraw_request' => array(
+                                'cost' => 10,
+                            ),
+                            'broker/fee_rate/set' => array(
+                                'cost' => 10,
+                            ),
+                            'broker/fee_rate/set_default' => array(
+                                'cost' => 10,
+                            ),
+                            'broker/fee_rate/default' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/create' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/update' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/bind' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/edit_split' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/edit_referee_description' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/admin' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/admin/create/affiliate' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/admin/reset/affiliate' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/admin/update' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/admin/update/affiliate' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/claim_code' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/rebate_rate/set_default' => array(
+                                'cost' => 10,
+                            ),
+                            'referral/multi_level/rebate_rate/update' => array(
+                                'cost' => 10,
+                            ),
                         ),
                         'put' => array(
-                            'order' => array( 'cost' => 1 ),
-                            'algo/order' => array( 'cost' => 1 ),
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/order' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'delete' => array(
-                            'order' => array( 'cost' => 1 ),
-                            'algo/order' => array( 'cost' => 1 ),
-                            'client/order' => array( 'cost' => 1 ),
-                            'algo/client/order' => array( 'cost' => 1 ),
-                            'algo/orders' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'batch-order' => array( 'cost' => 1 ),
-                            'client/batch-order' => array( 'cost' => 1 ),
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/order' => array(
+                                'cost' => 1,
+                            ),
+                            'client/order' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/client/order' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'batch-order' => array(
+                                'cost' => 1,
+                            ),
+                            'client/batch-order' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'v2' => array(
                     'private' => array(
                         'post' => array(
-                            'internal_transfer' => array( 'cost' => 1 ),
+                            'internal_transfer' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -378,8 +672,8 @@ class woofipro extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo by triggerPrice
-                        'takeProfitPrice' => false, // todo by triggerPrice
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -389,11 +683,11 @@ class woofipro extends Exchange {
                         ),
                         'hedged' => false,
                         'trailing' => true,
-                        'leverage' => true, // todo implement
+                        'leverage' => true,
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
-                        'iceberg' => true, // todo implement
+                        'iceberg' => true,
                     ),
                     'createOrders' => array(
                         'max' => 10,
@@ -462,39 +756,38 @@ class woofipro extends Exchange {
             'commonCurrencies' => array(),
             'exceptions' => array(
                 'exact' => array(
-                    '-1000' => '\\ccxt\\ExchangeError', // UNKNOWN The data does not exist
-                    '-1001' => '\\ccxt\\AuthenticationError', // INVALID_SIGNATURE The api key or secret is in wrong format.
-                    '-1002' => '\\ccxt\\AuthenticationError', // UNAUTHORIZED API key or secret is invalid, it may because key have insufficient permission or the key is expired/revoked.
-                    '-1003' => '\\ccxt\\RateLimitExceeded', // TOO_MANY_REQUEST Rate limit exceed.
-                    '-1004' => '\\ccxt\\BadRequest', // UNKNOWN_PARAM An unknown parameter was sent.
-                    '-1005' => '\\ccxt\\BadRequest', // INVALID_PARAM Some parameters are in wrong format for api.
-                    '-1006' => '\\ccxt\\InvalidOrder', // RESOURCE_NOT_FOUND The data is not found in server. For example, when client try canceling a CANCELLED order, will raise this error.
-                    '-1007' => '\\ccxt\\BadRequest', // DUPLICATE_REQUEST The data is already exists or your request is duplicated.
-                    '-1008' => '\\ccxt\\InvalidOrder', // QUANTITY_TOO_HIGH The quantity of settlement is too high than you can request.
-                    '-1009' => '\\ccxt\\InsufficientFunds', // CAN_NOT_WITHDRAWAL Can not request withdrawal settlement, you need to deposit other arrears first.
-                    '-1011' => '\\ccxt\\NetworkError', // RPC_NOT_CONNECT Can not place/cancel orders, it may because internal network error. Please try again in a few seconds.
-                    '-1012' => '\\ccxt\\BadRequest', // RPC_REJECT The place/cancel order request is rejected by internal module, it may because the account is in liquidation or other internal errors. Please try again in a few seconds.
-                    '-1101' => '\\ccxt\\InsufficientFunds', // RISK_TOO_HIGH The risk exposure for client is too high, it may cause by sending too big order or the leverage is too low. please refer to client info to check the current exposure.
-                    '-1102' => '\\ccxt\\InvalidOrder', // MIN_NOTIONAL The order value (price * size) is too small.
-                    '-1103' => '\\ccxt\\InvalidOrder', // PRICE_FILTER The order price is not following the tick size rule for the symbol.
-                    '-1104' => '\\ccxt\\InvalidOrder', // SIZE_FILTER The order quantity is not following the step size rule for the symbol.
-                    '-1105' => '\\ccxt\\InvalidOrder', // PERCENTAGE_FILTER Price is X% too high or X% too low from the mid price.
-                    '-1201' => '\\ccxt\\BadRequest', // LIQUIDATION_REQUEST_RATIO_TOO_SMALL total notional < 10000, least req ratio should = 1
-                    '-1202' => '\\ccxt\\BadRequest', // LIQUIDATION_STATUS_ERROR No need to liquidation because user margin is enough.
-                    '29' => '\\ccxt\\BadRequest', // {"success":false,"code":29,"message":"Verify contract is invalid"}
-                    '9' => '\\ccxt\\AuthenticationError', // {"success":false,"code":9,"message":"Address and signature do not match"}
-                    '3' => '\\ccxt\\AuthenticationError', // {"success":false,"code":3,"message":"Signature error"}
-                    '2' => '\\ccxt\\BadRequest', // {"success":false,"code":2,"message":"Timestamp expired"}
-                    '15' => '\\ccxt\\BadRequest', // {"success":false,"code":15,"message":"BrokerId is not exist"}
+                    '-1000' => '\\ccxt\\ExchangeError',
+                    '-1001' => '\\ccxt\\AuthenticationError',
+                    '-1002' => '\\ccxt\\AuthenticationError',
+                    '-1003' => '\\ccxt\\RateLimitExceeded',
+                    '-1004' => '\\ccxt\\BadRequest',
+                    '-1005' => '\\ccxt\\BadRequest',
+                    '-1006' => '\\ccxt\\InvalidOrder',
+                    '-1007' => '\\ccxt\\BadRequest',
+                    '-1008' => '\\ccxt\\InvalidOrder',
+                    '-1009' => '\\ccxt\\InsufficientFunds',
+                    '-1011' => '\\ccxt\\NetworkError',
+                    '-1012' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\InsufficientFunds',
+                    '-1102' => '\\ccxt\\InvalidOrder',
+                    '-1103' => '\\ccxt\\InvalidOrder',
+                    '-1104' => '\\ccxt\\InvalidOrder',
+                    '-1105' => '\\ccxt\\InvalidOrder',
+                    '-1201' => '\\ccxt\\BadRequest',
+                    '-1202' => '\\ccxt\\BadRequest',
+                    '29' => '\\ccxt\\BadRequest',
+                    '9' => '\\ccxt\\AuthenticationError',
+                    '3' => '\\ccxt\\AuthenticationError',
+                    '2' => '\\ccxt\\BadRequest',
+                    '15' => '\\ccxt\\BadRequest',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
             'precisionMode' => TICK_SIZE,
         ));
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         parent::set_sandbox_mode($enable);
         $this->options['sandboxMode'] = $enable;
     }
@@ -507,10 +800,10 @@ class woofipro extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-$status
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->v1PublicGetPublicSystemInfo($params));
         //
@@ -669,12 +962,12 @@ class woofipro extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves $data on all markets for woofipro
+         * retrieves data on all markets for woofipro
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-available-symbols
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->v1PublicGetPublicInfo($params));
         //
@@ -756,7 +1049,7 @@ class woofipro extends Exchange {
         // }
         //
         $chainPromise = $this->v1PublicGetPublicChainInfo($params);
-        list($tokenResponse, $chainResponse) = Async\await(Promise\all(array( $tokenPromise, $chainPromise )));
+        list($tokenResponse, $chainResponse) = Async\await(Promise\all(array($tokenPromise, $chainPromise)));
         $tokenData = $this->safe_dict($tokenResponse, 'data', array());
         $tokenRows = $this->safe_list($tokenData, 'rows', array());
         $chainData = $this->safe_dict($chainResponse, 'data', array());
@@ -764,7 +1057,10 @@ class woofipro extends Exchange {
         $indexedChains = $this->index_by($chainRows, 'chain_id');
         for ($i = 0; $i < count($tokenRows); $i++) {
             $token = $tokenRows[$i];
-            $parsed = $this->parse_currency(array( '_token' => $token, '_indexedChains' => $indexedChains ));
+            $parsed = $this->parse_currency(array(
+                '_token' => $token,
+                '_indexedChains' => $indexedChains,
+            ));
             if ($parsed === null) {
                 throw new ExchangeError($this->id . ' fetchCurrencies() could not resolve parsed');
             }
@@ -806,7 +1102,10 @@ class woofipro extends Exchange {
                     'withdraw' => null,
                     'fee' => $this->safe_number($networkEntry, 'withdrawal_fee'),
                     'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'decimals'))),
-                    'info' => array( 'network' => $networkEntry, 'networkRow' => $networkRow ),
+                    'info' => array(
+                        'network' => $networkEntry,
+                        'networkRow' => $networkRow,
+                    ),
                 );
             }
         }
@@ -915,15 +1214,15 @@ class woofipro extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-$market-trades
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1019,9 +1318,9 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         return Async\await($this->fetch_funding_rate($symbol, $params));
     }
@@ -1034,11 +1333,11 @@ class woofipro extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-$market
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1077,9 +1376,9 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rates-for-all-markets
          *
-         * @param {string[]} $symbols unified market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1162,13 +1461,13 @@ class woofipro extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-$market-info-for-one-$symbol
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1213,11 +1512,11 @@ class woofipro extends Exchange {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-$symbols
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1258,7 +1557,9 @@ class woofipro extends Exchange {
             if (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
                 continue; // the endpoint returns entries for markets missing from public/info, e.g. pre-TGE symbols
             }
-            $ticker = $this->extend(array( 'timestamp' => $timestamp ), $row);
+            $ticker = $this->extend(array(
+                'timestamp' => $timestamp,
+            ), $row);
             $result[] = $this->parse_ticker($ticker);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
@@ -1301,11 +1602,11 @@ class woofipro extends Exchange {
         /**
          * retrieves the open interest of a contract trading pair
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-$market-info-for-one-$symbol
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=open-interest-structure open interest structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1340,13 +1641,13 @@ class woofipro extends Exchange {
 
     private function do_fetch_open_interests(?array $symbols = null, $params = array()) {
         /**
-         * retrieves the open $interest for a list of contract trading pairs
+         * retrieves the open interest for a list of contract trading pairs
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-$symbols
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
          *
-         * @param {string[]} [$symbols] a list of unified CCXT market $symbols
+         * @param {string[]} [$symbols] a list of unified CCXT market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=open-$interest-structure open $interest structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=open-interest-structure open interest structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1379,7 +1680,9 @@ class woofipro extends Exchange {
             if (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
                 continue; // the endpoint returns entries for markets missing from public/info, e.g. pre-TGE symbols
             }
-            $interest = $this->extend(array( 'timestamp' => $timestamp ), $row);
+            $interest = $this->extend(array(
+                'timestamp' => $timestamp,
+            ), $row);
             $result[] = $this->parse_open_interest($interest);
         }
         return $this->index_by($this->filter_by_array($result, 'symbol', $symbolsNormalized, false), 'symbol');
@@ -1393,15 +1696,15 @@ class woofipro extends Exchange {
         /**
          * fetches historical funding rate prices
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-funding-rate-history-for-one-$market
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-funding-rate-history-for-one-market
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1414,7 +1717,7 @@ class woofipro extends Exchange {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
             $request['symbol'] = $market['id'];
         }
         if ($since !== null) {
@@ -1503,12 +1806,12 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1527,7 +1830,7 @@ class woofipro extends Exchange {
             $request['start_t'] = $since;
         }
         $until = $this->safe_integer($paramsPaginate, 'until'); // unified in milliseconds
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['end_t'] = $until;
         }
@@ -1574,7 +1877,7 @@ class woofipro extends Exchange {
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1632,14 +1935,14 @@ class woofipro extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1691,14 +1994,13 @@ class woofipro extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
          *
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] max=1000, max=100 when $since is defined and is less than (now - (999 * (is_array(ms) && array_key_exists($timeframe ?? '', ms))))
+         * @param {int} [$limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -1785,8 +2087,8 @@ class woofipro extends Exchange {
         //       "updatedTime": "1686149903.362"
         //   }
         //
-        $timestamp = $this->safe_integer_n($order, array( 'timestamp', 'created_time', 'createdTime' ));
-        $orderId = $this->safe_string_n($order, array( 'order_id', 'orderId', 'algoOrderId' ));
+        $timestamp = $this->safe_integer_n($order, array('timestamp', 'created_time', 'createdTime'));
+        $orderId = $this->safe_string_n($order, array('order_id', 'orderId', 'algoOrderId'));
         $clientOrderId = $this->omit_zero($this->safe_string_2($order, 'client_order_id', 'clientOrderId')); // Somehow, this always returns 0 for limit order
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
@@ -1801,7 +2103,7 @@ class woofipro extends Exchange {
             $status = ($success) ? 'NEW' : 'REJECTED';
         }
         $side = $this->safe_string_lower($order, 'side');
-        $filled = $this->safe_string_n($order, array( 'total_executed_quantity', 'totalExecutedQuantity', 'executed_quantity', 'executed' ));
+        $filled = $this->safe_string_n($order, array('total_executed_quantity', 'totalExecutedQuantity', 'executed_quantity', 'executed'));
         $average = $this->omit_zero($this->safe_string_2($order, 'average_executed_price', 'averageExecutedPrice'));
         $fee = $this->safe_number_2($order, 'total_fee', 'totalFee');
         $feeCurrency = $this->safe_string_2($order, 'fee_asset', 'feeAsset');
@@ -1833,7 +2135,7 @@ class woofipro extends Exchange {
             'symbol' => $symbol,
             'type' => $this->parse_order_type($orderType),
             'timeInForce' => $this->parse_time_in_force($orderType),
-            'postOnly' => null, // TO_DO
+            'postOnly' => null,
             'reduceOnly' => $this->safe_bool($order, 'reduce_only'),
             'side' => $side,
             'price' => $price,
@@ -1843,7 +2145,7 @@ class woofipro extends Exchange {
             'average' => $average,
             'amount' => $amount,
             'filled' => $filled,
-            'remaining' => Precise::string_sub($amount, $filled), // TO_DO
+            'remaining' => Precise::string_sub($amount, $filled),
             'cost' => $cost,
             'trades' => $transactions,
             'fee' => array(
@@ -1898,15 +2200,17 @@ class woofipro extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build the $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $request to be sent to the exchange
+         * @name woofipro#createOrderRequest
+         * @description helper function to build the request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} request to be sent to the exchange
          */
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
         $orderType = strtoupper($type);
@@ -1954,7 +2258,7 @@ class woofipro extends Exchange {
         } elseif ($algoType !== 'POSITIONAL_TP_SL') {
             $request[$orderQtyKey] = $this->amount_to_precision($symbol, $amount);
         }
-        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $clientOrderId = $this->safe_string_n($params, array('clOrdID', 'clientOrderId', 'client_order_id'));
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         }
@@ -1966,7 +2270,7 @@ class woofipro extends Exchange {
             $childOrders = array();
             $closeSide = ($orderSide === 'BUY') ? 'SELL' : 'BUY';
             if ($hasStopLoss) {
-                $stopLossPrice = $this->safe_value_2($stopLoss, 'triggerPrice', 'price', $stopLoss);
+                $stopLossPrice = $this->safe_string_2($stopLoss, 'triggerPrice', 'price');
                 $stopLossOrder = array(
                     'side' => $closeSide,
                     'algo_type' => 'TP_SL',
@@ -1977,7 +2281,7 @@ class woofipro extends Exchange {
                 $childOrders[] = $stopLossOrder;
             }
             if ($hasTakeProfit) {
-                $takeProfitPrice = $this->safe_value_2($takeProfit, 'triggerPrice', 'price', $takeProfit);
+                $takeProfitPrice = $this->safe_string_2($takeProfit, 'triggerPrice', 'price');
                 $takeProfitOrder = array(
                     'side' => $closeSide,
                     'algo_type' => 'TP_SL',
@@ -1993,9 +2297,21 @@ class woofipro extends Exchange {
                 'algo_type' => 'POSITIONAL_TP_SL',
                 'child_orders' => $childOrders,
             );
-            $request['child_orders'] = array( $outterOrder );
+            $request['child_orders'] = array($outterOrder);
         }
-        $paramsOmitted = $this->omit($params, array( 'reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit' ));
+        $paramsOmitted = $this->omit($params, array(
+            'reduceOnly',
+            'reduce_only',
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+        ));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -2005,26 +2321,26 @@ class woofipro extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-$order
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-algo-$order
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-order
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-algo-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
-         * @param {array} [$params->takeProfit] *$takeProfit object in $params* containing the $triggerPrice at which the attached take profit $order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *$stopLoss object in $params* containing the $triggerPrice at which the attached stop loss $order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {float} [$params->algoType] 'STOP'or 'TP_SL' or 'POSITIONAL_TP_SL'
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {string} [$params->clientOrderId] a unique id for the $order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [$params.algoType] 'STOP'or 'TP_SL' or 'POSITIONAL_TP_SL'
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2036,44 +2352,42 @@ class woofipro extends Exchange {
         $takeProfit = $this->safe_dict($params, 'takeProfit');
         $paramsChildOrders = $this->safe_list($params, 'childOrders');
         $isConditional = $triggerPrice !== null || $stopLoss !== null || $takeProfit !== null || ($paramsChildOrders !== null);
-        $response = null;
-        if ($isConditional) {
-            $response = Async\await($this->v1PrivatePostAlgoOrder($request));
-            //
-            // {
-            //     "success": true,
-            //     "timestamp": 1702989203989,
-            //     "data": {
-            //       "order_id": 13,
-            //       "client_order_id": "testclientid",
-            //       "algo_type": "STOP",
-            //       "quantity": 100.12
-            //     }
-            // }
-            //
-        } else {
-            $response = Async\await($this->v1PrivatePostOrder($request));
-            //
-            // {
-            //     "success": true,
-            //     "timestamp": 1702989203989,
-            //     "data": {
-            //       "order_id": 13,
-            //       "client_order_id": "testclientid",
-            //       "order_type": "LIMIT",
-            //       "order_price": 100.12,
-            //       "order_quantity": 0.987654,
-            //       "order_amount": 0.8,
-            //       "error_message": "none"
-            //     }
-            // }
-            //
-        }
-        $data = $this->safe_dict($response, 'data', array());
-        $data['timestamp'] = $this->safe_integer($response, 'timestamp');
-        $order = $this->parse_order($data, $market);
+        $response = ($isConditional) ? Async\await($this->v1PrivatePostAlgoOrder($request)) : Async\await($this->v1PrivatePostOrder($request));
+        // conditional
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "order_id": 13,
+        //       "client_order_id": "testclientid",
+        //       "algo_type": "STOP",
+        //       "quantity": 100.12
+        //     }
+        // }
+        //
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "order_id": 13,
+        //       "client_order_id": "testclientid",
+        //       "order_type": "LIMIT",
+        //       "order_price": 100.12,
+        //       "order_quantity": 0.987654,
+        //       "order_amount": 0.8,
+        //       "error_message": "none"
+        //     }
+        // }
+        //
+        $order = $this->parse_order_response($response, $market);
         $order['type'] = $type;
         return $order;
+    }
+
+    public function parse_order_response(array $response, ?array $market): array {
+        $data = $this->safe_dict($response, 'data', array());
+        $data['timestamp'] = $this->safe_integer($response, 'timestamp');
+        return $this->parse_order($data, $market);
     }
 
     public function create_orders(array $orders, $params = array()): PromiseInterface {
@@ -2082,13 +2396,13 @@ class woofipro extends Exchange {
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * *contract only* create a list of trade $orders
+         * *contract only* create a list of trade orders
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-create-order
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2150,17 +2464,17 @@ class woofipro extends Exchange {
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-order
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-algo-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] $price to trigger stop-loss orders
-         * @param {float} [$params->takeProfitPrice] $price to trigger take-profit orders
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] price to trigger stop-loss orders
+         * @param {float} [$params.takeProfitPrice] price to trigger take-profit orders
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2169,7 +2483,7 @@ class woofipro extends Exchange {
         $request = array(
             'order_id' => $id,
         );
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'));
         if ($triggerPrice !== null) {
             $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
         }
@@ -2183,36 +2497,41 @@ class woofipro extends Exchange {
         if ($amount !== null) {
             $request[$orderQtyKey] = $this->amount_to_precision($symbol, $amount);
         }
-        $paramsOmitted = $this->omit($params, array( 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent' ));
-        $response = null;
+        $paramsOmitted = $this->omit($params, array(
+            'stopPrice',
+            'triggerPrice',
+            'takeProfitPrice',
+            'stopLossPrice',
+            'trailingTriggerPrice',
+            'trailingAmount',
+            'trailingPercent',
+        ));
         $this->check_required_argument('editOrder', $side, 'side');
         if ($isConditional) {
-            $response = Async\await($this->v1PrivatePutAlgoOrder($this->extend($request, $paramsOmitted)));
-        } else {
-            $request['symbol'] = $market['id'];
-            $request['side'] = strtoupper($side);
-            $orderType = strtoupper($type);
-            $timeInForce = $this->safe_string_lower($paramsOmitted, 'timeInForce');
-            $isMarket = $orderType === 'MARKET';
-            $postOnly = $this->is_post_only($isMarket, false, $paramsOmitted);
-            if ($postOnly) {
-                $request['order_type'] = 'POST_ONLY';
-            } elseif ($timeInForce === 'fok') {
-                $request['order_type'] = 'FOK';
-            } elseif ($timeInForce === 'ioc') {
-                $request['order_type'] = 'IOC';
-            } else {
-                $request['order_type'] = $orderType;
-            }
-            $clientOrderId = $this->safe_string_n($paramsOmitted, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-            $paramsOmitted2 = $this->omit($paramsOmitted, array( 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce' ));
-            if ($clientOrderId !== null) {
-                $request['client_order_id'] = $clientOrderId;
-            }
-            // request['side'] = side.toUpperCase ();
-            // request['symbol'] = market['id'];
-            $response = Async\await($this->v1PrivatePutOrder($this->extend($request, $paramsOmitted2)));
+            $algoResponse = Async\await($this->v1PrivatePutAlgoOrder($this->extend($request, $paramsOmitted)));
+            return $this->parse_order_response($algoResponse, $market);
         }
+        $request['symbol'] = $market['id'];
+        $request['side'] = strtoupper($side);
+        $orderType = strtoupper($type);
+        $timeInForce = $this->safe_string_lower($paramsOmitted, 'timeInForce');
+        $isMarket = $orderType === 'MARKET';
+        $postOnly = $this->is_post_only($isMarket, false, $paramsOmitted);
+        if ($postOnly) {
+            $request['order_type'] = 'POST_ONLY';
+        } elseif ($timeInForce === 'fok') {
+            $request['order_type'] = 'FOK';
+        } elseif ($timeInForce === 'ioc') {
+            $request['order_type'] = 'IOC';
+        } else {
+            $request['order_type'] = $orderType;
+        }
+        $clientOrderId = $this->safe_string_n($paramsOmitted, array('clOrdID', 'clientOrderId', 'client_order_id'));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce'));
+        if ($clientOrderId !== null) {
+            $request['client_order_id'] = $clientOrderId;
+        }
+        $response = Async\await($this->v1PrivatePutOrder($this->extend($request, $paramsOmitted2)));
         //
         // {
         //     "success": true,
@@ -2222,9 +2541,7 @@ class woofipro extends Exchange {
         //     }
         // }
         //
-        $data = $this->safe_dict($response, 'data', array());
-        $data['timestamp'] = $this->safe_integer($response, 'timestamp');
-        return $this->parse_order($data, $market);
+        return $this->parse_order_response($response, $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -2233,22 +2550,21 @@ class woofipro extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order-by-client_order_id
          *
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/algo order
-         * @param {string} [$params->clientOrderId] a unique $id for the order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] whether the order is a stop/algo order
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         if ((!$trigger) && ($symbol === null)) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
@@ -2265,26 +2581,18 @@ class woofipro extends Exchange {
         $clientOrderIdUnified = $this->safe_string_2($paramsOmitted, 'clOrdID', 'clientOrderId');
         $clientOrderIdExchangeSpecific = $this->safe_string($paramsOmitted, 'client_order_id', $clientOrderIdUnified);
         $isByClientOrder = $clientOrderIdExchangeSpecific !== null;
-        $response = null;
-        if ($trigger) {
-            if ($isByClientOrder) {
-                $request['client_order_id'] = $clientOrderIdExchangeSpecific;
-                $paramsOmitted2 = $this->omit($paramsOmitted, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-                $response = Async\await($this->v1PrivateDeleteAlgoClientOrder($this->extend($request, $paramsOmitted2)));
-            } else {
-                $request['order_id'] = $id;
-                $response = Async\await($this->v1PrivateDeleteAlgoOrder($this->extend($request, $paramsOmitted)));
-            }
+        $extendParams = array(
+            'symbol' => $symbol,
+        );
+        if ($isByClientOrder) {
+            $request['client_order_id'] = $clientOrderIdExchangeSpecific;
+            $extendParams['client_order_id'] = $clientOrderIdExchangeSpecific;
         } else {
-            if ($isByClientOrder) {
-                $request['client_order_id'] = $clientOrderIdExchangeSpecific;
-                $paramsOmitted3 = $this->omit($paramsOmitted, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-                $response = Async\await($this->v1PrivateDeleteClientOrder($this->extend($request, $paramsOmitted3)));
-            } else {
-                $request['order_id'] = $id;
-                $response = Async\await($this->v1PrivateDeleteOrder($this->extend($request, $paramsOmitted)));
-            }
+            $request['order_id'] = $id;
+            $extendParams['id'] = $id;
         }
+        $paramsOrder = ($isByClientOrder) ? $this->omit($paramsOmitted, array('clOrdID', 'clientOrderId', 'client_order_id')) : $paramsOmitted;
+        $query = $this->extend($request, $paramsOrder);
         //
         // {
         //     "success": true,
@@ -2300,16 +2608,12 @@ class woofipro extends Exchange {
         //     "status": "CANCEL_SENT"
         // }
         //
-        $extendParams = array( 'symbol' => $symbol );
-        if ($isByClientOrder) {
-            $extendParams['client_order_id'] = $clientOrderIdExchangeSpecific;
-        } else {
-            $extendParams['id'] = $id;
-        }
         if ($trigger) {
-            $parsedResponse = ($response === null) ? array() : $response;
+            $algoResponse = ($isByClientOrder) ? Async\await($this->v1PrivateDeleteAlgoClientOrder($query)) : Async\await($this->v1PrivateDeleteAlgoOrder($query));
+            $parsedResponse = ($algoResponse === null) ? array() : $algoResponse;
             return $this->extend($this->parse_order($parsedResponse), $extendParams);
         }
+        $response = ($isByClientOrder) ? Async\await($this->v1PrivateDeleteClientOrder($query)) : Async\await($this->v1PrivateDeleteOrder($query));
         $data = $this->safe_dict($response, 'data', array());
         return $this->extend($this->parse_order($data), $extendParams);
     }
@@ -2325,84 +2629,31 @@ class woofipro extends Exchange {
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders-by-client_order_id
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->client_order_ids] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.client_order_ids] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $clientOrderIds = $this->safe_list_n($params, array( 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ));
-        $paramsOmitted = $this->omit($params, array( 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ));
+        $clientOrderIds = $this->safe_list_n($params, array('clOrdIDs', 'clientOrderIds', 'client_order_ids'));
+        $paramsOmitted = $this->omit($params, array('clOrdIDs', 'clientOrderIds', 'client_order_ids'));
         $request = array();
-        $response = null;
         if ($clientOrderIds !== null) {
             $request['client_order_ids'] = implode(',', $clientOrderIds);
-            $response = Async\await($this->v1PrivateDeleteClientBatchOrder($this->extend($request, $paramsOmitted)));
         } else {
             $request['order_ids'] = implode(',', $ids);
-            $response = Async\await($this->v1PrivateDeleteBatchOrder($this->extend($request, $paramsOmitted)));
         }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($clientOrderIds !== null) ? Async\await($this->v1PrivateDeleteClientBatchOrder($query)) : Async\await($this->v1PrivateDeleteBatchOrder($query));
         //
         // {
         //     "success": true,
         //     "timestamp": 1702989203989,
         //     "data": {
         //         "status": "CANCEL_ALL_SENT"
-        //     }
-        // }
-        //
-        return array( $this->safe_order(array(
-            'info' => $response,
-        )) );
-    }
-
-    public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_cancel_all_orders(...))($symbol, $params);
-    }
-
-    private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
-        /**
-         *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
-         *
-         * cancel all open orders in a $market
-         * @param {string} [$symbol] unified $market $symbol
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/algo order
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
-         */
-        if ($this->markets === null) {
-            Async\await($this->load_markets());
-        }
-        $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
-        $request = array();
-        if ($symbol !== null) {
-            $market = $this->market($symbol);
-            $request['symbol'] = $market['id'];
-        }
-        $response = null;
-        if ($trigger === true) {
-            $response = Async\await($this->v1PrivateDeleteAlgoOrders($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->v1PrivateDeleteOrders($this->extend($request, $paramsOmitted)));
-        }
-        // trigger
-        // {
-        //     "success": true,
-        //     "timestamp": 1702989203989,
-        //      "status": "CANCEL_ALL_SENT"
-        // }
-        //
-        // {
-        //     "success": true,
-        //     "timestamp": 1702989203989,
-        //     "data": {
-        //       "status": "CANCEL_ALL_SENT"
         //     }
         // }
         //
@@ -2413,25 +2664,79 @@ class woofipro extends Exchange {
         );
     }
 
+    public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_cancel_all_orders(...))($symbol, $params);
+    }
+
+    private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
+        /**
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
+         *
+         * cancel all open orders in a market
+         * @param {string} [$symbol] unified market symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params.trigger] whether the order is a stop/algo order
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
+        $request = array();
+        if ($symbol !== null) {
+            $market = $this->market($symbol);
+            $request['symbol'] = $market['id'];
+        }
+        if ($trigger === true) {
+            $algoResponse = Async\await($this->v1PrivateDeleteAlgoOrders($this->extend($request, $paramsOmitted)));
+            //
+            // {
+            //     "success": true,
+            //     "timestamp": 1702989203989,
+            //     "status": "CANCEL_ALL_SENT"
+            // }
+            //
+            return array(
+                $this->safe_order(array(
+                    'info' => $algoResponse,
+                )),
+            );
+        }
+        $order = array(
+            'info' => Async\await($this->v1PrivateDeleteOrders($this->extend($request, $paramsOmitted))),
+        );
+        //
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "status": "CANCEL_ALL_SENT"
+        //     }
+        // }
+        //
+        return array($this->safe_order($order));
+    }
+
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order(...))($id, $symbol, $params);
     }
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-client_order_id
          *
          * fetches information on an order made by the user
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/algo order
-         * @param {string} [$params->clientOrderId] a unique $id for the order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] whether the order is a stop/algo order
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2442,26 +2747,15 @@ class woofipro extends Exchange {
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
         $request = array();
-        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id' ));
-        $response = null;
-        if ($trigger) {
-            if ($clientOrderId !== null && $clientOrderId !== '') {
-                $request['client_order_id'] = $clientOrderId;
-                $response = Async\await($this->v1PrivateGetAlgoClientOrderClientOrderId($this->extend($request, $paramsOmitted)));
-            } else {
-                $request['oid'] = $id;
-                $response = Async\await($this->v1PrivateGetAlgoOrderOid($this->extend($request, $paramsOmitted)));
-            }
+        $clientOrderId = $this->safe_string_n($params, array('clOrdID', 'clientOrderId', 'client_order_id'));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id'));
+        $isByClientOrder = ($clientOrderId !== null) && ($clientOrderId !== '');
+        if ($isByClientOrder) {
+            $request['client_order_id'] = $clientOrderId;
         } else {
-            if (($clientOrderId !== null) && ($clientOrderId !== '')) {
-                $request['client_order_id'] = $clientOrderId;
-                $response = Async\await($this->v1PrivateGetClientOrderClientOrderId($this->extend($request, $paramsOmitted)));
-            } else {
-                $request['oid'] = $id;
-                $response = Async\await($this->v1PrivateGetOrderOid($this->extend($request, $paramsOmitted)));
-            }
+            $request['oid'] = $id;
         }
+        $response = Async\await($this->fetch_order_by_id($trigger, $isByClientOrder, $this->extend($request, $paramsOmitted)));
         //
         // {
         //     "success": true,
@@ -2496,27 +2790,44 @@ class woofipro extends Exchange {
         return $this->parse_order($this->extend(array(), $parsedOrders), $market);
     }
 
+    public function fetch_order_by_id(bool $trigger, bool $isByClientOrder, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_order_by_id(...))($trigger, $isByClientOrder, $request);
+    }
+
+    private function do_fetch_order_by_id(bool $trigger, bool $isByClientOrder, array $request) {
+        if ($trigger) {
+            if ($isByClientOrder) {
+                return Async\await($this->v1PrivateGetAlgoClientOrderClientOrderId($request));
+            }
+            return Async\await($this->v1PrivateGetAlgoOrderOid($request));
+        }
+        if ($isByClientOrder) {
+            return Async\await($this->v1PrivateGetClientOrderClientOrderId($request));
+        }
+        return Async\await($this->v1PrivateGetOrderOid($request));
+    }
+
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_orders(...))($symbol, $since, $limit, $params);
     }
 
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-$orders
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-$orders
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/algo order
-         * @param {boolean} [$params->is_triggered] whether the order has been triggered (false by default)
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {boolean} [$params->paginate] set to true if you want to fetch $orders with pagination
-         * @param {int} $params->until timestamp in ms of the latest order to fetch
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a stop/algo order
+         * @param {boolean} [$params.is_triggered] whether the order has been triggered (false by default)
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @param {int} $params.until timestamp in ms of the latest order to fetch
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2529,7 +2840,7 @@ class woofipro extends Exchange {
         }
         $request = array();
         $market = null;
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('stop', 'trigger'));
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
@@ -2546,12 +2857,8 @@ class woofipro extends Exchange {
             $request['algo_type'] = 'STOP';
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end_t', $request, $paramsOmitted);
-        $response = null;
-        if ($isTrigger) {
-            $response = Async\await($this->v1PrivateGetAlgoOrders($this->extend($requestUntil, $paramsUntil)));
-        } else {
-            $response = Async\await($this->v1PrivateGetOrders($this->extend($requestUntil, $paramsUntil)));
-        }
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $response = ($isTrigger) ? Async\await($this->v1PrivateGetAlgoOrders($query)) : Async\await($this->v1PrivateGetOrders($query));
         //
         //     {
         //         "success": true,
@@ -2602,21 +2909,23 @@ class woofipro extends Exchange {
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/algo order
-         * @param {boolean} [$params->is_triggered] whether the order has been triggered (false by default)
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {int} $params->until timestamp in ms of the latest order to fetch
-         * @param {boolean} [$params->paginate] set to true if you want to fetch orders with pagination
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a stop/algo order
+         * @param {boolean} [$params.is_triggered] whether the order has been triggered (false by default)
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {int} $params.until timestamp in ms of the latest order to fetch
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $extendedParams = $this->extend($params, array( 'status' => 'INCOMPLETE' ));
+        $extendedParams = $this->extend($params, array(
+            'status' => 'INCOMPLETE',
+        ));
         return Async\await($this->fetch_orders($symbol, $since, $limit, $extendedParams));
     }
 
@@ -2631,21 +2940,23 @@ class woofipro extends Exchange {
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/algo order
-         * @param {boolean} [$params->is_triggered] whether the order has been triggered (false by default)
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {int} $params->until timestamp in ms of the latest order to fetch
-         * @param {boolean} [$params->paginate] set to true if you want to fetch orders with pagination
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a stop/algo order
+         * @param {boolean} [$params.is_triggered] whether the order has been triggered (false by default)
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {int} $params.until timestamp in ms of the latest order to fetch
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $extendedParams = $this->extend($params, array( 'status' => 'COMPLETED' ));
+        $extendedParams = $this->extend($params, array(
+            'status' => 'COMPLETED',
+        ));
         return Async\await($this->fetch_orders($symbol, $since, $limit, $extendedParams));
     }
 
@@ -2655,16 +2966,16 @@ class woofipro extends Exchange {
 
     private function do_fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all the $trades made from a single order
+         * fetch all the trades made from a single order
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-$trades-of-specific-order
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-trades-of-specific-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades to retrieve
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2709,17 +3020,16 @@ class woofipro extends Exchange {
 
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-$trades
-         *
-         * fetch all $trades made by the user
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * fetch all trades made by the user
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] set to true if you want to fetch $trades with pagination
-         * @param {int} $params->until timestamp in ms of the latest trade to fetch
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.paginate] set to true if you want to fetch trades with pagination
+         * @param {int} $params.until timestamp in ms of the latest trade to fetch
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2804,7 +3114,7 @@ class woofipro extends Exchange {
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-current-holding
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2837,7 +3147,7 @@ class woofipro extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array( );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2915,10 +3225,10 @@ class woofipro extends Exchange {
 
     public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
-            'BALANCE' => 'transaction', // Funds moved in/out wallet
-            'COLLATERAL' => 'transfer', // Funds moved between portfolios
+            'BALANCE' => 'transaction',
+            'COLLATERAL' => 'transfer',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2931,11 +3241,11 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         $rows = Async\await($this->get_asset_history_rows($code, $since, $limit, $params));
         $currency = null;
@@ -3001,11 +3311,11 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $request = array(
             'side' => 'DEPOSIT',
@@ -3023,11 +3333,11 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $request = array(
             'side' => 'WITHDRAW',
@@ -3045,11 +3355,11 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $request = array();
         $rows = Async\await($this->get_asset_history_rows($code, $since, $limit, $this->extend($request, $params)));
@@ -3099,7 +3409,7 @@ class woofipro extends Exchange {
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
         $r = $this->safe_string($signature, 'r', '');
         $s = $this->safe_string($signature, 's', '');
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $v = $this->int_to_base16((27 + ($this->safe_integer($signature, 'v') ?? 0)));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . $v;
     }
 
@@ -3115,14 +3425,14 @@ class woofipro extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-withdraw-$request
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-withdraw-request
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3151,13 +3461,34 @@ class woofipro extends Exchange {
         );
         $messageTypes = array(
             'Withdraw' => array(
-                array( 'name' => 'brokerId', 'type' => 'string' ),
-                array( 'name' => 'chainId', 'type' => 'uint256' ),
-                array( 'name' => 'receiver', 'type' => 'address' ),
-                array( 'name' => 'token', 'type' => 'string' ),
-                array( 'name' => 'amount', 'type' => 'uint256' ),
-                array( 'name' => 'withdrawNonce', 'type' => 'uint64' ),
-                array( 'name' => 'timestamp', 'type' => 'uint64' ),
+                array(
+                    'name' => 'brokerId',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'chainId',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'receiver',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'token',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'withdrawNonce',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'timestamp',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $withdrawRequest = array(
@@ -3218,9 +3549,9 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3250,20 +3581,20 @@ class woofipro extends Exchange {
 
     private function do_fetch_margin_mode(string $symbol, $params = array()) {
         /**
-         * fetches the set margin mode of a contract $market
+         * fetches the set margin mode of a contract market
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $marketSymbol = $this->safe_string($market, 'symbol', '');
-        $marginModes = Async\await($this->fetch_margin_modes(array( $marketSymbol ), $params));
+        $marketSymbol = $market['symbol'];
+        $marginModes = Async\await($this->fetch_margin_modes(array($marketSymbol), $params));
         $marginMode = $this->safe_dict($marginModes, $market['symbol']);
         if ($marginMode === null) {
             throw new BadSymbol($this->id . ' fetchMarginMode() did not return a margin mode for ' . $market['symbol']);
@@ -3271,18 +3602,18 @@ class woofipro extends Exchange {
         return $marginMode;
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
     private function do_set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
         /**
-         * set margin mode to 'cross' or 'isolated' for a $market
+         * set margin mode to 'cross' or 'isolated' for a market
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-margin-mode
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -3319,6 +3650,7 @@ class woofipro extends Exchange {
         //
         $timestamp = $this->safe_integer($data, 'timestamp');
         $success = $this->safe_bool($data, 'success', false);
+        $status = ($success) ? 'ok' : 'failed';
         return array(
             'info' => $data,
             'symbol' => $this->safe_string($market, 'symbol'),
@@ -3327,7 +3659,7 @@ class woofipro extends Exchange {
             'amount' => null,
             'total' => null,
             'code' => $this->safe_string($market, 'settle'),
-            'status' => ($success) ? 'ok' : 'failed',
+            'status' => $status,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );
@@ -3344,11 +3676,11 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add or reduce
          * @param {string} $type 'ADD' or 'REDUCE'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=add-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=add-margin-structure margin structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3382,10 +3714,10 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=add-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=add-margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'ADD', $params));
     }
@@ -3400,10 +3732,10 @@ class woofipro extends Exchange {
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=reduce-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=reduce-margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'REDUCE', $params));
     }
@@ -3425,13 +3757,13 @@ class woofipro extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3469,18 +3801,18 @@ class woofipro extends Exchange {
         return $this->parse_leverage($data, $market);
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a market
+         * set the level of leverage for a market
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-$leverage-setting
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-leverage-setting
          *
-         * @param {int} [$leverage] the rate of $leverage
-         * @param {string} [$symbol] unified market $symbol
+         * @param {int} [$leverage] the rate of leverage
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -3572,13 +3904,12 @@ class woofipro extends Exchange {
 
     private function do_fetch_position(string $symbol, $params = array()) {
         /**
-         *
          * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
          *
-         * fetch $data on an open position
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * fetch data on an open position
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3624,13 +3955,13 @@ class woofipro extends Exchange {
 
     private function do_fetch_positions(?array $symbols = null, $params = array()) {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
-         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-$positions-info
+         * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-positions-info
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3711,7 +4042,9 @@ class woofipro extends Exchange {
                         $taggedOrders = array();
                         $hasOrders = false;
                         for ($i = 0; $i < count($ordersList); $i++) {
-                            $orderRow = $this->extend($ordersList[$i], array( 'order_tag' => $brokerId ));
+                            $orderRow = $this->extend($ordersList[$i], array(
+                                'order_tag' => $brokerId,
+                            ));
                             $taggedOrders[] = $orderRow;
                             $hasOrders = true;
                         }
@@ -3725,7 +4058,7 @@ class woofipro extends Exchange {
                 $requestParams = $this->keysort($requestParams);
             }
             $auth = '';
-            $ts = (string) $this->nonce();
+            $ts = ((string) $this->nonce());
             $url .= $pathWithParams;
             $hasKeyPrefix = mb_strpos($this->apiKey, 'ed25519:') !== false;
             $apiKey = ($hasKeyPrefix) ? $this->apiKey : ('ed25519:' . $this->apiKey);
@@ -3758,7 +4091,12 @@ class woofipro extends Exchange {
             $authHeaders['orderly-signature'] = $this->urlencode_base64(base64_decode($signature));
             $requestHeaders = $authHeaders;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

@@ -9,27 +9,11 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testTransfer(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("id".to_string(), Value::Str("1234".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into()));
-            m.insert("currency".to_string(), Value::Str("USDT".into()));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("fromAccount".to_string(), Value::Str("spot".into()));
-            m.insert("toAccount".to_string(), Value::Str("swap".into()));
-            m.insert("status".to_string(), Value::Str("ok".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("fromAccount".into()), Value::Str("toAccount".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Int(exchange.milliseconds()).clone()]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("currency")).cloned().unwrap_or(Value::Null).clone(), requestedCode.clone()]);
-    //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::from(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into())])]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("amount".into()), Value::Str("0".into())]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("id".to_string(), Value::Str("1234".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("currency".to_string(), Value::Str("USDT".into())), ("amount".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("fromAccount".to_string(), Value::Str("spot".into())), ("toAccount".to_string(), Value::Str("swap".into())), ("status".to_string(), Value::Str("ok".into()))]));
+    let mut emptyAllowedFor = vec![Value::Str("fromAccount".into()), Value::Str("toAccount".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Int(exchange.milliseconds())]);
+    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("currency"), requestedCode.clone()]);
+    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into())])]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
 }

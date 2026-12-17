@@ -16,7 +16,7 @@ function test_watch_ohlcv_for_symbols($exchange, $skipped_properties, $symbol) {
         $method = 'watchOHLCVForSymbols';
         $now = $exchange->milliseconds();
         $ends = $now + 15000;
-        $timeframe_keys = is_array($exchange->timeframes) ? array_keys($exchange->timeframes) : array();
+        $timeframe_keys = (is_array($exchange->timeframes) ? array_keys($exchange->timeframes) : array());
         assert(count($timeframe_keys) > 0, $exchange->id . ' ' . $method . ' - no timeframes found');
         // prefer 1m timeframe if available, otherwise return the first one
         $chosen_timeframe_key = '1m';
@@ -33,11 +33,13 @@ function test_watch_ohlcv_for_symbols($exchange, $skipped_properties, $symbol) {
             $success = true;
             $start_time = $exchange->milliseconds();
             try {
-                $response = \React\Async\await($exchange->watch_ohlcv_for_symbols([[$symbol, $chosen_timeframe_key]], $since, $limit));
+                $response = Async\await($exchange->watch_ohlcv_for_symbols(array(
+                    array($symbol, $chosen_timeframe_key),
+                ), $since, $limit));
                 if ($response === null) {
-                    throw new Exception($exchange->id . ' watch returned undefined response');
+                    throw new \Exception($exchange->id . ' watch returned undefined response');
                 }
-            } catch(\Throwable $e) {
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }
@@ -47,15 +49,15 @@ function test_watch_ohlcv_for_symbols($exchange, $skipped_properties, $symbol) {
             if (($success) && ($response !== null)) {
                 $assertion_message = $exchange->id . ' ' . $method . ' ' . $symbol . ' ' . $chosen_timeframe_key . ' | ' . $exchange->json($response);
                 assert($exchange->is_dictionary($response), 'Response must be a dictionary. ' . $assertion_message);
-                assert(is_array($response) && array_key_exists($symbol, $response), 'Response should contain the symbol as key. ' . $assertion_message);
+                assert((is_array($response) && array_key_exists($symbol ?? '', $response)), 'Response should contain the symbol as key. ' . $assertion_message);
                 $symbol_obj_raw = $response[$symbol];
                 assert($exchange->is_dictionary($symbol_obj_raw), 'Response.Symbol should be a dictionary. ' . $assertion_message);
                 $symbol_obj = $exchange->extend($symbol_obj_raw, array());
-                assert(is_array($symbol_obj) && array_key_exists($chosen_timeframe_key, $symbol_obj), 'Response.symbol should contain the timeframe key. ' . $assertion_message);
+                assert((is_array($symbol_obj) && array_key_exists($chosen_timeframe_key ?? '', $symbol_obj)), 'Response.symbol should contain the timeframe key. ' . $assertion_message);
                 $ohlcvs = $symbol_obj[$chosen_timeframe_key];
-                assert(gettype($ohlcvs) === 'array' && array_is_list($ohlcvs), 'Response.symbol.timeframe should be an array. ' . $assertion_message);
+                assert((gettype($ohlcvs) === 'array' && array_is_list($ohlcvs)), 'Response.symbol.timeframe should be an array. ' . $assertion_message);
                 for ($i = 0; $i < count($ohlcvs); $i++) {
-                    test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, []), $symbol, $now);
+                    test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, array()), $symbol, $now);
                 }
                 if (($now - $start_time) > $max_idle_time) {
                     $idle = true;

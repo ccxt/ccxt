@@ -13,13 +13,13 @@ use crate::exchange::ExchangeRuntime;
 
 impl Bitstamp {
     /// Auto-generated wrapper for the `publicGetOhlcPair` implicit endpoint.
-    pub async fn public_get_ohlc_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_ohlc_pair", optional_args).await
+    pub async fn public_get_ohlc_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_ohlc_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetOrderBookPair` implicit endpoint.
-    pub async fn public_get_order_book_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_order_book_pair", optional_args).await
+    pub async fn public_get_order_book_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_order_book_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetTicker` implicit endpoint.
@@ -33,8 +33,8 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `publicGetTickerPair` implicit endpoint.
-    pub async fn public_get_ticker_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_ticker_pair", optional_args).await
+    pub async fn public_get_ticker_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_ticker_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetTransactionsPair` implicit endpoint.
@@ -68,13 +68,13 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `publicGetFundingRateMarketSymbol` implicit endpoint.
-    pub async fn public_get_funding_rate_market_symbol(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_funding_rate_market_symbol", optional_args).await
+    pub async fn public_get_funding_rate_market_symbol(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_funding_rate_market_symbol".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetFundingRateHistoryPair` implicit endpoint.
-    pub async fn public_get_funding_rate_history_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("public_get_funding_rate_history_pair", optional_args).await
+    pub async fn public_get_funding_rate_history_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_funding_rate_history_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetDerivativesMarketHours` implicit endpoint.
@@ -85,6 +85,11 @@ impl Bitstamp {
     /// Auto-generated wrapper for the `publicGetDerivativesMarketHoursMarketSymbol` implicit endpoint.
     pub async fn public_get_derivatives_market_hours_market_symbol(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("public_get_derivatives_market_hours_market_symbol".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicGetMarginTiers` implicit endpoint.
+    pub async fn public_get_margin_tiers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("public_get_margin_tiers", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTravelRuleContacts` implicit endpoint.
@@ -112,6 +117,21 @@ impl Bitstamp {
         self.call_method(Value::Str("private_get_travel_rule_address_verification".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privateGetTravelRuleContactsContactUuid` implicit endpoint.
+    pub async fn private_get_travel_rule_contacts_contact_uuid(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_travel_rule_contacts_contact_uuid".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetTravelRuleSatoshiTest` implicit endpoint.
+    pub async fn private_get_travel_rule_satoshi_test(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_travel_rule_satoshi_test", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetTravelRuleSatoshiTestSatoshiTestUid` implicit endpoint.
+    pub async fn private_get_travel_rule_satoshi_test_satoshi_test_uid(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_travel_rule_satoshi_test_satoshi_test_uid".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privateGetCryptoTransactionsDeposits` implicit endpoint.
     pub async fn private_get_crypto_transactions_deposits(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
         self.call_method_as("private_get_crypto_transactions_deposits", optional_args).await
@@ -137,6 +157,61 @@ impl Bitstamp {
         self.call_method_as("private_get_trade_history_pair", optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privateGetMyMarkets` implicit endpoint.
+    pub async fn private_get_my_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_my_markets", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetOpenPositions` implicit endpoint.
+    pub async fn private_get_open_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_open_positions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetOpenPositionsMarketSymbol` implicit endpoint.
+    pub async fn private_get_open_positions_market_symbol(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_open_positions_market_symbol", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetPositionStatusPositionId` implicit endpoint.
+    pub async fn private_get_position_status_position_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_position_status_position_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetPositionHistory` implicit endpoint.
+    pub async fn private_get_position_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_position_history", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetPositionHistoryMarketSymbol` implicit endpoint.
+    pub async fn private_get_position_history_market_symbol(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_position_history_market_symbol", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetPositionSettlementTransactions` implicit endpoint.
+    pub async fn private_get_position_settlement_transactions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_position_settlement_transactions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetPositionSettlementTransactionsTransactionId` implicit endpoint.
+    pub async fn private_get_position_settlement_transactions_transaction_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_position_settlement_transactions_transaction_id", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetMarginInfo` implicit endpoint.
+    pub async fn private_get_margin_info(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_margin_info".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetLeverageSettings` implicit endpoint.
+    pub async fn private_get_leverage_settings(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_leverage_settings", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetCollateralCurrencies` implicit endpoint.
+    pub async fn private_get_collateral_currencies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_collateral_currencies", optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privatePostAccountBalances` implicit endpoint.
     pub async fn private_post_account_balances(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
         self.call_method_as("private_post_account_balances", optional_args).await
@@ -148,8 +223,8 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `privatePostBalance` implicit endpoint.
-    pub async fn private_post_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_balance", optional_args).await
+    pub async fn private_post_balance(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_balance".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostBalancePair` implicit endpoint.
@@ -182,6 +257,11 @@ impl Bitstamp {
         self.call_method(Value::Str("private_post_crypto_transactions".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privatePostCryptoTransactionsDepositsDepositId` implicit endpoint.
+    pub async fn private_post_crypto_transactions_deposits_deposit_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_crypto_transactions_deposits_deposit_id".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privatePostCryptoTransactionsDepositsDepositIdReject` implicit endpoint.
     pub async fn private_post_crypto_transactions_deposits_deposit_id_reject(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_crypto_transactions_deposits_deposit_id_reject".into()), optional_args).await
@@ -190,6 +270,11 @@ impl Bitstamp {
     /// Auto-generated wrapper for the `privatePostOpenOrder` implicit endpoint.
     pub async fn private_post_open_order(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_open_order".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostOpenOrders` implicit endpoint.
+    pub async fn private_post_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_post_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostOpenOrdersAll` implicit endpoint.
@@ -203,68 +288,68 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `privatePostReplaceOrder` implicit endpoint.
-    pub async fn private_post_replace_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_replace_order", optional_args).await
+    pub async fn private_post_replace_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_replace_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostOrderStatus` implicit endpoint.
-    pub async fn private_post_order_status(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_order_status", optional_args).await
+    pub async fn private_post_order_status(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_order_status".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCancelOrder` implicit endpoint.
-    pub async fn private_post_cancel_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_cancel_order", optional_args).await
+    pub async fn private_post_cancel_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_cancel_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCancelAllOrders` implicit endpoint.
-    pub async fn private_post_cancel_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_cancel_all_orders", optional_args).await
+    pub async fn private_post_cancel_all_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_cancel_all_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCancelAllOrdersPair` implicit endpoint.
-    pub async fn private_post_cancel_all_orders_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_cancel_all_orders_pair", optional_args).await
+    pub async fn private_post_cancel_all_orders_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_cancel_all_orders_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostBuyPair` implicit endpoint.
-    pub async fn private_post_buy_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_buy_pair", optional_args).await
+    pub async fn private_post_buy_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_buy_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostBuyMarketPair` implicit endpoint.
-    pub async fn private_post_buy_market_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_buy_market_pair", optional_args).await
+    pub async fn private_post_buy_market_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_buy_market_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostBuyInstantPair` implicit endpoint.
-    pub async fn private_post_buy_instant_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_buy_instant_pair", optional_args).await
+    pub async fn private_post_buy_instant_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_buy_instant_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostSellPair` implicit endpoint.
-    pub async fn private_post_sell_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_sell_pair", optional_args).await
+    pub async fn private_post_sell_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_sell_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostSellMarketPair` implicit endpoint.
-    pub async fn private_post_sell_market_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_sell_market_pair", optional_args).await
+    pub async fn private_post_sell_market_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_sell_market_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostSellInstantPair` implicit endpoint.
-    pub async fn private_post_sell_instant_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_sell_instant_pair", optional_args).await
+    pub async fn private_post_sell_instant_pair(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_sell_instant_pair".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTransferToMain` implicit endpoint.
-    pub async fn private_post_transfer_to_main(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_transfer_to_main", optional_args).await
+    pub async fn private_post_transfer_to_main(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_transfer_to_main".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTransferFromMain` implicit endpoint.
-    pub async fn private_post_transfer_from_main(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_transfer_from_main", optional_args).await
+    pub async fn private_post_transfer_from_main(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_transfer_from_main".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostMyTradingPairs` implicit endpoint.
@@ -322,14 +407,54 @@ impl Bitstamp {
         self.call_method(Value::Str("private_post_liquidation_address_info".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privatePostInstantConvertAddressNew` implicit endpoint.
+    pub async fn private_post_instant_convert_address_new(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_instant_convert_address_new".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostInstantConvertAddressInfo` implicit endpoint.
+    pub async fn private_post_instant_convert_address_info(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_instant_convert_address_info".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostClosePosition` implicit endpoint.
+    pub async fn private_post_close_position(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_close_position".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostClosePositions` implicit endpoint.
+    pub async fn private_post_close_positions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_close_positions".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostAdjustPositionCollateral` implicit endpoint.
+    pub async fn private_post_adjust_position_collateral(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_adjust_position_collateral".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostCollateralChangeImpact` implicit endpoint.
+    pub async fn private_post_collateral_change_impact(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_collateral_change_impact".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostEstimatedOrderImpact` implicit endpoint.
+    pub async fn private_post_estimated_order_impact(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_estimated_order_impact".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostLeverageSettings` implicit endpoint.
+    pub async fn private_post_leverage_settings(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_leverage_settings".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privatePostBtcUnconfirmed` implicit endpoint.
     pub async fn private_post_btc_unconfirmed(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_btc_unconfirmed".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostWebsocketsToken` implicit endpoint.
-    pub async fn private_post_websockets_token(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_websockets_token", optional_args).await
+    pub async fn private_post_websockets_token(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_websockets_token".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostRevokeAllApiKeys` implicit endpoint.
@@ -352,6 +477,16 @@ impl Bitstamp {
         self.call_method_as("private_post_account_order_data", optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privatePostCurrencyWithdrawal` implicit endpoint.
+    pub async fn private_post_currency_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_currency_withdrawal".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostCurrencyAddress` implicit endpoint.
+    pub async fn private_post_currency_address(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_currency_address".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privatePostBtcWithdrawal` implicit endpoint.
     pub async fn private_post_btc_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_btc_withdrawal".into()), optional_args).await
@@ -363,8 +498,8 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `privatePostRippleWithdrawal` implicit endpoint.
-    pub async fn private_post_ripple_withdrawal(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_ripple_withdrawal", optional_args).await
+    pub async fn private_post_ripple_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_ripple_withdrawal".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostRippleAddress` implicit endpoint.
@@ -453,8 +588,8 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `privatePostDaiWithdrawal` implicit endpoint.
-    pub async fn private_post_dai_withdrawal(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_dai_withdrawal", optional_args).await
+    pub async fn private_post_dai_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_dai_withdrawal".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostDaiAddress` implicit endpoint.
@@ -783,8 +918,8 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `privatePostAdaWithdrawal` implicit endpoint.
-    pub async fn private_post_ada_withdrawal(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_ada_withdrawal", optional_args).await
+    pub async fn private_post_ada_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_ada_withdrawal".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostAdaAddress` implicit endpoint.
@@ -1093,8 +1228,8 @@ impl Bitstamp {
     }
 
     /// Auto-generated wrapper for the `privatePostSolWithdrawal` implicit endpoint.
-    pub async fn private_post_sol_withdrawal(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_sol_withdrawal", optional_args).await
+    pub async fn private_post_sol_withdrawal(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_sol_withdrawal".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostSolAddress` implicit endpoint.
@@ -1165,6 +1300,16 @@ impl Bitstamp {
     /// Auto-generated wrapper for the `privatePostTravelRuleContacts` implicit endpoint.
     pub async fn private_post_travel_rule_contacts(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_travel_rule_contacts".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostTravelRuleAddresses` implicit endpoint.
+    pub async fn private_post_travel_rule_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_travel_rule_addresses".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostTravelRuleSatoshiTest` implicit endpoint.
+    pub async fn private_post_travel_rule_satoshi_test(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_travel_rule_satoshi_test".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTravelRuleUtxoXpubRegistrations` implicit endpoint.

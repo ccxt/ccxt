@@ -9,10 +9,8 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchStatus(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchStatus".into());
-    let status: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_status", vec![]).await;
-    testStatus(exchange.clone(), skippedProperties, method, status, Value::Int(exchange.milliseconds()));
+    let mut method = Value::Str("fetchStatus".into());
+    let mut status = crate::live_dispatch::dispatch(&mut exchange, "fetch_status", vec![]).await;
+    testStatus(exchange.clone(), skippedProperties.clone(), method.clone(), status.clone(), Value::Int(exchange.milliseconds()));
     return Value::Bool(true);
-
-    Value::Null
 }
