@@ -8,7 +8,7 @@ import { Precise } from './base/Precise.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 
 ;
-import type { IndexType, Dictionary, Int, OrderSide, OrderType, OHLCV, Trade, Order, BalanceAccount, Balances, Str, Dict, Transaction, Ticker, OrderBook, Tickers, Strings, Currency, CurrencyInterface, Market, MarketInterface, TransferEntry, Num, Bool, TradingFeeInterface, Currencies, int, LedgerEntry, List, DepositAddress, Position, OrderRequest, NullableDict, FeeString, Status, Endpoint } from './base/types.js';
+import type { IndexType, Dictionary, Int, OrderSide, OrderType, OHLCV, Trade, Order, BalanceAccount, Balances, Str, Dict, Transaction, Ticker, OrderBook, OrderBookL3, Tickers, Strings, Currency, CurrencyInterface, Market, MarketInterface, TransferEntry, Num, Bool, TradingFeeInterface, Currencies, int, LedgerEntry, List, DepositAddress, Position, OrderRequest, NullableDict, FeeString, Status, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -246,7 +246,7 @@ export default class kraken extends Exchange {
                 'funding': {
                     'get': {
                         'v1/fees/{method_id}': { 'cost': 3 } as Endpoint<Dict>,  // Calculate Funding Fees
-                        'v1/addresses': { 'cost': 3 } as Endpoint<Dict>,  // Create Funding Address
+                        'v1/addresses': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Addresses
                         'v1/assets/{direction}': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Assets
                         'v2/deposit/addresses': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Claimed Addresses (v2)
                         'v1/limits/deposit/{asset_class}/{asset}': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Deposit Limits
@@ -258,7 +258,7 @@ export default class kraken extends Exchange {
                     },
                     'post': {
                         'v1/addresses': { 'cost': 3 } as Endpoint<Dict>,  // Create Funding Address
-                        'v1/withdrawals': { 'cost': 3 } as Endpoint<Dict>, // List Funding Withdrawals
+                        'v1/withdrawals': { 'cost': 3 } as Endpoint<Dict>, // Create Funding Withdrawal
                     },
                     'put': {
                         'v1/deposit/address': { 'cost': 3 } as Endpoint<Dict>,  // Claim Funding Deposit Address
@@ -1110,11 +1110,11 @@ export default class kraken extends Exchange {
      * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.kraken.com/api-reference/market-data/query-l3-order-book
      * @param {string} symbol unified market symbol
-     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {int} [limit] max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/#/?id=order-book-structure}
      */
-    override async fetchL3OrderBook (symbol: string, limit: Int = undefined, params: Dict = {}) {
+    override async fetchL3OrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBookL3> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const request: Dict = {
@@ -3849,9 +3849,13 @@ export default class kraken extends Exchange {
             if (query !== '') {
                 url += '?' + query;
             }
-            const bodyParamLength = Object.keys (bodyParams).length;
-            const bodyParamLengthGreater = bodyParamLength > 0;
-            const bodySigned = bodyParamLengthGreater ? this.json (bodyParams) : '';
+            // a request without body parameters is sent without a body, the signature then covers the nonce only
+            let body: Str = undefined;
+            let bodySigned = '';
+            if (!this.isEmpty (bodyParams)) {
+                bodySigned = this.json (bodyParams);
+                body = bodySigned;
+            }
             const nonceAndBody = nonce + bodySigned;
             const hash = this.hash (this.encode (nonceAndBody), sha256, 'binary');
             const signaturePayload = this.binaryConcat (this.encode (url), hash);
@@ -3861,14 +3865,14 @@ export default class kraken extends Exchange {
                 'API-Sign': signature,
                 'API-Nonce': nonce,
             };
-            if (bodySigned !== '') {
+            if (body !== undefined) {
                 headersSigned['Content-Type'] = 'application/json';
             }
             const baseApiUrl = this.safeString (this.urls['api'], apiName);
             if (baseApiUrl === undefined) {
                 throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
             }
-            return { 'url': baseApiUrl + url, 'method': method, 'body': bodySigned, 'headers': headersSigned };
+            return { 'url': baseApiUrl + url, 'method': method, 'body': body, 'headers': headersSigned };
         } else if (apiName === 'private') {
             const price = this.safeString (params, 'price');
             let isTriggerPercent = false;
