@@ -90,10 +90,10 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.v1PublicGetInfoMarkets(parameters)).join();
         //
@@ -356,10 +356,10 @@ public class Extended extends ExtendedApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.v1PublicGetInfoAssets(parameters)).join();
         //
@@ -687,7 +687,7 @@ public class Extended extends ExtendedApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -730,7 +730,7 @@ public class Extended extends ExtendedApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -808,7 +808,7 @@ public class Extended extends ExtendedApi {
      * @returns {FundingHistory[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1002,7 +1002,7 @@ public class Extended extends ExtendedApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1082,7 +1082,7 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1181,7 +1181,7 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} an array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OpenInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OpenInterest ? (OpenInterest) _el : new OpenInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1319,8 +1319,8 @@ public class Extended extends ExtendedApi {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [account structure]{@link https://docs.ccxt.com/?id=account-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchAccount(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Account> fetchAccount(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountCore(parameters)).thenApply(Account::new);
     }
 
     private Object fetchAccountCore(Map<String, Object> parameters) {
@@ -1357,7 +1357,7 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
      */
     public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchAccountsCore(Map<String, Object> parameters) {
@@ -1418,7 +1418,7 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} a list of [ledger structures]{@link https://docs.ccxt.com/?id=ledger}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1526,7 +1526,7 @@ public class Extended extends ExtendedApi {
      * @returns {Transaction[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1599,10 +1599,10 @@ public class Extended extends ExtendedApi {
      * @returns {Transaction[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "DEPOSIT");
@@ -1622,10 +1622,10 @@ public class Extended extends ExtendedApi {
      * @returns {Transaction[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "WITHDRAWAL");
@@ -1721,7 +1721,7 @@ public class Extended extends ExtendedApi {
      * @returns {TransferEntry[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2107,10 +2107,10 @@ public class Extended extends ExtendedApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -2160,7 +2160,7 @@ public class Extended extends ExtendedApi {
      * @returns {Position[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -2238,7 +2238,7 @@ public class Extended extends ExtendedApi {
      * @returns {Position[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -2377,10 +2377,10 @@ public class Extended extends ExtendedApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchExtendedAccount(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchExtendedAccountCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchExtendedAccountCore(parameters));
     }
 
-    private Object fetchExtendedAccountCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchExtendedAccountCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> cachedAccount = this.safeDict(this.options, "account", (Map<String, Object>) null);
         if (((cachedAccount) != null)) {
@@ -2497,10 +2497,10 @@ public class Extended extends ExtendedApi {
     }
 
     public CompletableFuture<Map<String, Object>> createExtendedOrderRequest(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createExtendedOrderRequestCore(symbol, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createExtendedOrderRequestCore(symbol, type, side, amount, price, parameters));
     }
 
-    private Object createExtendedOrderRequestCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    private Map<String, Object> createExtendedOrderRequestCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
@@ -2927,10 +2927,10 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> clientOrderIds = (List<String>) (Object) (this.safeStringList(parameters, new ArrayList<String>(Arrays.asList("clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids", "clientOrderId", "client_id"))));
@@ -2960,7 +2960,7 @@ public class Extended extends ExtendedApi {
         //         "data": {}
         //     }
         //
-        return new ArrayList<Object>();
+        return new ArrayList<Order>();
     }
 
     /**
@@ -2973,10 +2973,10 @@ public class Extended extends ExtendedApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2993,7 +2993,7 @@ public class Extended extends ExtendedApi {
         //         "data": {}
         //     }
         //
-        return new ArrayList<Object>();
+        return new ArrayList<Order>();
     }
 
     /**
@@ -3006,10 +3006,10 @@ public class Extended extends ExtendedApi {
      * @returns {object} the api result
      */
     public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
     }
 
-    private Object cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Double _cl0 = (((timeout) == null ? null : Double.valueOf((timeout).doubleValue())));
@@ -3080,7 +3080,7 @@ public class Extended extends ExtendedApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3138,7 +3138,7 @@ public class Extended extends ExtendedApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3222,7 +3222,7 @@ public class Extended extends ExtendedApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3245,7 +3245,7 @@ public class Extended extends ExtendedApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {

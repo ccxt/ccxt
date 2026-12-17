@@ -8,9 +8,11 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchL2OrderBook(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchL2OrderBook".into());
-    let mut orderBook = crate::live_dispatch::dispatch(&mut exchange, "fetch_l2_order_book", vec![symbol.clone()]).await;
-    testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), orderBook.clone(), symbol.clone());
+pub async fn testFetchL2OrderBook(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchL2OrderBook";
+    let orderBook = crate::live_dispatch::dispatch(&mut exchange, "fetch_l2_order_book", vec![Value::from(symbol)]).await;
+    testOrderBook(&exchange, skippedProperties, method, match &orderBook { Value::Dict(d) => Some(d), _ => None }, symbol);
     return Value::Bool(true);
 }

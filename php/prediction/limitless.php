@@ -444,7 +444,7 @@ class limitless extends Exchange {
         return $markets;
     }
 
-    public function parse_market(array $raw): array {
+    public function parse_market(array $raw): ?array {
         //
         // {
         //   "id":"36814",

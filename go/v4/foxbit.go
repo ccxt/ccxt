@@ -28,7 +28,7 @@ func (this *Foxbit) Describe() map[string]any {
 		"version":   "1",
 		"comment":   "Foxbit Exchange",
 		"certified": false,
-		"pro":       false,
+		"pro":       true,
 		"has": map[string]any{
 			"CORS":                  true,
 			"spot":                  true,

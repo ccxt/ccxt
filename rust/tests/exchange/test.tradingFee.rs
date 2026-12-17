@@ -8,12 +8,15 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testTradingFee(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut symbol: Value, mut entry: Value) {
-    if crate::test_helpers::Truthy::truthy(&exchange.safe_bool_opt(&exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool)) {
-        skippedProperties = exchange.extend(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Bool(true))])), &[skippedProperties.clone()]);
+pub fn testTradingFee(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, symbol: Option<&str>, entry: Option<&ccxt::value::Dict>) {
+    let mut __skippedProperties_owned: ccxt::value::Dict;
+    let mut skippedProperties = skippedProperties;
+    if (exchange.safe_bool_opt(&exchange.has(), "prediction", &[Value::Bool(false)]) == Some(true)) {
+        __skippedProperties_owned = if let Value::Dict(d) = exchange.extend(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Bool(true))])), &[Value::from(skippedProperties)]) { d } else { Default::default() };
+        skippedProperties = Some(&__skippedProperties_owned);
     }
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("maker".to_string(), exchange.parse_number(Value::Str("0.002".into()), &[])), ("taker".to_string(), exchange.parse_number(Value::Str("0.003".into()), &[]))]));
-    let mut emptyAllowedFor = vec![Value::Str("tierBased".into()), Value::Str("percentage".into()), Value::Str("symbol".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("maker".to_string(), exchange.parse_number("0.002", &[])), ("taker".to_string(), exchange.parse_number("0.003", &[]))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("tierBased".into()), Value::Str("percentage".into()), Value::Str("symbol".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
 }

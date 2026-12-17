@@ -108,7 +108,7 @@ public partial class dydx : ccxt.dydx
             this.trades = tradesBySymbol;
         }
         List<ccxt.Trade> parsedTrades = this.parseTrades(rawTrades, market);
-        for (int i = 0; i < (parsedTrades).Count; i++)
+        for (int i = 0; i < ((parsedTrades)?.Count ?? 0); i++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(parsedTrades[i]));
         }

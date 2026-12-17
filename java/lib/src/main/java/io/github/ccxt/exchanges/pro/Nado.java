@@ -54,7 +54,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -101,7 +101,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -289,7 +289,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -321,10 +321,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {object} A dictionary of {@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV} structures indexed by market symbols
      */
     public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters));
     }
 
-    private Object watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
+    private Map<String, Object> watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long symbolsLength = Long.valueOf((long) (symbolsAndTimeframes).size());
         if (((java.util.Objects.equals(symbolsLength, 0L)) || (!(((((symbolsAndTimeframes) == null || (0) < 0 || (0) >= (symbolsAndTimeframes).size() ? null : (symbolsAndTimeframes).get(0))) instanceof List))))) {
@@ -432,7 +432,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String symbolValue = this.symbol(symbol);
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.watchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join());
+        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
         return ((tickers) == null ? null : (tickers).get(symbolValue));
     }
 
@@ -621,7 +621,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -713,7 +713,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -805,7 +805,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1047,10 +1047,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters));
     }
 
-    private Object cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((symbol) == null)) {
@@ -1090,7 +1090,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
             _m1.put("status", "canceled");
             (result).add(this.parseOrder(this.extend(_m1, ((cancelledOrders) == null || (i) < 0 || (i) >= (cancelledOrders).size() ? null : (cancelledOrders).get(i))), market));
         }
-        return result;
+        return (List<Order>) (Object) (result);
     }
 
     /**
@@ -1106,10 +1106,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1138,14 +1138,14 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
             _m1.put("status", "canceled");
             (result).add(this.parseOrder(this.extend(_m1, ((cancelledOrders) == null || (i) < 0 || (i) >= (cancelledOrders).size() ? null : (cancelledOrders).get(i))), market));
         }
-        return result;
+        return (List<Order>) (Object) (result);
     }
 
     public CompletableFuture<Map<String, Object>> watchExecuteRequest(String requestIdString, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.watchExecuteRequestCore(requestIdString, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchExecuteRequestCore(requestIdString, request));
     }
 
-    private Object watchExecuteRequestCore(String requestIdString, Map<String, Object> request) {
+    private Map<String, Object> watchExecuteRequestCore(String requestIdString, Map<String, Object> request) {
         // the v2 gateway dispatches requests concurrently, so responses arrive
         // in completion order, not send order — every execute carries a unique
         // request id and its response is correlated by the echoed id
@@ -1186,10 +1186,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
     }
 
     public CompletableFuture<io.github.ccxt.ws.ArrayCache> watchPrivate(String streamType, Map<String, Object> stream, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(streamType, stream, messageHash, parameters)).thenApply(res -> (io.github.ccxt.ws.ArrayCache) res);
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(streamType, stream, messageHash, parameters));
     }
 
-    private Object watchPrivateCore(String streamType, Map<String, Object> stream, String messageHash, Map<String, Object> parameters) {
+    private io.github.ccxt.ws.ArrayCache watchPrivateCore(String streamType, Map<String, Object> stream, String messageHash, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("subscriptions") : null));
         Client client = this.client(url);
@@ -1213,10 +1213,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
     }
 
     public CompletableFuture<Boolean> unWatchPrivate(Map<String, Object> stream, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchPrivateCore(stream, messageHash, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unWatchPrivateCore(stream, messageHash, parameters));
     }
 
-    private Object unWatchPrivateCore(Map<String, Object> stream, String messageHash, Map<String, Object> parameters) {
+    private Boolean unWatchPrivateCore(Map<String, Object> stream, String messageHash, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("subscriptions") : null));
         Long id = this.requestId();
@@ -1257,11 +1257,11 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
             return ((subscriptions) == null ? null : (subscriptions).get(messageHash));
         }
         List<?> _arr4 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "authenticate", "recvWindow", 5000L));
-        Long recvWindow = (((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0))) == null ? null : Long.valueOf(((Number) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)))).longValue()));
+        Long recvWindow = (((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0))) instanceof Number _n5 ? Long.valueOf(_n5.longValue()) : null);
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
-        Pair<String, Map<String, Object>> _arr5 = this.handleOptionStringAndParams(paramsRecvWindow, "authenticate", "subaccount", "default");
-        String subaccount = _arr5.first();
-        Map<String, Object> paramsSubaccount = _arr5.second();
+        Pair<String, Map<String, Object>> _arr6 = this.handleOptionStringAndParams(paramsRecvWindow, "authenticate", "subaccount", "default");
+        String subaccount = _arr6.first();
+        Map<String, Object> paramsSubaccount = _arr6.second();
         Long id = this.requestId();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
         Long expiration = this.sum(this.milliseconds(), recvWindow);
@@ -1349,10 +1349,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
     }
 
     public CompletableFuture<Boolean> unWatchPublic(String streamType, Map<String, Object> market, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchPublicCore(streamType, market, messageHash, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unWatchPublicCore(streamType, market, messageHash, parameters));
     }
 
-    private Object unWatchPublicCore(String streamType, Map<String, Object> market, String messageHash, Map<String, Object> parameters) {
+    private Boolean unWatchPublicCore(String streamType, Map<String, Object> market, String messageHash, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("subscriptions") : null));
         Long id = this.requestId();
@@ -1370,10 +1370,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
     }
 
     public CompletableFuture<Boolean> unWatchPublicMultiple(String streamType, List<Object> markets, List<String> messageHashes, List<Object> subscriptionParams, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchPublicMultipleCore(streamType, markets, messageHashes, subscriptionParams, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unWatchPublicMultipleCore(streamType, markets, messageHashes, subscriptionParams, parameters));
     }
 
-    private Object unWatchPublicMultipleCore(String streamType, List<Object> markets, List<String> messageHashes, List<Object> subscriptionParams, Map<String, Object> parameters) {
+    private Boolean unWatchPublicMultipleCore(String streamType, List<Object> markets, List<String> messageHashes, List<Object> subscriptionParams, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("subscriptions") : null));
         Client client = this.client(url);
@@ -1597,8 +1597,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
         String amountString = this.safeString(order, "amount");
         Double remaining = null;
         if (((amountString) != null)) {
-            Number _num0 = (Number) (this.parseX18(amountString));
-            remaining = ((_num0) == null ? null : Double.valueOf((_num0).doubleValue()));
+            remaining = ((this.parseX18(amountString)) instanceof Number _n0 ? Double.valueOf(_n0.doubleValue()) : null);
         }
         Object filled = this.parseX18(this.safeString(order, "filled_qty"));
         Object average = this.parseX18(this.safeString(order, "filled_price"));
@@ -1682,8 +1681,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado {
                 side = "short";
             }
             String absoluteAmount = Precise.stringAbs(amountString);
-            Number _num0 = (Number) (this.parseX18(absoluteAmount));
-            contracts = ((_num0) == null ? null : Double.valueOf((_num0).doubleValue()));
+            contracts = ((this.parseX18(absoluteAmount)) instanceof Number _n0 ? Double.valueOf(_n0.doubleValue()) : null);
             if ((((((vQuoteAmount) != null))) && (!(Precise.stringEquals(absoluteAmount, "0"))))) {
                 entryPrice = this.parseNumber(Precise.stringDiv(Precise.stringAbs(vQuoteAmount), absoluteAmount));
             }

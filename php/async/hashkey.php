@@ -1031,7 +1031,7 @@ class hashkey extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         // spot
         //     {
         //         "symbol": "BTCUSDT",

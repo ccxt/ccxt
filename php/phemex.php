@@ -904,7 +904,7 @@ class phemex extends Exchange {
         return $this->safe_number($parts, 0);
     }
 
-    public function parse_swap_market(array $market): array {
+    public function parse_swap_market(array $market): ?array {
         //
         //     {
         //         "symbol":"BTCUSD", //
@@ -1055,7 +1055,7 @@ class phemex extends Exchange {
         ));
     }
 
-    public function parse_spot_market(array $market): array {
+    public function parse_spot_market(array $market): ?array {
         //
         //     {
         //         "symbol":"sBTCUSDT",

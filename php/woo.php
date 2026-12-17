@@ -1018,7 +1018,7 @@ class woo extends Exchange {
         return $this->parse_markets($rows);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $marketId = $this->safe_string($market, 'symbol', '');
         $parts = explode('_', $marketId);
         $first = $this->safe_string($parts, 0);

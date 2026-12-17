@@ -202,7 +202,7 @@ public partial class whitebit : ccxt.whitebit
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -254,7 +254,7 @@ public partial class whitebit : ccxt.whitebit
         Int64? id = this.incrementingNonce();
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             messageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
@@ -299,7 +299,7 @@ public partial class whitebit : ccxt.whitebit
         client.resolve(_payload12, messageHash);
         // watchTickers
         List<object> messageHashes = this.findMessageHashes(client, "");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string currentMessageHash = ((string)messageHashes[i]);
             if ((((currentMessageHash).IndexOf("tickers") >= 0L) && ((currentMessageHash).IndexOf(symbol) >= 0L)))
@@ -392,7 +392,7 @@ public partial class whitebit : ccxt.whitebit
         // every re-subscribe replays the recent trades of the markets already subscribed
         string tradeIdPrefix = (("tradeId:" + symbol) + ":");
         Int64? appended = 0L;
-        for (int j = 0; j < (parsedTrades).Count; j++)
+        for (int j = 0; j < ((parsedTrades)?.Count ?? 0); j++)
         {
             string tradeId = ((parsedTrades[j]).id is { Length: > 0 } _text13 ? _text13 : null);
             if ((tradeId != null))

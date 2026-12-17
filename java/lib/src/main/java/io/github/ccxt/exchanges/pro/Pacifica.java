@@ -10,6 +10,7 @@ import io.github.ccxt.Client;
 import io.github.ccxt.types.OHLCV;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Tickers;
 import io.github.ccxt.types.Trade;
@@ -80,9 +81,9 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        String operationType = (String) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, String> _arr0 = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = _arr0.first();
+        String operationType = _arr0.second();
         Boolean isTestnet = this.isSandboxModeEnabled;
         String urlKey = "api";
         if (Boolean.TRUE.equals(isTestnet)) {
@@ -246,7 +247,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -417,7 +418,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
@@ -479,7 +480,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         }
         Map<String, Object> market = this.market(symbol);
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1L));
-        Long aggLevel = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long aggLevel = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsAggLevel = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String messageHash = ("orderbook:" + symbol);
         Boolean isTestnet = this.isSandboxModeEnabled;
@@ -495,11 +496,11 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("source", "book");
-        _m1.put("symbol", ((market) == null ? null : (market).get("id")));
-        _m1.put("agg_level", aggLevel);
-        request.put("params", _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("source", "book");
+        _m2.put("symbol", ((market) == null ? null : (market).get("id")));
+        _m2.put("agg_level", aggLevel);
+        request.put("params", _m2);
         Map<String, Object> message = this.extend(request, paramsAggLevel);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, null)).join();
         return (orderbook).limit();
@@ -526,7 +527,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         }
         Map<String, Object> market = this.market(symbol);
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1L));
-        Long aggLevel = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long aggLevel = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsAggLevel = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String subMessageHash = ("orderbook:" + symbol);
         String messageHash = ("unsubscribe:" + subMessageHash);
@@ -543,11 +544,11 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "unsubscribe");
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("source", "book");
-        _m1.put("symbol", ((market) == null ? null : (market).get("id")));
-        _m1.put("agg_level", aggLevel);
-        request.put("params", _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("source", "book");
+        _m2.put("symbol", ((market) == null ? null : (market).get("id")));
+        _m2.put("agg_level", aggLevel);
+        request.put("params", _m2);
         Map<String, Object> message = this.extend(request, paramsAggLevel);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
@@ -625,7 +626,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
 
     private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.watchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
+        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
         return ((tickers) == null ? null : (tickers).get(symbol));
     }
 
@@ -726,14 +727,14 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = this.handleOriginAndSingleAddress("watchMyTrades", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsOriginAndSingleAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("watchMyTrades", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -791,9 +792,9 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " unWatchMyTrades does not support a symbol argument, unWatch from all markets only"));
         }
-        List<Object> _arr0 = this.handleOriginAndSingleAddress("unWatchMyTrades", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsOriginAndSingleAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("unWatchMyTrades", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         String messageHash = "unsubscribe:myTrades";
         Boolean isTestnet = this.isSandboxModeEnabled;
         String urlKey = "api";
@@ -919,7 +920,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1133,7 +1134,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1272,7 +1273,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1280,9 +1281,9 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.handleOriginAndSingleAddress("watchOrders", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsOriginAndSingleAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("watchOrders", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         Map<String, Object> market = (Map<String, Object>) null;
         String messageHash = "order";
         String symbolResolved = null;
@@ -1351,9 +1352,9 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((url) == null)) {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
-        List<Object> _arr0 = this.handleOriginAndSingleAddress("unWatchOrders", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsOriginAndSingleAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("unWatchOrders", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "unsubscribe");
         Map<String, Object> _m1 = new HashMap<String, Object>();

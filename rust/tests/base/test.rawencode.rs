@@ -9,9 +9,9 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testRawencode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut dict2 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Str("+&".into()))]));
-    let mut expected2a = Value::Str("a=1&b=+&".into());
-    let mut expected2b = Value::Str("b=+&&a=1".into());
-    let mut result2 = exchange.rawencode(dict2.clone(), &[]);
-    assert!(((Value::from(result2.clone()) == expected2a) || (Value::from(result2.clone()) == expected2b)));
+    let dict2 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Str("+&".into()))]));
+    let expected2a = "a=1&b=+&";
+    let expected2b = "b=+&&a=1";
+    let result2 = exchange.rawencode(&dict2, &[]);
+    assert!(((result2.as_str() == expected2a) || (result2.as_str() == expected2b)));
 }

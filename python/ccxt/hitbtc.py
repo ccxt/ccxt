@@ -3745,13 +3745,12 @@ class hitbtc(Exchange, ImplicitAPI):
         return self.parse_order(response, market)
 
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None) -> list:
-        # *
-        # @ignore
-        # @method
-        # @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {Array} the marginMode in lowercase
-        #
+        """
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns Array: the marginMode in lowercase
+        """
         defaultType = self.safe_string(self.options, 'defaultType')
         isMargin = self.safe_bool(params, 'margin', False)
         marginMode, paramsMarginMode = super(hitbtc, self).handle_margin_mode_and_params(methodName, params, defaultValue)

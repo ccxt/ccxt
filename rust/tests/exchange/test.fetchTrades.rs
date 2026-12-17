@@ -8,59 +8,61 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTrades(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchTrades".into());
-    let mut trades = crate::live_dispatch::dispatch(&mut exchange, "fetch_trades", vec![symbol.clone(), Value::Null, Value::Int(12000i64)]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), trades.clone()]);
-    let mut now = exchange.milliseconds();
-    let mut isPublicTrade = true;
+pub async fn testFetchTrades(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchTrades";
+    let trades = crate::live_dispatch::dispatch(&mut exchange, "fetch_trades", vec![Value::from(symbol), Value::Null, Value::Int(12000i64)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), trades.clone()]);
+    let now = exchange.milliseconds();
+    let isPublicTrade = true;
     for i in 0i64..(trades.len() as i64) {
-        testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trades.read(&Value::Int(i)), symbol.clone(), Value::Int(now), Value::Bool(isPublicTrade));
+        { let __v0 = trades.read(&Value::Int(i)); testTrade(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now, isPublicTrade) };
     }
-    let mut minTradesForBothSidesCheck = 99i64;
-    if (!(skippedProperties.as_map().is_some_and(|d| d.contains_key("requireBothSides"))) && ((trades.len() as i64) > minTradesForBothSidesCheck)) {
-        let mut grouped = exchange.group_by(trades.clone(), Value::Str("side".into()), &[]);
-        let mut msg = format!("{}{}", Value::Str("Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue".into()), crate::tests_support::shared::log_template(&exchange, method.clone(), trades.clone()));
+    let minTradesForBothSidesCheck = 99i64;
+    if (!(skippedProperties.is_some_and(|d| d.contains_key("requireBothSides"))) && (((trades.len() as i64) as f64) > (minTradesForBothSidesCheck as f64))) {
+        let grouped = exchange.group_by(trades.clone(), Value::Str("side".into()), &[]);
+        let msg = format!("{}{}", "Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", crate::tests_support::shared::log_template(&exchange, Value::from(method), trades.clone()));
         assert!(grouped.as_map().is_some_and(|d| d.contains_key("buy")));
         assert!(grouped.as_map().is_some_and(|d| d.contains_key("sell")));
     }
-    if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("timestampSort"))) {
-        crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), trades.clone()]);
+    if !(skippedProperties.is_some_and(|d| d.contains_key("timestampSort"))) {
+        crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), trades.clone()]);
     }
-    if (!(skippedProperties.as_map().is_some_and(|d| d.contains_key("side"))) && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("sideSequence")))) {
-        helperTestFetchTradesSideSequence(exchange.clone(), skippedProperties.clone(), symbol.clone(), method.clone(), trades.clone()).await;
+    if (!(skippedProperties.is_some_and(|d| d.contains_key("side"))) && !(skippedProperties.is_some_and(|d| d.contains_key("sideSequence")))) {
+        helperTestFetchTradesSideSequence(&exchange, skippedProperties, symbol, Some(method), match &trades { Value::Arr(a) => Some(a), _ => None }).await;
     }
     return Value::Bool(true);
 }
-async fn helperTestFetchTradesSideSequence(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value, mut method: Value, mut trades: Value) -> Value {
+async fn helperTestFetchTradesSideSequence(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, symbol: Option<&str>, method: Option<&str>, trades: Option<&ccxt::value::List>) -> Value {
     let mut lastTs = Value::Null;
-    let mut lastPrice = Value::Null;
+    let mut lastPrice = None;
     let mut lastSide = Value::Null;
     let mut lastTrade = Value::Null;
-    for i in 0i64..(trades.len() as i64) {
-        let mut trade = exchange.safe_dict(&trades, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
-        let mut ts = trade.key_read("timestamp");
-        let mut price = exchange.safe_string(&trade, Value::Str("price".into()), &[]);
-        let mut side = trade.key_read("side");
-        let mut isSameTs = (ts == lastTs);
-        let mut isSamePrice = ccxt::precise::Precise::stringEq(&price, &lastPrice);
-        let mut isSameSide = (side == lastSide);
-        if ((isSameTs && isSameSide) && !(crate::test_helpers::Truthy::truthy(&isSamePrice.clone()))) {
-            let mut pair = Value::Map(indexmap::IndexMap::from([("previous".to_string(), lastTrade.clone()), ("current".to_string(), trade.clone())]));
-            let mut priceIncreasing = ccxt::precise::Precise::stringGt(&price, &lastPrice);
-            let mut priceDecreasing = ccxt::precise::Precise::stringLt(&price, &lastPrice);
-            if crate::test_helpers::Truthy::truthy(&priceIncreasing.clone()) {
-                assert!((side == Value::Str("buy".into())));
+    for i in 0i64..(trades.map_or(0, |a| a.len()) as i64) {
+        let trade = if let Value::Dict(__d) = exchange.safe_dict(trades.map(|a| a.as_slice()).unwrap_or(&[]), Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+        let ts = trade.get("timestamp").unwrap_or(&ccxt::value::NULL);
+        let price = exchange.safe_string_opt(&trade, "price", &[]);
+        let side = trade.get("side").unwrap_or(&ccxt::value::NULL);
+        let isSameTs = (ts == &lastTs);
+        let isSamePrice = ccxt::precise::Precise::stringEq(&price, &lastPrice);
+        let isSameSide = (side == &lastSide);
+        if ((isSameTs && isSameSide) && !(crate::test_helpers::Truthy::truthy(&isSamePrice))) {
+            let pair = std::sync::Arc::new(indexmap::IndexMap::from([("previous".to_string(), lastTrade), ("current".to_string(), Value::from(&trade))]));
+            let priceIncreasing = ccxt::precise::Precise::stringGt(&price, &lastPrice);
+            let priceDecreasing = ccxt::precise::Precise::stringLt(&price, &lastPrice);
+            if crate::test_helpers::Truthy::truthy(&priceIncreasing) {
+                assert!((side.as_str() == Some("buy")));
             } else {
-                if crate::test_helpers::Truthy::truthy(&priceDecreasing.clone()) {
-                    assert!((side == Value::Str("sell".into())));
+                if crate::test_helpers::Truthy::truthy(&priceDecreasing) {
+                    assert!((side.as_str() == Some("sell")));
                 }
             }
         }
-        lastPrice = price.clone();
-        lastTs = ts.clone();
-        lastSide = side.clone();
-        lastTrade = trade.clone();
+        lastPrice = price;
+        lastTs = (*ts).clone();
+        lastSide = (*side).clone();
+        lastTrade = Value::from(&trade);
     }
     return Value::Bool(true);
 }

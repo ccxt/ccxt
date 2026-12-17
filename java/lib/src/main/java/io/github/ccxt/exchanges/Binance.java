@@ -248,10 +248,10 @@ public class Binance extends BinanceApi {
      * @returns {object} the response from the exchange
      */
     public CompletableFuture<Map<String, Object>> mintTokenizedAsset(String underlyingAsset, String underlyingAssetAmount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.mintTokenizedAssetCore(underlyingAsset, underlyingAssetAmount, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.mintTokenizedAssetCore(underlyingAsset, underlyingAssetAmount, parameters));
     }
 
-    private Object mintTokenizedAssetCore(String underlyingAsset, String underlyingAssetAmount, Map<String, Object> parameters) {
+    private Map<String, Object> mintTokenizedAssetCore(String underlyingAsset, String underlyingAssetAmount, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("underlyingAsset", underlyingAsset);
@@ -281,10 +281,10 @@ public class Binance extends BinanceApi {
      * @returns {object} the response from the exchange
      */
     public CompletableFuture<Map<String, Object>> redeemTokenizedAsset(String tokenizedAsset, String tokenizedAssetAmount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.redeemTokenizedAssetCore(tokenizedAsset, tokenizedAssetAmount, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.redeemTokenizedAssetCore(tokenizedAsset, tokenizedAssetAmount, parameters));
     }
 
-    private Object redeemTokenizedAssetCore(String tokenizedAsset, String tokenizedAssetAmount, Map<String, Object> parameters) {
+    private Map<String, Object> redeemTokenizedAssetCore(String tokenizedAsset, String tokenizedAssetAmount, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("tokenizedAsset", tokenizedAsset);
@@ -313,10 +313,10 @@ public class Binance extends BinanceApi {
      * @returns {object} the response from the exchange
      */
     public CompletableFuture<Map<String, Object>> tokenizedConvertStatus(String issuerRequestId, String convertType, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.tokenizedConvertStatusCore(issuerRequestId, convertType, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.tokenizedConvertStatusCore(issuerRequestId, convertType, parameters));
     }
 
-    private Object tokenizedConvertStatusCore(String issuerRequestId, String convertType, Map<String, Object> parameters) {
+    private Map<String, Object> tokenizedConvertStatusCore(String issuerRequestId, String convertType, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("issuerRequestId", issuerRequestId);
@@ -354,10 +354,10 @@ public class Binance extends BinanceApi {
      * @returns {object} the response from the exchange
      */
     public CompletableFuture<Map<String, Object>> tokenizedConvertHistory(Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.tokenizedConvertHistoryCore(since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.tokenizedConvertHistoryCore(since, limit, parameters));
     }
 
-    private Object tokenizedConvertHistoryCore(Long since, Long limit, Map<String, Object> parameters) {
+    private Map<String, Object> tokenizedConvertHistoryCore(Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("timestamp", this.milliseconds());
@@ -428,10 +428,10 @@ public class Binance extends BinanceApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String defaultType = this.safeString2(this.options, "fetchTime", "defaultType", "spot");
         String type = this.safeString(parameters, "type", defaultType);
@@ -456,10 +456,10 @@ public class Binance extends BinanceApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean fetchCurrenciesEnabled = this.safeBool(this.options, "fetchCurrencies", false);
         if (!(Boolean.TRUE.equals(fetchCurrenciesEnabled))) {
@@ -481,13 +481,12 @@ public class Binance extends BinanceApi {
         if (Boolean.TRUE.equals(this.safeBool(this.options, "enableDemoTrading", false))) {
             return new HashMap<String, Object>();
         }
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.sapiGetCapitalConfigGetall(parameters)));
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.sapiGetCapitalConfigGetall(parameters)));
         Boolean fetchMargins = this.safeBool(this.options, "fetchMargins", false);
         if (Boolean.TRUE.equals(fetchMargins)) {
             (promises).add(this.sapiGetMarginAllPairs(parameters));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> responseCurrencies = (List<Object>) (Object) (this.safeList(results, 0L, new ArrayList<Object>()));
         Map<String, Object> marginablesById = (Map<String, Object>) null;
         if (Boolean.TRUE.equals(fetchMargins)) {
@@ -720,13 +719,13 @@ public class Binance extends BinanceApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> promisesRaw = new ArrayList<Object>();
-        List<Object> marginPromises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promisesRaw = new ArrayList<CompletableFuture<?>>();
+        List<CompletableFuture<?>> marginPromises = new ArrayList<CompletableFuture<?>>();
         List<Object> rawFetchMarkets = (List<Object>) null;
         List<String> defaultTypes = new ArrayList<String>(Arrays.asList("spot", "linear", "inverse"));
         Map<String, Object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets", (Map<String, Object>) null);
@@ -784,10 +783,8 @@ public class Binance extends BinanceApi {
                 throw new ExchangeError((((this.id + " fetchMarkets() this.options fetchMarkets \"") + marketType) + "\" is not a supported market type"));
             }
         }
-        List<CompletableFuture<?>> _pf0 = (promisesRaw).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
-        List<CompletableFuture<?>> _pf3 = (marginPromises).stream().map(_pi4 -> (_pi4 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi4).getFuture() : (CompletableFuture<?>) _pi4)).collect(Collectors.toList());
-        List<Object> marginResults = (CompletableFuture.allOf(_pf3.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(_pf3.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promisesRaw.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promisesRaw.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> marginResults = (CompletableFuture.allOf(marginPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(marginPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> markets = new ArrayList<Object>();
         (this.options).put("crossMarginPairsData", new ArrayList<Object>());
         (this.options).put("isolatedMarginPairsData", new ArrayList<Object>());
@@ -1116,16 +1113,26 @@ public class Binance extends BinanceApi {
         String symbol = ((base + "/") + quote);
         String strike = null;
         if (Boolean.TRUE.equals(contract)) {
-            if (((Boolean.TRUE.equals(swap)) && ((((settle) != null))))) {
-                symbol = ((((base + "/") + quote) + ":") + settle);
-            } else if (((Boolean.TRUE.equals(future)) && ((((settle) != null))))) {
-                symbol = ((((((base + "/") + quote) + ":") + settle) + "-") + this.yymmdd(expiry));
+            if (Boolean.TRUE.equals(swap)) {
+                if (((settle) != null)) {
+                    symbol = ((((base + "/") + quote) + ":") + settle);
+                } else {
+                    symbol = null;
+                }
+            } else if (Boolean.TRUE.equals(future)) {
+                if (((settle) != null)) {
+                    symbol = ((((((base + "/") + quote) + ":") + settle) + "-") + this.yymmdd(expiry));
+                } else {
+                    symbol = null;
+                }
             } else if (Boolean.TRUE.equals(option)) {
                 String strikeString = this.numberToString(this.parseToNumeric(this.safeString(market, "strikePrice")));
                 String optionType = this.safeString(optionParts, 3L, "");
                 strike = strikeString;
                 if (((settle) != null)) {
                     symbol = ((((((((((base + "/") + quote) + ":") + settle) + "-") + this.yymmdd(expiry)) + "-") + strikeString) + "-") + optionType);
+                } else {
+                    symbol = null;
                 }
             }
             contractSize = this.safeNumber2(market, "contractSize", "unit", this.parseNumber("1"));
@@ -1793,10 +1800,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestDepth(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestDepthCore(market, request, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestDepthCore(market, request, parameters));
     }
 
-    private Object requestDepthCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
+    private Map<String, Object> requestDepthCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(market, "option", false))) {
             return (this.eapiPublicGetDepth(this.extend(request, parameters))).join();
@@ -2515,7 +2522,7 @@ public class Binance extends BinanceApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -2608,10 +2615,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<List<Object>> requestKlines(Map<String, Object> market, String price, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestKlinesCore(market, price, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestKlinesCore(market, price, request));
     }
 
-    private Object requestKlinesCore(Map<String, Object> market, String price, Map<String, Object> request) {
+    private List<Object> requestKlinesCore(Map<String, Object> market, String price, Map<String, Object> request) {
         if (Boolean.TRUE.equals(this.safeBool(market, "option", false))) {
             return (this.eapiPublicGetKlines(request)).join();
         } else if (java.util.Objects.equals(price, "mark")) {
@@ -2956,7 +2963,7 @@ public class Binance extends BinanceApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3081,10 +3088,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<List<Object>> requestTradesByMethod(String method, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestTradesByMethodCore(method, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestTradesByMethodCore(method, request));
     }
 
-    private Object requestTradesByMethodCore(String method, Map<String, Object> request) {
+    private List<Object> requestTradesByMethodCore(String method, Map<String, Object> request) {
         if (java.util.Objects.equals(method, "publicGetAggTrades")) {
             return (this.publicGetAggTrades(request)).join();
         } else if (java.util.Objects.equals(method, "publicGetTrades")) {
@@ -3126,7 +3133,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<Order> editSpotOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editSpotOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(res -> res == null ? null : new Order(res));
+        return BaseExchange.supplyAsync(() -> this.editSpotOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
     }
 
     private Object editSpotOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
@@ -3367,7 +3374,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<Order> editContractOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editContractOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(res -> res == null ? null : new Order(res));
+        return BaseExchange.supplyAsync(() -> this.editContractOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
     }
 
     private Object editContractOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
@@ -3392,10 +3399,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestContractOrderEdit(Map<String, Object> market, Map<String, Object> request, Boolean isPortfolioMargin) {
-        return BaseExchange.supplyAsync(() -> this.requestContractOrderEditCore(market, request, isPortfolioMargin)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestContractOrderEditCore(market, request, isPortfolioMargin));
     }
 
-    private Object requestContractOrderEditCore(Map<String, Object> market, Map<String, Object> request, Boolean isPortfolioMargin) {
+    private Map<String, Object> requestContractOrderEditCore(Map<String, Object> market, Map<String, Object> request, Boolean isPortfolioMargin) {
         if (Boolean.TRUE.equals(this.safeBool(market, "linear", false))) {
             if (java.util.Objects.equals(isPortfolioMargin, true)) {
                 return (this.papiPutUmOrder(request)).join();
@@ -3484,7 +3491,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object editOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -4319,7 +4326,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -4460,10 +4467,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitOrderCore(market, symbol, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitOrderCore(market, symbol, type, side, amount, price, parameters));
     }
 
-    private Object submitOrderCore(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    private Map<String, Object> submitOrderCore(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // don't handle/omit params here, omitting happens inside createOrderRequest
         String marketType = this.safeString(parameters, "type", this.safeString(market, "type"));
@@ -5219,10 +5226,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestOrderDetails(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters, Boolean stock) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderDetailsCore(id, market, request, parameters, stock)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestOrderDetailsCore(id, market, request, parameters, stock));
     }
 
-    private Object requestOrderDetailsCore(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters, Boolean stock) {
+    private Map<String, Object> requestOrderDetailsCore(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters, Boolean stock) {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, parameters, "spot");
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
@@ -5313,7 +5320,7 @@ public class Binance extends BinanceApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -5672,7 +5679,7 @@ public class Binance extends BinanceApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -5789,7 +5796,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(res -> res == null ? null : new Order(res));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(Order::new);
     }
 
     private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
@@ -5808,10 +5815,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestOpenOrder(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestOpenOrderCore(id, market, request, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestOpenOrderCore(id, market, request, parameters));
     }
 
-    private Object requestOpenOrderCore(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
+    private Map<String, Object> requestOpenOrderCore(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams2(parameters, "fetchOpenOrder", "papi", "portfolioMargin", false);
         Boolean isPortfolioMargin = _arr0.first();
@@ -6025,7 +6032,7 @@ public class Binance extends BinanceApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6079,7 +6086,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6133,7 +6140,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6222,10 +6229,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestOrderCancellation(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters, Boolean stock) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(id, market, request, parameters, stock)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(id, market, request, parameters, stock));
     }
 
-    private Object requestOrderCancellationCore(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters, Boolean stock) {
+    private Map<String, Object> requestOrderCancellationCore(String id, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters, Boolean stock) {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, parameters, "spot");
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
@@ -6333,7 +6340,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -6463,7 +6470,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -6546,10 +6553,10 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrderTrades() requires a symbol argument"));
@@ -6592,7 +6599,7 @@ public class Binance extends BinanceApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6884,7 +6891,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyDustTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyDustTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyDustTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyDustTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -7041,7 +7048,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -7113,7 +7120,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -7612,7 +7619,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -7769,10 +7776,10 @@ public class Binance extends BinanceApi {
      */
     @Deprecated
     public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters));
     }
 
-    private Object fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -8393,13 +8400,13 @@ public class Binance extends BinanceApi {
      * @param {float} params.recvWindow
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=futures-transfer-structure}
      */
-    public CompletableFuture<Map<String, Object>> futuresTransfer(String code, Double amount, Double type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.futuresTransferCore(code, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<TransferEntry> futuresTransfer(String code, Double amount, Long type, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.futuresTransferCore(code, amount, type, parameters)).thenApply(TransferEntry::new);
     }
 
-    private Object futuresTransferCore(String code, Double amount, Double type, Map<String, Object> parameters) {
+    private Object futuresTransferCore(String code, Double amount, Long type, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        if ((((((type) != null && ((type).doubleValue() < (double) (1L))))) || ((((type) != null && ((type).doubleValue() > (double) (4L))))))) {
+        if ((((((((type) == null))) || ((((type) != null && ((type).longValue() < (1L))))))) || ((((type) != null && ((type).longValue() > (4L))))))) {
             throw new ArgumentsRequired((this.id + " type must be between 1 and 4"));
         }
         if (((this.markets) == null)) {
@@ -8486,7 +8493,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -9202,10 +9209,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<List<Object>> requestLeverageBrackets(String type, String subType, Map<String, Object> request, String method, Boolean isPortfolioMargin) {
-        return BaseExchange.supplyAsync(() -> this.requestLeverageBracketsCore(type, subType, request, method, isPortfolioMargin)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestLeverageBracketsCore(type, subType, request, method, isPortfolioMargin));
     }
 
-    private Object requestLeverageBracketsCore(String type, String subType, Map<String, Object> request, String method, Boolean isPortfolioMargin) {
+    private List<Object> requestLeverageBracketsCore(String type, String subType, Map<String, Object> request, String method, Boolean isPortfolioMargin) {
         if (Boolean.TRUE.equals(this.isLinear(type, subType))) {
             if (java.util.Objects.equals(isPortfolioMargin, true)) {
                 return (this.papiGetUmLeverageBracket(request)).join();
@@ -9221,10 +9228,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> loadLeverageBrackets(Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadLeverageBracketsCore(reload, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.loadLeverageBracketsCore(reload, parameters));
     }
 
-    private Object loadLeverageBracketsCore(Boolean reload, Map<String, Object> parameters) {
+    private Map<String, Object> loadLeverageBracketsCore(Boolean reload, Map<String, Object> parameters) {
         if (reload == null) { reload = false; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
@@ -9265,7 +9272,7 @@ public class Binance extends BinanceApi {
                 (this.options).put("leverageBrackets", leverageBracketsDict);
             }
         }
-        return ((this.options) == null ? null : (this.options).get("leverageBrackets"));
+        return (Map<String, Object>) (((this.options) == null ? null : (this.options).get("leverageBrackets")));
     }
 
     /**
@@ -9445,8 +9452,8 @@ public class Binance extends BinanceApi {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Object>> fetchOptionPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionPositionsCore(symbols, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Position>> fetchOptionPositions(List<String> symbols, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOptionPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -9573,10 +9580,10 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String defaultMethod = null;
         Map<String, Object> paramsMethod = (Map<String, Object>) null;
@@ -9623,8 +9630,8 @@ public class Binance extends BinanceApi {
      * @param {boolean} [params.useV2] set to true if you want to use obsolete endpoint, where some more additional fields were provided
      * @returns {object} data on account positions
      */
-    public CompletableFuture<List<Object>> fetchAccountPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountPositionsCore(symbols, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Position>> fetchAccountPositions(List<String> symbols, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchAccountPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -9656,10 +9663,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestPositionAccount(String type, String subType, Map<String, Object> paramsPapi, Boolean isPortfolioMargin) {
-        return BaseExchange.supplyAsync(() -> this.requestPositionAccountCore(type, subType, paramsPapi, isPortfolioMargin)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestPositionAccountCore(type, subType, paramsPapi, isPortfolioMargin));
     }
 
-    private Object requestPositionAccountCore(String type, String subType, Map<String, Object> paramsPapi, Boolean isPortfolioMargin) {
+    private Map<String, Object> requestPositionAccountCore(String type, String subType, Map<String, Object> paramsPapi, Boolean isPortfolioMargin) {
         if (Boolean.TRUE.equals(this.isLinear(type, subType))) {
             if (java.util.Objects.equals(isPortfolioMargin, true)) {
                 return (this.papiV2GetUmAccount(paramsPapi)).join();
@@ -9699,7 +9706,7 @@ public class Binance extends BinanceApi {
      * @returns {object} data on the positions risk
      */
     public CompletableFuture<List<Position>> fetchPositionsRisk(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsRiskCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsRiskCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsRiskCore(List<String> symbols, Map<String, Object> parameters) {
@@ -9731,10 +9738,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<List<Object>> requestPositionRisk(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestPositionRiskCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestPositionRiskCore(parameters));
     }
 
-    private Object requestPositionRiskCore(Map<String, Object> parameters) {
+    private List<Object> requestPositionRiskCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         String defaultType = this.safeString(this.options, "defaultType", "swap");
@@ -9872,7 +9879,7 @@ public class Binance extends BinanceApi {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -9941,10 +9948,10 @@ public class Binance extends BinanceApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -10006,10 +10013,10 @@ public class Binance extends BinanceApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
@@ -10090,10 +10097,10 @@ public class Binance extends BinanceApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = (Map<String, Object>) null;
         if (((symbol) != null)) {
@@ -10249,10 +10256,10 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
     public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -10307,10 +10314,10 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [settlement history objects]
      */
     public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -10512,7 +10519,7 @@ public class Binance extends BinanceApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -11049,8 +11056,8 @@ public class Binance extends BinanceApi {
         return response;
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, Double addOrReduce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Double addOrReduce, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, parameters)).thenApply(MarginModification::new);
     }
 
     private Object modifyMarginHelperCore(String symbol, Double amount, Double addOrReduce, Map<String, Object> parameters) {
@@ -11244,7 +11251,7 @@ public class Binance extends BinanceApi {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", symbol);
-        Map<String, Object> borrowRates = (Map<String, Object>) (Object) ((this.fetchIsolatedBorrowRates(this.extend(request, parameters))).join());
+        Map<String, Object> borrowRates = (this.fetchIsolatedBorrowRates(this.extend(request, parameters))).join();
         Map<String, Object> rate = this.safeDict(borrowRates, symbol, (Map<String, Object>) null);
         return rate;
     }
@@ -11314,10 +11321,10 @@ public class Binance extends BinanceApi {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     public CompletableFuture<List<Object>> fetchBorrowRateHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, parameters));
     }
 
-    private Object fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -11349,7 +11356,7 @@ public class Binance extends BinanceApi {
         //         },
         //     ]
         //
-        return this.parseBorrowRateHistory(response, code, since, limitResolved);
+        return (List<Object>) (Object) (this.parseBorrowRateHistory(response, code, since, limitResolved));
     }
 
     public Map<String, Object> parseBorrowRate(Object info, Map<String, Object> currency) {
@@ -11422,10 +11429,10 @@ public class Binance extends BinanceApi {
      * @returns {object} The gift code id, code, currency and amount
      */
     public CompletableFuture<Map<String, Object>> createGiftCode(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createGiftCodeCore(code, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createGiftCodeCore(code, amount, parameters));
     }
 
-    private Object createGiftCodeCore(String code, Double amount, Map<String, Object> parameters) {
+    private Map<String, Object> createGiftCodeCore(String code, Double amount, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -11466,10 +11473,10 @@ public class Binance extends BinanceApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> redeemGiftCode(String giftcardCode, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.redeemGiftCodeCore(giftcardCode, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.redeemGiftCodeCore(giftcardCode, parameters));
     }
 
-    private Object redeemGiftCodeCore(String giftcardCode, Map<String, Object> parameters) {
+    private Map<String, Object> redeemGiftCodeCore(String giftcardCode, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("code", giftcardCode);
@@ -11498,10 +11505,10 @@ public class Binance extends BinanceApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> verifyGiftCode(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.verifyGiftCodeCore(id, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.verifyGiftCodeCore(id, parameters));
     }
 
-    private Object verifyGiftCodeCore(String id, Map<String, Object> parameters) {
+    private Map<String, Object> verifyGiftCodeCore(String id, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("referenceNo", id);
@@ -11532,7 +11539,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
     public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(BorrowInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -11845,7 +11852,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an array of [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OpenInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OpenInterest ? (OpenInterest) _el : new OpenInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -12047,7 +12054,7 @@ public class Binance extends BinanceApi {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -12425,10 +12432,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchTradingLimits(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingLimitsCore(symbols, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchTradingLimitsCore(symbols, parameters));
     }
 
-    private Object fetchTradingLimitsCore(List<String> symbols, Map<String, Object> parameters) {
+    private Map<String, Object> fetchTradingLimitsCore(List<String> symbols, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // this method should not be called directly, use loadTradingLimits () instead
         List<Object> markets = (this.fetchMarkets(new HashMap<String, Object>())).join();
@@ -12488,10 +12495,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestPositionSideDual(String subType, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestPositionSideDualCore(subType, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestPositionSideDualCore(subType, request));
     }
 
-    private Object requestPositionSideDualCore(String subType, Map<String, Object> request) {
+    private Map<String, Object> requestPositionSideDualCore(String subType, Map<String, Object> request) {
         if (java.util.Objects.equals(subType, "inverse")) {
             return (this.dapiPrivateGetPositionSideDual(request)).join();
         }
@@ -12585,7 +12592,7 @@ public class Binance extends BinanceApi {
             }
             return this.parseMarginMode(this.safeDict(response, 0L, new HashMap<String, Object>()), market);
         } else if (java.util.Objects.equals(subType, "inverse")) {
-            Map<String, Object> fetchMarginModesResponse = (Map<String, Object>) (Object) ((this.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), paramsSubType)).join());
+            Map<String, Object> fetchMarginModesResponse = (this.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), paramsSubType)).join();
             Map<String, Object> marginMode = this.safeDict(fetchMarginModesResponse, symbol, (Map<String, Object>) null);
             return marginMode;
         } else {
@@ -12723,7 +12730,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
     public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginAdjustmentHistoryCore(symbol, type, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarginModification::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarginAdjustmentHistoryCore(symbol, type, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarginModification ? (MarginModification) _el : new MarginModification(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarginAdjustmentHistoryCore(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
@@ -12772,10 +12779,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<List<Object>> requestPositionMarginHistory(Map<String, Object> market, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestPositionMarginHistoryCore(market, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestPositionMarginHistoryCore(market, request));
     }
 
-    private Object requestPositionMarginHistoryCore(Map<String, Object> market, Map<String, Object> request) {
+    private List<Object> requestPositionMarginHistoryCore(Map<String, Object> market, Map<String, Object> request) {
         if (Boolean.TRUE.equals(this.safeBool(market, "linear", false))) {
             List<Object> linear = (this.fapiPrivateGetPositionMarginHistory(request)).join();
             if (((linear) == null)) {
@@ -12983,10 +12990,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestConvertTrade(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestConvertTradeCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestConvertTradeCore(id, code, parameters));
     }
 
-    private Object requestConvertTradeCore(String id, String code, Map<String, Object> parameters) {
+    private Map<String, Object> requestConvertTradeCore(String id, String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         if (java.util.Objects.equals(code, "BUSD")) {
@@ -13025,7 +13032,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
     public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Conversion::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Conversion ? (Conversion) _el : new Conversion(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -13221,7 +13228,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} an array of [long short ratio structures]{@link https://docs.ccxt.com/?id=long-short-ratio-structure}
      */
     public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LongShortRatio::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LongShortRatio ? (LongShortRatio) _el : new LongShortRatio(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLongShortRatioHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -13281,8 +13288,7 @@ public class Binance extends BinanceApi {
         //     }
         //
         String marketId = this.safeString(info, "symbol");
-        Number _num0 = (Number) (this.safeIntegerOmitZero(info, "timestamp", null));
-        Long timestamp = ((_num0) == null ? null : Long.valueOf((_num0).longValue()));
+        Long timestamp = ((this.safeIntegerOmitZero(info, "timestamp", null)) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", info);
         _m1.put("symbol", this.safeSymbol(marketId, market, null, "contract"));
@@ -13348,7 +13354,7 @@ public class Binance extends BinanceApi {
      * @returns {object[]} an array of [auto de leverage structure]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
      */
     public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(ADL::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof ADL ? (ADL) _el : new ADL(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsADLRankCore(List<String> symbols, Map<String, Object> parameters) {
@@ -13370,10 +13376,10 @@ public class Binance extends BinanceApi {
     }
 
     public CompletableFuture<List<Object>> requestADLQuantiles(String subType, Map<String, Object> request, Boolean isPortfolioMargin) {
-        return BaseExchange.supplyAsync(() -> this.requestADLQuantilesCore(subType, request, isPortfolioMargin)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestADLQuantilesCore(subType, request, isPortfolioMargin));
     }
 
-    private Object requestADLQuantilesCore(String subType, Map<String, Object> request, Boolean isPortfolioMargin) {
+    private List<Object> requestADLQuantilesCore(String subType, Map<String, Object> request, Boolean isPortfolioMargin) {
         if (java.util.Objects.equals(subType, "linear")) {
             if (java.util.Objects.equals(isPortfolioMargin, true)) {
                 return (this.papiGetUmAdlQuantile(request)).join();

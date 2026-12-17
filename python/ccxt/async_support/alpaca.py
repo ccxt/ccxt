@@ -677,7 +677,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         retrieves data on all markets for alpaca
 
-        https://docs.alpaca.markets/reference/get-v2-assets
+        https://docs.alpaca.markets/reference/get-v2-assets-1
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
@@ -812,8 +812,8 @@ class alpaca(Exchange, ImplicitAPI):
         """
         get the list of most recent trades for a particular symbol
 
-        https://docs.alpaca.markets/reference/cryptotrades
-        https://docs.alpaca.markets/reference/cryptolatesttrades
+        https://docs.alpaca.markets/reference/cryptotrades-1
+        https://docs.alpaca.markets/reference/cryptolatesttrades-1
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
@@ -888,7 +888,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
-        https://docs.alpaca.markets/reference/cryptolatestorderbooks
+        https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
@@ -952,8 +952,8 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
-        https://docs.alpaca.markets/reference/cryptobars
-        https://docs.alpaca.markets/reference/cryptolatestbars
+        https://docs.alpaca.markets/reference/cryptobars-1
+        https://docs.alpaca.markets/reference/cryptolatestbars-1
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
@@ -1380,7 +1380,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         cancels an open order
 
-        https://docs.alpaca.markets/reference/deleteorderbyorderid
+        https://docs.alpaca.markets/reference/deleteorderbyorderid-1
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -1403,7 +1403,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         cancel all open orders in a market
 
-        https://docs.alpaca.markets/reference/deleteallorders
+        https://docs.alpaca.markets/reference/deleteallorders-1
 
         :param str [symbol]: alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1418,7 +1418,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches information on an order made by the user
 
-        https://docs.alpaca.markets/reference/getorderbyorderid
+        https://docs.alpaca.markets/reference/getorderbyorderid-1
 
         :param str id: the order id
         :param str symbol: unified symbol of the market the order was made in
@@ -1439,7 +1439,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches information on multiple orders made by the user
 
-        https://docs.alpaca.markets/reference/getallorders
+        https://docs.alpaca.markets/reference/getallorders-1
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1517,7 +1517,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetch all unfilled currently open orders
 
-        https://docs.alpaca.markets/reference/getallorders
+        https://docs.alpaca.markets/reference/getallorders-1
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1536,7 +1536,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches information on multiple closed orders made by the user
 
-        https://docs.alpaca.markets/reference/getallorders
+        https://docs.alpaca.markets/reference/getallorders-1
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1868,7 +1868,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         make a withdrawal
 
-        https://docs.alpaca.markets/reference/createcryptotransferforaccount
+        https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
 
         :param str code: unified currency code
         :param float amount: the amount to withdraw

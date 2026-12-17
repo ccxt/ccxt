@@ -419,7 +419,7 @@ public partial class bitfinex : ccxt.bitfinex
             this.trades[symbol] = new ccxt.pro.ArrayCache(tradesLimit);
         }
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
-        Int64 messageLength = (message).Count;
+        Int64 messageLength = ((message)?.Count ?? 0);
         if ((messageLength == 2L))
         {
             // initial snapshot
@@ -693,7 +693,7 @@ public partial class bitfinex : ccxt.bitfinex
             if (isRaw)
             {
                 List<object> deltas = this.safeList(message, 1, new List<object>() {});
-                for (int i = 0; i < (deltas).Count; i++)
+                for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
                 {
                     IList<object> rawDelta = ((IList<object>)deltas[i]);
                     double? delta2 = this.safeNumber(rawDelta, 2);
@@ -708,7 +708,7 @@ public partial class bitfinex : ccxt.bitfinex
             else
             {
                 List<object> deltas = this.safeList(message, 1, new List<object>() {});
-                for (int i = 0; i < (deltas).Count; i++)
+                for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
                 {
                     List<object> delta = this.safeList(deltas, i);
                     double? deltaAmount = this.safeNumber(delta, 2);
@@ -1005,7 +1005,7 @@ public partial class bitfinex : ccxt.bitfinex
         List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
         if ((messageHashes != null))
         {
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 string messageHash = ((string)messageHashes[i]);
                 string subHash = this.safeString(subMessageHashes, i);

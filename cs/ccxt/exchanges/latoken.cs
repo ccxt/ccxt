@@ -80,7 +80,7 @@ public partial class latoken : Exchange
         Dictionary<string, object> currenciesById = this.indexBy(currencies, "id");
         List<MarketInterface> result = new List<MarketInterface>();
         List<object> rawMarkets = response;
-        for (int i = 0; i < (rawMarkets).Count; i++)
+        for (int i = 0; i < ((rawMarkets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(rawMarkets, i, new Dictionary<string, object>() {});
             string id = this.safeString(market, "id");
@@ -179,7 +179,7 @@ public partial class latoken : Exchange
         Dictionary<string, object> bindingsById = this.indexBy(bindingsResponse, "id");
         List<object> rawCurrencies = response;
         List<object> merged = new List<object>();
-        for (int i = 0; i < (rawCurrencies).Count; i++)
+        for (int i = 0; i < ((rawCurrencies)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawCurrency = this.safeDict(rawCurrencies, i);
             IDictionary<string, object> bindingEntry = this.safeDict(bindingsById, this.safeString(rawCurrency, "id"));

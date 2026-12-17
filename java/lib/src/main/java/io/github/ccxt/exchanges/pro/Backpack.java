@@ -47,10 +47,10 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {object} local parameters with the validated stock selector
      */
     public CompletableFuture<Map<String, Object>> prepareWsStockParams(String methodName, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.prepareWsStockParamsCore(methodName, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.prepareWsStockParamsCore(methodName, parameters));
     }
 
-    private Object prepareWsStockParamsCore(String methodName, Map<String, Object> parameters) {
+    private Map<String, Object> prepareWsStockParamsCore(String methodName, Map<String, Object> parameters) {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, methodName, "stock", null);
         Boolean stock = _arr0.first();
         Map<String, Object> query = _arr0.second();
@@ -102,8 +102,8 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @param {boolean} [unwatch] whether to unsubscribe
      * @returns {object} unified tickers
      */
-    public CompletableFuture<Map<String, Object>> subscribeWsTickers(String methodName, List<String> symbols, Map<String, Object> parameters, Boolean bidAsk, Boolean unwatch) {
-        return BaseExchange.supplyAsync(() -> this.subscribeWsTickersCore(methodName, symbols, parameters, bidAsk, unwatch)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Tickers> subscribeWsTickers(String methodName, List<String> symbols, Map<String, Object> parameters, Boolean bidAsk, Boolean unwatch) {
+        return BaseExchange.supplyAsync(() -> this.subscribeWsTickersCore(methodName, symbols, parameters, bidAsk, unwatch)).thenApply(Tickers::new);
     }
 
     private Object subscribeWsTickersCore(String methodName, List<String> symbols, Map<String, Object> parameters, Boolean bidAsk, Boolean unwatch) {
@@ -127,9 +127,9 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
             if ((((((((symbols) == null))) && ((((((Boolean.TRUE.equals(stock)) || ((java.util.Objects.equals(explicitSource, "External"))))) || ((((channel) != null)))))))) && ((!java.util.Objects.equals(((market) == null ? null : (market).get("stock")), true))))) {
                 continue;
             }
-            List<Object> _arr2 = this.handleStockParams(methodName, query, market);
-            Boolean marketStock = (Boolean) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-            Map<String, Object> marketParams = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+            Pair<Boolean, Map<String, Object>> _arr2 = this.handleStockParams(methodName, query, market);
+            Boolean marketStock = _arr2.first();
+            Map<String, Object> marketParams = _arr2.second();
             Boolean isRfq = java.util.Objects.equals(this.safeString(((market) == null ? null : (market).get("info")), "marketType"), "RFQ");
             String source = explicitSource;
             if (((source) == null)) {
@@ -708,7 +708,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -757,10 +757,10 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters));
     }
 
-    private Object watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
+    private Map<String, Object> watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> query = (this.prepareWsStockParams("watchOHLCVForSymbols", parameters)).join();
         Long symbolsLength = Long.valueOf((long) (symbolsAndTimeframes).size());
@@ -874,7 +874,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
         (client).resolve(new ArrayList<Object>(Arrays.asList(symbol, timeframe, ohlcv)), messageHash);
     }
 
-    public List<Object> parseWsOHLCV(Map<String, Object> ohlcv, Map<String, Object> market) {
+    public List<Object> parseWsOHLCV(Object ohlcv, Map<String, Object> market) {
         //
         //     {
         //         E: '1754519557526056',
@@ -908,10 +908,10 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> query = (this.prepareWsStockParams("watchTrades", parameters)).join();
         return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, query)).join();
@@ -952,7 +952,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1353,7 +1353,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1731,7 +1731,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {

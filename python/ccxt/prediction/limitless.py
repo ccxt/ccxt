@@ -8,6 +8,7 @@ from ccxt.abstract.prediction.limitless import ImplicitAPI
 import asyncio
 import hashlib
 import math
+from typing import Optional
 from ccxt.base.types import Account, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import BadRequest
@@ -2281,7 +2282,7 @@ class limitless(PredictionExchange, ImplicitAPI):
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float))))
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         rPadded = r.rjust(64, '0')
         sPadded = s.rjust(64, '0')
         result = '0x' + rPadded + sPadded + v
@@ -2703,7 +2704,7 @@ class limitless(PredictionExchange, ImplicitAPI):
             'fee': None,
         })
 
-    def get_outcome_by_slug_and_label(self, slug: Str, label: Str, market: Market = None) -> dict:
+    def get_outcome_by_slug_and_label(self, slug: Str, label: Str, market: Market = None) -> Optional[dict]:
         mkt = self.safe_market(slug, market)
         outcomes = self.safe_list(mkt, 'outcomes', [])
         for i in range(0, len(outcomes)):
@@ -2822,7 +2823,7 @@ class limitless(PredictionExchange, ImplicitAPI):
                     result.append(position)
         return result
 
-    def get_position_from_clob_entry(self, label: Str, entry: dict) -> PredictionPosition:
+    def get_position_from_clob_entry(self, label: Str, entry: dict) -> Optional[PredictionPosition]:
         tokensBalance = self.safe_dict(entry, 'tokensBalance')
         contracts = self.omit_zero(self.safe_string(tokensBalance, label))
         if contracts is None:

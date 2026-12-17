@@ -819,8 +819,7 @@ export default class opinion extends Exchange {
     override async fetchOHLCV (outcome: string, timeframe = '1d', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         const interval = this.safeString (this.timeframes, timeframe);
         if (interval === undefined) {
-            const timeframes: Dict = this.extend ({}, this.timeframes);
-            const supportedKeys = Object.keys (timeframes);
+            const supportedKeys = Object.keys (this.timeframes);
             throw new BadRequest (this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + supportedKeys.join (', '));
         }
         const outcomeObj = await this.loadOutcome (outcome);
@@ -1760,8 +1759,7 @@ export default class opinion extends Exchange {
         if ((marketId === undefined) || (this.markets === undefined)) {
             return undefined;
         }
-        const markets: Dict = this.extend ({}, this.markets);
-        const marketKeys = Object.keys (markets);
+        const marketKeys = Object.keys (this.markets);
         const marketKeysLength = marketKeys.length;
         for (let i = 0; i < marketKeysLength; i++) {
             const market = this.safeDict (this.markets, marketKeys[i]);

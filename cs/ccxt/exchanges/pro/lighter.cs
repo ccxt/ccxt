@@ -73,7 +73,7 @@ public partial class lighter : ccxt.lighter
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -356,7 +356,7 @@ public partial class lighter : ccxt.lighter
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -364,7 +364,7 @@ public partial class lighter : ccxt.lighter
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(this.getMessageHash("ticker", symbol));

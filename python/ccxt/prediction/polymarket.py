@@ -8,6 +8,7 @@ from ccxt.abstract.prediction.polymarket import ImplicitAPI
 import asyncio
 import hashlib
 import math
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
 from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOpenInterest, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, PredictionTradingFee, Status, Str, Strings, Transaction, TransferEntry, fetchEventsParams
 from ccxt.async_support.base.ws.client import Client
@@ -1243,7 +1244,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                     return resolved
         return await super(polymarket, self).fetch_outcome(outcomeSymbol)
 
-    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> dict:
+    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> Optional[dict]:
         """
         @ignore
         resolves several uncached outcomes at once — bare CLOB token ids are batched into gamma markets requests (repeated clob_token_ids params, 50 per request to keep the URL bounded); handle-shaped symbols fall back to the single fetch and its search path
@@ -1582,8 +1583,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         """
         if not (timeframe in self.timeframes):
             # hoisted keys list: chaining join onto Object.keys breaks the python transpiler
-            timeframes = self.extend({}, self.timeframes)
-            supportedKeys = list(timeframes.keys())
+            supportedKeys = list(self.timeframes.keys())
             raise BadRequest(self.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + ', '.join(supportedKeys))
         outcomeObj = await self.load_outcome(outcome)
         tokenId = self.safe_string(outcomeObj, 'outcomeId')
@@ -2749,7 +2749,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
 
     def sign_digest(self, digestHex: str, vOffset: Int) -> str:
         sig = self.sign_hash('0x' + digestHex, self.privateKey)
-        signature = '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(sum(x for x in (sig['v'], vOffset) if isinstance(x, (int, float))))
+        signature = '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(((sig['v'] if isinstance(sig['v'], (int, float)) else 0) + (vOffset if isinstance(vOffset, (int, float)) else 0)))
         return signature.lower()
 
     def sign_deposit_wallet_batch(self, walletAddr: str, calls: list, nonceValue: Int, deadlineValue: Int) -> str:
@@ -3965,7 +3965,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': sum(x for x in (27, signature['v']) if isinstance(x, (int, float))),
+            'v': (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)),
         }
 
     def sign_message(self, message: str | bytes, privateKey: str) -> dict:

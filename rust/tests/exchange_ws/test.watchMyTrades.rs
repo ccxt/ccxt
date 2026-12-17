@@ -8,31 +8,33 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchMyTrades(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchMyTrades".into());
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
-        let mut success = Value::Bool(true);
-        let mut response = Value::Array(Vec::<Value>::new());
+pub async fn testWatchMyTrades(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchMyTrades";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    while (now < ends) {
+        let mut success = true;
+        let mut response = Value::Arr(ccxt::value::List::default());
         let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_my_trades", vec![symbol.clone()]).await;
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_my_trades", vec![Value::from(symbol)]).await;
         })).await;
         if let Err(__panic) = __result {
             let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            now = Value::Int(exchange.milliseconds());
-            success = Value::Bool(false);
+            now = exchange.milliseconds();
+            success = false;
         }
-        if crate::test_helpers::Truthy::truthy(&success.clone()) {
-            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
-            now = Value::Int(exchange.milliseconds());
+        if success {
+            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response.clone(), Value::from(symbol)]);
+            now = exchange.milliseconds();
             for i in 0i64..(response.len() as i64) {
-                testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), response.read(&Value::Int(i)), symbol.clone(), now.clone(), Value::Bool(false));
+                { let __v0 = response.read(&Value::Int(i)); testTrade(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now, false) };
             }
-            crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), response.clone()]);
+            crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), response]);
         }
     }
     return Value::Bool(true);

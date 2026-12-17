@@ -191,7 +191,7 @@ public partial class htx : Exchange
             throw new ExchangeError((this.id + " markets not loaded"));
         }
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsValue).Count; i++)
+        for (int i = 0; i < ((symbolsValue)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsValue[i]);
             result[symbol] = await this.FetchTradingLimitsById(this.marketId(symbol), parameters);
@@ -307,7 +307,7 @@ public partial class htx : Exchange
             }
         }
         List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             allMarkets = this.arrayConcat(allMarkets, responses[i]);
         }
@@ -626,7 +626,7 @@ public partial class htx : Exchange
             if ((createdDate != null))
             {
                 List<object> createdArray = this.stringToCharsArray(createdDate);
-                Int64 createdLength = (createdArray).Count;
+                Int64 createdLength = ((createdArray)?.Count ?? 0);
                 if ((createdLength >= 8L))
                 {
                     string yearPart = (((this.safeString(createdArray, 0, "") + this.safeString(createdArray, 1, "")) + this.safeString(createdArray, 2, "")) + this.safeString(createdArray, 3, ""));
@@ -663,7 +663,7 @@ public partial class htx : Exchange
         }
         List<object> futureMarkets = this.filterBy(this.markets, "future", true);
         Dictionary<string, object> futuresCharsMaps = new Dictionary<string, object>() { { "this_week", "CW" }, { "next_week", "NW" }, { "quarter", "CQ" }, { "next_quarter", "NQ" } };
-        for (int i = 0; i < (futureMarkets).Count; i++)
+        for (int i = 0; i < ((futureMarkets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(futureMarkets, i, new Dictionary<string, object>() {});
             IDictionary<string, object> info = this.safeDict(market, "info", new Dictionary<string, object>() {});
@@ -2023,7 +2023,7 @@ public partial class htx : Exchange
         {
             marketId = this.marketId(symbol);
         }
-        for (int i = 0; i < (accounts).Count; i++)
+        for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> account = this.safeDict(accounts, i);
             string subtype = this.safeString(this.safeDict(account, "info"), "subtype");
@@ -2455,7 +2455,7 @@ public partial class htx : Exchange
                     IDictionary<string, object> entry = this.safeDict(dataRows, i);
                     List<object> balances = this.safeList(entry, "list", new List<object>() {});
                     Dictionary<string, object> subResult = new Dictionary<string, object>() {};
-                    for (int j = 0; j < (balances).Count; j++)
+                    for (int j = 0; j < ((balances)?.Count ?? 0); j++)
                     {
                         IDictionary<string, object> balance = ((IDictionary<string, object>)balances[j]);
                         string currencyId = this.safeString(balance, "currency");
@@ -2477,7 +2477,7 @@ public partial class htx : Exchange
             else
             {
                 List<object> balances = this.safeList(data, "list", new List<object>() {});
-                for (int i = 0; i < (balances).Count; i++)
+                for (int i = 0; i < ((balances)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> balance = ((IDictionary<string, object>)balances[i]);
                     string currencyId = this.safeString(balance, "currency");
@@ -3266,7 +3266,7 @@ public partial class htx : Exchange
             {
                 // pick the first account
                 List<object> accounts = await this.loadAccounts();
-                for (int i = 0; i < (accounts).Count; i++)
+                for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> account = this.safeDict(accounts, i);
                     if ((this.safeString(account, "type") == "spot"))
@@ -4687,7 +4687,7 @@ public partial class htx : Exchange
         string symbol = null;
         IDictionary<string, object> market = null;
         string marginMode = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -5355,7 +5355,7 @@ public partial class htx : Exchange
             IDictionary<string, object> order = ((IDictionary<string, object>)data[i]);
             result.Add(this.safeOrder(new Dictionary<string, object>() { { "info", order }, { "id", this.safeString(order, "order_id") }, { "status", "canceled" }, { "clientOrderId", this.safeString(order, "client_order_id") } }));
         }
-        for (int i = 0; i < (success).Count; i++)
+        for (int i = 0; i < ((success)?.Count ?? 0); i++)
         {
             string order = this.safeString(success, i);
             result.Add(this.safeOrder(new Dictionary<string, object>() { { "info", order }, { "id", order }, { "status", "canceled" } }));
@@ -5659,7 +5659,7 @@ public partial class htx : Exchange
         List<object> data = this.safeList(response, "data", new List<object>() {});
         List<ccxt.DepositAddress> allAddresses = this.parseDepositAddresses(data, new List<object>() { (currency != null && currency.ContainsKey("code") ? currency["code"] : null) }, false);
         List<ccxt.DepositAddress> addresses = new List<ccxt.DepositAddress>();
-        for (int i = 0; i < (allAddresses).Count; i++)
+        for (int i = 0; i < ((allAddresses)?.Count ?? 0); i++)
         {
             ccxt.DepositAddress address = allAddresses[i];
             bool noteMatch = (((note == null)) || (((address.note is { Length: > 0 } _text46 ? _text46 : null) == note)));
@@ -6761,7 +6761,7 @@ public partial class htx : Exchange
         {
             query = ((IDictionary<string, object>)this.omit(parameters, this.extractParams(path)));
         }
-        Int64 apiLength = (api).Count;
+        Int64 apiLength = ((api)?.Count ?? 0);
         if ((apiLength == 1L))
         {
             // signing implementation for the old endpoints
@@ -7339,7 +7339,7 @@ public partial class htx : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 string first = this.safeString(symbolsNormalized, 0);
@@ -7845,7 +7845,7 @@ public partial class htx : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 string first = this.safeString(symbolsNormalized, 0);
@@ -8571,7 +8571,7 @@ public partial class htx : Exchange
         //     ]
         //
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             IDictionary<string, object> settlement = this.safeDict(settlements, i);
             List<object> list = this.safeList(settlement, "list");
@@ -8583,7 +8583,7 @@ public partial class htx : Exchange
             {
                 Int64? timestamp = this.safeInteger(settlement, "settlement_time");
                 Dictionary<string, object> timestampDetails = new Dictionary<string, object>() { { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) } };
-                for (int j = 0; j < (list).Count; j++)
+                for (int j = 0; j < ((list)?.Count ?? 0); j++)
                 {
                     IDictionary<string, object> item = this.safeDict(list, j);
                     Dictionary<string, object> parsedSettlement = this.parseSettlement(item, market);

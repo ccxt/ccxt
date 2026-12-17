@@ -126,7 +126,7 @@ public partial class p2b : ccxt.p2b
         IDictionary<string, object> paramsName = _tuple3.Item2;
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             messageHashes.Add(((nameOption + "::") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
@@ -177,7 +177,7 @@ public partial class p2b : ccxt.p2b
         List<object> messageHashes = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 messageHashes.Add(("deals::" + ((string)symbolsNormalized[i])));
             }
@@ -424,7 +424,7 @@ public partial class p2b : ccxt.p2b
         }
         if ((bids != null))
         {
-            for (int i = 0; i < (bids).Count; i++)
+            for (int i = 0; i < ((bids)?.Count ?? 0); i++)
             {
                 List<object> bid = this.safeList(bids, i);
                 double? price = this.safeNumber(bid, 0);
@@ -435,7 +435,7 @@ public partial class p2b : ccxt.p2b
         }
         if ((asks != null))
         {
-            for (int i = 0; i < (asks).Count; i++)
+            for (int i = 0; i < ((asks)?.Count ?? 0); i++)
             {
                 List<object> ask = this.safeList(asks, i);
                 double? price = this.safeNumber(ask, 0);

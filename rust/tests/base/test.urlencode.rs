@@ -9,9 +9,9 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut dict1 = Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("c".to_string(), Value::Str("+&".into()))]));
-    let mut expected1 = Value::Str("a=1&c=%2B%26".into());
-    let mut expected2 = Value::Str("c=%2B%26&a=1".into());
-    let mut encoded = exchange.urlencode(dict1.clone(), &[]);
-    assert!(((Value::from(encoded.clone()) == expected1) || (Value::from(encoded.clone()) == expected2)));
+    let dict1 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("c".to_string(), Value::Str("+&".into()))]));
+    let expected1 = "a=1&c=%2B%26";
+    let expected2 = "c=%2B%26&a=1";
+    let encoded = exchange.urlencode(&dict1, &[]);
+    assert!(((encoded.as_str() == expected1) || (encoded.as_str() == expected2)));
 }

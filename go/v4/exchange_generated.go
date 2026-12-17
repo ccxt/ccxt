@@ -2116,17 +2116,19 @@ func (this *BaseExchange) SafeLedgerEntry(entry map[string]any, optionalArgs ...
 
 func (this *BaseExchange) SafeCurrencyStructure(currency map[string]any) map[string]any {
 	// derive data from networks: deposit, withdraw, active, fee, limits, precision
-	networks, _ := currency["networks"].(map[string]any)
-	if networks == nil {
-		networks = map[string]any{}
-	}
-	keys1 := make([]string, 0, len(networks))
-	for k := range networks {
-		keys1 = append(keys1, k)
-	}
-	var keys []string = keys1
-	var length int64 = int64(len(keys))
-	if length != 0 {
+	// Skip dictionary checks and key enumeration when no networks were supplied.
+	_, ok1 := currency["networks"]
+	if ok1 {
+		networks, _ := currency["networks"].(map[string]any)
+		if networks == nil {
+			networks = map[string]any{}
+		}
+		keys2 := make([]string, 0, len(networks))
+		for k := range networks {
+			keys2 = append(keys2, k)
+		}
+		var keys []string = keys2
+		var length int64 = int64(len(keys))
 		for i := int64(0); i < length; i++ {
 			var key string = keys[i]
 			network, _ := networks[key].(map[string]any)
@@ -2205,6 +2207,21 @@ func (this *BaseExchange) SafeCurrencyStructure(currency map[string]any) map[str
 			})
 		}
 	}
+	// Avoid building nested limits when the exchange already supplied them.
+	var defaultLimits map[string]any = nil
+	_, ok3 := currency["limits"]
+	if !(ok3) {
+		defaultLimits = map[string]any{
+			"deposit": map[string]any{
+				"min": nil,
+				"max": nil,
+			},
+			"withdraw": map[string]any{
+				"min": nil,
+				"max": nil,
+			},
+		}
+	}
 	return this.Extend(map[string]any{
 		"info":      nil,
 		"id":        nil,
@@ -2219,16 +2236,7 @@ func (this *BaseExchange) SafeCurrencyStructure(currency map[string]any) map[str
 		"fee":       nil,
 		"fees":      map[string]any{},
 		"networks":  map[string]any{},
-		"limits": map[string]any{
-			"deposit": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-			"withdraw": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-		},
+		"limits":    defaultLimits,
 	}, currency)
 }
 
@@ -2609,50 +2617,43 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 	var shouldParseFees bool = (parseFee) || (parseFees)
 	var tradeFeeCopies []any = []any{}
 	var trades []any = []any{}
-	var isTriggerOrSLTpOrder bool = (((this.SafeString(orderDict, "triggerPrice") != nil) || (this.SafeString(orderDict, "stopLossPrice") != nil)) || (this.SafeString(orderDict, "takeProfitPrice") != nil))
 	if ((parseFilled) || (parseCost)) || (shouldParseFees) {
-		// const oldNumber = this.number;
-		// we parse trades as strings here!
-		// i don't think this is needed anymore
-		// (this as any).number = String;
 		rows2, _ := orderDict["trades"].([]any)
-		v3, _ := this.SafeDict(rows2, 0).(map[string]any)
-		var firstTrade map[string]any = v3
-		// parse trades if they haven't already been parsed
-		cond5 := false
-		if firstTrade != nil {
-			_, ok4 := firstTrade["info"]
-			cond5 = ok4
+		if rows2 == nil {
+			rows2 = []any{}
 		}
-		cond7 := false
-		if cond5 {
-			_, ok6 := firstTrade["id"]
-			cond7 = (ok6)
-		}
-		var tradesAreParsed bool = (cond7)
-		if !(tradesAreParsed) {
-			rows8, _ := orderDict["trades"].([]any)
-			if rows8 == nil {
-				rows8 = []any{}
+		trades = rows2
+		// Skip trade parsing for orders with no fills.
+		var rawTradesLength int64 = int64(len(trades))
+		if rawTradesLength > 0 {
+			var firstTrade map[string]any
+			if 0 < len(trades) {
+				firstTrade, _ = trades[0].(map[string]any)
 			}
-			trades = this.ParseTrades(rows8, market)
-		} else {
-			rows9, _ := orderDict["trades"].([]any)
-			if rows9 == nil {
-				rows9 = []any{}
+			cond4 := false
+			if firstTrade != nil {
+				_, ok3 := firstTrade["info"]
+				cond4 = ok3
 			}
-			trades = rows9
+			cond6 := false
+			if cond4 {
+				_, ok5 := firstTrade["id"]
+				cond6 = (ok5)
+			}
+			var tradesAreParsed bool = (cond6)
+			if !(tradesAreParsed) {
+				trades = this.ParseTrades(trades, market)
+			}
 		}
-		// this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
 		var tradesLength int64 = int64(len(trades))
 		if tradesLength > 0 {
 			if parseFilled {
-				var ptr10 string = "0"
-				filled = &ptr10
+				var ptr7 string = "0"
+				filled = &ptr7
 			}
 			if parseCost {
-				var ptr11 string = "0"
-				cost = &ptr11
+				var ptr8 string = "0"
+				cost = &ptr8
 			}
 			for i := int64(0); i < int64(len(trades)); i++ {
 				trade, _ := trades[i].(map[string]any)
@@ -2709,12 +2710,16 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 			}
 		}
 	}
-	if shouldParseFees {
-		rows12, _ := orderDict["fees"].([]any)
-		if rows12 == nil {
-			rows12 = []any{}
+	// Skip fee aggregation when neither the order nor its trades report fees.
+	var tradeFeeCount int64 = int64(len(tradeFeeCopies))
+	if ((parseFee) && (parseFees)) && (tradeFeeCount == 0) {
+		orderDict["fees"] = []any{}
+	} else if shouldParseFees {
+		rows9, _ := orderDict["fees"].([]any)
+		if rows9 == nil {
+			rows9 = []any{}
 		}
-		var fees []any = this.ArrayConcat(rows12, tradeFeeCopies)
+		var fees []any = this.ArrayConcat(rows9, tradeFeeCopies)
 		var reducedFees []any = fees
 		if this.ReduceFees {
 			reducedFees = this.ReduceFeesByCurrency(fees)
@@ -2722,11 +2727,11 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 		var reducedLength int64 = int64(len(reducedFees))
 		var numericFees []any = []any{}
 		for i := int64(0); i < int64(len(reducedFees)); i++ {
-			v13, _ := reducedFees[i].(map[string]any)
-			numericFees = append(numericFees, this.ParseFeeNumeric(v13))
+			v10, _ := reducedFees[i].(map[string]any)
+			numericFees = append(numericFees, this.ParseFeeNumeric(v10))
 			if (parseFee) && (reducedLength == 1) {
-				v14, _ := reducedFees[i].(map[string]any)
-				orderDict["fee"] = this.ParseFeeNumeric(v14)
+				v11, _ := reducedFees[i].(map[string]any)
+				orderDict["fee"] = this.ParseFeeNumeric(v11)
 			}
 		}
 		if (!(parseFee)) && (reducedLength == 0) {
@@ -2755,64 +2760,58 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 		if (amount != nil) && (filled != nil) {
 			remaining = Precise.StringSub(amount, filled)
 		} else if status != nil && *status == "closed" {
-			var ptr15 string = "0"
-			remaining = &ptr15
+			var ptr12 string = "0"
+			remaining = &ptr12
 		}
 	}
-	// ensure that the average field is calculated correctly
-	var inverse *bool = this.SafeBool(market, "inverse", false)
-	var contractSize *string = this.NumberToString(this.SafeValue(market, "contractSize", 1))
-	// inverse
-	// price = filled * contract size / cost
-	//
-	// linear
-	// price = cost / (filled * contract size)
-	if average == nil {
-		if ((filled != nil) && (cost != nil)) && (Precise.StringGt(filled, "0")) {
-			var filledTimesContractSize *string = Precise.StringMul(filled, contractSize)
-			if inverse != nil && *inverse {
-				average = Precise.StringDiv(filledTimesContractSize, cost)
-			} else {
-				average = Precise.StringDiv(cost, filledTimesContractSize)
-			}
-		}
-	}
-	// similarly
-	// inverse
-	// cost = filled * contract size / price
-	//
-	// linear
-	// cost = filled * contract size * price
-	var costPriceExists bool = (average != nil) || (price != nil)
-	if ((parseCost) && (filled != nil)) && (costPriceExists) {
-		var multiplyPrice *string = nil
-		if average == nil {
-			multiplyPrice = price
-		} else {
-			multiplyPrice = average
-		}
-		// contract trading
+	// Defer market lookups and decimal math until we need to derive average or cost.
+	var calculateAverage bool = (((average == nil) && (filled != nil)) && (cost != nil)) && (Precise.StringGt(filled, "0"))
+	var calculateCost bool = ((parseCost) && (filled != nil)) && (((average != nil) || (price != nil)) || (calculateAverage))
+	if (calculateAverage) || (calculateCost) {
+		var inverse *bool = this.SafeBool(market, "inverse", false)
+		var contractSize *string = this.NumberToString(this.SafeValue(market, "contractSize", 1))
 		var filledTimesContractSize *string = Precise.StringMul(filled, contractSize)
-		if inverse != nil && *inverse {
-			cost = Precise.StringDiv(filledTimesContractSize, multiplyPrice)
-		} else {
-			cost = Precise.StringMul(filledTimesContractSize, multiplyPrice)
+		if calculateAverage {
+			b13 := (inverse)
+			var tern14 *string
+			if b13 != nil && *b13 {
+				tern14 = Precise.StringDiv(filledTimesContractSize, cost)
+			} else {
+				tern14 = Precise.StringDiv(cost, filledTimesContractSize)
+			}
+			average = tern14
+		}
+		if (parseCost) && ((average != nil) || (price != nil)) {
+			var tern15 *string
+			if average == nil {
+				tern15 = price
+			} else {
+				tern15 = average
+			}
+			var multiplyPrice *string = tern15
+			b16 := (inverse)
+			var tern17 *string
+			if b16 != nil && *b16 {
+				tern17 = Precise.StringDiv(filledTimesContractSize, multiplyPrice)
+			} else {
+				tern17 = Precise.StringMul(filledTimesContractSize, multiplyPrice)
+			}
+			cost = tern17
 		}
 	}
 	// support for market orders
 	var orderType *string = this.SafeString(orderDict, "type")
-	var emptyPrice bool = (price == nil) || (Precise.StringEquals(price, "0"))
-	if (emptyPrice) && (orderType != nil && *orderType == "market") {
+	if (orderType != nil && *orderType == "market") && ((price == nil) || (Precise.StringEquals(price, "0"))) {
 		price = average
 	}
 	// we have trades with string values at this point so we will mutate them
 	var numericTrades []any = []any{}
 	for i := int64(0); i < int64(len(trades)); i++ {
-		dict16, _ := trades[i].(map[string]any)
-		if dict16 == nil {
-			dict16 = map[string]any{}
+		dict18, _ := trades[i].(map[string]any)
+		if dict18 == nil {
+			dict18 = map[string]any{}
 		}
-		var entry map[string]any = this.Extend(map[string]any{}, dict16)
+		var entry map[string]any = this.Extend(map[string]any{}, dict18)
 		entry["amount"] = this.SafeNumber(entry, "amount")
 		entry["price"] = this.SafeNumber(entry, "price")
 		entry["cost"] = this.SafeNumber(entry, "cost")
@@ -2821,19 +2820,19 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 			tradeFee = map[string]any{}
 		}
 		tradeFee["cost"] = this.SafeNumber(tradeFee, "cost")
-		_, ok17 := tradeFee["rate"]
-		if ok17 {
+		_, ok19 := tradeFee["rate"]
+		if ok19 {
 			tradeFee["rate"] = this.SafeNumber(tradeFee, "rate")
 		}
 		entryFees, _ := entry["fees"].([]any)
 		var numericEntryFees []any = []any{}
 		if entryFees != nil {
 			for j := int64(0); j < int64(len(entryFees)); j++ {
-				dict18, _ := entryFees[j].(map[string]any)
-				if dict18 == nil {
-					dict18 = map[string]any{}
+				dict20, _ := entryFees[j].(map[string]any)
+				if dict20 == nil {
+					dict20 = map[string]any{}
 				}
-				var entryFee map[string]any = this.Extend(map[string]any{}, dict18)
+				var entryFee map[string]any = this.Extend(map[string]any{}, dict20)
 				entryFee["cost"] = this.SafeNumber(entryFee, "cost")
 				numericEntryFees = append(numericEntryFees, entryFee)
 			}
@@ -2846,14 +2845,9 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 	var timeInForce *string = this.SafeString(orderDict, "timeInForce")
 	var requestedPostOnly *bool = this.SafeBool(orderDict, "postOnly")
 	var postOnly *bool = requestedPostOnly
-	// timeInForceHandling
+	// Only look up trigger prices for market orders missing timeInForce.
 	if timeInForce == nil {
-		cond20 := false
-		if !(isTriggerOrSLTpOrder) {
-			cmp19 := this.SafeString(orderDict, "type")
-			cond20 = (cmp19 != nil && *cmp19 == "market")
-		}
-		if cond20 {
+		if (((orderType != nil && *orderType == "market") && (this.SafeString(orderDict, "triggerPrice") == nil)) && (this.SafeString(orderDict, "stopLossPrice") == nil)) && (this.SafeString(orderDict, "takeProfitPrice") == nil) {
 			var ptr21 string = "IOC"
 			timeInForce = &ptr21
 		}
@@ -2881,7 +2875,7 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 		"timestamp":           timestamp,
 		"datetime":            datetime,
 		"symbol":              symbol,
-		"type":                this.SafeString(orderDict, "type"),
+		"type":                orderType,
 		"side":                side,
 		"lastTradeTimestamp":  lastTradeTimeTimestamp,
 		"lastUpdateTimestamp": lastUpdateTimestamp,
@@ -3070,26 +3064,46 @@ func (this *BaseExchange) SafeTrade(trade map[string]any, optionalArgs ...any) T
 	var amount *string = this.SafeString(trade, "amount")
 	var price *string = this.SafeString(trade, "price")
 	var cost *string = this.SafeString(trade, "cost")
-	if cost == nil {
-		// contract trading
+	// Avoid contract lookups and decimal math unless we can derive cost.
+	if ((cost == nil) && (price != nil)) && (amount != nil) {
 		var contractSize *string = this.SafeString(market, "contractSize")
-		var multiplyPrice *string = price
-		if contractSize != nil {
+		if contractSize == nil {
+			cost = Precise.StringMul(price, amount)
+		} else {
 			var inverse *bool = this.SafeBool(market, "inverse", false)
-			if inverse != nil && *inverse {
-				multiplyPrice = Precise.StringDiv("1", price)
+			b1 := (inverse)
+			var tern2 *string
+			if b1 != nil && *b1 {
+				tern2 = Precise.StringDiv("1", price)
+			} else {
+				tern2 = price
 			}
-			multiplyPrice = Precise.StringMul(multiplyPrice, contractSize)
+			var multiplyPrice *string = tern2
+			cost = Precise.StringMul(Precise.StringMul(multiplyPrice, contractSize), amount)
 		}
-		cost = Precise.StringMul(multiplyPrice, amount)
 	}
-	destr1 := this.ParsedFeeAndFees(trade)
-	v2, _ := destr1[0].(map[string]any)
-	var resultFee map[string]any = v2
-	v3, _ := destr1[1].([]any)
-	var resultFees []any = v3
-	trade["fee"] = resultFee
-	trade["fees"] = resultFees
+	// Bypass fee parsing for public trades without fee data.
+	cond4 := false
+	if this.SafeDict(trade, "fee") == nil {
+		rows3, _ := trade["fees"].([]any)
+		cond4 = (rows3 == nil)
+	}
+	if cond4 {
+		var emptyFee map[string]any = map[string]any{
+			"cost":     nil,
+			"currency": nil,
+		}
+		trade["fee"] = emptyFee
+		trade["fees"] = []any{}
+	} else {
+		destr5 := this.ParsedFeeAndFees(trade)
+		v6, _ := destr5[0].(map[string]any)
+		var resultFee map[string]any = v6
+		v7, _ := destr5[1].([]any)
+		var resultFees []any = v7
+		trade["fee"] = resultFee
+		trade["fees"] = resultFees
+	}
 	trade["amount"] = this.ParseNumber(amount)
 	trade["price"] = this.ParseNumber(price)
 	trade["cost"] = this.ParseNumber(cost)
@@ -3384,7 +3398,8 @@ func (this *BaseExchange) SafeTicker(ticker map[string]any, optionalArgs ...any)
 	var vwap *string = this.SafeString(ticker, "vwap")
 	var baseVolume *string = this.SafeString(ticker, "baseVolume")
 	var quoteVolume *string = this.SafeString(ticker, "quoteVolume")
-	if vwap == nil {
+	// Skip decimal division when either volume is missing.
+	if ((vwap == nil) && (baseVolume != nil)) && (quoteVolume != nil) {
 		vwap = Precise.StringDiv(this.OmitZero(quoteVolume), baseVolume)
 	}
 	// calculate open
@@ -5183,13 +5198,14 @@ func (this *BaseExchange) SafeCurrency(optionalArgs ...any) map[string]any {
 	if (currencyId == nil) && (currency != nil) {
 		return currency
 	}
-	var ok1 bool
-	if currencyId != nil {
-		_, ok1 = this.CurrenciesByIdMap.Get()[*currencyId]
-	}
-	if ok1 {
-		if this.CurrenciesByIdMap.Get()[*currencyId] != nil {
-			return this.CurrenciesByIdMap.Get()[*currencyId]
+	// Read a cached currency once instead of checking membership and indexing twice.
+	if (currencyId != nil) && (!SafeMapIsNil(this.Currencies_by_id)) {
+		var cached map[string]any
+		if currencyId != nil {
+			cached = this.CurrenciesByIdMap.Get()[*currencyId]
+		}
+		if cached != nil {
+			return cached
 		}
 	}
 	var code *string = currencyId
@@ -6563,8 +6579,28 @@ func (this *BaseExchange) createSubAccountBody(ch chan AsyncResult[map[string]an
 
 func (this *BaseExchange) SafeCurrencyCode(currencyId *string, optionalArgs ...any) *string {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
-	var currencyResolved map[string]any = this.SafeCurrency(currencyId, currency)
-	return this.SafeString(currencyResolved, "code")
+	// Code-only lookups do not need a full currency structure on a cache miss.
+	if currencyId == nil {
+		return this.SafeString(currency, "code")
+	}
+	if !SafeMapIsNil(this.Currencies_by_id) {
+		var cached map[string]any
+		if currencyId != nil {
+			cached = this.CurrenciesByIdMap.Get()[*currencyId]
+		}
+		if cached != nil {
+			return this.SafeString(cached, "code")
+		}
+	}
+	var ptr1 string = strings.ToUpper(*currencyId)
+	var code *string = this.CommonCurrencyCode(&ptr1)
+	var tern2 *string
+	if code != nil && *code == "" {
+		tern2 = nil
+	} else {
+		tern2 = code
+	}
+	return tern2
 }
 
 func (this *BaseExchange) FilterBySymbolSinceLimit(array any, symbol *string, since *int64, limit *int64, tail bool) []any {

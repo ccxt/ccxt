@@ -8,11 +8,11 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testBorrowRate(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("currency".to_string(), Value::Str("USDT".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("rate".to_string(), exchange.parse_number(Value::Str("0.0006".into()), &[])), ("period".to_string(), Value::Int(86400000i64))]));
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("currency"), requestedCode.clone()]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("period".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("rate".into()), Value::Str("0".into())]);
+pub fn testBorrowRate(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, requestedCode: Option<&str>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("currency".to_string(), Value::Str("USDT".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("rate".to_string(), exchange.parse_number("0.0006", &[])), ("period".to_string(), Value::Int(86400000i64))]));
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format)]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    crate::tests_support::shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("currency"), Value::from(requestedCode)]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("period".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("rate".into()), Value::Str("0".into())]);
 }

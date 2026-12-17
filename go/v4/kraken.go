@@ -2745,7 +2745,7 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var flags *string = this.SafeString(orderOmitted, "oflags", "")
 	var ptr3 bool = int64(strings.Index(*flags, "post")) > -(1)
 	var isPostOnly *bool = &ptr3
-	var average *float64 = this.SafeNumber(orderOmitted, "price")
+	var average *string = this.SafeString(orderOmitted, "price")
 	if marketResolved != nil {
 		symbol = this.SafeString(marketResolved, "symbol")
 		var feeCost *string = this.SafeString(orderOmitted, "fee")

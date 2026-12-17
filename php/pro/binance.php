@@ -3567,12 +3567,10 @@ class binance extends \ccxt\async\binance {
             'lastAuthenticatedTime' => $time,
         ));
         // whether or not to schedule another listenKey keepAlive request
-        $registry = $this->clients;
-        if (!$this->is_dictionary($registry)) {
+        if ($this->clients === null) {
             return;
         }
-        $clientsByUrl = $this->extend(array(), $registry);
-        $clients = (is_array($clientsByUrl) ? array_values($clientsByUrl) : array());
+        $clients = (is_array($this->clients) ? array_values($this->clients) : array());
         $refreshRateKey = 'listenKeyRefreshRate';
         if ($isStock) {
             $refreshRateKey = 'stockListenKeyRefreshRate';
@@ -5586,8 +5584,11 @@ class binance extends \ccxt\async\binance {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        $clients = (is_array($this->clients) ? array_values($this->clients) : array());
-        if (!in_array($client, $clients, true)) {
+        if (!(is_array($this->clients) && array_key_exists($client->url ?? '', $this->clients))) {
+            return;
+        }
+        $currentClient = $this->clients[$client->url];
+        if ($currentClient !== $client) {
             return;
         }
         $cache = new ArrayCacheBySymbolBySide();

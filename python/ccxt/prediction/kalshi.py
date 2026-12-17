@@ -5,6 +5,7 @@
 
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.kalshi import ImplicitAPI
+from typing import Optional
 from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOpenInterest, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Status, Str, Strings, fetchEventsParams
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InvalidOrder
@@ -523,7 +524,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
         # on a genuine miss
         return await super(kalshi, self).fetch_outcome(outcomeSymbol)
 
-    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> dict:
+    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> Optional[dict]:
         """
         @ignore
         resolves several uncached outcomes at once — ticker-shaped ids are batched through the markets listing's tickers filter (100 per request); anything left unresolved (handle-shaped symbols, unknown tickers) falls back to the single fetch and its guidance-rich BadSymbol
@@ -1253,8 +1254,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
         if periodMin is None:
             # reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             # hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            timeframes = self.extend({}, self.timeframes)
-            tfKeys = list(timeframes.keys())
+            tfKeys = list(self.timeframes.keys())
             supported = ', '.join(tfKeys)
             raise BadRequest(self.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe (supported: ' + supported + ')')
         request = {

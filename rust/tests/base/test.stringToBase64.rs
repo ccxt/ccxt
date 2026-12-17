@@ -9,5 +9,5 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testStringToBase64() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    assert!((Value::from(exchange.string_to_base64(Value::Str("hello world 123!@#$%^&*()\"-+)S".into()), &[])) == Value::Str("aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT".into())));
+    assert!((exchange.string_to_base64("hello world 123!@#$%^&*()\"-+)S", &[]).as_str() == "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"));
 }

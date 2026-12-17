@@ -8,10 +8,12 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTradingFee(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchTradingFee".into());
-    let mut fee = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fee", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_dictionary_response(&exchange, &[method.clone(), fee.clone(), symbol.clone()]);
-    testTradingFee(exchange.clone(), skippedProperties.clone(), method.clone(), symbol.clone(), fee.clone());
+pub async fn testFetchTradingFee(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchTradingFee";
+    let fee = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fee", vec![Value::from(symbol)]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), fee.clone(), Value::from(symbol)]);
+    testTradingFee(&exchange, skippedProperties, method, symbol, match &fee { Value::Dict(d) => Some(d), _ => None });
     return Value::Bool(true);
 }

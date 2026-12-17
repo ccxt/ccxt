@@ -8,14 +8,16 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchDeposits(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method = Value::Str("fetchDeposits".into());
-    let mut transactions = crate::live_dispatch::dispatch(&mut exchange, "fetch_deposits", vec![code.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), transactions.clone(), code.clone()]);
-    let mut now = exchange.milliseconds();
+pub async fn testFetchDeposits(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchDeposits";
+    let transactions = crate::live_dispatch::dispatch(&mut exchange, "fetch_deposits", vec![Value::from(code)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), transactions.clone(), Value::from(code)]);
+    let now = exchange.milliseconds();
     for i in 0i64..(transactions.len() as i64) {
-        testDepositWithdrawal(exchange.clone(), skippedProperties.clone(), method.clone(), transactions.read(&Value::Int(i)), code.clone(), Value::Int(now));
+        { let __v0 = transactions.read(&Value::Int(i)); testDepositWithdrawal(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, code, now) };
     }
-    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), code.clone(), transactions.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(code), transactions]);
     return Value::Bool(true);
 }

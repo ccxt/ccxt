@@ -1101,6 +1101,15 @@ export class GoLocals {
         return b.init?.type.kind === 'nullable' || this.isInteger(e);
     }
 
+    // A non-null read of an immutable nullable scalar binding carries TS's flow proof.
+    narrowedScalar(e: IRExpr): boolean {
+        if (e.kind !== 'varRef' || !['string', 'int', 'float', 'bool'].includes(e.type.kind)) return false;
+        const b = this.refs.get(e);
+        if (!b || b.unsupported || b.writes.length) return false;
+        if (b === this.parameters.get(e.name)) return this.method.params.some(p => p.name === e.name && p.type.kind === 'nullable');
+        return b.init?.type.kind === 'nullable';
+    }
+
     private isInteger(e: IRExpr): boolean {
         if (e.kind === 'intLit') return true;
         if (e.kind === 'varRef') {

@@ -166,9 +166,8 @@ public partial class bitopro : ccxt.bitopro
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             this.trades[symbol] = new ccxt.pro.ArrayCache(limit);
         }
-        Dictionary<string, object> tradesBySymbol = this.extend(new Dictionary<string, object>() {}, this.trades);
-        ccxt.pro.ArrayCache tradesCache = ((ccxt.pro.ArrayCache)(tradesBySymbol != null && symbol != null && tradesBySymbol.ContainsKey(symbol) ? tradesBySymbol[symbol] : null));
-        for (int i = 0; i < (trades).Count; i++)
+        ccxt.pro.ArrayCache tradesCache = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
+        for (int i = 0; i < ((trades)?.Count ?? 0); i++)
         {
             tradesCache.append(ccxt.BaseExchange.FromTrade(trades[i]));
         }

@@ -244,7 +244,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             Map<String, Object> market = this.market(symbol);
             String symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
-            Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchMarkPrices(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join());
+            Map<String, Object> tickers = (this.fetchMarkPrices(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
             Map<String, Object> ticker = this.safeDict(tickers, symbolResolved, (Map<String, Object>) null);
             if (((ticker) == null)) {
                 throw new NullResponse(((this.id + " fetchMarkPrices() could not find a ticker for ") + symbolResolved));
@@ -365,7 +365,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
         if ((((((((((this.has) == null ? null : (this.has).get("createMarketOrderWithCostWs"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("createMarketOrderWithCostWs")), false))))) || (((((((((((this.has) == null ? null : (this.has).get("createMarketBuyOrderWithCostWs"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("createMarketBuyOrderWithCostWs")), false))))) && ((((((((this.has) == null ? null : (this.has).get("createMarketSellOrderWithCostWs"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("createMarketSellOrderWithCostWs")), false)))))))))) {
-            return (this.createOrderWs(symbol, "market", side, (((Number) (cost)) == null ? null : Double.valueOf(((Number) (cost)).doubleValue())), 1.0, parameters)).join();
+            return (this.createOrderWs(symbol, "market", side, ((cost) instanceof Number _n0 ? Double.valueOf(_n0.doubleValue()) : null), 1.0, parameters)).join();
         }
         throw new NotSupported((this.id + " createMarketOrderWithCostWs() is not supported yet"));
     }
@@ -697,7 +697,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchOrdersWs"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchOrdersWs")), false)))) {
             List<Object> orders = (List<Object>) (Object) ((this.fetchOrdersWs(symbol, since, limit, parameters)).join());
-            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "closed")))).stream().map(Order::new).collect(Collectors.toList());
+            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "closed")))).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList());
         }
         throw new NotSupported((this.id + " fetchClosedOrdersWs() is not supported yet"));
     }
@@ -714,7 +714,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchOrdersWs"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchOrdersWs")), false)))) {
             List<Object> orders = (List<Object>) (Object) ((this.fetchOrdersWs(symbol, since, limit, parameters)).join());
-            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "open")))).stream().map(Order::new).collect(Collectors.toList());
+            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "open")))).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList());
         }
         throw new NotSupported((this.id + " fetchOpenOrdersWs() is not supported yet"));
     }
@@ -749,7 +749,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             Map<String, Object> market = this.market(symbol);
             String symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
-            Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickersWs(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join());
+            Map<String, Object> tickers = (this.fetchTickersWs(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
             Map<String, Object> ticker = this.safeDict(tickers, symbolResolved, (Map<String, Object>) null);
             if (((ticker) == null)) {
                 throw new NullResponse(((this.id + " fetchTickerWs() could not find a ticker for ") + symbolResolved));
@@ -788,14 +788,14 @@ public class Exchange extends BaseExchange implements TypedSurface {
     private Object fetchRestOrderBookSafeCore(String symbol, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "maxRetries", 3L));
-        Long fetchSnapshotMaxRetries = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long fetchSnapshotMaxRetries = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> fetchParams = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         for (int i = 0; i < java.util.Objects.requireNonNullElse(fetchSnapshotMaxRetries, 0L).intValue(); i++) {
             try {
                 Map<String, Object> orderBook = (this.fetchOrderBook(symbol, limit, fetchParams)).join();
                 return orderBook;
-            } catch (Throwable _ex1) {
-                Throwable e = (_ex1 instanceof java.util.concurrent.CompletionException && _ex1.getCause() != null) ? _ex1.getCause() : _ex1;
+            } catch (Throwable _ex2) {
+                Throwable e = (_ex2 instanceof java.util.concurrent.CompletionException && _ex2.getCause() != null) ? _ex2.getCause() : _ex2;
                 if (java.util.Objects.equals((((long) (i) + 1L)), fetchSnapshotMaxRetries)) {
                     throw (e instanceof RuntimeException ? (RuntimeException) (e) : new RuntimeException((Throwable) (e)));
                 }
@@ -815,7 +815,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
     private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchOpenInterests"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchOpenInterests")), false)))) {
-            Map<String, Object> openInterests = (Map<String, Object>) (Object) ((this.fetchOpenInterests(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
+            Map<String, Object> openInterests = (this.fetchOpenInterests(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
             Map<String, Object> openInterest = this.safeDict(openInterests, symbol, (Map<String, Object>) null);
             return new OpenInterest(openInterest);
         } else {
@@ -919,7 +919,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
             Map<String, Object> market = this.market(symbol);
             String symbolResolved = (String) (((market) == null ? null : (market).get("symbol")));
-            Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join());
+            Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
             Map<String, Object> ticker = this.safeDict(tickers, symbolResolved, (Map<String, Object>) null);
             if (((ticker) == null)) {
                 throw new NullResponse(((this.id + " fetchTickers() could not find a ticker for ") + symbolResolved));
@@ -1346,7 +1346,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchOrders"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchOrders")), false)))) {
             List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, parameters)).join());
-            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "open")))).stream().map(Order::new).collect(Collectors.toList());
+            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "open")))).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList());
         }
         throw new NotSupported((this.id + " fetchOpenOrders() is not supported yet"));
     }
@@ -1359,7 +1359,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchOrders"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchOrders")), false)))) {
             List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, parameters)).join());
-            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "closed")))).stream().map(Order::new).collect(Collectors.toList());
+            return ((List<?>) ((List<Object>) (Object) (this.filterBy(orders, "status", "closed")))).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList());
         }
         throw new NotSupported((this.id + " fetchClosedOrders() is not supported yet"));
     }
@@ -1517,7 +1517,7 @@ public class Exchange extends BaseExchange implements TypedSurface {
         if (((((((this.has) == null ? null : (this.has).get("fetchTradingFees"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchTradingFees")), false)))) {
             throw new NotSupported((this.id + " fetchTradingFee() is not supported yet"));
         }
-        Map<String, Object> fees = (Map<String, Object>) (Object) ((this.fetchTradingFees(parameters)).join());
+        Map<String, Object> fees = (this.fetchTradingFees(parameters)).join();
         Map<String, Object> fee = this.safeDict(fees, symbol, (Map<String, Object>) null);
         return new TradingFeeInterface(fee);
     }

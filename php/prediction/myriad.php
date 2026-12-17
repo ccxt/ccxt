@@ -2360,7 +2360,7 @@ class myriad extends Exchange {
         );
     }
 
-    public function parse_myriad_market(array $raw, ?string $eventSlug = null): array {
+    public function parse_myriad_market(array $raw, ?string $eventSlug = null): ?array {
         /**
          * @ignore
          * converts a single raw myriad market into one ccxt market with a list of outcome objects

@@ -9,23 +9,23 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testRemoveRepeatedElementsFromArray() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut array1 = vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("b".into())), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("c".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x4".into()))]))];
-    let mut res1 = exchange.remove_repeated_elements_from_array(Value::Array(array1.clone()), &[Value::Bool(false)]);
-    let mut res1Length = (res1.len() as i64);
-    assert!((Value::Int(res1Length) == Value::Int(3i64)));
+    let array1 = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("b".into())), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("c".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
+    let res1 = exchange.remove_repeated_elements_from_array(Value::Arr(array1), &[Value::Bool(false)]);
+    let res1Length = (res1.len() as i64);
+    assert!((res1Length == 3i64));
     assert!((res1.read(&Value::Int(0i64)).key_read("uniq") == Value::Str("x1".into())));
     assert!((res1.read(&Value::Int(1i64)).key_read("uniq") == Value::Str("x2".into())));
     assert!((res1.read(&Value::Int(2i64)).key_read("uniq") == Value::Str("x4".into())));
-    let mut array2 = vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x4".into()))]))];
-    let mut res2 = exchange.remove_repeated_elements_from_array(Value::Array(array2.clone()), &[Value::Bool(true)]);
-    let mut res2Length = (res2.len() as i64);
-    assert!((Value::Int(res2Length) == Value::Int(3i64)));
+    let array2 = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
+    let res2 = exchange.remove_repeated_elements_from_array(Value::Arr(array2), &[Value::Bool(true)]);
+    let res2Length = (res2.len() as i64);
+    assert!((res2Length == 3i64));
     assert!((res2.read(&Value::Int(0i64)).key_read("uniq") == Value::Str("x1".into())));
     assert!((res2.read(&Value::Int(1i64)).key_read("uniq") == Value::Str("x2".into())));
     assert!((res2.read(&Value::Int(2i64)).key_read("uniq") == Value::Str("x4".into())));
-    let mut array3 = vec![Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x1".into())]), Value::Array(vec![Value::Int(666i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x2".into())]), Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x3".into())])];
-    let mut res3 = exchange.remove_repeated_elements_from_array(Value::Array(array3.clone()), &[Value::Bool(true)]);
-    assert!((Value::Int((res3.len() as i64)) == Value::Int(2i64)));
+    let array3 = std::sync::Arc::new(vec![Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x1".into())]), Value::Array(vec![Value::Int(666i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x2".into())]), Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x3".into())])]);
+    let res3 = exchange.remove_repeated_elements_from_array(Value::Arr(array3), &[Value::Bool(true)]);
+    assert!(((res3.len() as i64) == 2i64));
     assert!((res3.read(&Value::Int(0i64)).read(&Value::Int(3i64)) == Value::Str("x1".into())));
     assert!((res3.read(&Value::Int(1i64)).read(&Value::Int(3i64)) == Value::Str("x2".into())));
 }

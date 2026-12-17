@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, FundingRate, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -783,7 +784,7 @@ class extended(ccxt.async_support.extended):
             stored.append(parsed)
         client.resolve(stored, messageHash)
 
-    def find_subscription(self, client: Client, name: str) -> dict:
+    def find_subscription(self, client: Client, name: str) -> Optional[dict]:
         subscriptionsByHash = client.subscriptions
         keys = list(subscriptionsByHash.keys())
         for i in range(0, len(keys)):

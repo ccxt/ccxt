@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, FundingRate, Int, Market, MarketInterface, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -2723,7 +2724,7 @@ class kucoin(ccxt.async_support.kucoin):
             return newPositions
         return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
 
-    def get_current_position(self, symbol: str) -> dict:
+    def get_current_position(self, symbol: str) -> Optional[dict]:
         if self.positions is None:
             return None
         symbolCache = self.safe_dict(self.positions.hashmap, symbol, {})

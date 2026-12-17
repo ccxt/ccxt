@@ -822,7 +822,7 @@ class pacifica extends Exchange {
         return $this->filter_by($markets, 'type', 'swap');
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //     {
         //       "symbol": "BTC",
         //       "tick_size": "1",

@@ -6,6 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.htx import ImplicitAPI
 import hashlib
+from typing import Optional
 from ccxt.base.types import ADL, Account, Balances, Bool, BorrowInterest, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, IsolatedBorrowRate, IsolatedBorrowRates, LastPrice, LastPrices, LedgerEntry, LeverageTier, LeverageTiers, Liquidation, MarginLoan, Market, MarketInterface, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import PermissionDenied
@@ -2489,7 +2490,7 @@ class htx(Exchange, ImplicitAPI):
             allMarkets = (allMarkets + (responses[i] or []))
         return allMarkets
 
-    def fetch_markets_response(self, type: Str, subType: Str, params: dict = {}) -> dict:
+    def fetch_markets_response(self, type: Str, subType: Str, params: dict = {}) -> Optional[dict]:
         request = {}
         if type == 'spot':
             return self.spotPublicGetV1CommonSymbols(self.extend(request, params))
@@ -2972,7 +2973,7 @@ class htx(Exchange, ImplicitAPI):
         ticker['datetime'] = self.iso8601(timestamp)
         return ticker
 
-    def fetch_ticker_response(self, market: MarketInterface, params: dict = {}) -> dict:
+    def fetch_ticker_response(self, market: MarketInterface, params: dict = {}) -> Optional[dict]:
         request = {}
         if market['linear']:
             request['contract_code'] = market['id']
@@ -3168,7 +3169,7 @@ class htx(Exchange, ImplicitAPI):
             return result
         raise ExchangeError(self.id + ' fetchOrderBook() returned unrecognized response: ' + self.json(response))
 
-    def fetch_order_book_response(self, market: MarketInterface, limit: Int, params: dict = {}) -> dict:
+    def fetch_order_book_response(self, market: MarketInterface, limit: Int, params: dict = {}) -> Optional[dict]:
         request = {
             #
             # from the API docs
@@ -3466,7 +3467,7 @@ class htx(Exchange, ImplicitAPI):
             trades = self.safe_list(self.safe_dict(response, 'data'), 'trades', [])
         return self.parse_trades(trades, market, since, limit)
 
-    def fetch_my_trades_response(self, market: Market, since: Int, limit: Int, params: dict = {}) -> dict:
+    def fetch_my_trades_response(self, market: Market, since: Int, limit: Int, params: dict = {}) -> Optional[dict]:
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
         paramsUntil = None
         request = {}
@@ -3631,7 +3632,7 @@ class htx(Exchange, ImplicitAPI):
         result = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(result, market['symbol'], since, limit)
 
-    def fetch_trades_response(self, market: MarketInterface, limit: Int, params: dict = {}) -> dict:
+    def fetch_trades_response(self, market: MarketInterface, limit: Int, params: dict = {}) -> Optional[dict]:
         request = {}
         if limit is not None:
             request['size'] = min(limit, 2000)  # max 2000
@@ -3757,7 +3758,7 @@ class htx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, rangeLimit)
 
-    def fetch_ohlcv_response(self, market: MarketInterface, request: dict, priceType: Str, since: Int, untilSeconds: Int, limit: Int, paramsUntil: dict) -> dict:
+    def fetch_ohlcv_response(self, market: MarketInterface, request: dict, priceType: Str, since: Int, untilSeconds: Int, limit: Int, paramsUntil: dict) -> Optional[dict]:
         marketType = self.safe_string(market, 'type', '')
         if market['future']:
             if market['inverse']:
@@ -4071,7 +4072,7 @@ class htx(Exchange, ImplicitAPI):
             networkTitle = super(htx, self).network_code_to_id(networkCode, currencyCode)
             return self.safe_string(uniqueNetworkIds, networkTitle, networkTitle)
 
-    def fetch_balance_response(self, type: str, linearBalance: bool, margin: bool, isolated: bool, inverse: bool, params: dict = {}) -> dict:
+    def fetch_balance_response(self, type: str, linearBalance: bool, margin: bool, isolated: bool, inverse: bool, params: dict = {}) -> Optional[dict]:
         request = {}
         if linearBalance:
             return self.contractPrivateGetV5AccountBalance(self.extend(request, params))
@@ -4353,7 +4354,7 @@ class htx(Exchange, ImplicitAPI):
             order = self.safe_dict(self.safe_list(response, 'data', []), 0, {})
         return self.parse_order(self.extend({}, order), market)
 
-    def fetch_order_response(self, id: str, market: Market, params: dict = {}) -> dict:
+    def fetch_order_response(self, id: str, market: Market, params: dict = {}) -> Optional[dict]:
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
         request = {}
         if marketType == 'spot':
@@ -4603,7 +4604,7 @@ class htx(Exchange, ImplicitAPI):
             orders = self.safe_list(self.safe_dict(response, 'data'), 'orders', [])
         return self.parse_orders(orders, market, since, limit)
 
-    def fetch_contract_orders_response(self, market: MarketInterface, since: Int, limit: Int, params: dict = {}) -> dict:
+    def fetch_contract_orders_response(self, market: MarketInterface, since: Int, limit: Int, params: dict = {}) -> Optional[dict]:
         request = {}
         paramsUntil = None
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
@@ -4830,7 +4831,7 @@ class htx(Exchange, ImplicitAPI):
         response = self.fetch_open_orders_response(market, limit, params)
         return self.parse_orders_response(response, market, since, limit)
 
-    def fetch_open_orders_response(self, market: Market, limit: Int, params: dict = {}) -> dict:
+    def fetch_open_orders_response(self, market: Market, limit: Int, params: dict = {}) -> Optional[dict]:
         request = {}
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenOrders', market, paramsMarketType, 'linear')
@@ -5981,7 +5982,7 @@ class htx(Exchange, ImplicitAPI):
             raise NullResponse(self.id + ' parseOrder() returned empty response')
         return self.parse_order(self.extend({}, result), market)
 
-    def create_contract_order_response(self, market: MarketInterface, contractRequest: dict, isTrigger: bool, isTpsl: bool, isTrailingPercentOrder: bool, params: dict = {}) -> dict:
+    def create_contract_order_response(self, market: MarketInterface, contractRequest: dict, isTrigger: bool, isTpsl: bool, isTrailingPercentOrder: bool, params: dict = {}) -> Optional[dict]:
         if market['linear']:
             if isTrigger or isTpsl or isTrailingPercentOrder:
                 return self.contractPrivatePostV5AlgoOrder(contractRequest)
@@ -6127,7 +6128,7 @@ class htx(Exchange, ImplicitAPI):
                 result = (success + errors)
         return self.parse_orders(result, market)
 
-    def create_orders_response(self, market: Market, ordersRequests: list) -> dict:
+    def create_orders_response(self, market: Market, ordersRequests: list) -> Optional[dict]:
         if self.safe_bool(market, 'spot', False):
             return self.privatePostOrderBatchOrders(ordersRequests)
         if self.safe_bool(market, 'linear', False):
@@ -6187,7 +6188,7 @@ class htx(Exchange, ImplicitAPI):
             'status': 'canceled',
         })
 
-    def cancel_order_response(self, id: str, market: Market, marketType: str, isLinear: bool, trigger: Bool, stopLossTakeProfit: Bool, trailing: bool, paramsSubType: dict) -> dict:
+    def cancel_order_response(self, id: str, market: Market, marketType: str, isLinear: bool, trigger: Bool, stopLossTakeProfit: Bool, trailing: bool, paramsSubType: dict) -> Optional[dict]:
         request = {}
         query = self.omit(paramsSubType, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit'])
         if marketType == 'spot':
@@ -6325,7 +6326,7 @@ class htx(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data')
         return self.parse_cancel_orders(data)
 
-    def cancel_orders_response(self, ids: list[str], market: Market, marketType: str, trigger: Bool, stopLossTakeProfit: bool, paramsMarketType: dict) -> dict:
+    def cancel_orders_response(self, ids: list[str], market: Market, marketType: str, trigger: Bool, stopLossTakeProfit: bool, paramsMarketType: dict) -> Optional[dict]:
         request = {}
         query = self.omit(paramsMarketType, ['stop', 'stopLossTakeProfit', 'trigger'])
         if marketType == 'spot':
@@ -6628,7 +6629,7 @@ class htx(Exchange, ImplicitAPI):
             data = self.safe_dict(inverseResponse, 'data')
             return self.parse_cancel_orders(data)
 
-    def cancel_all_inverse_orders_response(self, market: Market, trigger: Bool, stopLossTakeProfit: bool, trailing: bool, query: dict) -> dict:
+    def cancel_all_inverse_orders_response(self, market: Market, trigger: Bool, stopLossTakeProfit: bool, trailing: bool, query: dict) -> Optional[dict]:
         if self.safe_bool(market, 'swap', False):
             if trigger is True:
                 return self.contractPrivatePostSwapApiV1SwapTriggerCancelall(query)

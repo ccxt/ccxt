@@ -495,7 +495,7 @@ public partial class bybit : Exchange
             // for backward-compatibility
             types = this.safeList(this.options, "fetchMarkets", defaultTypes);
         }
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             string marketType = this.safeString(types, i, "");
             if ((marketType == "spot"))
@@ -526,7 +526,7 @@ public partial class bybit : Exchange
         }
         List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promisesUnresolved));
         List<object> result = new List<object>();
-        for (int i = 0; i < (promises).Count; i++)
+        for (int i = 0; i < ((promises)?.Count ?? 0); i++)
         {
             List<ccxt.MarketInterface> parsedMarket = promises[i];
             result = this.arrayConcat(result, parsedMarket);
@@ -702,7 +702,7 @@ public partial class bybit : Exchange
         markets = this.arrayConcat(markets, preLaunchMarketsList);
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
         string category = this.safeString(data, "category");
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             if ((category == null))
@@ -853,7 +853,7 @@ public partial class bybit : Exchange
         //     }
         //
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string id = this.safeString(market, "symbol");
@@ -1090,7 +1090,7 @@ public partial class bybit : Exchange
             string defaultType = ((string)this.handleMarketTypeAndParams("fetchTickers", null, parameters)[0]);
             // we can't use marketSymbols here due to the conflicting ids between markets
             string currentType = null;
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbols[i]);
                 // using safeMarket here because if the user provides for instance BTCUSDT and "type": "spot" in params we should
@@ -1193,7 +1193,7 @@ public partial class bybit : Exchange
             // bybit.id lists spot tickers for pairs that are not in its spot instruments; such a ticker would
             // resolve to the only market with the same id, a contract (BTCUSD -> BTC/USD:BTC), so it is skipped
             List<object> spotTickers = new List<object>();
-            for (int i = 0; i < (tickerList).Count; i++)
+            for (int i = 0; i < ((tickerList)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> tickerMarket = this.safeMarket(this.safeString(tickerList[i], "symbol"), null, null, "spot");
                 if (!(((tickerMarket != null && tickerMarket.ContainsKey("contract") ? tickerMarket["contract"] : null) is true)))
@@ -1452,12 +1452,12 @@ public partial class bybit : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[0]));
                 market = symbolMarket;
-                Int64 symbolsLength = (symbolsNormalized).Count;
+                Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
                 if ((symbolsLength == 1L))
                 {
                     request["symbol"] = (symbolMarket != null && symbolMarket.ContainsKey("id") ? symbolMarket["id"] : null);
@@ -2146,7 +2146,7 @@ public partial class bybit : Exchange
         }
         else
         {
-            for (int i = 0; i < (currencyList).Count; i++)
+            for (int i = 0; i < ((currencyList)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(currencyList, i);
                 string accountType = this.safeString(entry, "accountType");
@@ -3161,7 +3161,7 @@ public partial class bybit : Exchange
         bool? isUta = this.safeBool(accounts, 1, false);
         List<object> ordersRequests = new List<object>();
         List<object> orderSymbols = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -3401,7 +3401,7 @@ public partial class bybit : Exchange
         }
         List<object> ordersRequests = new List<object>();
         List<object> orderSymbols = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -3592,7 +3592,7 @@ public partial class bybit : Exchange
         {
             ordersRequests.Add(new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "orderLinkId", this.safeString(clientOrderIds, i) } });
         }
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             ordersRequests.Add(new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "orderId", this.safeString(ids, i) } });
         }
@@ -3702,7 +3702,7 @@ public partial class bybit : Exchange
         string category = null;
         // getBybitType consumes its options from the params threaded through every order
         IDictionary<string, object> query = parameters;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string symbol = this.safeString(order, "symbol");
@@ -3896,7 +3896,7 @@ public partial class bybit : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "orderId", id } };
         List<ccxt.Order> result = await this.FetchOrdersClassic(symbol, null, null, this.extend(request, parameters));
-        Int64 length = (result).Count;
+        Int64 length = ((result)?.Count ?? 0);
         if ((length == 0L))
         {
             bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
@@ -4171,7 +4171,7 @@ public partial class bybit : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "orderId", id } };
         List<ccxt.Order> result = await this.FetchClosedOrders(symbol, null, null, this.extend(request, parameters));
-        Int64 length = (result).Count;
+        Int64 length = ((result)?.Count ?? 0);
         if ((length == 0L))
         {
             bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
@@ -4212,7 +4212,7 @@ public partial class bybit : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "orderId", id } };
         List<ccxt.Order> result = await this.FetchOpenOrders(symbol, null, null, this.extend(request, parameters));
-        Int64 length = (result).Count;
+        Int64 length = ((result)?.Count ?? 0);
         if ((length == 0L))
         {
             bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
@@ -5428,7 +5428,7 @@ public partial class bybit : Exchange
         string symbol = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 1L))
             {
                 throw new ArgumentsRequired((this.id + " fetchPositions() does not accept an array with more than one symbol"));
@@ -5512,7 +5512,7 @@ public partial class bybit : Exchange
         //
         List<object> positions = this.addPaginationCursorToResult(response);
         List<ccxt.Position> results = new List<ccxt.Position>();
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawPosition = ((IDictionary<string, object>)positions[i]);
             if ((((rawPosition != null && rawPosition.ContainsKey("data"))) && ((rawPosition != null && rawPosition.ContainsKey("is_valid")))))
@@ -6196,7 +6196,7 @@ public partial class bybit : Exchange
         string id = this.safeString(result, "symbol");
         Dictionary<string, object> safeMarketObj = this.safeMarket(id, market, null, "contract");
         List<object> data = this.addPaginationCursorToResult(response);
-        Int64 dataLength = (data).Count;
+        Int64 dataLength = ((data)?.Count ?? 0);
         if ((dataLength > 0L))
         {
             return new ccxt.OpenInterest(this.parseOpenInterest(data[0], safeMarketObj));
@@ -7217,7 +7217,7 @@ public partial class bybit : Exchange
         //     ]
         //
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             Dictionary<string, object> settlementRow = this.extend(new Dictionary<string, object>() {}, settlements[i]);
             result.Add(this.parseSettlement(settlementRow, market));
@@ -7273,7 +7273,7 @@ public partial class bybit : Exchange
         //     }
         //
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (volatility).Count; i++)
+        for (int i = 0; i < ((volatility)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(volatility, i);
             Int64? timestamp = this.safeInteger(entry, "time");
@@ -7370,7 +7370,7 @@ public partial class bybit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "category", "option" }, { "baseCoin", baseCoin } };
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[0]));
@@ -7621,7 +7621,7 @@ public partial class bybit : Exchange
         Dictionary<string, object> response = await this.publicGetV5MarketRiskLimit(this.extend(request, paramsSubType));
         List<object> result = this.addPaginationCursorToResult(response);
         IDictionary<string, object> first = this.safeDict(result, 0);
-        Int64 total = (result).Count;
+        Int64 total = ((result)?.Count ?? 0);
         Int64 lastIndex = (total - 1L);
         IDictionary<string, object> last = this.safeDict(result, lastIndex, new Dictionary<string, object>() {});
         string cursorValue = this.safeString(first, "nextPageCursor");
@@ -7697,7 +7697,7 @@ public partial class bybit : Exchange
             string marketId = ((string)keys[i]);
             IList<object> entry = ((IList<object>)(grouped != null && marketId != null && grouped.ContainsKey(marketId) ? grouped[marketId] : null));
             List<object> normalizedEntry = new List<object>();
-            for (int j = 0; j < (entry).Count; j++)
+            for (int j = 0; j < ((entry)?.Count ?? 0); j++)
             {
                 Dictionary<string, object> item = this.extend(new Dictionary<string, object>() {}, entry[j]);
                 item["id"] = this.safeInteger(item, "id");
@@ -7727,7 +7727,7 @@ public partial class bybit : Exchange
         //
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
         double? minNotional = this.parseNumber("0");
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string marketId = this.safeString(tier, "symbol");
@@ -8037,7 +8037,7 @@ public partial class bybit : Exchange
         Int64? symbolsLength = 0L;
         if ((symbols != null))
         {
-            symbolsLength = (symbols).Count;
+            symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbols[0]));

@@ -333,13 +333,13 @@ class hibachi extends Exchange {
         ));
     }
 
-    public function get_account_id(): float {
+    public function get_account_id(): ?int {
         $this->check_required_credentials();
         $id = $this->parse_to_int($this->accountId);
         return $id;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $marketId = $this->safe_string($market, 'symbol');
         $numericId = $this->safe_number($market, 'id');
         $marketType = 'swap';
@@ -910,7 +910,7 @@ class hibachi extends Exchange {
         return $result;
     }
 
-    public function order_message(?array $market, float $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null): string {
+    public function order_message(?array $market, ?int $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null): string {
         $sideInternal = 0;
         if ($side === 'sell') {
             $sideInternal = 0;
@@ -959,7 +959,7 @@ class hibachi extends Exchange {
         return $message;
     }
 
-    public function create_order_request(float $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_order_request(?int $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
@@ -1101,7 +1101,7 @@ class hibachi extends Exchange {
         return $ret;
     }
 
-    public function edit_order_request(float $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
+    public function edit_order_request(?int $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }

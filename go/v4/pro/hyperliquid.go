@@ -116,7 +116,11 @@ func (this *Hyperliquid) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		request = map[string]any{}
 	}
 	var requestId *string = this.SafeString(wrapped, "requestId")
-	r1 := <-this.WatchMap(url, requestId, request, requestId)
+	if requestId == nil {
+		panic(ccxt.ExchangeError(this.Id + " missing WebSocket order request ID"))
+	}
+	var postHash string = "post:" + *requestId
+	r1 := <-this.WatchMap(url, postHash, request, postHash)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -228,7 +232,11 @@ func (this *Hyperliquid) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], i
 		request = map[string]any{}
 	}
 	var requestId *string = this.SafeString(wrapped, "requestId")
-	r1 := <-this.WatchMap(url, requestId, request, requestId)
+	if requestId == nil {
+		panic(ccxt.ExchangeError(this.Id + " missing WebSocket order request ID"))
+	}
+	var postHash string = "post:" + *requestId
+	r1 := <-this.WatchMap(url, postHash, request, postHash)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -286,7 +294,11 @@ func (this *Hyperliquid) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		wsRequest = map[string]any{}
 	}
 	var requestId *string = this.SafeString(wrapped, "requestId")
-	r1 := <-this.WatchMap(url, requestId, wsRequest, requestId)
+	if requestId == nil {
+		panic(ccxt.ExchangeError(this.Id + " missing WebSocket order request ID"))
+	}
+	var postHash string = "post:" + *requestId
+	r1 := <-this.WatchMap(url, postHash, wsRequest, postHash)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1781,7 +1793,9 @@ func (this *Hyperliquid) HandleWsPost(client ccxt.ClientInterface, message map[s
 	var id *string = this.SafeString(data, "id")
 	response, _ := data["response"].(map[string]any)
 	payload, _ := response["payload"].(map[string]any)
-	client.Resolve(payload, id)
+	if id != nil {
+		client.Resolve(payload, "post:"+*id)
+	}
 }
 
 /**
@@ -2514,7 +2528,17 @@ func (this *Hyperliquid) HandleErrorMessage(client ccxt.ClientInterface, message
 			}
 		}
 		var errorVar error = ccxt.ExchangeError(this.Id + " " + *ret_msg)
-		client.Reject(errorVar)
+		// An uncorrelated error is not proof that an in-flight order failed.
+		// Settle these futures with an unknown outcome rather than leave them hanging.
+		var messageHashes []string = this.FindMessageHashes(ccxt.AsClient(client), "")
+		for i := int64(0); i < int64(len(messageHashes)); i++ {
+			var pendingHash string = messageHashes[i]
+			if int64(strings.Index(pendingHash, "post:")) == 0 {
+				client.Reject(ccxt.RequestTimeout(this.Id+" order outcome unknown: "+*ret_msg), pendingHash)
+			} else {
+				client.Reject(errorVar, pendingHash)
+			}
+		}
 		return true
 	}
 	data, _ := message["data"].(map[string]any)
@@ -2522,6 +2546,14 @@ func (this *Hyperliquid) HandleErrorMessage(client ccxt.ClientInterface, message
 	if id == nil {
 		id = this.SafeString(data, "id")
 	}
+	var tern4 *string
+	if id == nil {
+		tern4 = nil
+	} else {
+		var ptr3 string = "post:" + *id
+		tern4 = &ptr3
+	}
+	var messageHash *string = tern4
 	response, _ := data["response"].(map[string]any)
 	payload, _ := response["payload"].(map[string]any)
 	if payload == nil {
@@ -2530,27 +2562,27 @@ func (this *Hyperliquid) HandleErrorMessage(client ccxt.ClientInterface, message
 	var status *string = this.SafeString(payload, "status")
 	if (status != nil) && (*status != "ok") {
 		var errorVar error = ccxt.ExchangeError(this.Id + " " + this.Json(payload))
-		client.Reject(errorVar, id)
+		client.Reject(errorVar, messageHash)
 		return true
 	}
 	var typeVar *string = this.SafeString(payload, "type")
 	if typeVar != nil && *typeVar == "error" {
 		var errorVar error = ccxt.ExchangeError(this.Id + " " + this.Json(payload))
-		client.Reject(errorVar, id)
+		client.Reject(errorVar, messageHash)
 		return true
 	}
-	var caughtErr3 any
+	var caughtErr5 any
 	func() {
 		defer func() {
 			if rec := recover(); rec != nil {
-				caughtErr3 = rec
+				caughtErr5 = rec
 			}
 		}()
 		this.HandleErrors(0, "", "", "", map[string]any{}, this.Json(payload), payload, map[string]any{}, nil)
 	}()
-	if caughtErr3 != nil {
-		e := caughtErr3
-		client.Reject(e, id)
+	if caughtErr5 != nil {
+		e := caughtErr5
+		client.Reject(e, messageHash)
 		return true
 	}
 	return false

@@ -4721,10 +4721,10 @@ class phemex(Exchange, ImplicitAPI):
         return self.parse_leverage_tiers(riskLimits, symbols, 'symbol')
 
     def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
-        # *
-        # @param {object} info Exchange market response for 1 market
-        # @param {object} market CCXT market
-        #
+        """
+        :param dict info: Exchange market response for 1 market
+        :param dict market: CCXT market
+        """
         #
         #     {
         #         "symbol":"BTCUSD",

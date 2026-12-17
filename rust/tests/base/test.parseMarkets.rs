@@ -9,9 +9,9 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testParseMarkets() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
-    let mut markets = vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("BTC_USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Null), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Null)]))];
-    let mut parsedMarkets = Value::Arr(exchange.parse_markets(Value::Array(markets.clone())));
-    assert!((Value::Int((parsedMarkets.len() as i64)) == Value::Int(2i64)));
-    let mut firstMarket = exchange.safe_dict(&parsedMarkets, Value::Int(0i64), &[]);
-    assert!(((firstMarket != Value::Null) && (firstMarket.key_read("base") == Value::Str("BTC".into()))));
+    let markets = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("BTC_USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Null), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Null)]))]);
+    let parsedMarkets = exchange.parse_markets(Value::Arr(markets));
+    assert!(((parsedMarkets.len() as i64) == 2i64));
+    let firstMarket = exchange.safe_dict(&parsedMarkets, 0i64, &[]);
+    assert!((!matches!(&firstMarket, Value::Null) && (firstMarket.key_read("base") == Value::Str("BTC".into()))));
 }

@@ -136,7 +136,7 @@ public partial class weex : ccxt.weex
         string topic = "ticker";
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -200,7 +200,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -330,7 +330,7 @@ public partial class weex : ccxt.weex
         string topic = "trade";
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -391,7 +391,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -448,7 +448,7 @@ public partial class weex : ccxt.weex
             newTrades.Add(ccxt.BaseExchange.FromTrade(trade));
         }
         List<object> sorted = this.sortBy(newTrades, "timestamp");
-        for (int j = 0; j < (sorted).Count; j++)
+        for (int j = 0; j < ((sorted)?.Count ?? 0); j++)
         {
             object sortedTrade = sorted[j];
             tradesArray.append(sortedTrade);
@@ -544,7 +544,7 @@ public partial class weex : ccxt.weex
             priceType = _tuple6.Item1;
             paramsPriceType = _tuple6.Item2;
         }
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             string symbolString = this.safeString(data, 0, "");
@@ -628,7 +628,7 @@ public partial class weex : ccxt.weex
             priceType = _tuple8.Item1;
             paramsPriceType = _tuple8.Item2;
         }
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             string symbolString = this.safeString(data, 0, "");
@@ -781,7 +781,7 @@ public partial class weex : ccxt.weex
         IDictionary<string, object> paramsDepth = _tuple20.Item2;
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -842,7 +842,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -946,7 +946,7 @@ public partial class weex : ccxt.weex
         }
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -995,7 +995,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1809,7 +1809,7 @@ public partial class weex : ccxt.weex
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, parameters));
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             cache.append(position);
@@ -1898,7 +1898,7 @@ public partial class weex : ccxt.weex
             newPositions.Add(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1964,7 +1964,7 @@ public partial class weex : ccxt.weex
             List<object> subHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
             if ((messageHashes != null))
             {
-                for (int i = 0; i < (messageHashes).Count; i++)
+                for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
                 {
                     string unSubHash = this.safeString(messageHashes, i);
                     string subHash = this.safeString(subHashes, i);

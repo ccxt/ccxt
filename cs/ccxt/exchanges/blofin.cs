@@ -1125,7 +1125,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1708,7 +1708,7 @@ public partial class blofin : Exchange
             string currencyId = this.safeString(this.safeDict(chains, 0, new Dictionary<string, object>() {}), "currency");
             string code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
-            Int64 chainsLength = (chains).Count;
+            Int64 chainsLength = ((chains)?.Count ?? 0);
             for (int j = 0; j < ((int)chainsLength); j++)
             {
                 IDictionary<string, object> chain = this.safeDict(chains, j);
@@ -1839,7 +1839,7 @@ public partial class blofin : Exchange
             if ((((codesValue == null)) || (this.inArray(code, codesValue))))
             {
                 IList<object> chains = ((IList<object>)(dataByCurrencyId != null && currencyId != null && dataByCurrencyId.ContainsKey(currencyId) ? dataByCurrencyId[currencyId] : null));
-                Int64 chainsLength = (chains).Count;
+                Int64 chainsLength = ((chains)?.Count ?? 0);
                 Dictionary<string, object> networkFees = new Dictionary<string, object>() {};
                 for (int j = 0; j < ((int)chainsLength); j++)
                 {
@@ -2276,12 +2276,12 @@ public partial class blofin : Exchange
         {
             if ((tpslIds != null))
             {
-                for (int i = 0; i < (tpslIds).Count; i++)
+                for (int i = 0; i < ((tpslIds)?.Count ?? 0); i++)
                 {
                     request.Add(new Dictionary<string, object>() { { "tpslId", this.safeString(tpslIds, i) }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } });
                 }
             }
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 if ((trigger == true))
                 {
@@ -2295,7 +2295,7 @@ public partial class blofin : Exchange
         }
         else
         {
-            for (int i = 0; i < (clientOrderIds).Count; i++)
+            for (int i = 0; i < ((clientOrderIds)?.Count ?? 0); i++)
             {
                 request.Add(new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "clientOrderId", this.safeString(clientOrderIds, i) } });
             }
@@ -2423,7 +2423,7 @@ public partial class blofin : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbols[0]));
@@ -2669,7 +2669,7 @@ public partial class blofin : Exchange
     public override List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string marketId = this.safeString(tier, "symbol");

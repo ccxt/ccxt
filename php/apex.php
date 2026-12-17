@@ -714,7 +714,7 @@ class apex extends Exchange {
         return $this->parse_markets($perpetualContract);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $id2 = $this->safe_string($market, 'crossSymbolName');
         $quoteId = $this->safe_string($market, 'l2PairId');

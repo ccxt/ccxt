@@ -674,7 +674,7 @@ func (this *Alpaca) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
  * @method
  * @name alpaca#fetchMarkets
  * @description retrieves data on all markets for alpaca
- * @see https://docs.alpaca.markets/reference/get-v2-assets
+ * @see https://docs.alpaca.markets/reference/get-v2-assets-1
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -829,8 +829,8 @@ func (this *Alpaca) ParseMarket(asset any) map[string]any {
  * @method
  * @name alpaca#fetchTrades
  * @description get the list of most recent trades for a particular symbol
- * @see https://docs.alpaca.markets/reference/cryptotrades
- * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+ * @see https://docs.alpaca.markets/reference/cryptotrades-1
+ * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
@@ -946,7 +946,7 @@ func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
  * @method
  * @name alpaca#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+ * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1034,8 +1034,8 @@ func (this *Alpaca) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
  * @method
  * @name alpaca#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://docs.alpaca.markets/reference/cryptobars
- * @see https://docs.alpaca.markets/reference/cryptolatestbars
+ * @see https://docs.alpaca.markets/reference/cryptobars-1
+ * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -1664,7 +1664,7 @@ func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, t
  * @method
  * @name alpaca#cancelOrder
  * @description cancels an open order
- * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+ * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1701,7 +1701,7 @@ func (this *Alpaca) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
  * @method
  * @name alpaca#cancelAllOrders
  * @description cancel all open orders in a market
- * @see https://docs.alpaca.markets/reference/deleteallorders
+ * @see https://docs.alpaca.markets/reference/deleteallorders-1
  * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -1734,7 +1734,7 @@ func (this *Alpaca) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
  * @method
  * @name alpaca#fetchOrder
  * @description fetches information on an order made by the user
- * @see https://docs.alpaca.markets/reference/getorderbyorderid
+ * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
  * @param {string} id the order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1773,7 +1773,7 @@ func (this *Alpaca) fetchOrderBody(ch chan AsyncResult[Order], id string, option
  * @method
  * @name alpaca#fetchOrders
  * @description fetches information on multiple orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1882,7 +1882,7 @@ func (this *Alpaca) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string
  * @method
  * @name alpaca#fetchOpenOrders
  * @description fetch all unfilled currently open orders
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1917,7 +1917,7 @@ func (this *Alpaca) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
  * @method
  * @name alpaca#fetchClosedOrders
  * @description fetches information on multiple closed orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -2360,7 +2360,7 @@ func (this *Alpaca) ParseDepositAddress(depositAddress map[string]any, optionalA
  * @method
  * @name alpaca#withdraw
  * @description make a withdrawal
- * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+ * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to
@@ -3069,7 +3069,7 @@ func (this *Alpaca) FetchTime(params ...any) (int64, error) {
  * @method
  * @name alpaca#fetchMarkets
  * @description retrieves data on all markets for alpaca
- * @see https://docs.alpaca.markets/reference/get-v2-assets
+ * @see https://docs.alpaca.markets/reference/get-v2-assets-1
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -3086,8 +3086,8 @@ func (this *Alpaca) FetchMarkets(params ...any) ([]MarketInterface, error) {
  * @method
  * @name alpaca#fetchTrades
  * @description get the list of most recent trades for a particular symbol
- * @see https://docs.alpaca.markets/reference/cryptotrades
- * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+ * @see https://docs.alpaca.markets/reference/cryptotrades-1
+ * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
@@ -3119,7 +3119,7 @@ func (this *Alpaca) FetchTrades(symbol string, options ...FetchTradesOptions) ([
  * @method
  * @name alpaca#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+ * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3145,8 +3145,8 @@ func (this *Alpaca) FetchOrderBook(symbol string, options ...FetchOrderBookOptio
  * @method
  * @name alpaca#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://docs.alpaca.markets/reference/cryptobars
- * @see https://docs.alpaca.markets/reference/cryptolatestbars
+ * @see https://docs.alpaca.markets/reference/cryptobars-1
+ * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -3339,7 +3339,7 @@ func (this *Alpaca) CreateOrder(symbol string, typeVar string, side string, amou
  * @method
  * @name alpaca#cancelOrder
  * @description cancels an open order
- * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+ * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3364,7 +3364,7 @@ func (this *Alpaca) CancelOrder(id string, options ...CancelOrderOptions) (Order
  * @method
  * @name alpaca#cancelAllOrders
  * @description cancel all open orders in a market
- * @see https://docs.alpaca.markets/reference/deleteallorders
+ * @see https://docs.alpaca.markets/reference/deleteallorders-1
  * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -3388,7 +3388,7 @@ func (this *Alpaca) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Order,
  * @method
  * @name alpaca#fetchOrder
  * @description fetches information on an order made by the user
- * @see https://docs.alpaca.markets/reference/getorderbyorderid
+ * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
  * @param {string} id the order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3413,7 +3413,7 @@ func (this *Alpaca) FetchOrder(id string, options ...FetchOrderOptions) (Order, 
  * @method
  * @name alpaca#fetchOrders
  * @description fetches information on multiple orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3445,7 +3445,7 @@ func (this *Alpaca) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) 
  * @method
  * @name alpaca#fetchOpenOrders
  * @description fetch all unfilled currently open orders
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3477,7 +3477,7 @@ func (this *Alpaca) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
  * @method
  * @name alpaca#fetchClosedOrders
  * @description fetches information on multiple closed orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3597,7 +3597,7 @@ func (this *Alpaca) FetchDepositAddress(code string, options ...FetchDepositAddr
  * @method
  * @name alpaca#withdraw
  * @description make a withdrawal
- * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+ * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to

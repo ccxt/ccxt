@@ -361,7 +361,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         }
         List<Object> result = new ArrayList<Object>();
         Map<String, Object> seen = new HashMap<String, Object>();
-        Map<String, Object> cachedEvents = this.extend(new HashMap<String, Object>(), this.events);
+        Map<String, Object> cachedEvents = this.events;
         List<String> keys = new ArrayList<String>((cachedEvents).keySet());
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             Object event = ((cachedEvents) == null ? null : (cachedEvents).get(((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i))));

@@ -8,50 +8,52 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbols: Value) -> Value {
-    let mut method = Value::Str("watchTradesForSymbols".into());
-    let mut logText = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" ".into()))), method)), Value::Str(" [symbols: ".into()))), exchange.json(symbols.clone()))), Value::Str("] ".into()));
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (30000i64 as f64));
-    let mut symbolsLength = (symbols.len() as i64);
-    let mut returnedSymbols = Vec::<Value>::new();
-    let mut allReceived = Value::Bool(false);
-    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&allReceived.clone()))) {
+pub async fn testWatchTradesForSymbols(mut exchange: Value, skippedProperties: Value, symbols: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbols = match &symbols { Value::Arr(a) => Some(a), _ => None };
+    let method = "watchTradesForSymbols";
+    let logText = format!("{}{}{}{}{}{}", exchange.id(), " ", method, " [symbols: ", symbols.map_or_else(|| Value::Str("null".into()), json_stringify), "] ");
+    let mut now = exchange.milliseconds();
+    let ends = (now + 30000i64);
+    let symbolsLength = (symbols.map_or(0, |a| a.len()) as i64);
+    let mut returnedSymbols = ccxt::value::List::default();
+    let mut allReceived = false;
+    while ((now < ends) && !(allReceived)) {
         let mut response = Value::Null;
-        let mut success = Value::Bool(true);
+        let mut success = true;
         let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.clone()]).await;
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.map_or(Value::Null, Value::from)]).await;
         })).await;
         if let Err(__panic) = __result {
             let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            success = Value::Bool(false);
+            success = false;
         }
-        now = Value::Int(exchange.milliseconds());
-        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
+        now = exchange.milliseconds();
+        if (success && !matches!(&response, Value::Null)) {
             assert!(matches!(&response, Value::Arr(_)));
             for i in 0i64..(response.len() as i64) {
-                let mut trade = exchange.safe_dict(&response, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
-                let mut symbol = trade.key_read("symbol");
-                assert!((symbol != Value::Null));
-                testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trade.clone(), symbol.clone(), now.clone(), Value::Bool(true));
-                crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), trade.clone(), Value::Str("symbol".into()), symbols.clone()]);
-                if !(exchange.in_array(symbol.clone(), Value::Array(returnedSymbols.clone()))) {
-                    returnedSymbols.push(symbol.clone());
+                let trade = if let Value::Dict(__d) = exchange.safe_dict(&response, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+                let symbol = trade.get("symbol").unwrap_or(&ccxt::value::NULL);
+                assert!(!matches!(symbol, Value::Null));
+                testTrade(&exchange, skippedProperties, method, Some(&trade), symbol.as_str(), now, true);
+                crate::tests_support::shared::assert_in_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&trade), Value::Str("symbol".into()), symbols.map_or(Value::Null, Value::from)]);
+                if !({ let __n = symbol; ccxt::exchange_stubs::ContainerArg::any_item(&(&returnedSymbols), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
+                    { let item = (*symbol).clone(); std::sync::Arc::make_mut(&mut returnedSymbols).push(item); };
                 }
             }
-            let mut returnedLength = (returnedSymbols.len() as i64);
-            if (Value::Int(returnedLength) == Value::Int(symbolsLength)) {
-                allReceived = Value::Bool(true);
+            let returnedLength = (returnedSymbols.len() as i64);
+            if (returnedLength == symbolsLength) {
+                allReceived = true;
             }
         }
     }
-    let mut receivedLength = (returnedSymbols.len() as i64);
+    let receivedLength = (returnedSymbols.len() as i64);
     assert!((receivedLength > 0i64));
-    if !(crate::test_helpers::Truthy::truthy(&allReceived.clone())) {
-        println!("{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(logText.clone()), Value::Str("warning: only received part of symbols before the deadline: ".into()))), exchange.json(Value::Array(returnedSymbols.clone())))));
+    if !(allReceived) {
+        println!("{}", format!("{}{}{}", logText, "warning: only received part of symbols before the deadline: ", json_stringify(&returnedSymbols)));
     }
     return Value::Bool(true);
 }

@@ -1756,7 +1756,7 @@ class bitstamp extends Exchange {
         return null;
     }
 
-    public function get_market_from_trade(array $trade): array {
+    public function get_market_from_trade(array $trade): ?array {
         $tradeOmitted = $this->extend(array(), $this->omit($trade, array(
             'fee',
             'price',
@@ -1848,7 +1848,7 @@ class bitstamp extends Exchange {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ($this->safe_string($marketResolved, 'id') === null) {
+        if ($this->safe_string($marketResolved, 'symbol') === null) {
             $marketResolved = $this->get_market_from_trade($trade);
         }
         $feeCostString = $this->safe_string($trade, 'fee');
@@ -3160,7 +3160,7 @@ class bitstamp extends Exchange {
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ($this->safe_string($market, 'id') === null) {
+            if ($this->safe_string($market, 'symbol') === null) {
                 $market = $this->get_market_from_trade($item);
             }
             $direction = ($this->safe_string($parsedTrade, 'side') === 'buy') ? 'in' : 'out';

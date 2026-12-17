@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -750,6 +751,77 @@ func SubscriptionGroup(client ClientInterface, key string) *sync.Map {
 		panic(fmt.Sprintf("subscription group %q already holds %T", key, value))
 	}
 	return group
+}
+
+// SubscriptionString reads a subscription key as a *string without copying the table.
+func SubscriptionString(client ClientInterface, key any, defaultValue ...any) *string {
+	if client != nil {
+		if value := client.SubscriptionSafe(key); value != nil {
+			switch v := value.(type) {
+			case string:
+				return &v
+			case int:
+				s := strconv.Itoa(v)
+				return &s
+			case int8:
+				s := strconv.FormatInt(int64(v), 10)
+				return &s
+			case int16:
+				s := strconv.FormatInt(int64(v), 10)
+				return &s
+			case int32:
+				s := strconv.FormatInt(int64(v), 10)
+				return &s
+			case int64:
+				s := strconv.FormatInt(v, 10)
+				return &s
+			case uint:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint8:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint16:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint32:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint64:
+				s := strconv.FormatUint(v, 10)
+				return &s
+			case float32:
+				s := strconv.FormatFloat(float64(v), 'f', -1, 32)
+				return &s
+			case float64:
+				s := strconv.FormatFloat(v, 'f', -1, 64)
+				return &s
+			case json.Number:
+				s := string(v)
+				return &s
+			}
+		}
+	}
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		v := fmt.Sprint(defVal)
+		return &v
+	}
+	return nil
+}
+
+// SubscriptionBool reads a subscription key as a *bool without copying the table.
+func SubscriptionBool(client ClientInterface, key any, defaultValue ...any) *bool {
+	if client != nil {
+		if v, ok := client.SubscriptionSafe(key).(bool); ok {
+			return &v
+		}
+	}
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		if d, ok := defVal.(bool); ok {
+			return &d
+		}
+	}
+	return nil
 }
 
 // SubscriptionDict reads a subscription that holds a dictionary, nil otherwise.

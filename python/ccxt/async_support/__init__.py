@@ -4,7 +4,7 @@
 
 # -----------------------------------------------------------------------------
 
-__version__ = '4.5.97'
+__version__ = '4.5.98'
 
 # -----------------------------------------------------------------------------
 
@@ -133,6 +133,7 @@ from ccxt.async_support.hyperliquid import hyperliquid                          
 from ccxt.async_support.independentreserve import independentreserve            # noqa: F401
 from ccxt.async_support.indodax import indodax                                  # noqa: F401
 from ccxt.async_support.interactivebrokers import interactivebrokers            # noqa: F401
+from ccxt.async_support.kalshi import kalshi                                    # noqa: F401
 from ccxt.async_support.kraken import kraken                                    # noqa: F401
 from ccxt.async_support.krakenfutures import krakenfutures                      # noqa: F401
 from ccxt.async_support.kucoin import kucoin                                    # noqa: F401
@@ -240,6 +241,7 @@ exchanges = [
     'independentreserve',
     'indodax',
     'interactivebrokers',
+    'kalshi',
     'kraken',
     'krakenfutures',
     'kucoin',

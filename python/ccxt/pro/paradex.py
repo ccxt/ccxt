@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide
 from ccxt.base.types import Balances, FundingRate, FundingRates, Int, Liquidation, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -312,7 +313,7 @@ class paradex(ccxt.async_support.paradex):
         request = self.unsubscribe_request(channel)
         return await self.send_unsubscribe(url, 'unsubscribe:' + channel, request, subscription, params)
 
-    async def wait_for_pending_unsubscribe(self, url: str, subscribeHashes: list[str]) -> None:
+    async def wait_for_pending_unsubscribe(self, url: str, subscribeHashes: list[str]):
         """
         @ignore
         waits for the unsubscribes in flight of any of these subscriptions, a watch made meanwhile would find the subscription still there, send nothing, and be rejected by the reply
@@ -1985,7 +1986,7 @@ class paradex(ccxt.async_support.paradex):
             position = next
         return result
 
-    def parse_sbe_trade(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_trade(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # TradeEvent (templateId 1), 50-byte block
@@ -2022,7 +2023,7 @@ class paradex(ccxt.async_support.paradex):
             'trade_type': self.sbe_read_enum(frameHex, 57, tradeTypes),
         }
 
-    def parse_sbe_bbo(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_bbo(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # BboEvent (templateId 2), 48-byte block
@@ -2046,7 +2047,7 @@ class paradex(ccxt.async_support.paradex):
             'last_updated_at': self.sbe_read_timestamp(frameHex, 8),
         }
 
-    def parse_sbe_order_book(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_order_book(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # BookEvent (templateId 3), 89-byte block
@@ -2102,7 +2103,7 @@ class paradex(ccxt.async_support.paradex):
             result['updates'] = levels
         return result
 
-    def parse_sbe_market_summary(self, client: Client, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_market_summary(self, client: Client, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # MarketSummaryEvent (templateId 4), 248-byte block (240 before 1:3), of which the first
@@ -2144,7 +2145,7 @@ class paradex(ccxt.async_support.paradex):
             'settlement_twap_estimate': settlementTwapEstimate,
         }
 
-    def parse_sbe_funding_data(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_funding_data(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # FundingDataEvent (templateId 5), 66-byte block
@@ -2168,7 +2169,7 @@ class paradex(ccxt.async_support.paradex):
             'created_at': self.sbe_read_timestamp(frameHex, 40),
         }
 
-    def parse_sbe_order(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_order(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # OrderEvent (templateId 20), 128-byte block (126 before the 1:2 request fields)
@@ -2265,7 +2266,7 @@ class paradex(ccxt.async_support.paradex):
             bits = self.parse_to_int(bits / 2)
         return flags
 
-    def parse_sbe_fill(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_fill(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # FillEvent (templateId 21), 116-byte block (107 before the 1:2 flags and orderbookSeqNo)
@@ -2330,7 +2331,7 @@ class paradex(ccxt.async_support.paradex):
             fill['orderbook_seq_no'] = self.sbe_read_int64(frameHex, 116)
         return fill
 
-    def parse_sbe_position(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_position(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # PositionEvent (templateId 22), 154-byte block
@@ -2384,7 +2385,7 @@ class paradex(ccxt.async_support.paradex):
             'unrealized_pnl': self.sbe_read_decimal(frameHex, 41),
         }
 
-    def parse_sbe_account(self, frameHex: str, blockLength: float, frameLength: float) -> dict:
+    def parse_sbe_account(self, frameHex: str, blockLength: float, frameLength: float) -> Optional[dict]:
         blockSize = self.parse_to_int(blockLength)
         #
         # AccountEvent (templateId 23), 121-byte block (113 before the 1:2 lastSeenNotification)

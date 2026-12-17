@@ -882,9 +882,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         # no longer open on the venue - it filled or was cancelled while we were
         # disconnected. the snapshot does not say which, so mark it canceled
         # instead of leaving it open in the cache forever
-        cachedRows = self.to_array(cachedOrders)
-        ordersBySymbol = self.index_by(cachedRows, 'symbol')
-        cachedSymbols = list(ordersBySymbol.keys())
+        cachedHashmap = cachedOrders.hashmap
+        cachedSymbols = list(cachedHashmap.keys())
         for i in range(0, len(cachedSymbols)):
             cachedSymbol = cachedSymbols[i]
             ordersById = self.safe_dict(cachedOrders.hashmap, cachedSymbol, {})
@@ -1666,11 +1665,11 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 method(client, message)
 
     def handle_authenticate(self, client: Client, message: dict):
-        # *
-        # @ignore
-        # @method
-        # @see https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
-        #
+        """
+        @ignore
+
+        https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
+        """
         #
         #    {
         #        "event": "challenge",

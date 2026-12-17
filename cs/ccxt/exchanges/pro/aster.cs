@@ -98,7 +98,7 @@ public partial class aster : ccxt.aster
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -113,7 +113,7 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@ticker"));
@@ -160,7 +160,7 @@ public partial class aster : ccxt.aster
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -175,7 +175,7 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@ticker"));
@@ -252,7 +252,7 @@ public partial class aster : ccxt.aster
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -269,7 +269,7 @@ public partial class aster : ccxt.aster
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
         bool? use1sFreq = this.safeBool(paramsOmitted, "use1sFreq", true);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             string suffix = "";
@@ -320,7 +320,7 @@ public partial class aster : ccxt.aster
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -337,7 +337,7 @@ public partial class aster : ccxt.aster
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
         bool? use1sFreq = this.safeBool(paramsOmitted, "use1sFreq", true);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             string suffix = "";
@@ -434,7 +434,7 @@ public partial class aster : ccxt.aster
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -449,7 +449,7 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@bookTicker"));
@@ -493,7 +493,7 @@ public partial class aster : ccxt.aster
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
         {
@@ -508,7 +508,7 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@bookTicker"));
@@ -618,7 +618,7 @@ public partial class aster : ccxt.aster
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IList<object> _tuple22 = this.handleParamString(parameters, "callerMethodName", "watchTradesForSymbols");
         string methodName = ((string)_tuple22[0]);
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple22[1]);
@@ -633,7 +633,7 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             string marketId = this.safeStringLower(market, "id");
@@ -676,7 +676,7 @@ public partial class aster : ccxt.aster
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IList<object> _tuple25 = this.handleParamString(parameters, "callerMethodName", "unWatchTradesForSymbols");
         string methodName = ((string)_tuple25[0]);
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple25[1]);
@@ -691,7 +691,7 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@aggTrade"));
@@ -949,7 +949,7 @@ public partial class aster : ccxt.aster
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IList<object> _tuple28 = this.handleParamString(parameters, "callerMethodName", "watchOrderBookForSymbols");
         string methodName = ((string)_tuple28[0]);
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple28[1]);
@@ -973,7 +973,7 @@ public partial class aster : ccxt.aster
         {
             depthSuffix = "@depth10";
         }
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + depthSuffix));
@@ -1007,7 +1007,7 @@ public partial class aster : ccxt.aster
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IList<object> _tuple31 = this.handleParamString(parameters, "callerMethodName", "unWatchOrderBookForSymbols");
         string methodName = ((string)_tuple31[0]);
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple31[1]);
@@ -1033,7 +1033,7 @@ public partial class aster : ccxt.aster
         {
             depthSuffix = "@depth10";
         }
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + depthSuffix));
@@ -1151,7 +1151,7 @@ public partial class aster : ccxt.aster
         {
             await this.loadMarkets();
         }
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         IList<object> _tuple35 = this.handleParamString(parameters, "callerMethodName", "watchOHLCVForSymbols");
         string methodName = ((string)_tuple35[0]);
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple35[1]);
@@ -1216,7 +1216,7 @@ public partial class aster : ccxt.aster
         {
             await this.loadMarkets();
         }
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         IList<object> _tuple39 = this.handleParamString(parameters, "callerMethodName", "unWatchOHLCVForSymbols");
         string methodName = ((string)_tuple39[0]);
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple39[1]);
@@ -1417,7 +1417,7 @@ public partial class aster : ccxt.aster
             string url = ((this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item53) == true ? _item53 : null)?.TryGetValue("private", out var _item54) == true ? _item54 : null), type, "") + "/") + listenKey);
             WebSocketClient client = this.client(url);
             List<object> messageHashes = this.findMessageHashes(client, "");
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 string messageHash = ((string)messageHashes[i]);
                 client.reject(error, messageHash);
@@ -1640,7 +1640,7 @@ public partial class aster : ccxt.aster
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHash + "::") + symbol));
@@ -1689,7 +1689,7 @@ public partial class aster : ccxt.aster
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);

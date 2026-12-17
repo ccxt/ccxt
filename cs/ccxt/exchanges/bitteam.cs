@@ -1024,7 +1024,7 @@ public partial class bitteam : Exchange
         List<object> tickers = new List<object>();
         if (((response) is IList<object>))
         {
-            for (int i = 0; i < (((IList<object>)response)).Count; i++)
+            for (int i = 0; i < ((((IList<object>)response))?.Count ?? 0); i++)
             {
                 ccxt.Ticker ticker = this.parseTicker(this.safeDict(response, i, new Dictionary<string, object>() {}));
                 tickers.Add(ccxt.BaseExchange.FromTicker(ticker));

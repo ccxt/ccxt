@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
 from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -805,7 +806,7 @@ class lighter(ccxt.async_support.lighter):
         }
         return await self.unsubscribe(messageHash, self.extend(request, paramsAccountIndex))
 
-    def parse_ws_liquidation(self, liquidation: dict, market: Market = None) -> Liquidation:
+    def parse_ws_liquidation(self, liquidation: dict, market: Market = None) -> Optional[Liquidation]:
         #
         #     {
         #         "trade_id": 526801155,

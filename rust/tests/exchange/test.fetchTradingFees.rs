@@ -8,14 +8,15 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTradingFees(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method = Value::Str("fetchTradingFees".into());
-    let mut fees = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fees", vec![]).await;
-    let mut symbols = fees.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), Value::Array(symbols.clone())]);
+pub async fn testFetchTradingFees(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchTradingFees";
+    let fees = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fees", vec![]).await;
+    let symbols = std::sync::Arc::new(fees.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&symbols)]);
     for i in 0i64..(symbols.len() as i64) {
-        let mut symbol = symbols.get(i as usize).cloned().unwrap_or(Value::Null);
-        testTradingFee(exchange.clone(), skippedProperties.clone(), method.clone(), symbol.clone(), exchange.safe_value(&fees, symbol.clone(), &[]));
+        let symbol = symbols.get(i as usize).and_then(Value::as_str);
+        { let __v0 = exchange.safe_value(&fees, symbol, &[]); testTradingFee(&exchange, skippedProperties, method, symbol, match &__v0 { Value::Dict(d) => Some(d), _ => None }) };
     }
     return Value::Bool(true);
 }

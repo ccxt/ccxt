@@ -176,6 +176,9 @@ pub struct Internals {
     pub dynamic_dispatch_miss: Option<String>,
     /// Typed views of `markets_by_id` / `currencies_by_id` / `currencies`, rebuilt only when the source map changes.
     pub typed_by_id: std::sync::Mutex<TypedByIdStores>,
+    /// Safe interior-mutable overlay for option memo tables written from `&self` parser helpers
+    /// (e.g. HTX `futureMarketIdsForSymbols`, Kraken `delistedMarketsById`).
+    pub shared_options: std::sync::RwLock<indexmap::IndexMap<String, Value>>,
 }
 
 /// A typed by-id store decoded once from one source dict: `rows[i]` holds the records of the
@@ -324,6 +327,7 @@ impl Default for Internals {
             dispatch_stack:      Vec::new(),
             dynamic_dispatch_miss: None,
             typed_by_id:      std::sync::Mutex::new(TypedByIdStores::default()),
+            shared_options:   std::sync::RwLock::new(indexmap::IndexMap::new()),
         }
     }
 }
@@ -1221,9 +1225,53 @@ impl Exchange {
     /// WebSocket proxy, dialed with an HTTP CONNECT tunnel by the `watch*` transport.
     pub fn set_ws_proxy(&mut self, url: &str) -> &mut Self { self.wsProxy = Value::from(url); self }
 
+    /// Snapshot of `self.options` overlaid with any persistent `&self` option cache writes.
+    pub fn shared_options_dict(&self) -> crate::value::Dict {
+        let overlay = self.internals.shared_options.read().unwrap_or_else(|e| e.into_inner());
+        if overlay.is_empty() {
+            return Arc::clone(&self.options);
+        }
+        let mut merged = (*self.options).clone();
+        for (k, v) in overlay.iter() {
+            merged.insert(k.clone(), v.clone());
+        }
+        Arc::new(merged)
+    }
+
+    /// Read one key from `shared_options` overlay, falling back to `self.options`.
+    pub fn shared_options_get(&self, key: &str) -> Value {
+        if let Some(v) = self.internals.shared_options.read().unwrap_or_else(|e| e.into_inner()).get(key) {
+            return v.clone();
+        }
+        self.options.get(key).cloned().unwrap_or(Value::Null)
+    }
+
+    /// Check whether `key` exists in either the `shared_options` overlay or `self.options`.
+    pub fn shared_options_contains_key(&self, key: &str) -> bool {
+        self.internals.shared_options.read().unwrap_or_else(|e| e.into_inner()).contains_key(key)
+            || self.options.contains_key(key)
+    }
+
+    /// Safely persist an option cache entry from `&self` parser helpers without `unsafe`.
+    pub fn set_shared_option(&self, key: String, value: Value) {
+        self.internals.shared_options.write().unwrap_or_else(|e| e.into_inner()).insert(key, value);
+    }
+
     /// Merge entries into `options` the way `Config::options` does; nested objects combine.
     pub fn set_options(&mut self, options: crate::Params) -> &mut Self {
-        let merged = crate::Config::new().options(crate::Params::from(Value::Dict(self.options.clone())))
+        let base = {
+            let mut overlay = self.internals.shared_options.write().unwrap_or_else(|e| e.into_inner());
+            if overlay.is_empty() {
+                self.options.clone()
+            } else {
+                let mut m = (*self.options).clone();
+                for (k, v) in overlay.drain(..) {
+                    m.insert(k, v);
+                }
+                Arc::new(m)
+            }
+        };
+        let merged = crate::Config::new().options(crate::Params::from(Value::Dict(base)))
             .options(options)
             .into_value();
         if let Value::Dict(m) = merged.at("options").to_owned() { self.options = m; }
@@ -1621,13 +1669,10 @@ fn ws_string_list(v: &Value) -> Vec<String> {
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let url_str = url.to_string();
-        let method = optional_args.get(0).cloned().unwrap_or(Value::Str("GET".into()));
-        let headers = optional_args.get(1).cloned().unwrap_or(Value::Null);
-        let body = optional_args.get(2).cloned().unwrap_or(Value::Null);
-        let method_str = method.as_str().unwrap_or("GET").to_string();
-        let body_str = body.as_str().map(str::to_owned);
-        let headers_map: HashMap<String, String> = match &headers {
-            Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
+        let method_str = optional_args.first().and_then(Value::as_str).unwrap_or("GET").to_string();
+        let body_str = optional_args.get(2).and_then(Value::as_str).map(str::to_owned);
+        let headers_map: HashMap<String, String> = match optional_args.get(1) {
+            Some(Value::Dict(m)) => m.iter().filter_map(|(k, v)| match v {
                 Value::Str(s) => Some((k.clone(), s.to_string())),
                 _ => None,
             }).collect(),
@@ -2248,10 +2293,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         if !reload_b && self.markets.is_some() {
             return Value::from(&self.markets);
         }
-        let has_fetch_currencies = matches!(
-            self.has.get("fetchCurrencies").cloned().unwrap_or(Value::Null),
-            Value::Bool(true),
-        );
+        let has_fetch_currencies = matches!(self.has.get("fetchCurrencies"), Some(Value::Bool(true)));
         let mut currencies = Value::Null;
         if has_fetch_currencies {
             if let Some(v) = self.dispatch_to_derived("fetch_currencies", &[]).await {
@@ -3607,5 +3649,64 @@ mod option_tuple_dispatch_tests {
         let got = core.call_dynamic("handle_option_string_and_params2", &[params("b", Value::Str("v".into())), Value::Str("fetchX".into()),
             Value::Str("a".into()), Value::Str("b".into()), Value::Null]).await;
         assert_eq!(got, Value::from(vec![Value::Str("v".into()), Value::Map(Default::default())]));
+    }
+}
+
+#[cfg(test)]
+mod shared_options_tests {
+    use super::Exchange;
+    use crate::Value;
+    use indexmap::IndexMap;
+
+    #[test]
+    fn shared_options_persist_across_shared_self_calls_and_flush_on_set_options() {
+        let mut ex = Exchange::new(None);
+        ex.set_options(crate::Params::new().with_str("defaultType", "spot"));
+
+        // Verify reads through `&Exchange` see base options and accumulate cache writes.
+        let ex_ref: &Exchange = &ex;
+        assert!(ex_ref.shared_options_contains_key("defaultType"));
+        assert!(!ex_ref.shared_options_contains_key("futureMarketIdsForSymbols"));
+
+        // First `&self` write (mirrors HTX futureMarketIdsForSymbols / Kraken delistedMarketsById).
+        let mut cache1 = IndexMap::new();
+        cache1.insert("BTC_CW".to_string(), Value::from("BTC/USD:BTC-240419"));
+        ex_ref.set_shared_option(
+            "futureMarketIdsForSymbols".to_string(),
+            Value::Dict(std::sync::Arc::new(cache1)),
+        );
+        assert!(ex_ref.shared_options_contains_key("futureMarketIdsForSymbols"));
+        assert_eq!(
+            ex_ref.shared_options_get("futureMarketIdsForSymbols").at("BTC_CW").as_str(),
+            Some("BTC/USD:BTC-240419"),
+        );
+
+        // Second `&self` call reads back the persisted entry and adds another key.
+        let snap = ex_ref.shared_options_dict();
+        assert_eq!(snap.get("defaultType").and_then(|v| v.as_str()), Some("spot"));
+        let mut cache2 = match snap.get("futureMarketIdsForSymbols") {
+            Some(Value::Dict(d)) => (**d).clone(),
+            other => panic!("expected persisted dict, got {other:?}"),
+        };
+        assert_eq!(cache2.get("BTC_CW").and_then(|v| v.as_str()), Some("BTC/USD:BTC-240419"));
+        cache2.insert("ETH_CW".to_string(), Value::from("ETH/USD:ETH-240419"));
+        ex_ref.set_shared_option(
+            "futureMarketIdsForSymbols".to_string(),
+            Value::Dict(std::sync::Arc::new(cache2)),
+        );
+
+        // Third `&self` call observes both accumulated entries.
+        let persisted = ex_ref.shared_options_get("futureMarketIdsForSymbols");
+        assert_eq!(persisted.at("BTC_CW").as_str(), Some("BTC/USD:BTC-240419"));
+        assert_eq!(persisted.at("ETH_CW").as_str(), Some("ETH/USD:ETH-240419"));
+
+        // `set_options` flushes overlay into `self.options` and lets explicit updates win.
+        ex.set_options(crate::Params::new().with_str("defaultType", "swap"));
+        assert_eq!(ex.options.get("defaultType").and_then(|v| v.as_str()), Some("swap"));
+        assert_eq!(
+            ex.options.get("futureMarketIdsForSymbols").map(|v| v.at("ETH_CW").as_str()),
+            Some(Some("ETH/USD:ETH-240419")),
+        );
+        assert!(ex.internals.shared_options.read().unwrap().is_empty());
     }
 }

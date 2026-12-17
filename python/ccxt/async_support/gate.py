@@ -2704,16 +2704,14 @@ class gate(Exchange, ImplicitAPI):
         return underlyings
 
     def prepare_request(self, market: Market = None, type: Str = None, params: dict = {}) -> list:
-        # *
-        # @ignore
-        # @method
-        # @name gate#prepareRequest
-        # @description Fills request params contract, settle, currency_pair, market and account where applicable
-        # @param {object} market CCXT market, required when type is undefined
-        # @param {string} type 'spot', 'swap', or 'future', required when market is undefined
-        # @param {object} [params] request parameters
-        # @returns the api request object, and the new params object with non-needed parameters removed
-        #
+        """
+        @ignore
+        Fills request params contract, settle, currency_pair, market and account where applicable
+        :param dict market: CCXT market, required when type is None
+        :param str type: 'spot', 'swap', or 'future', required when market is None
+        :param dict [params]: request parameters
+        :returns: the api request object, and the new params object with non-needed parameters removed
+        """
         # * Do not call for multi spot order methods like cancelAllOrders and fetchOpenOrders. Use multiOrderSpotPrepareRequest instead
         request = {}
         if market is not None:
@@ -2736,16 +2734,14 @@ class gate(Exchange, ImplicitAPI):
         return [request, params]
 
     def spot_order_prepare_request(self, market: Market = None, trigger: Bool = False, params: dict = {}) -> list:
-        # *
-        # @ignore
-        # @method
-        # @name gate#multiOrderSpotPrepareRequest
-        # @description Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
-        # @param {object} market CCXT market
-        # @param {bool} trigger true if for a trigger order
-        # @param {object} [params] request parameters
-        # @returns the api request object, and the new params object with non-needed parameters removed
-        #
+        """
+        @ignore
+        Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
+        :param dict market: CCXT market
+        :param bool trigger: True if for a trigger order
+        :param dict [params]: request parameters
+        :returns: the api request object, and the new params object with non-needed parameters removed
+        """
         marginMode, query = self.get_margin_mode(trigger, params)
         request = {}
         if not trigger:
@@ -2756,16 +2752,14 @@ class gate(Exchange, ImplicitAPI):
         return [request, query]
 
     def multi_order_spot_prepare_request(self, market: Market = None, trigger: Bool = False, params: dict = {}) -> list:
-        # *
-        # @ignore
-        # @method
-        # @name gate#multiOrderSpotPrepareRequest
-        # @description Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
-        # @param {object} market CCXT market
-        # @param {bool} trigger true if for a trigger order
-        # @param {object} [params] request parameters
-        # @returns the api request object, and the new params object with non-needed parameters removed
-        #
+        """
+        @ignore
+        Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
+        :param dict market: CCXT market
+        :param bool trigger: True if for a trigger order
+        :param dict [params]: request parameters
+        :returns: the api request object, and the new params object with non-needed parameters removed
+        """
         marginMode, query = self.get_margin_mode(trigger, params)
         request = {
             'account': marginMode,
@@ -2779,15 +2773,13 @@ class gate(Exchange, ImplicitAPI):
         return [request, query]
 
     def get_margin_mode(self, trigger: Bool, params: dict) -> list:
-        # *
-        # @ignore
-        # @method
-        # @name gate#getMarginMode
-        # @description Gets the margin type for this api call
-        # @param {bool} trigger True if for a trigger order
-        # @param {object} [params] Request params
-        # @returns The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
-        #
+        """
+        @ignore
+        Gets the margin type for this api call
+        :param bool trigger: True if for a trigger order
+        :param dict [params]: Request params
+        :returns: The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
+        """
         defaultMarginMode = self.safe_string_lower_2(self.options, 'defaultMarginMode', 'marginMode', 'spot')  # 'margin' is isolated margin on gate's api
         marginMode = self.safe_string_lower_2(params, 'marginMode', 'account', defaultMarginMode)
         paramsOmitted = self.omit(params, ['marginMode', 'account'])

@@ -3423,7 +3423,7 @@ class grvt(Exchange, ImplicitAPI):
             'signer': None,
             'r': self.format_signature_rs(rHex),
             's': self.format_signature_rs(sHex),
-            'v': sum(x for x in (27, signature['v']) if isinstance(x, (int, float))),
+            'v': (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)),
             'expiration': requestSignature['expiration'],
             'nonce': requestSignature['nonce'],
             'chain_id': requestSignature['chain_id'],

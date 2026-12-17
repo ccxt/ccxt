@@ -1171,7 +1171,7 @@ public partial class apex : Exchange
         {
             assets = this.safeList(contractConfig, "assets", new List<object>() {});
         }
-        Int64 numAssets = (assets).Count;
+        Int64 numAssets = ((assets)?.Count ?? 0);
         for (int i = 0; i < ((int)numAssets); i++)
         {
             IDictionary<string, object> asset = this.safeDict(assets, i, new Dictionary<string, object>() {});

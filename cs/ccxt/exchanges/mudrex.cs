@@ -238,13 +238,13 @@ public partial class mudrex : Exchange
         Dictionary<string, object> response = await this.privateGetFutures(this.extend(request, parameters));
         List<object> rows = new List<object>();
         rows = this.safeList(response, "data", new List<object>() {});
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         if ((rowsLength == 0L))
         {
             rows = this.safeList(this.safeDict(response, "data", new Dictionary<string, object>() {}), "items", new List<object>() {});
         }
         Dictionary<string, object> resultTickers = new Dictionary<string, object>() {};
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> t = ((IDictionary<string, object>)rows[i]);
             string sym = this.safeString(t, "symbol");
@@ -297,11 +297,11 @@ public partial class mudrex : Exchange
             {
                 items = this.safeList(dataDict, "items", new List<object>() {});
                 // hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
-                Int64? itemsLength = (items).Count;
+                Int64? itemsLength = ((items)?.Count ?? 0);
                 if ((itemsLength == 0L))
                 {
                     items = this.safeList(dataDict, "results", new List<object>() {});
-                    itemsLength = (items).Count;
+                    itemsLength = ((items)?.Count ?? 0);
                 }
                 if ((((itemsLength == 0L)) && ((dataDict != null && dataDict.ContainsKey("symbol")))))
                 {
@@ -312,7 +312,7 @@ public partial class mudrex : Exchange
             {
                 items = this.safeList(response, "data", new List<object>() {});
             }
-            Int64 numItems = (items).Count;
+            Int64 numItems = ((items)?.Count ?? 0);
             if ((numItems == 0L))
             {
                 paging = false;
@@ -963,7 +963,7 @@ public partial class mudrex : Exchange
             {
                 candidates = this.filterBy(candidates, "side", side);
             }
-            Int64 numCandidates = (candidates).Count;
+            Int64 numCandidates = ((candidates)?.Count ?? 0);
             if ((numCandidates > 0L))
             {
                 ccxt.Position found = candidates[0];
@@ -1019,7 +1019,7 @@ public partial class mudrex : Exchange
         {
             List<ccxt.Position> positions = await this.FetchPositions(new List<object>() { symbol }, parameters);
             List<ccxt.Position> matches = this.filterBy(positions, "symbol", symbol);
-            Int64 numMatches = (matches).Count;
+            Int64 numMatches = ((matches)?.Count ?? 0);
             if ((numMatches > 0L))
             {
                 ccxt.Position found = matches[0];

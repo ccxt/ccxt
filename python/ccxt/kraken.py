@@ -2136,7 +2136,7 @@ class kraken(Exchange, ImplicitAPI):
                 price = self.safe_string_2(orderOmitted, 'limitprice', 'price')
         flags = self.safe_string(orderOmitted, 'oflags', '')
         isPostOnly = flags.find('post') > -1
-        average = self.safe_number(orderOmitted, 'price')
+        average = self.safe_string(orderOmitted, 'price')
         if marketResolved is not None:
             symbol = self.safe_string(marketResolved, 'symbol')
             feeCost = self.safe_string(orderOmitted, 'fee')

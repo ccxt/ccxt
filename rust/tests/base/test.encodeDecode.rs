@@ -9,17 +9,17 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testEncode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut input = Value::Str("encode-test".into());
-    let mut encoded = Value::from(exchange.encode(input.clone()));
-    let mut decoded = exchange.decode(encoded.clone());
-    assert!((decoded == input));
+    let input = "encode-test";
+    let encoded = exchange.encode(input);
+    let decoded = exchange.decode(encoded);
+    assert!((decoded.as_str() == Some(input)));
 }
 pub fn testDecode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut input = Value::Str("decode-test".into());
-    let mut encoded = Value::from(exchange.encode(input.clone()));
-    let mut decoded = exchange.decode(encoded.clone());
-    assert!((decoded == input));
+    let input = "decode-test";
+    let encoded = exchange.encode(input);
+    let decoded = exchange.decode(encoded);
+    assert!((decoded.as_str() == Some(input)));
 }
 pub fn testEncodeDecode() {
     testEncode();

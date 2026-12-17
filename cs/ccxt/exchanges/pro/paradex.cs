@@ -108,11 +108,11 @@ public partial class paradex : ccxt.paradex
         // looked up again after each await: another watch may have subscribed one meanwhile, and a reconnect
         // starts a client without any. Each but the last is sent once the previous one is acknowledged
         await this.waitForPendingUnsubscribe(url, channels);
-        Int64 channelsLength = (channels).Count;
+        Int64 channelsLength = ((channels)?.Count ?? 0);
         for (int attempt = 0; attempt < ((int)channelsLength); attempt++)
         {
             List<Int64> pending = this.unsubscribedChannels(url, channels);
-            Int64 pendingLength = (pending).Count;
+            Int64 pendingLength = ((pending)?.Count ?? 0);
             if ((pendingLength < 2L))
             {
                 break;
@@ -123,7 +123,7 @@ public partial class paradex : ccxt.paradex
         }
         // the last one goes with the watch, so that an update sent right after it is not missed
         List<Int64> missing = this.unsubscribedChannels(url, channels);
-        Int64 missingLength = (missing).Count;
+        Int64 missingLength = ((missing)?.Count ?? 0);
         if ((missingLength == 0L))
         {
             return await this.watchMultiple<T>(url, messageHashes, null, channels);
@@ -148,7 +148,7 @@ public partial class paradex : ccxt.paradex
     public virtual string firstUnsubscribedChannel(string url, IList<object> channels)
     {
         WebSocketClient client = this.client(url);
-        for (int i = 0; i < (channels).Count; i++)
+        for (int i = 0; i < ((channels)?.Count ?? 0); i++)
         {
             if (!(((client.subscriptions != null && ((string)channels[i]) != null && client.subscriptions.ContainsKey(((string)channels[i]))))))
             {
@@ -162,7 +162,7 @@ public partial class paradex : ccxt.paradex
     {
         WebSocketClient client = this.client(url);
         List<Int64> result = new List<Int64>() {  };
-        for (int i = 0; i < (channels).Count; i++)
+        for (int i = 0; i < ((channels)?.Count ?? 0); i++)
         {
             if (!(((client.subscriptions != null && ((string)channels[i]) != null && client.subscriptions.ContainsKey(((string)channels[i]))))))
             {
@@ -212,7 +212,7 @@ public partial class paradex : ccxt.paradex
     public async virtual Task<bool> unsubscribeChannels(string url, string topic, IList<object> channels, IList<object> subMessageHashes, IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        for (int i = 0; i < (channels).Count; i++)
+        for (int i = 0; i < ((channels)?.Count ?? 0); i++)
         {
             string channel = ((string)channels[i]);
             try
@@ -247,7 +247,7 @@ public partial class paradex : ccxt.paradex
     {
         parameters ??= new Dictionary<string, object>();
         Int64? refused = 0L;
-        for (int i = 0; i < (channels).Count; i++)
+        for (int i = 0; i < ((channels)?.Count ?? 0); i++)
         {
             if ((i >= start))
             {
@@ -559,7 +559,7 @@ public partial class paradex : ccxt.paradex
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -625,7 +625,7 @@ public partial class paradex : ccxt.paradex
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> channels = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             string marketId = this.safeString(market, "id", "");
@@ -667,7 +667,7 @@ public partial class paradex : ccxt.paradex
         }
         List<object> filtered = this.filterBySinceLimit(cache, since, limitResolved, "timestamp", true);
         List<ccxt.Liquidation> result = new List<ccxt.Liquidation>();
-        for (int i = 0; i < (filtered).Count; i++)
+        for (int i = 0; i < ((filtered)?.Count ?? 0); i++)
         {
             result.Add(new ccxt.Liquidation(this.safeDict(filtered, i, new Dictionary<string, object>() {})));
         }
@@ -791,7 +791,7 @@ public partial class paradex : ccxt.paradex
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -885,7 +885,7 @@ public partial class paradex : ccxt.paradex
         WebSocketClient client = this.client(url);
         List<object> channels = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             // the feed the market is on, a market is on one of them at a time
@@ -1041,7 +1041,7 @@ public partial class paradex : ccxt.paradex
     public virtual void handleBookSideDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
         // a size of 0 removes the price level
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             List<object> bidAsk = this.parseOrderBookBidAsk(deltas[i], 0, 1);
             bookside.storeArray(bidAsk);
@@ -1112,7 +1112,7 @@ public partial class paradex : ccxt.paradex
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         IList<object> tickerSymbols = ((((symbolsNormalized == null))) ? new List<object>() {} : symbolsNormalized);
-        Int64 symbolsLength = (tickerSymbols).Count;
+        Int64 symbolsLength = ((tickerSymbols)?.Count ?? 0);
         string channel = "markets_summary";
         List<object> messageHashes = new List<object>();
         if ((symbolsLength > 0L))
@@ -1200,7 +1200,7 @@ public partial class paradex : ccxt.paradex
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         IList<object> tickerSymbols = ((((symbolsNormalized == null))) ? new List<object>() {} : symbolsNormalized);
-        Int64 symbolsLength = (tickerSymbols).Count;
+        Int64 symbolsLength = ((tickerSymbols)?.Count ?? 0);
         string channel = "markets_summary";
         string scopedHash = (channel + ":scoped");
         string url = this.getWsUrl();
@@ -1273,7 +1273,7 @@ public partial class paradex : ccxt.paradex
         string url = this.getWsUrl();
         string channel = "markets_summary";
         List<object> pendingHashes = new List<object>() { channel, (channel + ":scoped") };
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbols[i]));
             string pendingId = this.safeString(market, "id", "");
@@ -1293,7 +1293,7 @@ public partial class paradex : ccxt.paradex
         List<object> missing = new List<object>();
         List<object> missingHashes = new List<object>();
         // messageHashes[i] is the hash the summaries of symbols[i] resolve
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbols[i]));
             string marketId = this.safeString(market, "id", "");
@@ -1377,14 +1377,14 @@ public partial class paradex : ccxt.paradex
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         string url = this.getWsUrl();
         List<object> channels = new List<object>();
         List<object> messageHashes = new List<object>();
         if ((((symbolsNormalized != null)) && ((symbolsLength > 0L))))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 string marketId = this.safeString(market, "id", "");
@@ -1428,14 +1428,14 @@ public partial class paradex : ccxt.paradex
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         List<object> channels = new List<object>();
         List<object> subMessageHashes = new List<object>();
         List<object> bidAskSymbols = new List<object>();
         if ((((symbolsNormalized != null)) && ((symbolsLength > 0L))))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 string marketId = this.safeString(market, "id", "");
@@ -1695,7 +1695,7 @@ public partial class paradex : ccxt.paradex
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         if ((symbolsLength == 0L))
         {
@@ -1703,7 +1703,7 @@ public partial class paradex : ccxt.paradex
         }
         else if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 messageHashes.Add(((channel + ":") + ((string)symbolsNormalized[i])));
             }
@@ -1757,7 +1757,7 @@ public partial class paradex : ccxt.paradex
         // symbol and side, and the opposite side it still holds is flattened here
         string side = this.safeString(position, "side");
         List<object> cached = this.filterBySymbolSinceLimit(cache, symbol, null, null, true);
-        for (int i = 0; i < (cached).Count; i++)
+        for (int i = 0; i < ((cached)?.Count ?? 0); i++)
         {
             IDictionary<string, object> previous = ((IDictionary<string, object>)cached[i]);
             string previousSide = this.safeString(previous, "side");
@@ -1990,10 +1990,10 @@ public partial class paradex : ccxt.paradex
         List<object> messageHashes = new List<object>();
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
-                for (int i = 0; i < (symbolsNormalized).Count; i++)
+                for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
                 {
                     string messageHash = ((channel + ".") + ((string)symbolsNormalized[i]));
                     messageHashes.Add(messageHash);
@@ -2295,21 +2295,21 @@ public partial class paradex : ccxt.paradex
         List<object> result = new List<object>();
         Int64 end = this.parseToInt(frameLength);
         Int64 total = this.parseToInt(count);
-        double? position = this.parseToInt(offset);
+        Int64? position = this.parseToInt(offset);
         for (int i = 0; i < ((int)total); i++)
         {
             if ((position >= end))
             {
                 return result;
             }
-            Int64? length = this.parseToInt(this.sbeReadUint(frameHex, (position ?? 0.0), 1L));
+            Int64? length = this.parseToInt(this.sbeReadUint(frameHex, ((double)(position ?? 0L)), 1L));
             Int64? next = this.parseToInt(this.sum(position, 1, length));
             if ((next > end))
             {
                 return new List<object>();
             }
-            result.Add(this.sbeReadString(frameHex, ((position ?? 0.0) + 1.0), length));
-            position = ((double?)next);
+            result.Add(this.sbeReadString(frameHex, ((double)((position ?? 0L) + 1L)), length));
+            position = next;
         }
         return result;
     }
@@ -2328,7 +2328,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 2L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;
@@ -2352,7 +2352,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 1L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;
@@ -2404,7 +2404,7 @@ public partial class paradex : ccxt.paradex
             }
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)(position ?? 0L)), 1L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;
@@ -2439,7 +2439,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 1L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;
@@ -2475,7 +2475,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 1L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;
@@ -2499,7 +2499,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 4L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 4L))
         {
             return null;
@@ -2525,7 +2525,7 @@ public partial class paradex : ccxt.paradex
         // a uint8 bitset, names[bit] for each set bit, an empty name for a bit the schema leaves unused
         List<object> flags = new List<object>();
         Int64? bits = this.parseToInt(this.sbeReadUint(frameHex, ((double)offset), 1L));
-        for (int i = 0; i < (names).Count; i++)
+        for (int i = 0; i < ((names)?.Count ?? 0); i++)
         {
             Int64 bit = this.parseToInt(((bits ?? 0L) % 2L));
             string name = this.safeString(names, i, "");
@@ -2554,7 +2554,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 6L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 5L))
         {
             return null;
@@ -2589,7 +2589,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 2L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;
@@ -2623,7 +2623,7 @@ public partial class paradex : ccxt.paradex
             return null;
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, ((double)this.sum(blockLength, 8)), 1L, ((double)(frameLength ?? 0L)));
-        Int64 stringsLength = (strings).Count;
+        Int64 stringsLength = ((strings)?.Count ?? 0);
         if ((stringsLength < 1L))
         {
             return null;

@@ -9,6 +9,6 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testSum() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testSum".into()), exchange.sum(&[Value::Int(2i64)]), Value::Int(2i64)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testSum".into()), exchange.sum(&[Value::Int(2i64), Value::Int(30i64), Value::Int(400i64)]), Value::Int(432i64)]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testSum".into()), exchange.sum(&[&Value::Int(2i64)]), Value::Int(2i64)]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testSum".into()), exchange.sum(&[&Value::Int(2i64), &Value::Int(30i64), &Value::Int(400i64)]), Value::Int(432i64)]);
 }

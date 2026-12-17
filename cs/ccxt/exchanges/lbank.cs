@@ -104,7 +104,7 @@ public partial class lbank : Exchange
             string id = this.safeString(this.safeDict(chains, 0, new Dictionary<string, object>() {}), "assetCode");
             string code = this.safeCurrencyCode(id);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
-            for (int j = 0; j < (chains).Count; j++)
+            for (int j = 0; j < ((chains)?.Count ?? 0); j++)
             {
                 IDictionary<string, object> networkEntry = this.safeDict(chains, j);
                 string networkId = this.safeString(networkEntry, "chain");
@@ -358,7 +358,7 @@ public partial class lbank : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -845,7 +845,7 @@ public partial class lbank : Exchange
         List<object> balances = this.safeList(data, "balances");
         if ((balances != null))
         {
-            for (int i = 0; i < (balances).Count; i++)
+            for (int i = 0; i < ((balances)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> item = this.safeDict(balances, i);
                 string currencyId = this.safeString(item, "asset");
@@ -2441,7 +2441,7 @@ public partial class lbank : Exchange
         //    ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> fee = ((IDictionary<string, object>)response[i]);
             bool? canWithdraw = this.safeBool(fee, "canWithDraw", false);

@@ -466,7 +466,7 @@ public partial class bingx : ccxt.bingx
             this.trades[symbol] = new ccxt.pro.ArrayCache(limit);
         }
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
-        for (int j = 0; j < (trades).Count; j++)
+        for (int j = 0; j < ((trades)?.Count ?? 0); j++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(trades[j]));
         }
@@ -818,7 +818,7 @@ public partial class bingx : ccxt.bingx
             ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
         ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key29 && ((symbol) is string _key27 && this.ohlcvs?.TryGetValue(_key27, out var _item26) == true ? _item26 : null)?.TryGetValue(_key29, out var _item28) == true && _item28 is ccxt.pro.ArrayCacheByTimestamp _found30 ? _found30 : null);
-        for (int i = 0; i < (candles).Count; i++)
+        for (int i = 0; i < ((candles)?.Count ?? 0); i++)
         {
             object candle = candles[i];
             List<object> parsed = this.parseWsOHLCV(candle, market);
@@ -1329,7 +1329,7 @@ public partial class bingx : ccxt.bingx
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "type", type }, { "subType", "linear" } }));
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -1436,7 +1436,7 @@ public partial class bingx : ccxt.bingx
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "swap:positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1505,7 +1505,7 @@ public partial class bingx : ccxt.bingx
                 string url = ((baseUrl + "?listenKey=") + listenKey);
                 WebSocketClient client = this.client(url);
                 List<object> messageHashes = this.findMessageHashes(client, "");
-                for (int j = 0; j < (messageHashes).Count; j++)
+                for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                 {
                     string messageHash = ((string)messageHashes[j]);
                     client.reject(error, messageHash);
@@ -1714,7 +1714,7 @@ public partial class bingx : ccxt.bingx
                 {
                     // Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     // Match both id and symbol: several cached orders can share a symbol.
-                    for (int i = 0; i < (orderRows).Count; i++)
+                    for (int i = 0; i < ((orderRows)?.Count ?? 0); i++)
                     {
                         IDictionary<string, object> previousOrder = ((IDictionary<string, object>)orderRows[i]);
                         if ((((this.safeString(previousOrder, "id") == orderId)) && ((this.safeString(previousOrder, "symbol") == parsedOrder.symbol))))

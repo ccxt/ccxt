@@ -50,10 +50,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("limit")));
         Long userLimit = this.safeInteger(parameters, "limit");
@@ -80,10 +80,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} the raw (unparsed) sx.bet market objects
      */
     public CompletableFuture<List<Object>> fetchRawMarketsPaged(Map<String, Object> extra, Long userLimit) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsPagedCore(extra, userLimit)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsPagedCore(extra, userLimit));
     }
 
-    private Object fetchRawMarketsPagedCore(Map<String, Object> extra, Long userLimit) {
+    private List<Object> fetchRawMarketsPagedCore(Map<String, Object> extra, Long userLimit) {
         if (extra == null) { extra = new HashMap<String, Object>(); }
         Long pageSize = this.safeInteger(this.options, "marketsPageSize", 100L);
         Long maxPages = this.safeInteger(this.options, "maxMarketsPages", 50L);
@@ -292,7 +292,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} an array of event structures
      */
     public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchEventsCore(Map<String, Object> parameters) {
@@ -534,10 +534,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object} the cached obv3 metadata data object
      */
     public CompletableFuture<Map<String, Object>> loadSxObv3Metadata() {
-        return BaseExchange.supplyAsync(() -> this.loadSxObv3MetadataCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.loadSxObv3MetadataCore());
     }
 
-    private Object loadSxObv3MetadataCore() {
+    private Map<String, Object> loadSxObv3MetadataCore() {
         Map<String, Object> cached = this.safeDict(this.options, "sxObv3Metadata", (Map<String, Object>) null);
         if (((cached) != null)) {
             return cached;
@@ -605,10 +605,10 @@ public class Sxbet extends SxbetApi {
      * @returns {string} the token's on-chain name
      */
     public CompletableFuture<String> fetchErc20Name(String rpcUrl, String tokenAddress) {
-        return BaseExchange.supplyAsync(() -> this.fetchErc20NameCore(rpcUrl, tokenAddress)).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.fetchErc20NameCore(rpcUrl, tokenAddress));
     }
 
-    private Object fetchErc20NameCore(String rpcUrl, String tokenAddress) {
+    private String fetchErc20NameCore(String rpcUrl, String tokenAddress) {
         String nameCallData = "0x06fdde03";
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("to", tokenAddress);
@@ -672,10 +672,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object} the raw proxy data ({obv3ProxyWalletAddress, deployed, multisigSafeAddress})
      */
     public CompletableFuture<Map<String, Object>> fetchSxbetProxy() {
-        return BaseExchange.supplyAsync(() -> this.fetchSxbetProxyCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSxbetProxyCore());
     }
 
-    private Object fetchSxbetProxyCore() {
+    private Map<String, Object> fetchSxbetProxyCore() {
         Map<String, Object> response = (this.sxbetPrivateGetUserProxy()).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         return data;
@@ -696,10 +696,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object} a dict with the raw response and the transfer sessionId
      */
     public CompletableFuture<Map<String, Object>> approve(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.approveCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.approveCore(parameters));
     }
 
-    private Object approveCore(Map<String, Object> parameters) {
+    private Map<String, Object> approveCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Double amount = this.safeNumber(parameters, "amount", null);
@@ -1107,7 +1107,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
@@ -1161,7 +1161,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters) {
@@ -1183,10 +1183,10 @@ public class Sxbet extends SxbetApi {
     }
 
     public CompletableFuture<Map<String, Object>> cancelSxbetOrdersPage(String eventId, Map<String, Object> rest) {
-        return BaseExchange.supplyAsync(() -> this.cancelSxbetOrdersPageCore(eventId, rest)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelSxbetOrdersPageCore(eventId, rest));
     }
 
-    private Object cancelSxbetOrdersPageCore(String eventId, Map<String, Object> rest) {
+    private Map<String, Object> cancelSxbetOrdersPageCore(String eventId, Map<String, Object> rest) {
         if (((eventId) != null)) {
             // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
             // body-less DELETE params
@@ -1320,7 +1320,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1353,10 +1353,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchOpenOrders(outcome, since, limit, parameters)).join();
     }
@@ -1406,7 +1406,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1447,7 +1447,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1606,7 +1606,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
@@ -1725,7 +1725,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of prediction settlement structures
      */
     public CompletableFuture<List<PredictionSettlement>> fetchSettlements(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementsCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionSettlement::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementsCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionSettlement ? (PredictionSettlement) _el : new PredictionSettlement(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchSettlementsCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1847,10 +1847,10 @@ public class Sxbet extends SxbetApi {
      * @returns {object} the raw snapshot data
      */
     public CompletableFuture<Map<String, Object>> fetchSxbetBookSnapshot(String marketHash) {
-        return BaseExchange.supplyAsync(() -> this.fetchSxbetBookSnapshotCore(marketHash)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSxbetBookSnapshotCore(marketHash));
     }
 
-    private Object fetchSxbetBookSnapshotCore(String marketHash) {
+    private Map<String, Object> fetchSxbetBookSnapshotCore(String marketHash) {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("marketHash", marketHash);
         Map<String, Object> response = (this.sxbetPublicGetOrderbookV3Snapshot(request)).join();
@@ -1894,16 +1894,16 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} the raw bestOdds rows ({marketHash, outcomeOne, outcomeTwo})
      */
     public CompletableFuture<List<Object>> fetchSxbetBestOdds(List<String> marketHashes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSxbetBestOddsCore(marketHashes, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSxbetBestOddsCore(marketHashes, parameters));
     }
 
-    private Object fetchSxbetBestOddsCore(List<String> marketHashes, Map<String, Object> parameters) {
+    private List<Object> fetchSxbetBestOddsCore(List<String> marketHashes, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("marketHashes", String.join(",", marketHashes));
         Map<String, Object> response = (this.sxbetPrivateGetOrdersV3OddsBest(this.extend(request, parameters))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.safeList(data, "bestOdds", new ArrayList<Object>());
+        return (List<Object>) (Object) (this.safeList(data, "bestOdds", new ArrayList<Object>()));
     }
 
     /**
@@ -2240,10 +2240,10 @@ public class Sxbet extends SxbetApi {
      * @returns {string} the JWT connection token
      */
     public CompletableFuture<String> fetchSxbetRealtimeToken() {
-        return BaseExchange.supplyAsync(() -> this.fetchSxbetRealtimeTokenCore()).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSxbetRealtimeTokenCore());
     }
 
-    private Object fetchSxbetRealtimeTokenCore() {
+    private String fetchSxbetRealtimeTokenCore() {
         if (((this.apiKey) == null)) {
             throw new ArgumentsRequired((this.id + " websocket streaming requires the apiKey credential - the realtime token endpoint authenticates with the X-Api-Key header"));
         }
@@ -2253,10 +2253,10 @@ public class Sxbet extends SxbetApi {
     }
 
     public CompletableFuture<Boolean> connectSxbetCentrifugo(String url) {
-        return BaseExchange.supplyAsync(() -> this.connectSxbetCentrifugoCore(url)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.connectSxbetCentrifugoCore(url));
     }
 
-    private Object connectSxbetCentrifugoCore(String url) {
+    private Boolean connectSxbetCentrifugoCore(String url) {
         // Centrifugo requires a token-carrying connect command before any subscribe. This sends it once
         // per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
@@ -2279,7 +2279,7 @@ public class Sxbet extends SxbetApi {
             return null;
         }
         // connect is in flight, sent by a concurrent subscribe - wait on the shared reply future
-        return ((client).future("centrifugoConnected")).getFuture().join();
+        return (Boolean) (((client).future("centrifugoConnected")).getFuture().join());
     }
 
     public CompletableFuture<Object> pong(Client client) {
@@ -2293,10 +2293,10 @@ public class Sxbet extends SxbetApi {
     }
 
     public CompletableFuture<io.github.ccxt.ws.ArrayCache> subscribeSxbetChannel(String messageHash, String channel) {
-        return BaseExchange.supplyAsync(() -> this.subscribeSxbetChannelCore(messageHash, channel)).thenApply(res -> (io.github.ccxt.ws.ArrayCache) res);
+        return BaseExchange.supplyAsync(() -> this.subscribeSxbetChannelCore(messageHash, channel));
     }
 
-    private Object subscribeSxbetChannelCore(String messageHash, String channel) {
+    private io.github.ccxt.ws.ArrayCache subscribeSxbetChannelCore(String messageHash, String channel) {
         String url = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), "ws");
         // finish the connect handshake first so the subscribe frame follows the connect reply
         (this.connectSxbetCentrifugo(url)).join();
@@ -2640,7 +2640,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -2738,7 +2738,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -2794,7 +2794,7 @@ public class Sxbet extends SxbetApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {

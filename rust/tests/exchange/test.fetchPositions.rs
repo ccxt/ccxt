@@ -8,20 +8,22 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchPositions(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchPositions".into());
-    let mut now = exchange.milliseconds();
-    let mut positions = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), positions.clone(), symbol.clone()]);
+pub async fn testFetchPositions(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchPositions";
+    let now = exchange.milliseconds();
+    let positions = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), positions.clone(), Value::from(symbol)]);
     for i in 0i64..(positions.len() as i64) {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positions.read(&Value::Int(i)), Value::Null, Value::Int(now));
+        { let __v0 = positions.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, None, now) };
     }
-    let mut positionsForSymbol = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::Array(vec![symbol.clone()])]).await;
+    let positionsForSymbol = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::Array(vec![Value::from(symbol)])]).await;
     assert!(matches!(&positionsForSymbol, Value::Arr(_)));
-    let mut positionsForSymbolLength = (positionsForSymbol.len() as i64);
+    let positionsForSymbolLength = (positionsForSymbol.len() as i64);
     assert!((positionsForSymbolLength <= 4i64));
     for i in 0i64..(positionsForSymbol.len() as i64) {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbol.read(&Value::Int(i)), symbol.clone(), Value::Int(now));
+        { let __v1 = positionsForSymbol.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v1 { Value::Dict(d) => Some(d), _ => None }, symbol, now) };
     }
     return Value::Bool(true);
 }

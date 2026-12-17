@@ -312,7 +312,7 @@ public partial class coinbase : Exchange
         if ((accountId == null))
         {
             List<object> accounts = await this.loadAccounts();
-            for (int i = 0; i < (accounts).Count; i++)
+            for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> account = ((IDictionary<string, object>)accounts[i]);
                 if ((((this.safeString(account, "code") == code)) && ((this.safeString(account, "type") == "wallet"))))
@@ -1439,7 +1439,7 @@ public partial class coinbase : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         Dictionary<string, object> networks = new Dictionary<string, object>() {};
         Dictionary<string, object> networksById = new Dictionary<string, object>() {};
-        for (int i = 0; i < (currencies).Count; i++)
+        for (int i = 0; i < ((currencies)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currency = ((IDictionary<string, object>)currencies[i]);
             string assetId = this.safeString(currency, "asset_id");
@@ -2108,7 +2108,7 @@ public partial class coinbase : Exchange
         Dictionary<string, object> response = await this.v2PrivateGetAccountsAccountIdTransactions(this.extend(request, paramsValue));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         List<ccxt.LedgerEntry> ledger = this.parseLedger(((IReadOnlyList<object>)data), currency, since, limit);
-        Int64 length = (ledger).Count;
+        Int64 length = ((ledger)?.Count ?? 0);
         if ((length > 0L))
         {
             Int64 lastIndex = (length - 1L);
@@ -2444,7 +2444,7 @@ public partial class coinbase : Exchange
             await this.loadMarkets();
         }
         List<object> accounts = await this.loadAccounts(false, parameters);
-        for (int i = 0; i < (accounts).Count; i++)
+        for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> account = ((IDictionary<string, object>)accounts[i]);
             if ((this.safeString(account, "code") == code))
@@ -4252,7 +4252,7 @@ public partial class coinbase : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             Dictionary<string, object> id = this.extend(this.parseDepositMethodId(((IDictionary<string, object>)ids[i])), parameters);
             result.Add(id);
@@ -4601,7 +4601,7 @@ public partial class coinbase : Exchange
         double? taker_fee = this.safeNumber(data, "taker_fee_rate");
         double? maker_fee = this.safeNumber(data, "maker_fee_rate");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             Dictionary<string, object> market = this.market(symbol);
@@ -4945,10 +4945,17 @@ public partial class coinbase : Exchange
             }
         }
         bool? advancedTrade = this.safeBool(this.options, "advanced", false);
-        IDictionary<string, object> envelope = ((((((response == null)) || ((response) is IList<object>)))) ? new Dictionary<string, object>() {} : ((IDictionary<string, object>)response));
-        if ((!(((envelope != null && envelope.ContainsKey("data")))) && !((advancedTrade == true))))
+        if (!((advancedTrade == true)))
         {
-            throw new ExchangeError(((this.id + " failed due to a malformed response ") + this.json(response)));
+            if (((((response == null)) || ((response) is IList<object>)) || !(this.isDictionary(response))))
+            {
+                throw new ExchangeError(((this.id + " failed due to a malformed response ") + this.json(response)));
+            }
+            IDictionary<string, object> envelope = ((IDictionary<string, object>)response);
+            if (!(((envelope != null && envelope.ContainsKey("data")))))
+            {
+                throw new ExchangeError(((this.id + " failed due to a malformed response ") + this.json(response)));
+            }
         }
         return null;
     }

@@ -9,6 +9,6 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub async fn testSetMarketsFromExchange() -> Value {
     let mut emptyExchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sample0".into()))])));
-    Value::Dict(emptyExchange.describe());
+    emptyExchange.describe();
     Value::Null
 }

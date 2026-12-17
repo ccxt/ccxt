@@ -6,6 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.mexc import ImplicitAPI
 import hashlib
+from typing import Optional
 from ccxt.base.types import Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, IndexType, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, MarketInterface, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
@@ -3989,7 +3990,7 @@ class mexc(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, (orderType), orderType)
 
-    def fetch_account_helper(self, type: Str, params: dict) -> dict:
+    def fetch_account_helper(self, type: Str, params: dict) -> Optional[dict]:
         if type == 'spot':
             return self.spotPrivateGetAccount(params)
         elif type == 'swap':
@@ -4393,7 +4394,7 @@ class mexc(Exchange, ImplicitAPI):
                 request['start_time'] = since
                 end = self.safe_integer(paramsMarketType, 'end_time')
                 if end is None:
-                    request['end_time'] = sum(x for x in (since, self.options['maxTimeTillEnd']) if isinstance(x, (int, float)))
+                    request['end_time'] = (since + (self.options['maxTimeTillEnd'] if isinstance(self.options['maxTimeTillEnd'], (int, float)) else 0))
             if limit is not None:
                 request['page_size'] = limit
             response = self.contractPrivateGetOrderListOrderDeals(self.extend(request, paramsMarketType))
@@ -4652,14 +4653,19 @@ class mexc(Exchange, ImplicitAPI):
 
     def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
+        # fetchFundingRate, fetchFundingRates
+        #
         #     {
         #         "symbol": "BTC_USDT",
-        #         "fundingRate": 0.000014,
-        #         "maxFundingRate": 0.003,
-        #         "minFundingRate": -0.003,
+        #         "fundingRate": 0.000074,
+        #         "maxFundingRate": 0.0018,
+        #         "minFundingRate": -0.0018,
         #         "collectCycle": 8,
-        #         "nextSettleTime": 1643241600000,
-        #         "timestamp": 1643240373359
+        #         "nextSettleTime": 1797465600000,
+        #         "timestamp": 1797446612372,
+        #         "idxPrice": 42962,
+        #         "fairPrice": 42946.2,
+        #         "fundingType": 0
         #     }
         #
         # watchFundingRate
@@ -4682,8 +4688,8 @@ class mexc(Exchange, ImplicitAPI):
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': None,
-            'indexPrice': None,
+            'markPrice': self.safe_number(contract, 'fairPrice'),
+            'indexPrice': self.safe_number(contract, 'idxPrice'),
             'interestRate': None,
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
@@ -4735,12 +4741,15 @@ class mexc(Exchange, ImplicitAPI):
         #         "code": 0,
         #         "data": {
         #             "symbol": "BTC_USDT",
-        #             "fundingRate": 0.000014,
-        #             "maxFundingRate": 0.003,
-        #             "minFundingRate": -0.003,
+        #             "fundingRate": 0.000074,
+        #             "maxFundingRate": 0.0018,
+        #             "minFundingRate": -0.0018,
         #             "collectCycle": 8,
-        #             "nextSettleTime": 1643241600000,
-        #             "timestamp": 1643240373359
+        #             "nextSettleTime": 1797465600000,
+        #             "timestamp": 1797446612372,
+        #             "idxPrice": 42962,
+        #             "fairPrice": 42946.2,
+        #             "fundingType": 0
         #         }
         #     }
         #
@@ -6209,14 +6218,13 @@ class mexc(Exchange, ImplicitAPI):
         }
 
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None) -> list:
-        # *
-        # @ignore
-        # @method
-        # @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {bool} [params.margin] true for trading spot-margin
-        # @returns {Array} the marginMode in lowercase
-        #
+        """
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.margin]: True for trading spot-margin
+        :returns Array: the marginMode in lowercase
+        """
         defaultType = self.safe_string(self.options, 'defaultType')
         isMargin = self.safe_bool(params, 'margin', False)
         marginMode, paramsMarginMode = super(mexc, self).handle_margin_mode_and_params(methodName, params, defaultValue)

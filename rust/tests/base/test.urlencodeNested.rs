@@ -9,11 +9,11 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencodeNested() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut dict2 = Value::Map(indexmap::IndexMap::from([("b".to_string(), Value::Map(indexmap::IndexMap::from([("c".to_string(), Value::Int(2i64)), ("target".to_string(), Value::Str("+&".into()))]))), ("d".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)]))]));
-    let mut expected2a = Value::Str("b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2".into());
-    let mut expected2c = Value::Str("b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2".into());
-    let mut expected2b = Value::Str("d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26".into());
-    let mut expected2d = Value::Str("d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2".into());
-    let mut result2 = exchange.urlencode_nested(dict2.clone(), &[]);
-    assert!(((((Value::from(result2.clone()) == expected2a) || (Value::from(result2.clone()) == expected2b)) || (Value::from(result2.clone()) == expected2c)) || (Value::from(result2.clone()) == expected2d)));
+    let dict2 = std::sync::Arc::new(indexmap::IndexMap::from([("b".to_string(), Value::Map(indexmap::IndexMap::from([("c".to_string(), Value::Int(2i64)), ("target".to_string(), Value::Str("+&".into()))]))), ("d".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)]))]));
+    let expected2a = "b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2";
+    let expected2c = "b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2";
+    let expected2b = "d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26";
+    let expected2d = "d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2";
+    let result2 = exchange.urlencode_nested(&dict2, &[]);
+    assert!(((((result2.as_str() == expected2a) || (result2.as_str() == expected2b)) || (result2.as_str() == expected2c)) || (result2.as_str() == expected2d)));
 }

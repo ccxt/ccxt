@@ -815,7 +815,7 @@ public partial class bit2me : ccxt.bit2me
                     // the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     string scopedPrefix = (messageHash + ":");
                     List<object> pendingHashes = this.findMessageHashes(client, "");
-                    for (int i = 0; i < (pendingHashes).Count; i++)
+                    for (int i = 0; i < ((pendingHashes)?.Count ?? 0); i++)
                     {
                         string pendingHash = ((string)pendingHashes[i]);
                         if ((pendingHash).StartsWith(scopedPrefix))

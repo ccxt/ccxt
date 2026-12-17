@@ -8,42 +8,43 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testLoadMarkets(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method = Value::Str("loadMarkets".into());
-    let mut markets = crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
+pub async fn testLoadMarkets(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "loadMarkets";
+    let markets = crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
     assert!(matches!(&exchange.markets(), Value::Dict(_)));
     assert!(matches!(&exchange.symbols(), Value::Arr(_)));
-    let mut symbolsLength = (exchange.symbols().len() as i64);
-    assert!((exchange.markets() != Value::Null));
-    let mut marketKeys = exchange.markets().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
-    let mut marketKeysLength = (marketKeys.len() as i64);
+    let symbolsLength = (exchange.symbols().len() as i64);
+    assert!(!matches!(&exchange.markets(), Value::Null));
+    let marketKeys = std::sync::Arc::new(exchange.markets().as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let marketKeysLength = (marketKeys.len() as i64);
     assert!((symbolsLength > 0i64));
     assert!((marketKeysLength > 0i64));
-    assert!((Value::Int(symbolsLength) == Value::Int(marketKeysLength)));
-    let mut marketsDict = exchange.extend(markets.clone(), &[Value::Map(indexmap::IndexMap::new())]);
-    let mut marketValues = marketsDict.as_map().into_iter().flat_map(indexmap::IndexMap::values).cloned().collect::<Vec<Value>>();
+    assert!((symbolsLength == marketKeysLength));
+    let marketsDict = exchange.extend(markets, &[Value::Map(indexmap::IndexMap::new())]);
+    let marketValues = std::sync::Arc::new(if let Value::Dict(__m) = marketsDict { std::sync::Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
     for i in 0i64..(marketValues.len() as i64) {
-        let mut marketItem = exchange.safe_dict(&Value::Array(marketValues.clone()), Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
-        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketItem.clone());
+        let marketItem = if let Value::Dict(__d) = exchange.safe_dict(&marketValues, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+        testMarket(&exchange, skippedProperties, method, Some(&marketItem));
     }
-    let mut marketTypes = vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into())];
-    let mut collectedTypes = Vec::<Value>::new();
-    let mut allMarkets = exchange.markets().as_map().into_iter().flat_map(indexmap::IndexMap::values).cloned().collect::<Vec<Value>>();
+    let marketTypes = std::sync::Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into())]);
+    let mut collectedTypes = ccxt::value::List::default();
+    let allMarkets = std::sync::Arc::new(if let Value::Dict(__m) = exchange.markets() { std::sync::Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
     for i in 0i64..(allMarkets.len() as i64) {
-        let mut market = exchange.safe_dict(&Value::Array(allMarkets.clone()), Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]);
-        if !(exchange.in_array(market.key_read("type"), Value::Array(collectedTypes.clone()))) {
-            collectedTypes.push(market.key_read("type"));
+        let market = if let Value::Dict(__d) = exchange.safe_dict(&allMarkets, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+        if !({ let __n = market.get("type").unwrap_or(&ccxt::value::NULL); ccxt::exchange_stubs::ContainerArg::any_item(&(&collectedTypes), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
+            { let item = (&market).key_read("type"); std::sync::Arc::make_mut(&mut collectedTypes).push(item); };
         }
     }
     for i in 0i64..(marketTypes.len() as i64) {
-        let mut mType = marketTypes.get(i as usize).cloned().unwrap_or(Value::Null);
-        if ((exchange.has().read(&mType) != Value::Null) && (exchange.has().read(&mType) != Value::Bool(false))) {
-            let mut skipMarketTypes = (skippedProperties.as_map().is_some_and(|d| d.contains_key("optionsNotLoadedByDefault")) && (mType == Value::Str("option".into())));
-            assert!((exchange.in_array(mType.clone(), Value::Array(collectedTypes.clone())) || skipMarketTypes));
+        let mType = marketTypes.get(i as usize).and_then(Value::as_str);
+        if (!matches!(&exchange.has().read(&Value::from(mType)), Value::Null) && (exchange.has().read(&Value::from(mType)) != Value::Bool(false))) {
+            let skipMarketTypes = (skippedProperties.is_some_and(|d| d.contains_key("optionsNotLoadedByDefault")) && (mType == Some("option")));
+            assert!(({ let __n = Value::from(mType); ccxt::exchange_stubs::ContainerArg::any_item(&(&collectedTypes), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) } || skipMarketTypes));
         } else {
-            if (exchange.has().read(&mType) == Value::Bool(false)) {
-                let mut isKnownException = skippedProperties.as_map().is_some_and(|d| d.contains_key(&mType.to_string()));
-                assert!((!(exchange.in_array(mType.clone(), Value::Array(collectedTypes.clone()))) || isKnownException));
+            if (exchange.has().read(&Value::from(mType)) == Value::Bool(false)) {
+                let isKnownException = skippedProperties.is_some_and(|d| d.contains_key(mType.unwrap_or("null")));
+                assert!((!({ let __n = Value::from(mType); ccxt::exchange_stubs::ContainerArg::any_item(&(&collectedTypes), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) || isKnownException));
             }
         }
     }

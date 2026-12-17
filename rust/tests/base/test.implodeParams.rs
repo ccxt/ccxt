@@ -9,9 +9,9 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testImplodeParams() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut path = Value::Str("v2/watchlists/{timeframe_id}/{symbol_id}".into());
-    let mut params = Value::Map(indexmap::IndexMap::from([("timeframe_id".to_string(), Value::Str("1m".into())), ("symbol_id".to_string(), Value::Str("BTC/USDT".into())), ("extra_param".to_string(), Value::Str("should_be_ignored".into()))]));
-    let mut expected = Value::Str("v2/watchlists/1m/BTC/USDT".into());
-    let mut result = exchange.implode_params(path.clone(), params.clone());
-    assert!((Value::from(result.clone()) == expected));
+    let path = "v2/watchlists/{timeframe_id}/{symbol_id}";
+    let params = std::sync::Arc::new(indexmap::IndexMap::from([("timeframe_id".to_string(), Value::Str("1m".into())), ("symbol_id".to_string(), Value::Str("BTC/USDT".into())), ("extra_param".to_string(), Value::Str("should_be_ignored".into()))]));
+    let expected = "v2/watchlists/1m/BTC/USDT";
+    let result = exchange.implode_params(Value::from(path), &Value::Dict(params));
+    assert!((result.as_str() == expected));
 }

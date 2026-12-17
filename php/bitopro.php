@@ -480,7 +480,7 @@ class bitopro extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $active = (!$this->safe_bool($market, 'maintain', false));
         $id = $this->safe_string($market, 'pair');
         if ($id === null) {
