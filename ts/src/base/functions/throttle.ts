@@ -33,6 +33,7 @@ class Throttler {
     };
     timestamps: { timestamp: number; cost: number }[];
     totalCost: number;              // running sum of timestamps[].cost, kept in sync incrementally
+    idleSince: Num;                 // leaky bucket
 
     constructor (config) {
         this.config = {
@@ -54,6 +55,7 @@ class Throttler {
         this.running = false;
         this.timestamps = [];
         this.totalCost = 0;
+        this.idleSince = undefined;
     }
 
     // pops the front of the queue without the O(n) element shift that Array#shift performs;
@@ -82,6 +84,13 @@ class Throttler {
 
     async leakyBucketLoop () {
         let lastTimestamp = now ();
+        // Pay down debt accrued while the loop was stopped; cap at 0 (not capacity)
+        // so idle time cannot bank a burst.
+        if ((this.idleSince !== undefined) && (this.config['tokens'] < 0)) {
+            const idle = Math.max (0, lastTimestamp - this.idleSince);
+            const refilled = this.config['tokens'] + (this.config['refillRate'] * idle);
+            this.config['tokens'] = Math.min (refilled, 0);
+        }
         while (this.running) {
             const { resolver, cost } = this.queue[this.queueHead];
             if (this.config['tokens'] >= 0) {
@@ -102,6 +111,9 @@ class Throttler {
                 this.config['tokens'] = Math.min (tokens, this.config['capacity']);
             }
         }
+        // Sample now () rather than lastTimestamp, which stays stale across
+        // zero-sleep releases and would credit pre-release time to new debt.
+        this.idleSince = now ();
     }
 
     async rollingWindowLoop() {
