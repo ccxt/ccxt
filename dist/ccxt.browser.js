@@ -90002,6 +90002,139 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 3
         });
     }
+    privatePostGetClosedStrategies(params = {}) {
+        return this.request('GetClosedStrategies', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostGetOpenStrategies(params = {}) {
+        return this.request('GetOpenStrategies', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostListAccountTransfers(params = {}) {
+        return this.request('ListAccountTransfers', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    privatePostQueryStrategies(params = {}) {
+        return this.request('QueryStrategies', [
+            'private'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1FeesMethodId(params = {}) {
+        return this.request('v1/fees/{method_id}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Addresses(params = {}) {
+        return this.request('v1/addresses', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1AssetsDirection(params = {}) {
+        return this.request('v1/assets/{direction}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV2DepositAddresses(params = {}) {
+        return this.request('v2/deposit/addresses', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1LimitsDepositAssetClassAsset(params = {}) {
+        return this.request('v1/limits/deposit/{asset_class}/{asset}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Deposits(params = {}) {
+        return this.request('v1/deposits', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1MethodsDirection(params = {}) {
+        return this.request('v1/methods/{direction}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Networks(params = {}) {
+        return this.request('v1/networks', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1LimitsWithdrawalAssetClassAsset(params = {}) {
+        return this.request('v1/limits/withdrawal/{asset_class}/{asset}', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingGetV1Withdrawals(params = {}) {
+        return this.request('v1/withdrawals', [
+            'funding'
+        ], 'GET', params, {
+            'cost': 3
+        });
+    }
+    fundingPostV1Addresses(params = {}) {
+        return this.request('v1/addresses', [
+            'funding'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    fundingPostV1Withdrawals(params = {}) {
+        return this.request('v1/withdrawals', [
+            'funding'
+        ], 'POST', params, {
+            'cost': 3
+        });
+    }
+    fundingPutV1DepositAddress(params = {}) {
+        return this.request('v1/deposit/address', [
+            'funding'
+        ], 'PUT', params, {
+            'cost': 3
+        });
+    }
+    fundingPutV1AddressesId(params = {}) {
+        return this.request('v1/addresses/{id}', [
+            'funding'
+        ], 'PUT', params, {
+            'cost': 3
+        });
+    }
+    fundingDeleteV1AddressesId(params = {}) {
+        return this.request('v1/addresses/{id}', [
+            'funding'
+        ], 'DELETE', params, {
+            'cost': 3
+        });
+    }
 }
 /* export default */ const __rspack_default_export = (Exchange);
 
@@ -418647,6 +418780,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLedgerEntry': true,
                 'fetchLeverageTiers': false,
@@ -418690,6 +418824,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 'api': {
                     'public': 'https://api.kraken.com',
                     'private': 'https://api.kraken.com',
+                    'funding': 'https://api.kraken.com',
                     'zendesk': 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles'
                 },
                 'www': 'https://www.kraken.com',
@@ -418987,6 +419122,73 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                             'cost': 3
                         },
                         'Earn/Allocations': {
+                            'cost': 3
+                        },
+                        'GetClosedStrategies': {
+                            'cost': 3
+                        },
+                        'GetOpenStrategies': {
+                            'cost': 3
+                        },
+                        'ListAccountTransfers': {
+                            'cost': 3
+                        },
+                        'QueryStrategies': {
+                            'cost': 3
+                        }
+                    }
+                },
+                'funding': {
+                    'get': {
+                        'v1/fees/{method_id}': {
+                            'cost': 3
+                        },
+                        'v1/addresses': {
+                            'cost': 3
+                        },
+                        'v1/assets/{direction}': {
+                            'cost': 3
+                        },
+                        'v2/deposit/addresses': {
+                            'cost': 3
+                        },
+                        'v1/limits/deposit/{asset_class}/{asset}': {
+                            'cost': 3
+                        },
+                        'v1/deposits': {
+                            'cost': 3
+                        },
+                        'v1/methods/{direction}': {
+                            'cost': 3
+                        },
+                        'v1/networks': {
+                            'cost': 3
+                        },
+                        'v1/limits/withdrawal/{asset_class}/{asset}': {
+                            'cost': 3
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3
+                        }
+                    },
+                    'post': {
+                        'v1/addresses': {
+                            'cost': 3
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3
+                        }
+                    },
+                    'put': {
+                        'v1/deposit/address': {
+                            'cost': 3
+                        },
+                        'v1/addresses/{id}': {
+                            'cost': 3
+                        }
+                    },
+                    'delete': {
+                        'v1/addresses/{id}': {
                             'cost': 3
                         }
                     }
@@ -419822,6 +420024,54 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
             orderbook = this.safeDict(result, wsName, orderbook);
         }
         return this.parseOrderBook(orderbook, symbol);
+    }
+    /**
+     * @method
+     * @name kraken#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.kraken.com/api-reference/market-data/query-l3-order-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/#/?id=order-book-structure}
+     */ async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const request = {
+            'pair': market['id']
+        };
+        if (limit !== undefined) {
+            request['depth'] = limit;
+        }
+        const response = await this.privatePostLevel3(this.extend(request, params));
+        //
+        // {
+        //     error: [],
+        //     result: {
+        //         pair: 'XBTUSDT',
+        //         bids: [
+        //             {
+        //                 price: '48304.80000',
+        //                 qty: '0.03828557',
+        //                 order_id: 'O757NP-E3KIB-4L2SMS',
+        //                 timestamp: '1796801095369962784'
+        //             },
+        //             ...
+        //         ],
+        //         asks: [
+        //             {
+        //                 price: '48313.60000',
+        //                 qty: '0.08013473',
+        //                 order_id: 'OZGVSH-T6IQP-O73FL4',
+        //                 timestamp: '1796801095893426346'
+        //             },
+        //             ...
+        //         ]
+        //     }
+        // }
+        //
+        const result = this.safeDict(response, 'result');
+        return this.parseOrderBookL3(result, market['symbol'], undefined, 'bids', 'asks', 'price', 'qty', 'order_id');
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -422485,6 +422735,55 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + this.urlencodeNested(params);
             }
+        } else if (apiName === 'funding') {
+            url = '/funding/' + this.implodeParams(path, params);
+            const paramsOmitted = this.omit(params, this.extractParams(path));
+            this.checkRequiredCredentials();
+            const nonce = this.incrementingNonce().toString();
+            let queryParams = {};
+            let bodyParams = {};
+            if (method === 'GET' || method === 'DELETE') {
+                queryParams = paramsOmitted;
+            } else {
+                const accountId = this.safeString(paramsOmitted, 'account_id');
+                if (accountId !== undefined) {
+                    queryParams['account_id'] = accountId;
+                }
+                bodyParams = this.omit(paramsOmitted, 'account_id');
+            }
+            const query = this.urlencodeNested(queryParams);
+            if (query !== '') {
+                url += '?' + query;
+            }
+            // a request without body parameters is sent without a body, the signature then covers the nonce only
+            let body = undefined;
+            let bodySigned = '';
+            if (!this.isEmpty(bodyParams)) {
+                bodySigned = this.json(bodyParams);
+                body = bodySigned;
+            }
+            const nonceAndBody = nonce + bodySigned;
+            const hash = this.hash(this.encode(nonceAndBody), _noble_hashes_sha2_js__rspack_import_4/* .sha256 */.sc, 'binary');
+            const signaturePayload = this.binaryConcat(this.encode(url), hash);
+            const signature = this.hmac(signaturePayload, this.base64ToBinary(this.secret), _noble_hashes_sha2_js__rspack_import_4/* .sha512 */.Zf, 'base64');
+            const headersSigned = {
+                'API-Key': this.apiKey,
+                'API-Sign': signature,
+                'API-Nonce': nonce
+            };
+            if (body !== undefined) {
+                headersSigned['Content-Type'] = 'application/json';
+            }
+            const baseApiUrl = this.safeString(this.urls['api'], apiName);
+            if (baseApiUrl === undefined) {
+                throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+            }
+            return {
+                'url': baseApiUrl + url,
+                'method': method,
+                'body': body,
+                'headers': headersSigned
+            };
         } else if (apiName === 'private') {
             const price = this.safeString(params, 'price');
             let isTriggerPercent = false;
