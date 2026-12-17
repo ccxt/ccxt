@@ -223,7 +223,11 @@ impl Hyperliquid {
             let mut wrapped: crate::value::Dict = self.wrap_as_post_action(ordersRequest.clone());
             let mut request: crate::value::Dict = self.safe_dict_k_t(&(wrapped.clone()), "request");
             let mut requestId: Option<String> = self.safe_string_k_opt(&(wrapped.clone()), "requestId", &[]);
-            let mut response: Value = { let __ba0 = (url.clone()).as_text().map(std::borrow::Cow::into_owned); let __ba1 = requestId.clone(); let __ba3 = requestId.clone(); self.watch(__ba0.as_deref(), __ba1.as_deref(), request.clone(), __ba3.as_deref(), Value::Null).await };
+            if (requestId.clone()).is_none() {
+                panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " missing WebSocket order request ID")));
+            }
+            let mut postHash: String = format!("{}{}", "post:", (requestId.clone()).as_deref().unwrap_or(""));
+            let mut response: Value = { let __ba0 = (url.clone()).as_text().map(std::borrow::Cow::into_owned); let __ba1 = Some(postHash.clone()); let __ba3 = Some(postHash.clone()); self.watch(__ba0.as_deref(), __ba1.as_deref(), request.clone(), __ba3.as_deref(), Value::Null).await };
             let mut responseOjb: crate::value::Dict = self.safe_dict_k_t(&(response.clone()), "response");
             let mut data: crate::value::Dict = self.safe_dict_k_t(&(responseOjb.clone()), "data");
             let mut statuses: crate::value::List = self.safe_list_k_t(&(data.clone()), "statuses");
@@ -277,7 +281,11 @@ impl Hyperliquid {
             let mut wrapped: crate::value::Dict = self.wrap_as_post_action(postRequest.clone());
             let mut request: crate::value::Dict = self.safe_dict_k_t(&(wrapped.clone()), "request");
             let mut requestId: Option<String> = self.safe_string_k_opt(&(wrapped.clone()), "requestId", &[]);
-            let mut response: Value = { let __ba0 = (url.clone()).as_text().map(std::borrow::Cow::into_owned); let __ba1 = requestId.clone(); let __ba3 = requestId.clone(); self.watch(__ba0.as_deref(), __ba1.as_deref(), request.clone(), __ba3.as_deref(), Value::Null).await };
+            if (requestId.clone()).is_none() {
+                panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " missing WebSocket order request ID")));
+            }
+            let mut postHash: String = format!("{}{}", "post:", (requestId.clone()).as_deref().unwrap_or(""));
+            let mut response: Value = { let __ba0 = (url.clone()).as_text().map(std::borrow::Cow::into_owned); let __ba1 = Some(postHash.clone()); let __ba3 = Some(postHash.clone()); self.watch(__ba0.as_deref(), __ba1.as_deref(), request.clone(), __ba3.as_deref(), Value::Null).await };
             // response is the same as in this.editOrder
             let mut responseObject: crate::value::Dict = self.safe_dict_k_t(&(response.clone()), "response");
             let mut dataObject: crate::value::Dict = self.safe_dict_k_t(&(responseObject.clone()), "data");
@@ -302,7 +310,11 @@ impl Hyperliquid {
             let mut wrapped: crate::value::Dict = self.wrap_as_post_action(request.clone());
             let mut wsRequest: crate::value::Dict = self.safe_dict_k_t(&(wrapped.clone()), "request");
             let mut requestId: Option<String> = self.safe_string_k_opt(&(wrapped.clone()), "requestId", &[]);
-            let mut response: Value = { let __ba0 = (url.clone()).as_text().map(std::borrow::Cow::into_owned); let __ba1 = requestId.clone(); let __ba3 = requestId.clone(); self.watch(__ba0.as_deref(), __ba1.as_deref(), wsRequest.clone(), __ba3.as_deref(), Value::Null).await };
+            if (requestId.clone()).is_none() {
+                panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " missing WebSocket order request ID")));
+            }
+            let mut postHash: String = format!("{}{}", "post:", (requestId.clone()).as_deref().unwrap_or(""));
+            let mut response: Value = { let __ba0 = (url.clone()).as_text().map(std::borrow::Cow::into_owned); let __ba1 = Some(postHash.clone()); let __ba3 = Some(postHash.clone()); self.watch(__ba0.as_deref(), __ba1.as_deref(), wsRequest.clone(), __ba3.as_deref(), Value::Null).await };
             let mut responseObj: crate::value::Dict = self.safe_dict_k_t(&(response.clone()), "response");
             let mut data: crate::value::Dict = self.safe_dict_k_t(&(responseObj.clone()), "data");
             let mut statuses: crate::value::List = self.safe_list_k_t(&(data.clone()), "statuses");
@@ -1223,7 +1235,9 @@ impl Hyperliquid {
         let mut id: Option<String> = self.safe_string_k_opt(&(data.clone()), "id", &[]);
         let mut response: Option<crate::value::Dict> = self.safe_dict_k_o(&(data.clone()), "response");
         let mut payload: Option<crate::value::Dict> = self.safe_dict_k_o(&(response.clone()), "payload");
-        { (client.clone()).resolve(&(payload.clone()), (id.clone()).as_deref()); };
+        if (id.clone()).is_some() {
+            { (client.clone()).resolve(&(payload.clone()), Some((format!("{}{}", "post:", (id.clone()).as_deref().unwrap_or(""))).as_str())); };
+        }
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Balances> {
@@ -1752,7 +1766,23 @@ impl Hyperliquid {
                 }
             }
             let mut error: crate::error::ExchangeError = crate::exchange_errors::exchange_error(format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", ret_msg.clone()));
-            { (client.clone()).reject(error.clone(), None::<&str>); };
+            // An uncorrelated error is not proof that an in-flight order failed.
+            // Settle these futures with an unknown outcome rather than leave them hanging.
+            let mut messageHashes: crate::value::List = { let __ba0 = (client.clone()).as_value(); self.find_message_hashes(&__ba0, Value::from("")) };
+            {
+                let mut i: i64 = 0i64;
+                let __end_1: i64 = ((messageHashes.clone()).len() as i64);
+                let __step_2: i64 = 1i64;
+                let mut __first_3 = true;
+                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                    let mut pendingHash: String = { let __v = { let __i = i; if __i >= 0 { (messageHashes.clone()).get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null } }; if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                    if (({ let __t = pendingHash.clone(); let __s = ("post:").to_string(); if let Some(__b) = __t.find(__s.as_str()) { __t[..__b].chars().count() as i64 } else { -1i64 } }) == (0i64)) {
+                        { (client.clone()).reject(crate::exchange_errors::request_timeout(format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " order outcome unknown: ", ret_msg.clone())), Some((pendingHash.clone()).as_str())); };
+                    } else {
+                        { (client.clone()).reject(error.clone(), Some((pendingHash.clone()).as_str())); };
+                    }
+                }
+            }
             return true;
         }
         let mut data: crate::value::Dict = self.safe_dict_k_t(&(message.clone()), "data");
@@ -1760,30 +1790,31 @@ impl Hyperliquid {
         if (id.clone()).is_none() {
             id = self.safe_string_k_opt(&(data.clone()), "id", &[]);
         }
+        let mut messageHash: Option<String> = (if (id.clone()).is_none() { None } else { Some(format!("{}{}", "post:", (id.clone()).as_deref().unwrap_or(""))) });
         let mut response: crate::value::Dict = self.safe_dict_k_t(&(data.clone()), "response");
         let mut payload: crate::value::Dict = self.safe_dict_k_t(&(response.clone()), "payload");
         let mut status: Option<String> = self.safe_string_k_opt(&(payload.clone()), "status", &[]);
         if (((status.clone()).is_some()) && ((((status.clone()).as_deref()) != Some("ok")))) {
             let mut error: crate::error::ExchangeError = crate::exchange_errors::exchange_error(format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = self.json(&(payload.clone())); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }));
-            { (client.clone()).reject(error.clone(), (id.clone()).as_deref()); };
+            { (client.clone()).reject(error.clone(), (messageHash.clone()).as_deref()); };
             return true;
         }
         let mut type_var: Option<String> = self.safe_string_k_opt(&(payload.clone()), "type", &[]);
         if (((type_var.clone()).as_deref()) == Some("error")) {
             let mut error: crate::error::ExchangeError = crate::exchange_errors::exchange_error(format!("{}{}{}", { let __v = self.id.clone(); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = self.json(&(payload.clone())); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }));
-            { (client.clone()).reject(error.clone(), (id.clone()).as_deref()); };
+            { (client.clone()).reject(error.clone(), (messageHash.clone()).as_deref()); };
             return true;
         }
-        let __try_1: Result<Option<bool>, String> = ('__try_blk_2: {
+        let __try_4: Result<Option<bool>, String> = ('__try_blk_5: {
             let _ = self.parent.handle_errors(0i64, ("").to_string(), ("").to_string(), ("").to_string(), crate::value::Dict::default(), { let __v = self.json(&(payload.clone())); if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, Value::from(payload.clone()), Some(crate::value::Dict::default()), (Value::Null).as_text().map(std::borrow::Cow::into_owned));
             #[allow(unreachable_code)]
             Ok(None)
         });
-        if let Ok(Some(__ret)) = __try_1 {
+        if let Ok(Some(__ret)) = __try_4 {
             return __ret;
-        } else if let Err(__try_err) = __try_1 {
+        } else if let Err(__try_err) = __try_4 {
             let e = crate::error::CaughtError::from_panic(Box::new(__try_err));
-            { (client.clone()).reject(e.message().to_string(), (id.clone()).as_deref()); };
+            { (client.clone()).reject(e.message().to_string(), (messageHash.clone()).as_deref()); };
             return true;
         }
         return false;

@@ -4613,14 +4613,19 @@ export default class mexc extends Exchange {
     }
     parseFundingRate(contract, market = undefined) {
         //
+        // fetchFundingRate, fetchFundingRates
+        //
         //     {
         //         "symbol": "BTC_USDT",
-        //         "fundingRate": 0.000014,
-        //         "maxFundingRate": 0.003,
-        //         "minFundingRate": -0.003,
+        //         "fundingRate": 0.000074,
+        //         "maxFundingRate": 0.0018,
+        //         "minFundingRate": -0.0018,
         //         "collectCycle": 8,
-        //         "nextSettleTime": 1643241600000,
-        //         "timestamp": 1643240373359
+        //         "nextSettleTime": 1797465600000,
+        //         "timestamp": 1797446612372,
+        //         "idxPrice": 42962,
+        //         "fairPrice": 42946.2,
+        //         "fundingType": 0
         //     }
         //
         // watchFundingRate
@@ -4644,8 +4649,8 @@ export default class mexc extends Exchange {
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber(contract, 'fairPrice'),
+            'indexPrice': this.safeNumber(contract, 'idxPrice'),
             'interestRate': undefined,
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -4698,12 +4703,15 @@ export default class mexc extends Exchange {
         //         "code": 0,
         //         "data": {
         //             "symbol": "BTC_USDT",
-        //             "fundingRate": 0.000014,
-        //             "maxFundingRate": 0.003,
-        //             "minFundingRate": -0.003,
+        //             "fundingRate": 0.000074,
+        //             "maxFundingRate": 0.0018,
+        //             "minFundingRate": -0.0018,
         //             "collectCycle": 8,
-        //             "nextSettleTime": 1643241600000,
-        //             "timestamp": 1643240373359
+        //             "nextSettleTime": 1797465600000,
+        //             "timestamp": 1797446612372,
+        //             "idxPrice": 42962,
+        //             "fairPrice": 42946.2,
+        //             "fundingType": 0
         //         }
         //     }
         //

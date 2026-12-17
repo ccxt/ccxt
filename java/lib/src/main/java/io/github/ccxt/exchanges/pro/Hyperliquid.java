@@ -61,7 +61,11 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         Map<String, Object> wrapped = this.wrapAsPostAction(ordersRequest);
         Map<String, Object> request = this.safeDict(wrapped, "request", new HashMap<String, Object>());
         String requestId = this.safeString(wrapped, "requestId");
-        Object response = (this.<Object>watch(url, requestId, request, requestId, null)).join();
+        if (((requestId) == null)) {
+            throw new ExchangeError((this.id + " missing WebSocket order request ID"));
+        }
+        String postHash = ("post:" + requestId);
+        Object response = (this.<Object>watch(url, postHash, request, postHash, null)).join();
         Map<String, Object> responseOjb = this.safeDict(response, "response", new HashMap<String, Object>());
         Map<String, Object> data = this.safeDict(responseOjb, "data", new HashMap<String, Object>());
         List<Object> statuses = (List<Object>) (Object) (this.safeList(data, "statuses", new ArrayList<Object>()));
@@ -148,7 +152,11 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         Map<String, Object> wrapped = this.wrapAsPostAction(postRequest);
         Map<String, Object> request = this.safeDict(wrapped, "request", new HashMap<String, Object>());
         String requestId = this.safeString(wrapped, "requestId");
-        Object response = (this.<Object>watch(url, requestId, request, requestId, null)).join();
+        if (((requestId) == null)) {
+            throw new ExchangeError((this.id + " missing WebSocket order request ID"));
+        }
+        String postHash = ("post:" + requestId);
+        Object response = (this.<Object>watch(url, postHash, request, postHash, null)).join();
         // response is the same as in this.editOrder
         Map<String, Object> responseObject = this.safeDict(response, "response", new HashMap<String, Object>());
         Map<String, Object> dataObject = this.safeDict(responseObject, "data", new HashMap<String, Object>());
@@ -185,7 +193,11 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         Map<String, Object> wrapped = this.wrapAsPostAction(request);
         Map<String, Object> wsRequest = this.safeDict(wrapped, "request", new HashMap<String, Object>());
         String requestId = this.safeString(wrapped, "requestId");
-        Object response = (this.<Object>watch(url, requestId, wsRequest, requestId, null)).join();
+        if (((requestId) == null)) {
+            throw new ExchangeError((this.id + " missing WebSocket order request ID"));
+        }
+        String postHash = ("post:" + requestId);
+        Object response = (this.<Object>watch(url, postHash, wsRequest, postHash, null)).join();
         Map<String, Object> responseObj = this.safeDict(response, "response", new HashMap<String, Object>());
         Map<String, Object> data = this.safeDict(responseObj, "data", new HashMap<String, Object>());
         List<Object> statuses = (List<Object>) (Object) (this.safeList(data, "statuses", new ArrayList<Object>()));
@@ -1336,7 +1348,9 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         String id = this.safeString(data, "id");
         Map<String, Object> response = this.safeDict(data, "response", (Map<String, Object>) null);
         Map<String, Object> payload = this.safeDict(response, "payload", (Map<String, Object>) null);
-        (client).resolve(payload, id);
+        if (((id) != null)) {
+            (client).resolve(payload, ("post:" + id));
+        }
     }
 
     /**
@@ -1932,7 +1946,17 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
                 }
             }
             ExchangeError error = new ExchangeError(((this.id + " ") + ret_msg));
-            (client).reject(error);
+            // An uncorrelated error is not proof that an in-flight order failed.
+            // Settle these futures with an unknown outcome rather than leave them hanging.
+            List<String> messageHashes = (List<String>) (Object) (this.findMessageHashes(client, ""));
+            for (int i = 0; i < (int) ((long) (messageHashes).size()); i++) {
+                String pendingHash = ((messageHashes) == null || (i) < 0 || (i) >= (messageHashes).size() ? null : (messageHashes).get(i));
+                if ((((long) ((pendingHash) == null ? -1 : (pendingHash).indexOf("post:"))) == (0L))) {
+                    (client).reject(new RequestTimeout(((this.id + " order outcome unknown: ") + ret_msg)), pendingHash);
+                } else {
+                    (client).reject(error, pendingHash);
+                }
+            }
             return true;
         }
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
@@ -1940,25 +1964,26 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         if (((id) == null)) {
             id = this.safeString(data, "id");
         }
+        String messageHash = (((((id) == null))) ? (null) : (("post:" + id)));
         Map<String, Object> response = this.safeDict(data, "response", new HashMap<String, Object>());
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>());
         String status = this.safeString(payload, "status");
         if (((((status) != null)) && (!java.util.Objects.equals(status, "ok")))) {
             ExchangeError error2 = new ExchangeError(((this.id + " ") + this.json(payload)));
-            (client).reject(error2, id);
+            (client).reject(error2, messageHash);
             return true;
         }
         String type = this.safeString(payload, "type");
         if (java.util.Objects.equals(type, "error")) {
             ExchangeError error3 = new ExchangeError(((this.id + " ") + this.json(payload)));
-            (client).reject(error3, id);
+            (client).reject(error3, messageHash);
             return true;
         }
         try {
             this.handleErrors(0L, "", "", "", new HashMap<String, Object>(), this.json(payload), payload, new HashMap<String, Object>(), null);
         } catch (Throwable _ex5) {
             Throwable e = (_ex5 instanceof java.util.concurrent.CompletionException && _ex5.getCause() != null) ? _ex5.getCause() : _ex5;
-            (client).reject(e, id);
+            (client).reject(e, messageHash);
             return true;
         }
         return false;

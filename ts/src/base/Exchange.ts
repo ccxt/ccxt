@@ -240,7 +240,7 @@ export class BaseExchange {
     [key: string]: any;
 
     // this is updated by vss.js when building
-    static ccxtVersion = '4.5.97';
+    static ccxtVersion = '4.5.98';
 
     options: Dict;
 

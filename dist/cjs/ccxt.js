@@ -152,6 +152,7 @@ var deribit$1 = require('./src/pro/deribit.js');
 var derive$1 = require('./src/pro/derive.js');
 var dydx$1 = require('./src/pro/dydx.js');
 var extended$1 = require('./src/pro/extended.js');
+var foxbit$1 = require('./src/pro/foxbit.js');
 var gate$1 = require('./src/pro/gate.js');
 var gateeu$1 = require('./src/pro/gateeu.js');
 var gemini$1 = require('./src/pro/gemini.js');
@@ -204,7 +205,7 @@ var sxbet = require('./src/prediction/sxbet.js');
 
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
-const version = '4.5.97';
+const version = '4.5.98';
 const exchanges = {
     'alpaca': alpaca["default"],
     'apex': apex["default"],
@@ -350,6 +351,7 @@ const pro = {
     'derive': derive$1["default"],
     'dydx': dydx$1["default"],
     'extended': extended$1["default"],
+    'foxbit': foxbit$1["default"],
     'gate': gate$1["default"],
     'gateeu': gateeu$1["default"],
     'gemini': gemini$1["default"],

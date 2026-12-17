@@ -187788,7 +187788,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.97');
+_define_property(BaseExchange, "ccxtVersion", '4.5.98');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -234957,6 +234957,7 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLeverage': false,
                 'fetchLeverageTiers': false,
@@ -234976,7 +234977,6 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
                 'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
-                'fetchL3OrderBook': true,
                 'fetchOrderBooks': false,
                 'fetchOrderTrades': true,
                 'fetchPosition': false,
@@ -335446,25 +335446,16 @@ class delta extends _abstract_delta_js__rspack_import_0/* ["default"] */.A {
                     'sandbox': true,
                     'createOrder': {
                         'marginMode': false,
-                        'triggerPrice': true,
-                        // todo implement
-                        'triggerPriceType': {
-                            'last': true,
-                            'mark': true,
-                            'index': true
-                        },
+                        'triggerPrice': false,
+                        'triggerPriceType': undefined,
                         'triggerDirection': false,
                         'stopLossPrice': false,
                         'takeProfitPrice': false,
-                        'attachedStopLossTakeProfit': {
-                            'triggerPriceType': undefined,
-                            'price': true
-                        },
-                        // todo implementation
+                        'attachedStopLossTakeProfit': undefined,
                         'timeInForce': {
-                            'IOC': true,
-                            'FOK': true,
-                            'PO': true,
+                            'IOC': false,
+                            'FOK': false,
+                            'PO': false,
                             'GTD': false
                         },
                         'hedged': false,
@@ -359762,7 +359753,7 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
             'version': '1',
             'comment': 'Foxbit Exchange',
             'certified': false,
-            'pro': false,
+            'pro': true,
             'has': {
                 'CORS': true,
                 'spot': true,
@@ -455621,14 +455612,19 @@ class mexc extends _abstract_mexc_js__rspack_import_0/* ["default"] */.A {
     }
     parseFundingRate(contract, market = undefined) {
         //
+        // fetchFundingRate, fetchFundingRates
+        //
         //     {
         //         "symbol": "BTC_USDT",
-        //         "fundingRate": 0.000014,
-        //         "maxFundingRate": 0.003,
-        //         "minFundingRate": -0.003,
+        //         "fundingRate": 0.000074,
+        //         "maxFundingRate": 0.0018,
+        //         "minFundingRate": -0.0018,
         //         "collectCycle": 8,
-        //         "nextSettleTime": 1643241600000,
-        //         "timestamp": 1643240373359
+        //         "nextSettleTime": 1797465600000,
+        //         "timestamp": 1797446612372,
+        //         "idxPrice": 42962,
+        //         "fairPrice": 42946.2,
+        //         "fundingType": 0
         //     }
         //
         // watchFundingRate
@@ -455652,8 +455648,8 @@ class mexc extends _abstract_mexc_js__rspack_import_0/* ["default"] */.A {
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber(contract, 'fairPrice'),
+            'indexPrice': this.safeNumber(contract, 'idxPrice'),
             'interestRate': undefined,
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -455704,12 +455700,15 @@ class mexc extends _abstract_mexc_js__rspack_import_0/* ["default"] */.A {
         //         "code": 0,
         //         "data": {
         //             "symbol": "BTC_USDT",
-        //             "fundingRate": 0.000014,
-        //             "maxFundingRate": 0.003,
-        //             "minFundingRate": -0.003,
+        //             "fundingRate": 0.000074,
+        //             "maxFundingRate": 0.0018,
+        //             "minFundingRate": -0.0018,
         //             "collectCycle": 8,
-        //             "nextSettleTime": 1643241600000,
-        //             "timestamp": 1643240373359
+        //             "nextSettleTime": 1797465600000,
+        //             "timestamp": 1797446612372,
+        //             "idxPrice": 42962,
+        //             "fairPrice": 42946.2,
+        //             "fundingType": 0
         //         }
         //     }
         //
@@ -580695,6 +580694,1461 @@ __webpack_require__.d(__webpack_exports__, {
 
 
 },
+4546(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
+"use strict";
+/* import */ var _noble_hashes_sha2_js__rspack_import_4 = __webpack_require__(4721);
+/* import */ var _foxbit_js__rspack_import_0 = __webpack_require__(6110);
+/* import */ var _base_Precise_js__rspack_import_2 = __webpack_require__(7749);
+/* import */ var _base_ws_Cache_js__rspack_import_3 = __webpack_require__(1697);
+/* import */ var _base_errors_js__rspack_import_1 = __webpack_require__(1453);
+//  ---------------------------------------------------------------------------
+
+
+
+
+
+class foxbit extends _foxbit_js__rspack_import_0/* ["default"] */.A {
+    describe() {
+        return this.deepExtend(super.describe(), {
+            'has': {
+                'ws': true,
+                'watchBalance': true,
+                'watchMyTrades': true,
+                'watchOHLCV': true,
+                'watchOrderBook': true,
+                'watchOrders': true,
+                'watchTicker': true,
+                'watchTickers': false,
+                'watchTrades': true
+            },
+            'urls': {
+                'api': {
+                    'ws': {
+                        'public': 'wss://api.foxbit.com.br/ws/v3/public',
+                        'private': 'wss://api.foxbit.com.br/ws/v3/private'
+                    }
+                }
+            },
+            'options': {
+                'ws': {
+                    'cost': 6,
+                    'options': {
+                        'headers': {
+                            'X-FB-CLIENT': 'ccxt',
+                            'X-FB-CLIENT-VERSION': this.getCcxtVersion()
+                        }
+                    }
+                },
+                'tradesLimit': 1000,
+                'ordersLimit': 1000,
+                'myTradesLimit': 1000,
+                'OHLCVLimit': 1000,
+                'watchBalance': {
+                    'fetchBalanceSnapshot': true,
+                    'awaitBalanceSnapshot': true
+                },
+                'watchOrderBook': {
+                    'interval': 100,
+                    'emptySnapshotRetries': 3,
+                    'emptySnapshotRetryDelay': 1000,
+                    'untrustedSnapshotRetries': 10,
+                    'resyncRetries': 10,
+                    'maxSequenceRegression': 1000,
+                    'maxStaleUpdates': 10,
+                    'maxBufferedUpdates': 1000
+                },
+                'watchOHLCV': {
+                    'timeframes': {
+                        '1m': '60',
+                        '5m': '300',
+                        '15m': '900',
+                        '30m': '1800',
+                        '1h': '3600',
+                        '2h': '7200',
+                        '4h': '14400',
+                        '6h': '21600',
+                        '12h': '43200',
+                        '1d': '86400',
+                        '1w': '604800',
+                        '2w': '1209600'
+                    }
+                }
+            },
+            'streaming': {
+                'ping': this.ping,
+                'keepAlive': 20000
+            },
+            'exceptions': {
+                'ws': {
+                    'exact': {
+                        'Invalid API key': _base_errors_js__rspack_import_1.AuthenticationError,
+                        'Invalid secret key': _base_errors_js__rspack_import_1.AuthenticationError,
+                        'Invalid timestamp': _base_errors_js__rspack_import_1.InvalidNonce,
+                        'Unauthorized. You must login first.': _base_errors_js__rspack_import_1.AuthenticationError,
+                        'MAX_SUBSCRIPTIONS_REACHED': _base_errors_js__rspack_import_1.RateLimitExceeded,
+                        'MAX_SUBSCRIPTIONS_PER_MESSAGE': _base_errors_js__rspack_import_1.BadRequest,
+                        'MAX_MESSAGES': _base_errors_js__rspack_import_1.RateLimitExceeded,
+                        'MAX_SIMULTANEOUS_CONNECTIONS': _base_errors_js__rspack_import_1.RateLimitExceeded,
+                        'MAX_INTERVALED_CONNECTIONS': _base_errors_js__rspack_import_1.RateLimitExceeded,
+                        'RATE_LIMIT_UNAVAILABLE': _base_errors_js__rspack_import_1.ExchangeNotAvailable
+                    },
+                    'broad': {
+                        "isn't on the trusted list": _base_errors_js__rspack_import_1.PermissionDenied,
+                        'Invalid market': _base_errors_js__rspack_import_1.BadSymbol,
+                        'Invalid channel': _base_errors_js__rspack_import_1.BadRequest,
+                        'Invalid interval': _base_errors_js__rspack_import_1.BadRequest,
+                        'MAX_SUBSCRIPTIONS_PER_MESSAGE': _base_errors_js__rspack_import_1.BadRequest,
+                        'MAX_MESSAGES': _base_errors_js__rspack_import_1.RateLimitExceeded
+                    }
+                }
+            }
+        });
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#watchPublic
+     * @description subscribes to a public channel of one market
+     * @param {string} channel the channel name, with the interval suffix when the channel has one
+     * @param {object} market the market of the subscription
+     * @param {string} messageHash the message hash the subscription resolves
+     * @param {object} [extra] extra fields of the channel entry, such as the orderbook snapshot flag
+     * @param {object} [subscription] the subscription state kept on the client
+     * @returns {object} the resolved value of the subscription
+     */ async watchPublic(channel, market, messageHash, extra = {}, subscription = undefined) {
+        const url = this.urls['api']['ws']['public'];
+        const entry = this.extend(extra, {
+            'channel': channel,
+            'market_symbol': market['id']
+        });
+        const request = {
+            'type': 'subscribe',
+            'params': [
+                entry
+            ]
+        };
+        return await this.watch(url, messageHash, request, messageHash, subscription);
+    }
+    /**
+     * @method
+     * @name foxbit#watchTicker
+     * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/ticker
+     * @param {string} symbol unified symbol of the market to fetch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
+     */ async watchTicker(symbol, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const messageHash = 'ticker:' + market['symbol'];
+        return await this.watchPublic('ticker', market, messageHash, params);
+    }
+    handleTicker(client, message) {
+        const requestParams = this.safeDict(message, 'params', {});
+        const marketId = this.safeString(requestParams, 'market_symbol');
+        const market = this.safeMarket(marketId);
+        const symbol = market['symbol'];
+        const data = this.safeDict(message, 'data', {});
+        const ticker = this.parseWsTicker(data, market);
+        this.tickers[symbol] = ticker;
+        client.resolve(ticker, 'ticker:' + symbol);
+    }
+    parseWsTicker(ticker, market = undefined) {
+        const best = this.safeDict(ticker, 'best', {});
+        const lastTraded = this.safeDict(ticker, 'last_traded', {});
+        const rolling = this.safeDict(ticker, 'rolling_24h', {});
+        const timestamp = this.safeInteger(ticker, 'ts');
+        let last = this.safeString(lastTraded, 'price');
+        let change = this.safeString(rolling, 'price_change');
+        let percentage = this.safeString(rolling, 'price_change_percent');
+        if (last !== undefined && _base_Precise_js__rspack_import_2/* .Precise.stringEq */.Y.stringEq(last, '0')) {
+            last = undefined;
+            change = undefined;
+            percentage = undefined;
+        }
+        return this.safeTicker({
+            'symbol': this.safeString(market, 'symbol'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'high': this.safeString(rolling, 'high'),
+            'low': this.safeString(rolling, 'low'),
+            'bid': this.safeString(best, 'bid'),
+            'bidVolume': undefined,
+            'ask': this.safeString(best, 'ask'),
+            'askVolume': undefined,
+            'vwap': undefined,
+            'open': this.safeString(rolling, 'open'),
+            'close': last,
+            'last': last,
+            'previousClose': undefined,
+            'change': change,
+            'percentage': percentage,
+            'average': undefined,
+            'baseVolume': this.safeString(rolling, 'volume'),
+            'quoteVolume': undefined,
+            'info': ticker
+        }, market);
+    }
+    /**
+     * @method
+     * @name foxbit#watchTrades
+     * @description get the list of most recent trades for a particular symbol
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/trades
+     * @param {string} symbol unified symbol of the market to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
+     */ async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const messageHash = 'trades:' + market['symbol'];
+        const trades = await this.watchPublic('trades', market, messageHash, params);
+        let finalLimit = limit;
+        if (this.newUpdates) {
+            finalLimit = trades.getLimit(market['symbol'], limit);
+        }
+        return this.filterBySinceLimit(trades, since, finalLimit, 'timestamp', true);
+    }
+    handleTrades(client, message) {
+        const requestParams = this.safeDict(message, 'params', {});
+        const marketId = this.safeString(requestParams, 'market_symbol');
+        const market = this.safeMarket(marketId);
+        const symbol = market['symbol'];
+        if (!(symbol in this.trades)) {
+            const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
+            this.trades[symbol] = new _base_ws_Cache_js__rspack_import_3/* .ArrayCache */.I3(limit);
+        }
+        const stored = this.trades[symbol];
+        const data = this.safeList(message, 'data', []);
+        for(let i = 0; i < data.length; i++){
+            const trade = this.parseWsTrade(data[i], market);
+            stored.append(trade);
+        }
+        client.resolve(stored, 'trades:' + symbol);
+    }
+    parseWsTrade(trade, market = undefined) {
+        const order = this.safeDict(trade, 'order');
+        if (order !== undefined) {
+            const marketId = this.safeString(order, 'market_symbol');
+            const tradeMarket = this.safeMarket(marketId, market);
+            const tradeTimestamp = this.safeInteger2(trade, 'created_at', 'ts');
+            return this.safeTrade({
+                'id': this.safeString(trade, 'id'),
+                'info': trade,
+                'timestamp': tradeTimestamp,
+                'datetime': this.iso8601(tradeTimestamp),
+                'symbol': tradeMarket['symbol'],
+                'order': this.safeString(order, 'id'),
+                'type': undefined,
+                'side': this.safeStringLower(order, 'side'),
+                'takerOrMaker': this.safeStringLower(trade, 'role'),
+                'price': this.safeString(trade, 'price'),
+                'amount': this.safeString(trade, 'quantity'),
+                'cost': undefined,
+                'fee': {
+                    'cost': this.safeString(trade, 'fee'),
+                    'currency': this.safeCurrencyCode(this.safeString(trade, 'fee_currency_symbol'))
+                }
+            }, tradeMarket);
+        }
+        const timestamp = this.safeInteger(trade, 'ts');
+        return this.safeTrade({
+            'id': this.safeString(trade, 'id'),
+            'info': trade,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'symbol': this.safeString(market, 'symbol'),
+            'order': undefined,
+            'type': undefined,
+            'side': this.safeStringLower(trade, 'taker_side'),
+            'takerOrMaker': undefined,
+            'price': this.safeString(trade, 'price'),
+            'amount': this.safeString(trade, 'quantity'),
+            'cost': undefined,
+            'fee': undefined
+        }, market);
+    }
+    /**
+     * @method
+     * @name foxbit#watchOrderBook
+     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, a snapshot that is not ready is asked again options.watchOrderBook.emptySnapshotRetries times and then taken as an empty book, a snapshot the update stream does not back (after a restart of the sequence, or far ahead of the buffered updates) is asked again up to untrustedSnapshotRetries times, and a gap no snapshot fits is resynced up to resyncRetries times, before the watch rejects with InvalidNonce
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/orderbook
+     * @param {string} symbol unified symbol of the market to fetch the order book for
+     * @param {int} [limit] not used by foxbit watchOrderBook, the book keeps the snapshot levels and the updates at any depth, so levels below the snapshot depth may be incomplete
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.interval] the update interval of the orderbook channel in milliseconds, one of 100, 250, 500 or 1000, default is 100
+     * @returns {object} an [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
+     */ async watchOrderBook(symbol, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const options = this.safeDict(this.options, 'watchOrderBook', {});
+        const defaultInterval = this.safeInteger(options, 'interval', 100);
+        const interval = this.safeInteger(params, 'interval', defaultInterval);
+        if (!this.inArray(interval, [
+            100,
+            250,
+            500,
+            1000
+        ])) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' watchOrderBook() interval must be one of 100, 250, 500 or 1000');
+        }
+        const channel = 'orderbook-' + this.numberToString(interval);
+        const messageHash = 'orderbook:' + market['symbol'];
+        const url = this.urls['api']['ws']['public'];
+        let subscriptions = {};
+        if (url in this.clients) {
+            const client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
+        const active = this.safeDict(subscriptions, messageHash);
+        const activeChannel = this.safeString(active, 'channel');
+        if (activeChannel !== undefined && activeChannel !== channel) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' watchOrderBook() is already subscribed to ' + activeChannel + ' for ' + market['symbol'] + ', one interval per market on a connection');
+        }
+        if (active === undefined && market['symbol'] in this.orderbooks) {
+            const stored = this.orderbooks[market['symbol']];
+            stored.reset({});
+            stored['nonce'] = undefined;
+            stored.cache = [];
+        }
+        const extra = this.extend(this.omit(params, 'interval'), {
+            'snapshot': true
+        });
+        const subscription = {
+            'channel': channel
+        };
+        const orderbook = await this.watchPublic(channel, market, messageHash, extra, subscription);
+        return orderbook.limit();
+    }
+    handleOrderBook(client, message) {
+        const requestParams = this.safeDict(message, 'params', {});
+        const marketId = this.safeString(requestParams, 'market_symbol');
+        const market = this.safeMarket(marketId);
+        const symbol = market['symbol'];
+        const messageHash = 'orderbook:' + symbol;
+        const data = this.safeDict(message, 'data', {});
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({});
+        }
+        const orderbook = this.orderbooks[symbol];
+        const event = this.safeString(message, 'event');
+        if (event === 'snapshot') {
+            const buffered = orderbook.cache;
+            const bufferedLength = buffered.length;
+            const cached = [];
+            for(let i = 0; i < bufferedLength; i++){
+                cached.push(this.safeDict(buffered, i, {}));
+            }
+            this.handleOrderBookSnapshot(client, orderbook, data, symbol, requestParams, cached);
+            return;
+        }
+        if (this.safeInteger(orderbook, 'nonce') === undefined) {
+            orderbook.cache.push(data);
+            const bookOptions = this.safeDict(this.options, 'watchOrderBook', {});
+            const maxBufferedUpdates = this.safeInteger(bookOptions, 'maxBufferedUpdates', 1000);
+            const cache = orderbook.cache;
+            const cacheLength = cache.length;
+            if (cacheLength > maxBufferedUpdates) {
+                const dropped = cacheLength - maxBufferedUpdates;
+                const kept = [];
+                for(let i = 0; i < cacheLength; i++){
+                    if (i >= dropped) {
+                        kept.push(this.safeDict(cache, i, {}));
+                    }
+                }
+                orderbook.cache = kept;
+            }
+            return;
+        }
+        if (this.handleOrderBookDelta(client, orderbook, data, requestParams)) {
+            client.resolve(orderbook, messageHash);
+        }
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#handleOrderBookSnapshot
+     * @description applies an orderbook snapshot and the updates buffered before it, or asks again for a snapshot that is empty or that the buffered stream cannot back after an epoch reset
+     * @param {object} client the public websocket client
+     * @param {object} orderbook the stored orderbook
+     * @param {object} data the snapshot
+     * @param {string} symbol unified market symbol
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @param {object[]} cached the updates buffered before the snapshot, past options.watchOrderBook.maxBufferedUpdates the oldest ones are dropped and the gap they leave asks for a new snapshot
+     */ handleOrderBookSnapshot(client, orderbook, data, symbol, requestParams, cached) {
+        const messageHash = 'orderbook:' + symbol;
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        const emptySnapshots = this.safeInteger(subscription, 'emptySnapshots', 0);
+        const untrustedSnapshots = this.safeInteger(subscription, 'untrustedSnapshots', 0);
+        let deadEpochNonce = this.safeInteger(subscription, 'deadEpochNonce');
+        const sequenceId = this.safeInteger(data, 'sequence_id');
+        const snapshotBids = this.safeList(data, 'bids', []);
+        const snapshotAsks = this.safeList(data, 'asks', []);
+        const bidsLength = snapshotBids.length;
+        const asksLength = snapshotAsks.length;
+        const notReady = sequenceId === 0 && bidsLength === 0 && asksLength === 0;
+        const bookOptions = this.safeDict(this.options, 'watchOrderBook', {});
+        const emptyRetries = this.safeInteger(bookOptions, 'emptySnapshotRetries', 3);
+        const untrustedRetries = this.safeInteger(bookOptions, 'untrustedSnapshotRetries', 10);
+        const maxRegression = this.safeInteger(bookOptions, 'maxSequenceRegression', 1000);
+        const pending = this.orderBookUpdatesSinceRestart(cached);
+        const pendingLength = pending.length;
+        let newestBuffered = undefined;
+        if (pendingLength > 0) {
+            newestBuffered = this.safeInteger(this.safeDict(pending, pendingLength - 1, {}), 'last_sequence_id');
+        }
+        let aheadOfStream = false;
+        if (!notReady && sequenceId !== undefined && newestBuffered !== undefined) {
+            aheadOfStream = sequenceId > newestBuffered + maxRegression;
+        }
+        if (aheadOfStream) {
+            if (deadEpochNonce === undefined) {
+                deadEpochNonce = sequenceId;
+            } else if (sequenceId !== undefined && sequenceId > deadEpochNonce) {
+                deadEpochNonce = sequenceId;
+            }
+        }
+        const untrusted = aheadOfStream || !notReady && !this.isOrderBookSnapshotTrusted(sequenceId, pending, deadEpochNonce);
+        if (subscription !== undefined && untrusted && untrustedSnapshots >= untrustedRetries) {
+            this.dropOrderBook(client, orderbook, messageHash, this.id + ' watchOrderBook() got ' + this.numberToString(untrustedRetries) + ' snapshots of ' + symbol + ' that the update stream does not back, the exchange may still be serving the book from before a restart of the sequence');
+            return;
+        }
+        if (subscription !== undefined && (notReady && emptySnapshots < emptyRetries || untrusted)) {
+            const retained = [];
+            for(let i = 0; i < pendingLength; i++){
+                retained.push(this.safeDict(pending, i, {}));
+            }
+            orderbook.cache = retained;
+            let attempt = this.sum(emptySnapshots, 1);
+            if (untrusted) {
+                attempt = this.sum(untrustedSnapshots, 1);
+                subscription['untrustedSnapshots'] = attempt;
+                subscription['deadEpochNonce'] = deadEpochNonce;
+            } else {
+                subscription['emptySnapshots'] = attempt;
+            }
+            this.scheduleOrderBookRetry(client, requestParams, subscription, messageHash, attempt);
+            return;
+        }
+        if (subscription !== undefined) {
+            subscription['emptySnapshots'] = 0;
+            subscription['untrustedSnapshots'] = 0;
+            subscription['retryId'] = undefined;
+            subscription['deadEpochNonce'] = undefined;
+            subscription['staleUpdates'] = 0;
+            client.subscriptions[messageHash] = subscription;
+        }
+        const snapshot = this.parseOrderBook(data, symbol, undefined, 'bids', 'asks');
+        snapshot['nonce'] = sequenceId;
+        orderbook.reset(snapshot);
+        orderbook.cache = [];
+        const leftover = [];
+        let resyncSeed = undefined;
+        let synced = true;
+        for(let i = 0; i < pendingLength; i++){
+            const update = this.safeDict(pending, i, {});
+            if (synced) {
+                const nonce = this.safeInteger(orderbook, 'nonce', 0);
+                const firstSequenceId = this.safeInteger(update, 'first_sequence_id');
+                const lastSequenceId = this.safeInteger(update, 'last_sequence_id');
+                const covered = lastSequenceId === undefined || lastSequenceId <= nonce;
+                const inverted = firstSequenceId !== undefined && lastSequenceId !== undefined && lastSequenceId < firstSequenceId;
+                if (inverted) {
+                    this.resyncOrderBook(client, orderbook, requestParams, undefined, true);
+                    synced = false;
+                } else if (covered) {
+                    synced = true;
+                } else if (firstSequenceId !== undefined && firstSequenceId > nonce + 1) {
+                    resyncSeed = update;
+                    this.resyncOrderBook(client, orderbook, requestParams, update, false);
+                    synced = false;
+                } else {
+                    this.applyOrderBookUpdate(orderbook, update);
+                }
+            } else {
+                leftover.push(update);
+            }
+        }
+        if (synced) {
+            const syncedSubscription = this.safeDict(client.subscriptions, messageHash);
+            if (syncedSubscription !== undefined) {
+                syncedSubscription['resyncs'] = 0;
+                client.subscriptions[messageHash] = syncedSubscription;
+            }
+            client.resolve(orderbook, messageHash);
+            return;
+        }
+        const merged = [];
+        if (resyncSeed !== undefined) {
+            merged.push(resyncSeed);
+        }
+        const leftoverLength = leftover.length;
+        for(let i = 0; i < leftoverLength; i++){
+            merged.push(this.safeDict(leftover, i, {}));
+        }
+        orderbook.cache = merged;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#orderBookUpdatesSinceRestart
+     * @description copies the buffered updates from the last window of a new epoch on, which starts again from sequence 1, dropping the ones before it
+     * @param {object[]} updates the buffered orderbook updates
+     * @returns {object[]} a new list with the updates from the last epoch reset on
+     */ orderBookUpdatesSinceRestart(updates) {
+        const updatesLength = updates.length;
+        let restartIndex = 0;
+        for(let i = 0; i < updatesLength; i++){
+            if (this.safeInteger(this.safeDict(updates, i, {}), 'first_sequence_id') === 1) {
+                restartIndex = i;
+            }
+        }
+        const result = [];
+        for(let i = 0; i < updatesLength; i++){
+            if (i >= restartIndex) {
+                result.push(this.safeDict(updates, i, {}));
+            }
+        }
+        return result;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#isOrderBookSnapshotTrusted
+     * @description after an epoch reset the exchange can still serve the book of the previous epoch, so a snapshot is only trusted when the buffered stream backs it
+     * @param {int} sequenceId the sequence id of the snapshot
+     * @param {object[]} pending the updates buffered since the epoch reset
+     * @param {int} [deadEpochNonce] the highest sequence id of the previous epoch, set when a reset was detected
+     * @returns {boolean} true if the snapshot can be applied
+     */ isOrderBookSnapshotTrusted(sequenceId, pending, deadEpochNonce) {
+        if (deadEpochNonce === undefined || sequenceId === undefined) {
+            return true;
+        }
+        const pendingLength = pending.length;
+        let newestBuffered = 0;
+        if (pendingLength > 0) {
+            newestBuffered = this.safeInteger(this.safeDict(pending, pendingLength - 1, {}), 'last_sequence_id', 0);
+        }
+        const bookOptions = this.safeDict(this.options, 'watchOrderBook', {});
+        const maxRegression = this.safeInteger(bookOptions, 'maxSequenceRegression', 1000);
+        const withinReach = sequenceId <= newestBuffered + maxRegression;
+        if (sequenceId <= newestBuffered) {
+            return true;
+        }
+        return withinReach && (sequenceId < deadEpochNonce || newestBuffered > deadEpochNonce);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#scheduleOrderBookRetry
+     * @description asks for a new orderbook snapshot after a backoff of attempt times options.watchOrderBook.emptySnapshotRetryDelay, capped at emptySnapshotRetries times it
+     * @param {object} client the public websocket client
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @param {object} subscription the orderbook subscription
+     * @param {string} messageHash the message hash of the orderbook
+     * @param {int} attempt the number of the attempt, from 1
+     */ scheduleOrderBookRetry(client, requestParams, subscription, messageHash, attempt) {
+        const bookOptions = this.safeDict(this.options, 'watchOrderBook', {});
+        const retries = this.safeInteger(bookOptions, 'emptySnapshotRetries', 3);
+        const retryDelay = this.safeInteger(bookOptions, 'emptySnapshotRetryDelay', 1000);
+        let cap = retries;
+        if (cap < 1) {
+            cap = 1;
+        }
+        let step = attempt;
+        if (step > cap) {
+            step = cap;
+        }
+        const retryId = this.uuid();
+        subscription['retryId'] = retryId;
+        client.subscriptions[messageHash] = subscription;
+        const retryAfter = step * retryDelay;
+        this.delay(retryAfter, this.retryOrderBookSnapshot, client.url, requestParams, retryId);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#dropOrderBook
+     * @description gives up on an orderbook that cannot be synced: rejects the watch, forgets the subscription and empties the book, so that the next watch subscribes again
+     * @param {object} client the public websocket client
+     * @param {object} orderbook the stored orderbook
+     * @param {string} messageHash the message hash of the orderbook
+     * @param {string} message the message of the InvalidNonce the watch rejects with
+     */ dropOrderBook(client, orderbook, messageHash, message) {
+        this.forgetSubscription(client, messageHash);
+        orderbook.reset({});
+        orderbook['nonce'] = undefined;
+        orderbook.cache = [];
+        client.reject(new _base_errors_js__rspack_import_1.InvalidNonce(message), messageHash);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#resyncOrderBook
+     * @description resets the orderbook and asks for a new snapshot on the same connection, at once the first time and then with the snapshot retry backoff until a snapshot is applied
+     * @param {object} client the public websocket client
+     * @param {object} orderbook the stored orderbook
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @param {object} [seed] the update that detected the problem, kept to be applied over the new snapshot
+     * @param {boolean} epochReset true if the stream restarted or ran behind the book, so that a snapshot of the previous epoch is not accepted
+     */ resyncOrderBook(client, orderbook, requestParams, seed, epochReset) {
+        const symbol = this.safeSymbol(this.safeString(requestParams, 'market_symbol'));
+        const messageHash = 'orderbook:' + symbol;
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        let resyncs = 0;
+        if (subscription !== undefined) {
+            const nonce = this.safeInteger(orderbook, 'nonce');
+            const deadEpochNonce = this.safeInteger(subscription, 'deadEpochNonce', 0);
+            if (epochReset && nonce !== undefined && nonce > deadEpochNonce) {
+                subscription['deadEpochNonce'] = nonce;
+            }
+            resyncs = this.safeInteger(subscription, 'resyncs', 0);
+            const bookOptions = this.safeDict(this.options, 'watchOrderBook', {});
+            const resyncRetries = this.safeInteger(bookOptions, 'resyncRetries', 10);
+            if (resyncs >= resyncRetries) {
+                this.dropOrderBook(client, orderbook, messageHash, this.id + ' watchOrderBook() resynced ' + this.numberToString(resyncRetries) + ' times without a snapshot of ' + symbol + ' that the update stream fits');
+                return;
+            }
+            subscription['resyncs'] = this.sum(resyncs, 1);
+            subscription['staleUpdates'] = 0;
+            client.subscriptions[messageHash] = subscription;
+        }
+        orderbook.reset({});
+        orderbook['nonce'] = undefined;
+        const seeded = [];
+        if (seed !== undefined) {
+            seeded.push(seed);
+        }
+        orderbook.cache = seeded;
+        if (subscription === undefined || resyncs === 0) {
+            this.spawn(this.resubscribeOrderBook, client, requestParams);
+        } else {
+            this.scheduleOrderBookRetry(client, requestParams, subscription, messageHash, resyncs);
+        }
+    }
+    handleOrderBookDelta(client, orderbook, delta, requestParams) {
+        const nonce = this.safeInteger(orderbook, 'nonce', 0);
+        const firstSequenceId = this.safeInteger(delta, 'first_sequence_id');
+        const lastSequenceId = this.safeInteger(delta, 'last_sequence_id');
+        if (firstSequenceId === 1) {
+            this.resyncOrderBook(client, orderbook, requestParams, delta, true);
+            return false;
+        }
+        if (firstSequenceId !== undefined && lastSequenceId !== undefined && lastSequenceId < firstSequenceId) {
+            this.resyncOrderBook(client, orderbook, requestParams, undefined, true);
+            return false;
+        }
+        if (lastSequenceId === undefined) {
+            return true;
+        }
+        const messageHash = 'orderbook:' + this.safeSymbol(this.safeString(requestParams, 'market_symbol'));
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        const staleUpdates = this.safeInteger(subscription, 'staleUpdates', 0);
+        if (lastSequenceId <= nonce) {
+            const bookOptions = this.safeDict(this.options, 'watchOrderBook', {});
+            const maxRegression = this.safeInteger(bookOptions, 'maxSequenceRegression', 1000);
+            const maxStaleUpdates = this.safeInteger(bookOptions, 'maxStaleUpdates', 10);
+            if (nonce > lastSequenceId + maxRegression) {
+                this.resyncOrderBook(client, orderbook, requestParams, delta, true);
+                return false;
+            }
+            if (staleUpdates + 1 >= maxStaleUpdates) {
+                this.resyncOrderBook(client, orderbook, requestParams, undefined, true);
+                return false;
+            }
+            if (subscription !== undefined) {
+                subscription['staleUpdates'] = this.sum(staleUpdates, 1);
+                client.subscriptions[messageHash] = subscription;
+            }
+            return true;
+        }
+        if (firstSequenceId !== undefined && firstSequenceId > nonce + 1) {
+            this.resyncOrderBook(client, orderbook, requestParams, delta, false);
+            return false;
+        }
+        if (subscription !== undefined && staleUpdates > 0) {
+            subscription['staleUpdates'] = 0;
+            client.subscriptions[messageHash] = subscription;
+        }
+        this.applyOrderBookUpdate(orderbook, delta);
+        return true;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#applyOrderBookUpdate
+     * @description applies the levels of an orderbook update and moves the book to its last sequence id
+     * @param {object} orderbook the stored orderbook
+     * @param {object} delta the orderbook update
+     */ applyOrderBookUpdate(orderbook, delta) {
+        this.handleDeltas(orderbook['asks'], this.safeList(delta, 'asks', []));
+        this.handleDeltas(orderbook['bids'], this.safeList(delta, 'bids', []));
+        orderbook['nonce'] = this.safeInteger(delta, 'last_sequence_id');
+        const timestamp = this.safeInteger(delta, 'ts');
+        orderbook['timestamp'] = timestamp;
+        orderbook['datetime'] = this.iso8601(timestamp);
+    }
+    handleDelta(bookside, delta) {
+        const price = this.safeFloat(delta, 0);
+        const amount = this.safeFloat(delta, 1);
+        bookside.store(price, amount);
+    }
+    handleDeltas(bookside, deltas) {
+        for(let i = 0; i < deltas.length; i++){
+            this.handleDelta(bookside, this.safeList(deltas, i, []));
+        }
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#retryOrderBookSnapshot
+     * @description asks again for an orderbook snapshot after the backoff of an empty or untrusted snapshot or of a repeated resync, unless the book synced in the meantime
+     * @param {string} url the url of the public websocket connection
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @param {string} retryId the id of this retry, stored on the subscription that scheduled it
+     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed, the connection that scheduled the retry is gone or a newer retry replaced this one
+     */ async retryOrderBookSnapshot(url, requestParams, retryId) {
+        if (!(url in this.clients)) {
+            return false;
+        }
+        const client = this.client(url);
+        const messageHash = this.messageHashFromParams(requestParams);
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        if (this.safeString(subscription, 'retryId') !== retryId) {
+            return false;
+        }
+        const market = this.safeMarket(this.safeString(requestParams, 'market_symbol'));
+        const symbol = market['symbol'];
+        if (symbol in this.orderbooks) {
+            const orderbook = this.orderbooks[symbol];
+            if (this.safeInteger(orderbook, 'nonce') !== undefined) {
+                return true;
+            }
+        }
+        return await this.resubscribeOrderBook(client, requestParams);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#resubscribeOrderBook
+     * @description asks for a new orderbook snapshot on the same connection, through the rate limiter, after the sequence ids broke
+     * @param {object} client the public websocket client
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @returns {boolean} true once the new snapshot arrived, false if the subscription failed
+     */ async resubscribeOrderBook(client, requestParams) {
+        const messageHash = this.messageHashFromParams(requestParams);
+        if (messageHash === undefined) {
+            return false;
+        }
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        delete client.subscriptions[messageHash];
+        const entry = this.extend(requestParams, {
+            'snapshot': true
+        });
+        const request = {
+            'type': 'subscribe',
+            'params': [
+                entry
+            ]
+        };
+        try {
+            await this.watch(client.url, messageHash, request, messageHash, subscription);
+        } catch (e) {
+            return false;
+        }
+        return true;
+    }
+    /**
+     * @method
+     * @name foxbit#watchOHLCV
+     * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market, the channel only sends closed candles, right after each interval ends
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/candle
+     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+     */ async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const options = this.safeDict(this.options, 'watchOHLCV', {});
+        const timeframes = this.safeDict(options, 'timeframes', {});
+        const interval = this.safeString(timeframes, timeframe);
+        if (interval === undefined) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' watchOHLCV() does not support the ' + timeframe + ' timeframe');
+        }
+        const messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframe;
+        const ohlcv = await this.watchPublic('candle-' + interval, market, messageHash, params);
+        let finalLimit = limit;
+        if (this.newUpdates) {
+            finalLimit = ohlcv.getLimit(market['symbol'], limit);
+        }
+        return this.filterBySinceLimit(ohlcv, since, finalLimit, 0, true);
+    }
+    handleOHLCV(client, message) {
+        const requestParams = this.safeDict(message, 'params', {});
+        const marketId = this.safeString(requestParams, 'market_symbol');
+        const market = this.safeMarket(marketId);
+        const symbol = market['symbol'];
+        const channel = this.safeString(requestParams, 'channel', '');
+        const parts = channel.split('-');
+        const interval = this.safeString(parts, 1);
+        const options = this.safeDict(this.options, 'watchOHLCV', {});
+        const timeframes = this.safeDict(options, 'timeframes', {});
+        const timeframe = this.findTimeframe(interval, timeframes);
+        if (timeframe === undefined) {
+            return;
+        }
+        const ohlcvsBySymbol = this.ohlcvs;
+        const symbolOhlcvs = this.safeDict(ohlcvsBySymbol, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            symbolOhlcvs[timeframe] = new _base_ws_Cache_js__rspack_import_3/* .ArrayCacheByTimestamp */.TG(limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
+        }
+        const stored = symbolOhlcvs[timeframe];
+        const data = this.safeList(message, 'data', []);
+        for(let i = 0; i < data.length; i++){
+            const candle = this.parseWsOHLCV(data[i], market);
+            stored.append(candle);
+        }
+        client.resolve(stored, 'ohlcv:' + symbol + ':' + timeframe);
+    }
+    parseWsOHLCV(ohlcv, market = undefined) {
+        return [
+            this.safeInteger(ohlcv, 0),
+            this.safeNumber(ohlcv, 3),
+            this.safeNumber(ohlcv, 1),
+            this.safeNumber(ohlcv, 2),
+            this.safeNumber(ohlcv, 4),
+            this.safeNumber(ohlcv, 5)
+        ];
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#authenticate
+     * @description logs in the private websocket connection with a signed message
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/authentication
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} the login confirmation sent by the exchange
+     */ async authenticate(params = {}) {
+        this.checkRequiredCredentials();
+        const url = this.urls['api']['ws']['private'];
+        const client = this.client(url);
+        const messageHash = 'authenticated';
+        const future = client.reusableFuture(messageHash);
+        if (this.safeBool(client.subscriptions, messageHash) === undefined) {
+            const timestamp = this.milliseconds();
+            const signature = this.hmac(this.encode(this.numberToString(timestamp) + 'login'), this.encode(this.secret), _noble_hashes_sha2_js__rspack_import_4/* .sha256 */.sc);
+            const login = {
+                'timestamp': timestamp,
+                'api_key': this.apiKey,
+                'signature': signature
+            };
+            const request = {
+                'type': 'login',
+                'params': [
+                    login
+                ]
+            };
+            this.watch(url, messageHash, this.extend(params, request), messageHash);
+        }
+        return await future;
+    }
+    handleAuthenticate(client, message) {
+        const messageHash = 'authenticated';
+        const data = this.safeDict(message, 'data', {});
+        const succeeded = this.safeString(message, 'event') === 'success' && this.safeBool(data, 'authenticated', false);
+        if (succeeded) {
+            client.subscriptions['loggedIn'] = true;
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve(message);
+            }
+            return;
+        }
+        const errorMessage = this.safeString(data, 'message', 'login failed');
+        const feedback = this.id + ' ' + errorMessage;
+        let exception = undefined;
+        try {
+            this.throwExactlyMatchedException(this.exceptions['ws']['exact'], errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptions['ws']['broad'], errorMessage, feedback);
+            exception = new _base_errors_js__rspack_import_1.AuthenticationError(feedback);
+        } catch (e) {
+            exception = e;
+        }
+        client.reject(exception, messageHash);
+        if (messageHash in client.subscriptions) {
+            delete client.subscriptions[messageHash];
+        }
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#watchPrivate
+     * @description logs in and subscribes to one type of the accounts channel
+     * @param {string} type one of BALANCE, ORDER or TRADE
+     * @param {string} messageHash the message hash the subscription resolves
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} the resolved value of the subscription
+     */ async watchPrivate(type, messageHash, params = {}) {
+        await this.authenticate();
+        const url = this.urls['api']['ws']['private'];
+        const entry = {
+            'channel': 'accounts',
+            'type': type
+        };
+        const request = {
+            'type': 'subscribe',
+            'params': [
+                entry
+            ]
+        };
+        return await this.watch(url, messageHash, this.extend(params, request), 'accounts:' + type);
+    }
+    /**
+     * @method
+     * @name foxbit#watchBalance
+     * @description watch balance and get the amount of funds available for trading or funds locked in orders, each update carries one currency, so the first call returns the REST balance unless options.watchBalance.fetchBalanceSnapshot is false, or unless options.watchBalance.awaitBalanceSnapshot is false and an update arrives first, then holding only the currencies updated so far
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
+     */ async watchBalance(params = {}) {
+        await this.loadMarkets();
+        await this.authenticate();
+        const url = this.urls['api']['ws']['private'];
+        const client = this.client(url);
+        const options = this.safeDict(this.options, 'watchBalance', {});
+        const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', true);
+        if (fetchBalanceSnapshot && !('accounts:BALANCE' in client.subscriptions)) {
+            this.balance = {};
+            this.options['balanceSnapshotId'] = this.sum(this.safeInteger(this.options, 'balanceSnapshotId', 0), 1);
+            client.subscriptions['fetchBalanceSnapshot'] = false;
+        }
+        return await this.watchPrivate('BALANCE', 'balance', params);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#loadBalanceSnapshot
+     * @description fetches the REST balance for the private connection and merges the updates received meanwhile over it
+     * @param {object} client the private websocket client
+     * @param {int} snapshotId the id of the balance subscription that asked for it, an answer of a previous one is discarded
+     * @returns {boolean} true if the snapshot was applied, false if it failed or a newer balance subscription replaced it
+     */ async loadBalanceSnapshot(client, snapshotId) {
+        try {
+            const response = await this.fetchBalance();
+            if (this.safeInteger(this.options, 'balanceSnapshotId') !== snapshotId) {
+                return false;
+            }
+            this.balance = this.safeBalance(this.extend(response, this.balance));
+            delete client.subscriptions['fetchBalanceSnapshot'];
+            client.resolve(this.balance, 'balance');
+            return true;
+        } catch (e) {
+            if (this.safeInteger(this.options, 'balanceSnapshotId') !== snapshotId) {
+                return false;
+            }
+            delete client.subscriptions['fetchBalanceSnapshot'];
+            if ('accounts:BALANCE' in client.subscriptions) {
+                delete client.subscriptions['accounts:BALANCE'];
+            }
+            if ('balance' in client.futures) {
+                client.reject(e, 'balance');
+            }
+            return false;
+        }
+    }
+    handleBalance(client, message) {
+        const data = this.safeDict(message, 'data', {});
+        const code = this.safeCurrencyCode(this.safeString(data, 'currency_symbol'));
+        if (code === undefined) {
+            return;
+        }
+        const account = this.account();
+        account['free'] = this.safeString(data, 'available');
+        account['used'] = this.safeString(data, 'hold');
+        const timestamp = this.safeInteger(data, 'ts');
+        this.balance['info'] = data;
+        this.balance['timestamp'] = timestamp;
+        this.balance['datetime'] = this.iso8601(timestamp);
+        this.balance[code] = account;
+        this.balance = this.safeBalance(this.balance);
+        const options = this.safeDict(this.options, 'watchBalance', {});
+        const awaitBalanceSnapshot = this.safeBool(options, 'awaitBalanceSnapshot', true);
+        if (awaitBalanceSnapshot && 'fetchBalanceSnapshot' in client.subscriptions) {
+            return;
+        }
+        client.resolve(this.balance, 'balance');
+    }
+    /**
+     * @method
+     * @name foxbit#watchOrders
+     * @description watches information on multiple orders made by the user, an order rejected before it was saved carries no id and is not returned
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
+     */ async watchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        let messageHash = 'orders';
+        let unifiedSymbol = undefined;
+        if (symbol !== undefined) {
+            const market = this.market(symbol);
+            unifiedSymbol = market['symbol'];
+            messageHash = messageHash + ':' + unifiedSymbol;
+        }
+        const orders = await this.watchPrivate('ORDER', messageHash, params);
+        let finalLimit = limit;
+        if (this.newUpdates) {
+            finalLimit = orders.getLimit(unifiedSymbol, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, unifiedSymbol, since, finalLimit, true);
+    }
+    handleOrder(client, message) {
+        const data = this.safeDict(message, 'data', {});
+        const order = this.parseWsOrder(data);
+        const id = this.safeString(order, 'id');
+        if (id === undefined) {
+            return;
+        }
+        if (this.orders === undefined) {
+            const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
+            this.orders = new _base_ws_Cache_js__rspack_import_3/* .ArrayCacheBySymbolById */.Pt(limit);
+        }
+        const cachedOrders = this.orders;
+        const symbol = this.safeString(order, 'symbol', '');
+        const ordersBySymbol = this.safeDict(cachedOrders.hashmap, symbol, {});
+        const previous = this.safeDict(ordersBySymbol, id);
+        if (previous !== undefined) {
+            const previousFinal = this.isFinalOrderEvent(this.safeDict(previous, 'info', {}));
+            const currentFinal = this.isFinalOrderEvent(data);
+            if (previousFinal && !currentFinal) {
+                return;
+            }
+            const previousUpdate = this.safeInteger(previous, 'lastUpdateTimestamp');
+            const currentUpdate = this.safeInteger(order, 'lastUpdateTimestamp');
+            if (!currentFinal && previousUpdate !== undefined && currentUpdate !== undefined && currentUpdate < previousUpdate) {
+                return;
+            }
+            const previousFilled = this.safeString(previous, 'filled');
+            const currentFilled = this.safeString(order, 'filled');
+            if (!currentFinal && previousFilled !== undefined && currentFilled !== undefined && _base_Precise_js__rspack_import_2/* .Precise.stringLt */.Y.stringLt(currentFilled, previousFilled)) {
+                return;
+            }
+            const previousState = this.safeString(this.safeDict(previous, 'info', {}), 'state');
+            const currentState = this.safeString(data, 'state');
+            const filledMore = previousFilled !== undefined && currentFilled !== undefined && _base_Precise_js__rspack_import_2/* .Precise.stringGt */.Y.stringGt(currentFilled, previousFilled);
+            if (!currentFinal && previousState === 'PENDING_CANCEL' && currentState !== 'PENDING_CANCEL' && currentUpdate === undefined && !filledMore) {
+                return;
+            }
+            const previousTimestamp = this.safeInteger(previous, 'timestamp');
+            if (previousTimestamp !== undefined) {
+                let timestamp = this.numberToString(previousTimestamp);
+                const createdAt = this.safeString(data, 'created_at');
+                const previousCreatedAt = this.safeString(this.safeDict(previous, 'info', {}), 'created_at');
+                if (createdAt !== undefined && previousCreatedAt === undefined) {
+                    timestamp = createdAt;
+                } else if (createdAt !== undefined) {
+                    const sameSecond = _base_Precise_js__rspack_import_2/* .Precise.stringEq */.Y.stringEq(_base_Precise_js__rspack_import_2/* .Precise.stringDiv */.Y.stringDiv(timestamp, '1000', 0), _base_Precise_js__rspack_import_2/* .Precise.stringDiv */.Y.stringDiv(createdAt, '1000', 0));
+                    if (sameSecond) {
+                        timestamp = _base_Precise_js__rspack_import_2/* .Precise.stringMax */.Y.stringMax(timestamp, createdAt);
+                    } else {
+                        timestamp = _base_Precise_js__rspack_import_2/* .Precise.stringMin */.Y.stringMin(timestamp, createdAt);
+                    }
+                }
+                order['timestamp'] = this.parseToInt(timestamp);
+                order['datetime'] = this.iso8601(order['timestamp']);
+            }
+            order['type'] = this.safeString(previous, 'type', order['type']);
+            if (currentUpdate === undefined && previousUpdate !== undefined) {
+                order['lastUpdateTimestamp'] = previousUpdate;
+            }
+        }
+        cachedOrders.append(order);
+        client.resolve(cachedOrders, 'orders');
+        client.resolve(cachedOrders, 'orders:' + symbol);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#isFinalOrderEvent
+     * @description tells if an order event closes the order, a REJECTED state only does when the exchange rejected the order, since unknown states also arrive as REJECTED
+     * @param {object} orderData the order event of the accounts channel
+     * @returns {boolean} true if no later event can change the state of the order
+     */ isFinalOrderEvent(orderData) {
+        const state = this.safeString(orderData, 'state');
+        if (state === 'REJECTED') {
+            return this.safeString(orderData, 'change_reason') === 'REJECT';
+        }
+        return this.inArray(state, [
+            'FILLED',
+            'CANCELED',
+            'PARTIALLY_CANCELED'
+        ]);
+    }
+    parseWsOrderStatus(status) {
+        const statuses = {
+            'ACTIVE': 'open',
+            'PARTIALLY_FILLED': 'open',
+            'PENDING_SETTLEMENT': 'open',
+            'FILLED': 'closed',
+            'PENDING_CANCEL': 'canceled',
+            'PARTIALLY_CANCELED': 'canceled',
+            'CANCELED': 'canceled',
+            'REJECTED': 'rejected'
+        };
+        return this.safeString(statuses, status, status);
+    }
+    parseWsOrder(order, market = undefined) {
+        const marketId = this.safeString(order, 'market_symbol');
+        const orderMarket = this.safeMarket(marketId, market);
+        const timestamp = this.safeIntegerN(order, [
+            'created_at',
+            'updated_at',
+            'ts'
+        ]);
+        let average = this.safeString(order, 'avg_price');
+        if (average !== undefined && _base_Precise_js__rspack_import_2/* .Precise.stringEq */.Y.stringEq(average, '0')) {
+            average = undefined;
+        }
+        const state = this.safeString(order, 'state');
+        let status = this.parseWsOrderStatus(state);
+        if (state === 'REJECTED' && !this.isFinalOrderEvent(order)) {
+            status = undefined;
+        }
+        return this.safeOrder({
+            'id': this.safeString(order, 'id'),
+            'clientOrderId': this.safeString(order, 'client_order_id'),
+            'info': order,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'lastTradeTimestamp': undefined,
+            'lastUpdateTimestamp': this.safeInteger(order, 'updated_at'),
+            'status': status,
+            'symbol': orderMarket['symbol'],
+            'type': this.safeStringLower(order, 'type'),
+            'timeInForce': undefined,
+            'postOnly': undefined,
+            'reduceOnly': undefined,
+            'side': this.safeStringLower(order, 'side'),
+            'price': this.safeString(order, 'price'),
+            'triggerPrice': this.safeString(order, 'stop_price'),
+            'takeProfitPrice': undefined,
+            'stopLossPrice': undefined,
+            'cost': undefined,
+            'average': average,
+            'amount': this.safeString(order, 'quantity'),
+            'filled': this.safeString(order, 'quantity_executed'),
+            'remaining': undefined,
+            'trades': undefined,
+            'fee': undefined
+        }, orderMarket);
+    }
+    /**
+     * @method
+     * @name foxbit#watchMyTrades
+     * @description watches information on multiple trades made by the user
+     * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
+     * @param {string} [symbol] unified market symbol of the market trades were made in
+     * @param {int} [since] the earliest time in ms to fetch trades for
+     * @param {int} [limit] the maximum number of trade structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
+     */ async watchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        let messageHash = 'myTrades';
+        let unifiedSymbol = undefined;
+        if (symbol !== undefined) {
+            const market = this.market(symbol);
+            unifiedSymbol = market['symbol'];
+            messageHash = messageHash + ':' + unifiedSymbol;
+        }
+        const trades = await this.watchPrivate('TRADE', messageHash, params);
+        let finalLimit = limit;
+        if (this.newUpdates) {
+            finalLimit = trades.getLimit(unifiedSymbol, limit);
+        }
+        return this.filterBySymbolSinceLimit(trades, unifiedSymbol, since, finalLimit, true);
+    }
+    handleMyTrade(client, message) {
+        const data = this.safeDict(message, 'data', {});
+        if (this.myTrades === undefined) {
+            const limit = this.safeInteger(this.options, 'myTradesLimit', 1000);
+            this.myTrades = new _base_ws_Cache_js__rspack_import_3/* .ArrayCacheBySymbolById */.Pt(limit);
+        }
+        const cachedTrades = this.myTrades;
+        const trade = this.parseWsTrade(data);
+        cachedTrades.append(trade);
+        client.resolve(cachedTrades, 'myTrades');
+        client.resolve(cachedTrades, 'myTrades:' + this.safeString(trade, 'symbol', ''));
+    }
+    ping(client) {
+        const entry = {
+            'channel': 'ping'
+        };
+        return {
+            'type': 'message',
+            'params': [
+                entry
+            ]
+        };
+    }
+    handlePong(client, message) {
+        client.lastPong = this.milliseconds();
+        return message;
+    }
+    handleSubscriptionStatus(client, message) {
+        const requestParams = this.safeDict(message, 'params', {});
+        const messageHash = this.messageHashFromParams(requestParams);
+        if (messageHash !== undefined) {
+            const confirmed = this.safeDict(client.subscriptions, 'confirmed', {});
+            confirmed[this.subscribeHashFromParams(requestParams, messageHash)] = true;
+            client.subscriptions['confirmed'] = confirmed;
+        }
+        const isBalance = this.safeString(requestParams, 'channel') === 'accounts' && this.safeString(requestParams, 'type') === 'BALANCE';
+        if (isBalance && this.safeBool(client.subscriptions, 'fetchBalanceSnapshot', true) === false) {
+            client.subscriptions['fetchBalanceSnapshot'] = true;
+            this.spawn(this.loadBalanceSnapshot, client, this.safeInteger(this.options, 'balanceSnapshotId'));
+        }
+        return message;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#errorFeedback
+     * @description describes an error frame for an exception from its event, routing params, code and message, leaving out the frame the client sent, which the exchange echoes back in input
+     * @param {object} message the error frame
+     * @param {string} [errorMessage] the error message of the frame
+     * @returns {string} the exception message
+     */ errorFeedback(message, errorMessage) {
+        const requestParams = this.safeDict(message, 'params', {});
+        const routing = {};
+        const keys = [
+            'channel',
+            'market_symbol',
+            'type'
+        ];
+        for(let i = 0; i < keys.length; i++){
+            const value = this.safeString(requestParams, keys[i]);
+            if (value !== undefined) {
+                routing[keys[i]] = value;
+            }
+        }
+        const error = this.safeDict(message, 'error', {});
+        const context = {
+            'type': this.safeString(message, 'type'),
+            'event': this.safeString(message, 'event'),
+            'params': routing,
+            'code': this.safeString(error, 'code'),
+            'message': errorMessage
+        };
+        return this.id + ' ' + this.json(context);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#forgetSubscription
+     * @description drops a subscription and its confirmation, so that the next watch subscribes again
+     * @param {object} client the websocket client
+     * @param {string} subscribeHash the subscribe hash of the subscription
+     */ forgetSubscription(client, subscribeHash) {
+        if (subscribeHash in client.subscriptions) {
+            delete client.subscriptions[subscribeHash];
+        }
+        const confirmed = this.safeDict(client.subscriptions, 'confirmed', {});
+        if (subscribeHash in confirmed) {
+            client.subscriptions['confirmed'] = this.omit(confirmed, subscribeHash);
+        }
+    }
+    handleErrorMessage(client, message) {
+        const data = this.safeDict(message, 'data', {});
+        const error = this.safeDict(message, 'error', {});
+        const errorMessage = this.safeStringN(message, [
+            'message',
+            'details'
+        ], this.safeString2(data, 'message', 'details', this.safeString(error, 'details')));
+        const feedback = this.errorFeedback(message, errorMessage);
+        let exception = undefined;
+        try {
+            this.throwExactlyMatchedException(this.exceptions['ws']['exact'], this.safeString(error, 'code'), feedback);
+            this.throwExactlyMatchedException(this.exceptions['ws']['exact'], errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptions['ws']['broad'], errorMessage, feedback);
+            exception = new _base_errors_js__rspack_import_1.ExchangeError(feedback);
+        } catch (e) {
+            exception = e;
+        }
+        const requestParams = this.safeDict(message, 'params', {});
+        const messageHash = this.messageHashFromParams(requestParams);
+        if (messageHash === undefined) {
+            if (exception instanceof _base_errors_js__rspack_import_1.BadSymbol) {
+                exception = new _base_errors_js__rspack_import_1.ExchangeError(this.errorFeedback(message, errorMessage));
+            }
+            const confirmed = this.safeDict(client.subscriptions, 'confirmed', {});
+            const waitingHashes = Object.keys(client.futures);
+            for(let i = 0; i < waitingHashes.length; i++){
+                const waitingHash = waitingHashes[i];
+                const isLogin = waitingHash === 'authenticated';
+                const waitingSubscribeHash = this.subscribeHashFromMessageHash(waitingHash);
+                const skip = isLogin && 'loggedIn' in client.subscriptions || waitingSubscribeHash in confirmed;
+                if (!skip) {
+                    client.reject(exception, waitingHash);
+                    this.forgetSubscription(client, waitingSubscribeHash);
+                }
+            }
+            return;
+        }
+        if (messageHash in client.futures) {
+            client.reject(exception, messageHash);
+        }
+        const scopedPrefix = messageHash + ':';
+        const pendingHashes = Object.keys(client.futures);
+        for(let i = 0; i < pendingHashes.length; i++){
+            const pendingHash = pendingHashes[i];
+            if (pendingHash.startsWith(scopedPrefix)) {
+                client.reject(exception, pendingHash);
+            }
+        }
+        const subscribeHash = this.subscribeHashFromParams(requestParams, messageHash);
+        this.forgetSubscription(client, subscribeHash);
+        if (subscribeHash === 'accounts:BALANCE' && 'fetchBalanceSnapshot' in client.subscriptions) {
+            delete client.subscriptions['fetchBalanceSnapshot'];
+        }
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#subscribeHashFromParams
+     * @description the key of the subscription on the client, shared by the account-wide and the symbol-scoped watches of a private type
+     * @param {object} requestParams the params of an incoming message
+     * @param {string} messageHash the message hash of the subscription
+     * @returns {string} the subscribe hash of the subscription
+     */ subscribeHashFromParams(requestParams, messageHash) {
+        const channel = this.safeString(requestParams, 'channel');
+        if (channel === 'accounts') {
+            return 'accounts:' + this.safeStringUpper(requestParams, 'type', '');
+        }
+        return messageHash;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#subscribeHashFromMessageHash
+     * @description the key of the subscription on the client that resolves a message hash
+     * @param {string} messageHash the message hash of a watch
+     * @returns {string} the subscribe hash of the subscription
+     */ subscribeHashFromMessageHash(messageHash) {
+        const parts = messageHash.split(':');
+        const name = this.safeString(parts, 0);
+        const types = {
+            'balance': 'BALANCE',
+            'orders': 'ORDER',
+            'myTrades': 'TRADE'
+        };
+        const type = this.safeString(types, name);
+        if (type !== undefined) {
+            return 'accounts:' + type;
+        }
+        return messageHash;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#messageHashFromParams
+     * @description rebuilds the message hash of a subscription from the params the exchange echoes back
+     * @param {object} requestParams the params of an incoming message
+     * @returns {string|undefined} the message hash of the subscription
+     */ messageHashFromParams(requestParams) {
+        const channel = this.safeString(requestParams, 'channel', '');
+        if (channel === 'accounts') {
+            const hashes = {
+                'BALANCE': 'balance',
+                'ORDER': 'orders',
+                'TRADE': 'myTrades'
+            };
+            return this.safeString(hashes, this.safeStringUpper(requestParams, 'type'));
+        }
+        const parts = channel.split('-');
+        const name = this.safeString(parts, 0, '');
+        const marketId = this.safeString(requestParams, 'market_symbol');
+        if (marketId === undefined) {
+            return undefined;
+        }
+        const symbol = this.safeSymbol(marketId);
+        if (name === 'candle') {
+            const options = this.safeDict(this.options, 'watchOHLCV', {});
+            const timeframes = this.safeDict(options, 'timeframes', {});
+            const timeframe = this.findTimeframe(this.safeString(parts, 1), timeframes);
+            if (timeframe === undefined) {
+                return undefined;
+            }
+            return 'ohlcv:' + symbol + ':' + timeframe;
+        }
+        return name + ':' + symbol;
+    }
+    handleMessage(client, message) {
+        const type = this.safeString(message, 'type');
+        const event = this.safeString(message, 'event');
+        const requestParams = this.safeDict(message, 'params', {});
+        if (type === 'login') {
+            this.handleAuthenticate(client, message);
+            return;
+        }
+        if (event === 'error' || event === 'invalid-input') {
+            this.handleErrorMessage(client, message);
+            return;
+        }
+        const channel = this.safeString(requestParams, 'channel', '');
+        if (channel === 'ping') {
+            this.handlePong(client, message);
+            return;
+        }
+        if (event === 'success') {
+            this.handleSubscriptionStatus(client, message);
+            return;
+        }
+        if (channel === 'accounts') {
+            const accountMethods = {
+                'BALANCE': this.handleBalance,
+                'ORDER': this.handleOrder,
+                'TRADE': this.handleMyTrade
+            };
+            const accountType = this.safeString(requestParams, 'type');
+            if (accountType !== undefined && accountType in accountMethods) {
+                const accountMethod = accountMethods[accountType];
+                accountMethod.call(this, client, message);
+            }
+            return;
+        }
+        const parts = channel.split('-');
+        const name = this.safeString(parts, 0);
+        const methods = {
+            'ticker': this.handleTicker,
+            'trades': this.handleTrades,
+            'orderbook': this.handleOrderBook,
+            'candle': this.handleOHLCV
+        };
+        if (name !== undefined && name in methods) {
+            const method = methods[name];
+            method.call(this, client, message);
+        }
+    }
+}
+//  ---------------------------------------------------------------------------
+
+
+__webpack_require__.d(__webpack_exports__, {
+  A: () => (foxbit)
+});
+
+
+},
 2541(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 "use strict";
 /* import */ var _noble_hashes_sha2_js__rspack_import_4 = __webpack_require__(4721);
@@ -591845,7 +593299,11 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         const wrapped = this.wrapAsPostAction(ordersRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
-        const response = await this.watch(url, requestId, request, requestId);
+        if (requestId === undefined) {
+            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' missing WebSocket order request ID');
+        }
+        const postHash = 'post:' + requestId;
+        const response = await this.watch(url, postHash, request, postHash);
         const responseOjb = this.safeDict(response, 'response', {});
         const data = this.safeDict(responseOjb, 'data', {});
         const statuses = this.safeList(data, 'statuses', []);
@@ -591918,7 +593376,11 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         const wrapped = this.wrapAsPostAction(postRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
-        const response = await this.watch(url, requestId, request, requestId);
+        if (requestId === undefined) {
+            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' missing WebSocket order request ID');
+        }
+        const postHash = 'post:' + requestId;
+        const response = await this.watch(url, postHash, request, postHash);
         // response is the same as in this.editOrder
         const responseObject = this.safeDict(response, 'response', {});
         const dataObject = this.safeDict(responseObject, 'data', {});
@@ -591948,7 +593410,11 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         const wrapped = this.wrapAsPostAction(request);
         const wsRequest = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
-        const response = await this.watch(url, requestId, wsRequest, requestId);
+        if (requestId === undefined) {
+            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' missing WebSocket order request ID');
+        }
+        const postHash = 'post:' + requestId;
+        const response = await this.watch(url, postHash, wsRequest, postHash);
         const responseObj = this.safeDict(response, 'response', {});
         const data = this.safeDict(responseObj, 'data', {});
         const statuses = this.safeList(data, 'statuses', []);
@@ -592984,7 +594450,9 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         const id = this.safeString(data, 'id');
         const response = this.safeDict(data, 'response');
         const payload = this.safeDict(response, 'payload');
-        client.resolve(payload, id);
+        if (id !== undefined) {
+            client.resolve(payload, 'post:' + id);
+        }
     }
     /**
      * @method
@@ -593520,7 +594988,17 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
                 }
             }
             const error = new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' ' + ret_msg);
-            client.reject(error);
+            // An uncorrelated error is not proof that an in-flight order failed.
+            // Settle these futures with an unknown outcome rather than leave them hanging.
+            const messageHashes = this.findMessageHashes(client, '');
+            for(let i = 0; i < messageHashes.length; i++){
+                const pendingHash = messageHashes[i];
+                if (pendingHash.indexOf('post:') === 0) {
+                    client.reject(new _base_errors_js__rspack_import_1.RequestTimeout(this.id + ' order outcome unknown: ' + ret_msg), pendingHash);
+                } else {
+                    client.reject(error, pendingHash);
+                }
+            }
             return true;
         }
         const data = this.safeDict(message, 'data', {});
@@ -593528,24 +595006,25 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         if (id === undefined) {
             id = this.safeString(data, 'id');
         }
+        const messageHash = id === undefined ? undefined : 'post:' + id;
         const response = this.safeDict(data, 'response', {});
         const payload = this.safeDict(response, 'payload', {});
         const status = this.safeString(payload, 'status');
         if (status !== undefined && status !== 'ok') {
             const error = new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' ' + this.json(payload));
-            client.reject(error, id);
+            client.reject(error, messageHash);
             return true;
         }
         const type = this.safeString(payload, 'type');
         if (type === 'error') {
             const error = new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' ' + this.json(payload));
-            client.reject(error, id);
+            client.reject(error, messageHash);
             return true;
         }
         try {
             this.handleErrors(0, '', '', '', {}, this.json(payload), payload, {}, undefined);
         } catch (e) {
-            client.reject(e, id);
+            client.reject(e, messageHash);
             return true;
         }
         return false;
@@ -705847,55 +707326,56 @@ __webpack_require__.r(__webpack_exports__);
 /* import */ var _src_pro_derive_js__rspack_import_145 = __webpack_require__(3253);
 /* import */ var _src_pro_dydx_js__rspack_import_146 = __webpack_require__(9601);
 /* import */ var _src_pro_extended_js__rspack_import_147 = __webpack_require__(9195);
-/* import */ var _src_pro_gate_js__rspack_import_148 = __webpack_require__(2541);
-/* import */ var _src_pro_gateeu_js__rspack_import_149 = __webpack_require__(2227);
-/* import */ var _src_pro_gemini_js__rspack_import_150 = __webpack_require__(4453);
-/* import */ var _src_pro_grvt_js__rspack_import_151 = __webpack_require__(9193);
-/* import */ var _src_pro_hashkey_js__rspack_import_152 = __webpack_require__(5915);
-/* import */ var _src_pro_hitbtc_js__rspack_import_153 = __webpack_require__(3906);
-/* import */ var _src_pro_hollaex_js__rspack_import_154 = __webpack_require__(293);
-/* import */ var _src_pro_htx_js__rspack_import_155 = __webpack_require__(2404);
-/* import */ var _src_pro_hyperliquid_js__rspack_import_156 = __webpack_require__(8334);
-/* import */ var _src_pro_independentreserve_js__rspack_import_157 = __webpack_require__(6164);
-/* import */ var _src_pro_interactivebrokers_js__rspack_import_158 = __webpack_require__(4180);
-/* import */ var _src_pro_kraken_js__rspack_import_159 = __webpack_require__(4400);
-/* import */ var _src_pro_krakenfutures_js__rspack_import_160 = __webpack_require__(3690);
-/* import */ var _src_pro_kucoin_js__rspack_import_161 = __webpack_require__(4427);
-/* import */ var _src_pro_kucoinfutures_js__rspack_import_162 = __webpack_require__(6335);
-/* import */ var _src_pro_lbank_js__rspack_import_163 = __webpack_require__(5409);
-/* import */ var _src_pro_lighter_js__rspack_import_164 = __webpack_require__(975);
-/* import */ var _src_pro_luno_js__rspack_import_165 = __webpack_require__(2678);
-/* import */ var _src_pro_mexc_js__rspack_import_166 = __webpack_require__(941);
-/* import */ var _src_pro_modetrade_js__rspack_import_167 = __webpack_require__(5931);
-/* import */ var _src_pro_mudrex_js__rspack_import_168 = __webpack_require__(9671);
-/* import */ var _src_pro_myokx_js__rspack_import_169 = __webpack_require__(2472);
-/* import */ var _src_pro_nado_js__rspack_import_170 = __webpack_require__(2934);
-/* import */ var _src_pro_ndax_js__rspack_import_171 = __webpack_require__(4825);
-/* import */ var _src_pro_okx_js__rspack_import_172 = __webpack_require__(4302);
-/* import */ var _src_pro_okxus_js__rspack_import_173 = __webpack_require__(9302);
-/* import */ var _src_pro_onetrading_js__rspack_import_174 = __webpack_require__(1503);
-/* import */ var _src_pro_p2b_js__rspack_import_175 = __webpack_require__(9304);
-/* import */ var _src_pro_pacifica_js__rspack_import_176 = __webpack_require__(3100);
-/* import */ var _src_pro_paradex_js__rspack_import_177 = __webpack_require__(2935);
-/* import */ var _src_pro_phemex_js__rspack_import_178 = __webpack_require__(8009);
-/* import */ var _src_pro_poloniex_js__rspack_import_179 = __webpack_require__(1818);
-/* import */ var _src_pro_polymarket_js__rspack_import_180 = __webpack_require__(7292);
-/* import */ var _src_pro_toobit_js__rspack_import_181 = __webpack_require__(3039);
-/* import */ var _src_pro_upbit_js__rspack_import_182 = __webpack_require__(3296);
-/* import */ var _src_pro_weex_js__rspack_import_183 = __webpack_require__(7095);
-/* import */ var _src_pro_whitebit_js__rspack_import_184 = __webpack_require__(3990);
-/* import */ var _src_pro_woo_js__rspack_import_185 = __webpack_require__(3363);
-/* import */ var _src_pro_woofipro_js__rspack_import_186 = __webpack_require__(5959);
-/* import */ var _src_pro_xt_js__rspack_import_187 = __webpack_require__(846);
-/* import */ var _src_prediction_binance_js__rspack_import_188 = __webpack_require__(1538);
-/* import */ var _src_prediction_hyperliquid_js__rspack_import_189 = __webpack_require__(6470);
-/* import */ var _src_prediction_kalshi_js__rspack_import_190 = __webpack_require__(7788);
-/* import */ var _src_prediction_limitless_js__rspack_import_191 = __webpack_require__(3454);
-/* import */ var _src_prediction_myriad_js__rspack_import_192 = __webpack_require__(2244);
-/* import */ var _src_prediction_opinion_js__rspack_import_193 = __webpack_require__(2478);
-/* import */ var _src_prediction_polymarket_js__rspack_import_194 = __webpack_require__(7348);
-/* import */ var _src_prediction_predictfun_js__rspack_import_195 = __webpack_require__(4884);
-/* import */ var _src_prediction_sxbet_js__rspack_import_196 = __webpack_require__(2214);
+/* import */ var _src_pro_foxbit_js__rspack_import_148 = __webpack_require__(4546);
+/* import */ var _src_pro_gate_js__rspack_import_149 = __webpack_require__(2541);
+/* import */ var _src_pro_gateeu_js__rspack_import_150 = __webpack_require__(2227);
+/* import */ var _src_pro_gemini_js__rspack_import_151 = __webpack_require__(4453);
+/* import */ var _src_pro_grvt_js__rspack_import_152 = __webpack_require__(9193);
+/* import */ var _src_pro_hashkey_js__rspack_import_153 = __webpack_require__(5915);
+/* import */ var _src_pro_hitbtc_js__rspack_import_154 = __webpack_require__(3906);
+/* import */ var _src_pro_hollaex_js__rspack_import_155 = __webpack_require__(293);
+/* import */ var _src_pro_htx_js__rspack_import_156 = __webpack_require__(2404);
+/* import */ var _src_pro_hyperliquid_js__rspack_import_157 = __webpack_require__(8334);
+/* import */ var _src_pro_independentreserve_js__rspack_import_158 = __webpack_require__(6164);
+/* import */ var _src_pro_interactivebrokers_js__rspack_import_159 = __webpack_require__(4180);
+/* import */ var _src_pro_kraken_js__rspack_import_160 = __webpack_require__(4400);
+/* import */ var _src_pro_krakenfutures_js__rspack_import_161 = __webpack_require__(3690);
+/* import */ var _src_pro_kucoin_js__rspack_import_162 = __webpack_require__(4427);
+/* import */ var _src_pro_kucoinfutures_js__rspack_import_163 = __webpack_require__(6335);
+/* import */ var _src_pro_lbank_js__rspack_import_164 = __webpack_require__(5409);
+/* import */ var _src_pro_lighter_js__rspack_import_165 = __webpack_require__(975);
+/* import */ var _src_pro_luno_js__rspack_import_166 = __webpack_require__(2678);
+/* import */ var _src_pro_mexc_js__rspack_import_167 = __webpack_require__(941);
+/* import */ var _src_pro_modetrade_js__rspack_import_168 = __webpack_require__(5931);
+/* import */ var _src_pro_mudrex_js__rspack_import_169 = __webpack_require__(9671);
+/* import */ var _src_pro_myokx_js__rspack_import_170 = __webpack_require__(2472);
+/* import */ var _src_pro_nado_js__rspack_import_171 = __webpack_require__(2934);
+/* import */ var _src_pro_ndax_js__rspack_import_172 = __webpack_require__(4825);
+/* import */ var _src_pro_okx_js__rspack_import_173 = __webpack_require__(4302);
+/* import */ var _src_pro_okxus_js__rspack_import_174 = __webpack_require__(9302);
+/* import */ var _src_pro_onetrading_js__rspack_import_175 = __webpack_require__(1503);
+/* import */ var _src_pro_p2b_js__rspack_import_176 = __webpack_require__(9304);
+/* import */ var _src_pro_pacifica_js__rspack_import_177 = __webpack_require__(3100);
+/* import */ var _src_pro_paradex_js__rspack_import_178 = __webpack_require__(2935);
+/* import */ var _src_pro_phemex_js__rspack_import_179 = __webpack_require__(8009);
+/* import */ var _src_pro_poloniex_js__rspack_import_180 = __webpack_require__(1818);
+/* import */ var _src_pro_polymarket_js__rspack_import_181 = __webpack_require__(7292);
+/* import */ var _src_pro_toobit_js__rspack_import_182 = __webpack_require__(3039);
+/* import */ var _src_pro_upbit_js__rspack_import_183 = __webpack_require__(3296);
+/* import */ var _src_pro_weex_js__rspack_import_184 = __webpack_require__(7095);
+/* import */ var _src_pro_whitebit_js__rspack_import_185 = __webpack_require__(3990);
+/* import */ var _src_pro_woo_js__rspack_import_186 = __webpack_require__(3363);
+/* import */ var _src_pro_woofipro_js__rspack_import_187 = __webpack_require__(5959);
+/* import */ var _src_pro_xt_js__rspack_import_188 = __webpack_require__(846);
+/* import */ var _src_prediction_binance_js__rspack_import_189 = __webpack_require__(1538);
+/* import */ var _src_prediction_hyperliquid_js__rspack_import_190 = __webpack_require__(6470);
+/* import */ var _src_prediction_kalshi_js__rspack_import_191 = __webpack_require__(7788);
+/* import */ var _src_prediction_limitless_js__rspack_import_192 = __webpack_require__(3454);
+/* import */ var _src_prediction_myriad_js__rspack_import_193 = __webpack_require__(2244);
+/* import */ var _src_prediction_opinion_js__rspack_import_194 = __webpack_require__(2478);
+/* import */ var _src_prediction_polymarket_js__rspack_import_195 = __webpack_require__(7348);
+/* import */ var _src_prediction_predictfun_js__rspack_import_196 = __webpack_require__(4884);
+/* import */ var _src_prediction_sxbet_js__rspack_import_197 = __webpack_require__(2214);
 /*
 
 MIT License
@@ -705930,7 +707410,7 @@ SOFTWARE.
 
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
-const version = '4.5.97';
+const version = '4.5.98';
 //-----------------------------------------------------------------------------
 
 
@@ -706038,6 +707518,7 @@ const version = '4.5.97';
 
 
 // pro exchanges
+
 
 
 
@@ -706269,60 +707750,61 @@ const pro = {
     'derive': _src_pro_derive_js__rspack_import_145/* ["default"] */.A,
     'dydx': _src_pro_dydx_js__rspack_import_146/* ["default"] */.A,
     'extended': _src_pro_extended_js__rspack_import_147/* ["default"] */.A,
-    'gate': _src_pro_gate_js__rspack_import_148/* ["default"] */.A,
-    'gateeu': _src_pro_gateeu_js__rspack_import_149/* ["default"] */.A,
-    'gemini': _src_pro_gemini_js__rspack_import_150/* ["default"] */.A,
-    'grvt': _src_pro_grvt_js__rspack_import_151/* ["default"] */.A,
-    'hashkey': _src_pro_hashkey_js__rspack_import_152/* ["default"] */.A,
-    'hitbtc': _src_pro_hitbtc_js__rspack_import_153/* ["default"] */.A,
-    'hollaex': _src_pro_hollaex_js__rspack_import_154/* ["default"] */.A,
-    'htx': _src_pro_htx_js__rspack_import_155/* ["default"] */.A,
-    'hyperliquid': _src_pro_hyperliquid_js__rspack_import_156/* ["default"] */.A,
-    'independentreserve': _src_pro_independentreserve_js__rspack_import_157/* ["default"] */.A,
-    'interactivebrokers': _src_pro_interactivebrokers_js__rspack_import_158/* ["default"] */.A,
-    'kraken': _src_pro_kraken_js__rspack_import_159/* ["default"] */.A,
-    'krakenfutures': _src_pro_krakenfutures_js__rspack_import_160/* ["default"] */.A,
-    'kucoin': _src_pro_kucoin_js__rspack_import_161/* ["default"] */.A,
-    'kucoinfutures': _src_pro_kucoinfutures_js__rspack_import_162/* ["default"] */.A,
-    'lbank': _src_pro_lbank_js__rspack_import_163/* ["default"] */.A,
-    'lighter': _src_pro_lighter_js__rspack_import_164/* ["default"] */.A,
-    'luno': _src_pro_luno_js__rspack_import_165/* ["default"] */.A,
-    'mexc': _src_pro_mexc_js__rspack_import_166/* ["default"] */.A,
-    'modetrade': _src_pro_modetrade_js__rspack_import_167/* ["default"] */.A,
-    'mudrex': _src_pro_mudrex_js__rspack_import_168/* ["default"] */.A,
-    'myokx': _src_pro_myokx_js__rspack_import_169/* ["default"] */.A,
-    'nado': _src_pro_nado_js__rspack_import_170/* ["default"] */.A,
-    'ndax': _src_pro_ndax_js__rspack_import_171/* ["default"] */.A,
-    'okx': _src_pro_okx_js__rspack_import_172/* ["default"] */.A,
-    'okxus': _src_pro_okxus_js__rspack_import_173/* ["default"] */.A,
-    'onetrading': _src_pro_onetrading_js__rspack_import_174/* ["default"] */.A,
-    'p2b': _src_pro_p2b_js__rspack_import_175/* ["default"] */.A,
-    'pacifica': _src_pro_pacifica_js__rspack_import_176/* ["default"] */.A,
-    'paradex': _src_pro_paradex_js__rspack_import_177/* ["default"] */.A,
-    'phemex': _src_pro_phemex_js__rspack_import_178/* ["default"] */.A,
-    'poloniex': _src_pro_poloniex_js__rspack_import_179/* ["default"] */.A,
-    'polymarket': _src_pro_polymarket_js__rspack_import_180/* ["default"] */.A,
-    'toobit': _src_pro_toobit_js__rspack_import_181/* ["default"] */.A,
-    'upbit': _src_pro_upbit_js__rspack_import_182/* ["default"] */.A,
-    'weex': _src_pro_weex_js__rspack_import_183/* ["default"] */.A,
-    'whitebit': _src_pro_whitebit_js__rspack_import_184/* ["default"] */.A,
-    'woo': _src_pro_woo_js__rspack_import_185/* ["default"] */.A,
-    'woofipro': _src_pro_woofipro_js__rspack_import_186/* ["default"] */.A,
-    'xt': _src_pro_xt_js__rspack_import_187/* ["default"] */.A
+    'foxbit': _src_pro_foxbit_js__rspack_import_148/* ["default"] */.A,
+    'gate': _src_pro_gate_js__rspack_import_149/* ["default"] */.A,
+    'gateeu': _src_pro_gateeu_js__rspack_import_150/* ["default"] */.A,
+    'gemini': _src_pro_gemini_js__rspack_import_151/* ["default"] */.A,
+    'grvt': _src_pro_grvt_js__rspack_import_152/* ["default"] */.A,
+    'hashkey': _src_pro_hashkey_js__rspack_import_153/* ["default"] */.A,
+    'hitbtc': _src_pro_hitbtc_js__rspack_import_154/* ["default"] */.A,
+    'hollaex': _src_pro_hollaex_js__rspack_import_155/* ["default"] */.A,
+    'htx': _src_pro_htx_js__rspack_import_156/* ["default"] */.A,
+    'hyperliquid': _src_pro_hyperliquid_js__rspack_import_157/* ["default"] */.A,
+    'independentreserve': _src_pro_independentreserve_js__rspack_import_158/* ["default"] */.A,
+    'interactivebrokers': _src_pro_interactivebrokers_js__rspack_import_159/* ["default"] */.A,
+    'kraken': _src_pro_kraken_js__rspack_import_160/* ["default"] */.A,
+    'krakenfutures': _src_pro_krakenfutures_js__rspack_import_161/* ["default"] */.A,
+    'kucoin': _src_pro_kucoin_js__rspack_import_162/* ["default"] */.A,
+    'kucoinfutures': _src_pro_kucoinfutures_js__rspack_import_163/* ["default"] */.A,
+    'lbank': _src_pro_lbank_js__rspack_import_164/* ["default"] */.A,
+    'lighter': _src_pro_lighter_js__rspack_import_165/* ["default"] */.A,
+    'luno': _src_pro_luno_js__rspack_import_166/* ["default"] */.A,
+    'mexc': _src_pro_mexc_js__rspack_import_167/* ["default"] */.A,
+    'modetrade': _src_pro_modetrade_js__rspack_import_168/* ["default"] */.A,
+    'mudrex': _src_pro_mudrex_js__rspack_import_169/* ["default"] */.A,
+    'myokx': _src_pro_myokx_js__rspack_import_170/* ["default"] */.A,
+    'nado': _src_pro_nado_js__rspack_import_171/* ["default"] */.A,
+    'ndax': _src_pro_ndax_js__rspack_import_172/* ["default"] */.A,
+    'okx': _src_pro_okx_js__rspack_import_173/* ["default"] */.A,
+    'okxus': _src_pro_okxus_js__rspack_import_174/* ["default"] */.A,
+    'onetrading': _src_pro_onetrading_js__rspack_import_175/* ["default"] */.A,
+    'p2b': _src_pro_p2b_js__rspack_import_176/* ["default"] */.A,
+    'pacifica': _src_pro_pacifica_js__rspack_import_177/* ["default"] */.A,
+    'paradex': _src_pro_paradex_js__rspack_import_178/* ["default"] */.A,
+    'phemex': _src_pro_phemex_js__rspack_import_179/* ["default"] */.A,
+    'poloniex': _src_pro_poloniex_js__rspack_import_180/* ["default"] */.A,
+    'polymarket': _src_pro_polymarket_js__rspack_import_181/* ["default"] */.A,
+    'toobit': _src_pro_toobit_js__rspack_import_182/* ["default"] */.A,
+    'upbit': _src_pro_upbit_js__rspack_import_183/* ["default"] */.A,
+    'weex': _src_pro_weex_js__rspack_import_184/* ["default"] */.A,
+    'whitebit': _src_pro_whitebit_js__rspack_import_185/* ["default"] */.A,
+    'woo': _src_pro_woo_js__rspack_import_186/* ["default"] */.A,
+    'woofipro': _src_pro_woofipro_js__rspack_import_187/* ["default"] */.A,
+    'xt': _src_pro_xt_js__rspack_import_188/* ["default"] */.A
 };
 pro.exchanges = Object.keys(pro);
 pro['Exchange'] = _src_base_Exchange_js__rspack_import_0/* .Exchange */.k5; // now the same for rest and ts
 //-----------------------------------------------------------------------------
 const prediction = {
-    'binance': _src_prediction_binance_js__rspack_import_188/* ["default"] */.A,
-    'hyperliquid': _src_prediction_hyperliquid_js__rspack_import_189/* ["default"] */.A,
-    'kalshi': _src_prediction_kalshi_js__rspack_import_190/* ["default"] */.A,
-    'limitless': _src_prediction_limitless_js__rspack_import_191/* ["default"] */.A,
-    'myriad': _src_prediction_myriad_js__rspack_import_192/* ["default"] */.A,
-    'opinion': _src_prediction_opinion_js__rspack_import_193/* ["default"] */.A,
-    'polymarket': _src_prediction_polymarket_js__rspack_import_194/* ["default"] */.A,
-    'predictfun': _src_prediction_predictfun_js__rspack_import_195/* ["default"] */.A,
-    'sxbet': _src_prediction_sxbet_js__rspack_import_196/* ["default"] */.A
+    'binance': _src_prediction_binance_js__rspack_import_189/* ["default"] */.A,
+    'hyperliquid': _src_prediction_hyperliquid_js__rspack_import_190/* ["default"] */.A,
+    'kalshi': _src_prediction_kalshi_js__rspack_import_191/* ["default"] */.A,
+    'limitless': _src_prediction_limitless_js__rspack_import_192/* ["default"] */.A,
+    'myriad': _src_prediction_myriad_js__rspack_import_193/* ["default"] */.A,
+    'opinion': _src_prediction_opinion_js__rspack_import_194/* ["default"] */.A,
+    'polymarket': _src_prediction_polymarket_js__rspack_import_195/* ["default"] */.A,
+    'predictfun': _src_prediction_predictfun_js__rspack_import_196/* ["default"] */.A,
+    'sxbet': _src_prediction_sxbet_js__rspack_import_197/* ["default"] */.A
 };
 prediction.exchanges = Object.keys(prediction);
 // the namespace's `Exchange` alias must be the prediction base, not the crypto Exchange —

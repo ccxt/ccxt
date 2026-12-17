@@ -4653,14 +4653,19 @@ class mexc(Exchange, ImplicitAPI):
 
     def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
+        # fetchFundingRate, fetchFundingRates
+        #
         #     {
         #         "symbol": "BTC_USDT",
-        #         "fundingRate": 0.000014,
-        #         "maxFundingRate": 0.003,
-        #         "minFundingRate": -0.003,
+        #         "fundingRate": 0.000074,
+        #         "maxFundingRate": 0.0018,
+        #         "minFundingRate": -0.0018,
         #         "collectCycle": 8,
-        #         "nextSettleTime": 1643241600000,
-        #         "timestamp": 1643240373359
+        #         "nextSettleTime": 1797465600000,
+        #         "timestamp": 1797446612372,
+        #         "idxPrice": 42962,
+        #         "fairPrice": 42946.2,
+        #         "fundingType": 0
         #     }
         #
         # watchFundingRate
@@ -4683,8 +4688,8 @@ class mexc(Exchange, ImplicitAPI):
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': None,
-            'indexPrice': None,
+            'markPrice': self.safe_number(contract, 'fairPrice'),
+            'indexPrice': self.safe_number(contract, 'idxPrice'),
             'interestRate': None,
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
@@ -4736,12 +4741,15 @@ class mexc(Exchange, ImplicitAPI):
         #         "code": 0,
         #         "data": {
         #             "symbol": "BTC_USDT",
-        #             "fundingRate": 0.000014,
-        #             "maxFundingRate": 0.003,
-        #             "minFundingRate": -0.003,
+        #             "fundingRate": 0.000074,
+        #             "maxFundingRate": 0.0018,
+        #             "minFundingRate": -0.0018,
         #             "collectCycle": 8,
-        #             "nextSettleTime": 1643241600000,
-        #             "timestamp": 1643240373359
+        #             "nextSettleTime": 1797465600000,
+        #             "timestamp": 1797446612372,
+        #             "idxPrice": 42962,
+        #             "fairPrice": 42946.2,
+        #             "fundingType": 0
         #         }
         #     }
         #

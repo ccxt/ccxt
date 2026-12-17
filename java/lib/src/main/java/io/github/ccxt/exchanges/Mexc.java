@@ -3800,14 +3800,19 @@ public class Mexc extends MexcApi {
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
         //
+        // fetchFundingRate, fetchFundingRates
+        //
         //     {
         //         "symbol": "BTC_USDT",
-        //         "fundingRate": 0.000014,
-        //         "maxFundingRate": 0.003,
-        //         "minFundingRate": -0.003,
+        //         "fundingRate": 0.000074,
+        //         "maxFundingRate": 0.0018,
+        //         "minFundingRate": -0.0018,
         //         "collectCycle": 8,
-        //         "nextSettleTime": 1643241600000,
-        //         "timestamp": 1643240373359
+        //         "nextSettleTime": 1797465600000,
+        //         "timestamp": 1797446612372,
+        //         "idxPrice": 42962,
+        //         "fairPrice": 42946.2,
+        //         "fundingType": 0
         //     }
         //
         // watchFundingRate
@@ -3831,8 +3836,8 @@ public class Mexc extends MexcApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", contract);
         _m0.put("symbol", symbol);
-        _m0.put("markPrice", null);
-        _m0.put("indexPrice", null);
+        _m0.put("markPrice", this.safeNumber(contract, "fairPrice", null));
+        _m0.put("indexPrice", this.safeNumber(contract, "idxPrice", null));
         _m0.put("interestRate", null);
         _m0.put("estimatedSettlePrice", null);
         _m0.put("timestamp", timestamp);
@@ -3896,12 +3901,15 @@ public class Mexc extends MexcApi {
         //         "code": 0,
         //         "data": {
         //             "symbol": "BTC_USDT",
-        //             "fundingRate": 0.000014,
-        //             "maxFundingRate": 0.003,
-        //             "minFundingRate": -0.003,
+        //             "fundingRate": 0.000074,
+        //             "maxFundingRate": 0.0018,
+        //             "minFundingRate": -0.0018,
         //             "collectCycle": 8,
-        //             "nextSettleTime": 1643241600000,
-        //             "timestamp": 1643240373359
+        //             "nextSettleTime": 1797465600000,
+        //             "timestamp": 1797446612372,
+        //             "idxPrice": 42962,
+        //             "fairPrice": 42946.2,
+        //             "fundingType": 0
         //         }
         //     }
         //
