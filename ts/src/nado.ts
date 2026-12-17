@@ -608,9 +608,9 @@ export default class nado extends Exchange {
         placeOrder['signature'] = signature;
         const paramsOmitted = this.omit (paramsRecvWindow, [ 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice' ]);
         const request: Dict = {
-            'place_order': placeOrder,
+            'place_order': this.extend (placeOrder, paramsOmitted),
         };
-        return this.extend (request, paramsOmitted);
+        return request;
     }
 
     /**
@@ -751,9 +751,9 @@ export default class nado extends Exchange {
             'place_requires_unfilled': placeRequiresUnfilled,
         };
         const request: Dict = {
-            'cancel_and_place': cancelAndPlace,
+            'cancel_and_place': this.extend (cancelAndPlace, paramsOmitted),
         };
-        return this.extend (request, paramsOmitted);
+        return request;
     }
 
     /**
@@ -849,9 +849,9 @@ export default class nado extends Exchange {
             cancelProductOrders['id'] = requestId;
         }
         const request: Dict = {
-            'cancel_product_orders': cancelProductOrders,
+            'cancel_product_orders': this.extend (cancelProductOrders, paramsOmitted),
         };
-        return this.extend (request, paramsOmitted);
+        return request;
     }
 
     /**
@@ -970,9 +970,9 @@ export default class nado extends Exchange {
             cancelOrders['id'] = requestId;
         }
         const request: Dict = {
-            'cancel_orders': cancelOrders,
+            'cancel_orders': this.extend (cancelOrders, paramsOmitted),
         };
-        return this.extend (request, paramsOmitted);
+        return request;
     }
 
     /**
@@ -1219,9 +1219,9 @@ export default class nado extends Exchange {
         }
         const [ ordersRequestUntil, paramsUntil ] = this.handleUntilOption ('max_time', ordersRequest, paramsSubaccount, 0.001);
         const request: Dict = {
-            'orders': ordersRequestUntil,
+            'orders': this.deepExtend (ordersRequestUntil, paramsUntil),
         };
-        const response = await this.archivePost (this.deepExtend (request, paramsUntil));
+        const response = await this.archivePost (request);
         //
         //     {
         //         "orders": [
@@ -1328,9 +1328,9 @@ export default class nado extends Exchange {
         }
         const [ matchesRequestUntil, paramsUntil ] = this.handleUntilOption ('max_time', matchesRequest, paramsSubaccount, 0.001);
         const request: Dict = {
-            'matches': matchesRequestUntil,
+            'matches': this.deepExtend (matchesRequestUntil, paramsUntil),
         };
-        const response = await this.archivePost (this.deepExtend (request, paramsUntil));
+        const response = await this.archivePost (request);
         //
         //     {
         //         "matches": [
@@ -1481,9 +1481,9 @@ export default class nado extends Exchange {
         }
         const [ eventsRequestUntil, paramsUntil ] = this.handleUntilOption ('max_time', eventsRequest, paramsSubaccount, 0.001);
         const request: Dict = {
-            'events': eventsRequestUntil,
+            'events': this.deepExtend (eventsRequestUntil, paramsUntil),
         };
-        const response = await this.archivePost (this.deepExtend (request, paramsUntil));
+        const response = await this.archivePost (request);
         //
         //     {
         //         "events": [
@@ -1997,9 +1997,9 @@ export default class nado extends Exchange {
             fundingRequest['limit'] = Math.min (limit, 100);
         }
         const request: Dict = {
-            'interest_and_funding': fundingRequest,
+            'interest_and_funding': this.deepExtend (fundingRequest, paramsSubaccount),
         };
-        const response = await this.archivePost (this.deepExtend (request, paramsSubaccount));
+        const response = await this.archivePost (request);
         //
         //     {
         //         "interest_payments": [],
@@ -2271,9 +2271,9 @@ export default class nado extends Exchange {
             candlesticks['max_time'] = this.parseToInt (until / 1000);
         }
         const request: Dict = {
-            'candlesticks': candlesticks,
+            'candlesticks': this.deepExtend (candlesticks, paramsOmitted),
         };
-        const response = await this.archivePost (this.deepExtend (request, paramsOmitted));
+        const response = await this.archivePost (request);
         //
         //     {
         //         "candlesticks": [
