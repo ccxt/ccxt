@@ -19,22 +19,29 @@ import {
     DERIVED_EXCHANGE_SLOTS,
     TYPED_UNIFIED_METHODS,
     buildTypedParamSpec,
+    defaultDerivedTraitArg,
     deriveNonUnifiedSig,
+    derivedTraitParamSyntax,
     dynArgExtract,
     formatRustParamDecl,
+    inherentArgToTraitArg,
     tsReturnToRustResultType,
+    type DerivedSlotSpec,
     type NonUnifiedMethodSig,
 } from './rust/contracts.js';
-import type { RustMethodContext } from './rust/context.js';
+import { freshTmp, type RustMethodContext } from './rust/context.js';
 import { isNullLit, printExpr } from './rust/expr.js';
 import { printStmts, readsIndexedRow } from './rust/stmt.js';
 import {
     coerce,
+    escapeRustString,
     isOptionalTy,
+    isRefTy,
     rustIdent,
     rustMethodIdent,
     rustTypeName,
     rustTyToSyntax,
+    toOwnedTy,
     typed,
     type RustTy,
 } from './rust/types.js';
@@ -99,6 +106,66 @@ function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasM
     stmts.forEach(walkStmt);
 }
 
+function methodReferencesParam(m: IRMethod, paramName: string): boolean {
+    let used = false;
+    const visit = (n: IRNode): void => {
+        if (used) return;
+        if (n.kind === 'varRef' && n.name === paramName) {
+            used = true;
+            return;
+        }
+        forEachIRChild(n, visit);
+    };
+    for (const p of m.params) {
+        if (p.defaultValue) visit(p.defaultValue);
+    }
+    for (const s of m.body) visit(s);
+    return used;
+}
+
+function methodAssignsParam(m: IRMethod, paramName: string): boolean {
+    let assigned = false;
+    const visit = (n: IRNode): void => {
+        if (assigned) return;
+        if ((n.kind === 'assign' || n.kind === 'compoundAssign') && n.target.kind === 'varRef' && n.target.name === paramName) {
+            assigned = true;
+            return;
+        }
+        forEachIRChild(n, visit);
+    };
+    for (const s of m.body) visit(s);
+    return assigned;
+}
+
+function rootVarName(e: IRExpr): string | undefined {
+    let cur: IRExpr = e;
+    while (cur.kind === 'dictGet' || cur.kind === 'arrGet' || cur.kind === 'propGet' || cur.kind === 'paren' || cur.kind === 'cast') {
+        cur = (cur.kind === 'paren' || cur.kind === 'cast') ? cur.expr : cur.target;
+    }
+    return cur.kind === 'varRef' ? cur.name : undefined;
+}
+
+function methodMutatesParam(m: IRMethod, paramName: string): boolean {
+    let mutated = false;
+    const visit = (n: IRNode): void => {
+        if (mutated) return;
+        if ((n.kind === 'dictSet' || n.kind === 'propSet' || n.kind === 'dictDelete'
+            || n.kind === 'arrSet' || n.kind === 'arrPush' || n.kind === 'arrPop'
+            || n.kind === 'arrShift' || n.kind === 'arrReverse')
+            && rootVarName(n.target) === paramName) {
+            mutated = true;
+            return;
+        }
+        if ((n.kind === 'assign' || n.kind === 'compoundAssign') && rootVarName(n.target) === paramName) {
+            mutated = true;
+            return;
+        }
+        forEachIRChild(n, visit);
+    };
+    for (const s of m.body) visit(s);
+    return mutated;
+}
+
 function defaultReturnForTy(ty: RustTy): string {
     if (isOptionalTy(ty)) return 'None';
     switch (ty) {
@@ -159,11 +226,11 @@ export class RustPrinter implements IRPrinter {
         this.ownMethodSigs = new Map();
         for (const m of cls.methods) {
             this.ownMethods.set(m.name, m);
-            const sig = deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction);
+            const sig = deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction, m.body);
             // Some venues declare a dictionary but parse positional rows. Keep
             // the virtual slot's input intact until the parser reads the row.
-            if (m.name === 'parseMarket' && sig.paramTys[0] === 'Dict' && readsIndexedRow(m.body, m.params[0].name)) {
-                sig.paramTys[0] = 'Value';
+            if (m.name === 'parseMarket' && (sig.paramTys[0] === 'Dict' || sig.paramTys[0] === 'DictRef') && readsIndexedRow(m.body, m.params[0].name)) {
+                sig.paramTys[0] = sig.paramTys[0] === 'DictRef' ? 'ValRef' : 'Value';
             }
             this.ownMethodSigs.set(m.name, sig);
         }
@@ -281,9 +348,9 @@ export class RustPrinter implements IRPrinter {
             }
         }
         // Parsers have a shared receiver in DerivedExchange. Their lookup
-        // helpers may populate optional memo tables but cannot mutate the
-        // caller's Exchange through a shared reference. Use copy-on-write
-        // options for those lookups rather than casting &self to &mut self.
+        // helpers may populate optional memo tables through `&self`, so route
+        // `this.options` reads/writes through Exchange's safe interior-mutable
+        // `shared_options` overlay rather than a throwaway COW shadow clone.
         for (const name of shared) {
             for (const next of callees.get(name) ?? []) {
                 if (this.ownMethods.has(next) && !asyncMethods.has(next)) shared.add(next);
@@ -342,33 +409,264 @@ export class RustPrinter implements IRPrinter {
             const snake = rustMethodIdent(m.name);
             const slot = DERIVED_EXCHANGE_SLOTS[snake];
             if (!slot) continue;
-            const selfRef = slot.mutSelf ? '&mut self' : '&self';
-            const paramsPart = slot.paramsSig ? `, ${slot.paramsSig}` : '';
-            lines.push(`    fn ${slot.rustName}(${selfRef}${paramsPart}) -> ${slot.retType} {`);
             const isUnified = TYPED_UNIFIED_METHODS.has(m.name);
             if (isUnified) {
+                const selfRef = slot.mutSelf ? '&mut self' : '&self';
+                const paramsPart = slot.paramsSig ? `, ${slot.paramsSig}` : '';
+                lines.push(`    fn ${slot.rustName}(${selfRef}${paramsPart}) -> ${slot.retType} {`);
                 const callArgs = slot.traitArgs.slice(0, m.params.length).map((a) => a.code);
                 const call = `${name}::${snake}(self${callArgs.length ? ', ' + callArgs.join(', ') : ''})`;
                 lines.push(`        ${slot.wrapReturn(call, 'Value')}`);
                 lines.push('    }');
                 continue;
             }
-            const sig = this.ownMethodSigs.get(m.name)!;
-            const callArgs: string[] = [];
-            for (let i = 0; i < sig.paramTys.length; i++) {
-                const targetTy = sig.paramTys[i];
-                if (i < slot.traitArgs.length) {
-                    const ta = slot.traitArgs[i];
-                    callArgs.push(coerce(typed(ta.code, ta.ty), targetTy));
-                } else {
-                    callArgs.push(defaultReturnForTy(targetTy));
-                }
-            }
-            const call = `${name}::${snake}(self${callArgs.length ? ', ' + callArgs.join(', ') : ''})`;
-            lines.push(`        ${slot.wrapReturn(call, sig.retTy)}`);
+            if (m.isAsync) continue;
+            const selfRef = slot.mutSelf ? '&mut self' : '&self';
+            const traitParams = slot.fixedParams.map((kind, idx) => `a${idx}: ${derivedTraitParamSyntax(kind)}`);
+            if (slot.hasOptionalSlice) traitParams.push('optional_args: &[Value]');
+            const fwdArgs = slot.fixedParams.map((kind, idx) => kind === 'into_val' ? `a${idx}.into()` : `a${idx}`);
+            if (slot.hasOptionalSlice) fwdArgs.push('optional_args');
+            const paramsPart = traitParams.length ? `, ${traitParams.join(', ')}` : '';
+            lines.push('    #[inline]');
+            lines.push(`    fn ${slot.rustName}(${selfRef}${paramsPart}) -> ${slot.retType} {`);
+            lines.push(`        Self::__slot_${snake}(self${fwdArgs.length ? ', ' + fwdArgs.join(', ') : ''})`);
             lines.push('    }');
         }
         lines.push('}');
+        lines.push('');
+    }
+
+    private emitDirectDerivedSlot(lines: string[], m: IRMethod, slot: DerivedSlotSpec, fallible = false): void {
+        const snake = rustMethodIdent(m.name);
+        const sig = this.ownMethodSigs.get(m.name)!;
+        const selfRef = slot.mutSelf ? '&mut self' : '&self';
+        const headerParams: string[] = [];
+        const prologue: string[] = [];
+        const paramMap = new Map<string, RustTy>();
+
+        for (let i = 0; i < slot.fixedParams.length; i++) {
+            const kind = slot.fixedParams[i];
+            const syntax = kind === 'into_val' ? 'Value' : derivedTraitParamSyntax(kind);
+            if (i >= m.params.length) {
+                headerParams.push(`_arg${i}: ${syntax}`);
+                continue;
+            }
+            const p = m.params[i];
+            const rn = rustIdent(p.name);
+            const pty = sig.paramTys[i];
+            const ownedPty = toOwnedTy(pty);
+            const used = methodReferencesParam(m, p.name);
+            const assigned = used && methodAssignsParam(m, p.name);
+
+            switch (kind) {
+            case 'opt_market_ref':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    if (assigned) {
+                        prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(rn, 'OptMarketRef'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    } else {
+                        paramMap.set(p.name, 'OptMarketRef');
+                    }
+                }
+                break;
+            case 'opt_currency_ref':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    if (assigned) {
+                        prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(rn, 'OptCurrencyRef'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    } else {
+                        paramMap.set(p.name, 'OptCurrencyRef');
+                    }
+                }
+                break;
+            case 'str_ref':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    if (assigned) {
+                        prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(rn, 'StrRef'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    } else {
+                        paramMap.set(p.name, 'StrRef');
+                    }
+                }
+                break;
+            case 'opt_str_ref':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    if (assigned) {
+                        prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(rn, 'OptStrRef'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    } else {
+                        paramMap.set(p.name, 'OptStrRef');
+                    }
+                }
+                break;
+            case 'i64':
+                headerParams.push(`${assigned ? 'mut ' : ''}${rn}: ${syntax}`);
+                if (used) paramMap.set(p.name, 'i64');
+                break;
+            case 'bool':
+                headerParams.push(`${assigned ? 'mut ' : ''}${rn}: ${syntax}`);
+                if (used) paramMap.set(p.name, 'bool');
+                break;
+            case 'opt_dict_ref':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    if (!assigned && !methodMutatesParam(m, p.name) && (ownedPty === 'Dict' || ownedPty === 'OptDict')) {
+                        paramMap.set(p.name, 'OptDictRef');
+                    } else if (ownedPty === 'Dict') {
+                        prologue.push(`let mut ${rn}: crate::value::Dict = crate::value::ExtendHead::into_dict_head(${rn});`);
+                        paramMap.set(p.name, 'Dict');
+                    } else if (ownedPty === 'OptDict') {
+                        prologue.push(`let mut ${rn}: Option<crate::value::Dict> = ${rn}.map(std::sync::Arc::clone);`);
+                        paramMap.set(p.name, 'OptDict');
+                    } else {
+                        prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(`Value::from(${rn})`, 'Value'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    }
+                }
+                break;
+            case 'into_val':
+            case 'val':
+                if (used && ownedPty === 'Value') {
+                    headerParams.push(`mut ${rn}: ${syntax}`);
+                    paramMap.set(p.name, 'Value');
+                } else {
+                    headerParams.push(`${rn}: ${syntax}`);
+                    if (used) {
+                        prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(rn, 'Value'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    }
+                }
+                break;
+            case 'ref_hashmap':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    const dictExpr = `std::sync::Arc::new(${rn}.clone())`;
+                    prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${ownedPty === 'Dict' ? dictExpr : coerce(typed(dictExpr, 'Dict'), ownedPty)};`);
+                    paramMap.set(p.name, ownedPty);
+                }
+                break;
+            case 'opt_ref_hashmap':
+                headerParams.push(`${rn}: ${syntax}`);
+                if (used) {
+                    const optExpr = `if let Some(__h) = ${rn} { Some(std::sync::Arc::new(__h.clone())) } else { None }`;
+                    prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${ownedPty === 'OptDict' ? optExpr : coerce(typed(`(${optExpr})`, 'OptDict'), ownedPty)};`);
+                    paramMap.set(p.name, ownedPty);
+                }
+                break;
+            }
+        }
+
+        if (slot.hasOptionalSlice) {
+            headerParams.push('optional_args: &[Value]');
+            for (let i = slot.fixedParams.length; i < m.params.length; i++) {
+                const p = m.params[i];
+                const used = methodReferencesParam(m, p.name);
+                if (!used) continue;
+                const rn = rustIdent(p.name);
+                const pty = sig.paramTys[i];
+                const ownedPty = toOwnedTy(pty);
+                const optIdx = i - slot.fixedParams.length;
+                const assigned = methodAssignsParam(m, p.name);
+                const strDefault = p.defaultValue?.kind === 'strLit' ? escapeRustString(p.defaultValue.value) : null;
+                if (slot.rustName === 'sign' && optIdx === 0) {
+                    if (pty === 'ListRef') {
+                        prologue.push(`let ${rn}: &crate::value::List = crate::value::arg_list_borrow(optional_args, 0);`);
+                        paramMap.set(p.name, 'ListRef');
+                    } else if (ownedPty === 'List') {
+                        prologue.push(`let mut ${rn}: crate::value::List = crate::value::arg_list(optional_args, 0);`);
+                        paramMap.set(p.name, 'List');
+                    } else if (ownedPty === 'String' && !assigned) {
+                        prologue.push(`let ${rn}: &str = crate::value::arg_ref(optional_args, 0).as_str().unwrap_or(${strDefault ?? '"public"'});`);
+                        paramMap.set(p.name, 'StrRef');
+                    } else {
+                        const valExpr = `{ let __a = crate::value::arg_val(optional_args, 0); if matches!(&__a, Value::Null) { Value::from(${strDefault ?? '"public"'}) } else { __a } }`;
+                        prologue.push(ownedPty === 'Value' ? `let mut ${rn} = ${valExpr};` : `let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(valExpr, 'Value'), ownedPty)};`);
+                        paramMap.set(p.name, ownedPty);
+                    }
+                } else if (ownedPty === 'String' && strDefault !== null) {
+                    if (!assigned) {
+                        prologue.push(`let ${rn}: &str = crate::value::arg_ref(optional_args, ${optIdx}).as_str().unwrap_or(${strDefault});`);
+                        paramMap.set(p.name, 'StrRef');
+                    } else {
+                        prologue.push(`let mut ${rn}: String = crate::value::arg_ref(optional_args, ${optIdx}).as_str().unwrap_or(${strDefault}).to_string();`);
+                        paramMap.set(p.name, 'String');
+                    }
+                } else if (slot.rustName === 'sign' && optIdx === 2 && ownedPty === 'Value') {
+                    prologue.push(`let mut ${rn} = crate::value::arg_val(optional_args, 2);`);
+                    if (!p.defaultValue || isNullLit(p.defaultValue)) {
+                        prologue.push(`if matches!(&${rn}, Value::Null) { ${rn} = Value::Dict(Default::default()); }`);
+                    }
+                    paramMap.set(p.name, 'Value');
+                } else if (pty === 'ValRef') {
+                    prologue.push(`let ${rn}: &Value = crate::value::arg_ref(optional_args, ${optIdx});`);
+                    paramMap.set(p.name, 'ValRef');
+                } else if (pty === 'DictRef') {
+                    prologue.push(`let ${rn}: &crate::value::Dict = crate::value::arg_dict_borrow(optional_args, ${optIdx});`);
+                    paramMap.set(p.name, 'DictRef');
+                } else if (pty === 'OptDictRef') {
+                    prologue.push(`let ${rn}: Option<&crate::value::Dict> = crate::value::arg_opt_dict_borrow(optional_args, ${optIdx});`);
+                    paramMap.set(p.name, 'OptDictRef');
+                } else if (pty === 'ListRef') {
+                    prologue.push(`let ${rn}: &crate::value::List = crate::value::arg_list_borrow(optional_args, ${optIdx});`);
+                    paramMap.set(p.name, 'ListRef');
+                } else if (pty === 'OptListRef') {
+                    prologue.push(`let ${rn}: Option<&crate::value::List> = crate::value::arg_opt_list_borrow(optional_args, ${optIdx});`);
+                    paramMap.set(p.name, 'OptListRef');
+                } else if (pty === 'StrRef') {
+                    prologue.push(`let __oa${optIdx} = crate::value::arg_ref(optional_args, ${optIdx}).as_text();`);
+                    prologue.push(`let ${rn}: &str = __oa${optIdx}.as_deref().unwrap_or("");`);
+                    paramMap.set(p.name, 'StrRef');
+                } else if (pty === 'OptStrRef') {
+                    prologue.push(`let __oa${optIdx} = crate::value::arg_ref(optional_args, ${optIdx}).as_text();`);
+                    prologue.push(`let ${rn}: Option<&str> = __oa${optIdx}.as_deref();`);
+                    paramMap.set(p.name, 'OptStrRef');
+                } else if (ownedPty === 'Value') {
+                    prologue.push(`let mut ${rn} = crate::value::arg_val(optional_args, ${optIdx});`);
+                    paramMap.set(p.name, 'Value');
+                } else if (ownedPty === 'OptI64') {
+                    prologue.push(`let mut ${rn}: Option<i64> = { let __v = crate::value::arg_ref(optional_args, ${optIdx}); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } };`);
+                    paramMap.set(p.name, 'OptI64');
+                } else {
+                    prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${dynArgExtract(ownedPty, optIdx, false, 'optional_args')};`);
+                    paramMap.set(p.name, ownedPty);
+                }
+            }
+        }
+
+        const paramsPart = headerParams.length ? `, ${headerParams.join(', ')}` : '';
+        if (fallible) {
+            const fwdParams = headerParams.map((hp) => hp.replace(/^mut\s+/, ''));
+            const fwdParamsPart = fwdParams.length ? `, ${fwdParams.join(', ')}` : '';
+            const fwdNames = fwdParams.map((hp) => hp.split(':')[0].trim());
+            lines.push('    #[inline]');
+            lines.push(`    fn __slot_${snake}(${selfRef}${fwdParamsPart}) -> ${slot.retType} {`);
+            lines.push(`        match Self::__slot_try_${snake}(self${fwdNames.length ? ', ' + fwdNames.join(', ') : ''}) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }`);
+            lines.push('    }');
+            lines.push('');
+        }
+        lines.push('    #[inline]');
+        const slotFnName = fallible ? `__slot_try_${snake}` : `__slot_${snake}`;
+        const slotRetSyntax = fallible ? `Result<${slot.retType}, String>` : slot.retType;
+        lines.push(`    fn ${slotFnName}(${selfRef}${paramsPart}) -> ${slotRetSyntax} {`);
+        const ctx = this.makeCtx(m, false, false, slot.mutSelf, slot.slotRetTy, paramMap, fallible);
+        for (const bind of prologue) lines.push(`        ${bind}`);
+        this.emitParamDefaults(ctx, lines, m, 2);
+        printStmts(ctx, lines, m.body, 2);
+        if (!this.endsWithReturn(m.body)) {
+            let defVal = defaultReturnForTy(slot.slotRetTy);
+            if (!isOptionalTy(sig.retTy) && sig.retTy !== 'Void') {
+                if (slot.slotRetTy === 'OptDict') defVal = 'Some(crate::value::Dict::default())';
+                else if (slot.slotRetTy === 'OptList') defVal = 'Some(crate::value::List::default())';
+                else if (slot.slotRetTy === 'OptI64') defVal = 'Some(0i64)';
+                else if (slot.slotRetTy === 'OptBool') defVal = 'Some(false)';
+            }
+            lines.push(`        ${fallible ? `Ok(${defVal})` : defVal}`);
+        }
+        lines.push('    }');
         lines.push('');
     }
 
@@ -394,12 +692,10 @@ export class RustPrinter implements IRPrinter {
                 const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
                 body = `crate::types::IntoRaw::into_raw(${call})`;
             } else if (snake === 'handle_delta') {
-                body = '{ self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).cloned().unwrap_or(crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null }';
+                body = '{ self.handle_delta(&mut crate::pro::order_book::Side::of(crate::value::arg_val(args, 0)), crate::value::arg_ref(args, 1)); crate::Value::Null }';
             } else {
                 const sig = this.ownMethodSigs.get(m.name)!;
-                const dynArgs = sig.paramTys.map((pty, idx) => dynArgExtract(pty, idx, false));
-                const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
-                body = sig.retTy === 'Void' ? `{ ${call}; crate::Value::Null }` : coerce(typed(call, sig.retTy), 'Value');
+                body = this.emitDynNonUnifiedCall(sig, snake, m.isAsync, false, false);
             }
             if (m.isAsync) asyncArms.push(`            "${snake}" => return Box::pin(async move { ${body} }),`);
             else syncArms.push(`                "${snake}" => ${body},`);
@@ -417,7 +713,7 @@ export class RustPrinter implements IRPrinter {
         lines.push('        })');
         lines.push('    }');
         if (this.ownMethods.has('handleDelta')) {
-            lines.push('    fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, delta: Value) {');
+            lines.push('    fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, delta: &Value) {');
             lines.push(`        ${name}::handle_delta(self, bookside, delta);`);
             lines.push('    }');
         }
@@ -463,19 +759,67 @@ export class RustPrinter implements IRPrinter {
             if (m.name === 'describe') continue;
             const snake = rustMethodIdent(m.name);
             if (m.isAsync) {
-                lines.push(`            "${snake}" => crate::exchange_stubs::enqueue_spawn("${snake}", args.iter().copied().cloned().collect::<Vec<_>>()),`);
+                lines.push(`            "${snake}" => crate::exchange_stubs::enqueue_spawn_refs("${snake}", args),`);
             } else if (snake === 'handle_delta') {
-                lines.push(`            "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },`);
+                lines.push(`            "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(crate::value::arg_val_ref(args, 0)), crate::value::arg_ref_ref(args, 1)); },`);
             } else {
                 const sig = this.ownMethodSigs.get(m.name)!;
-                const dynArgs = sig.paramTys.map((pty, idx) => dynArgExtract(pty, idx, true));
-                lines.push(`            "${snake}" => { self.${snake}(${dynArgs.join(', ')}); },`);
+                lines.push(`            "${snake}" => ${this.emitDynNonUnifiedCall(sig, snake, false, true, true)},`);
             }
         }
         lines.push(this.parentIsWs ? '            _ => self.parent.dispatch_ws_handler(__name, args),' : '            _ => {}');
         lines.push('        }');
         lines.push('    }');
         lines.push('');
+    }
+
+    private emitDynNonUnifiedCall(sig: NonUnifiedMethodSig, snake: string, isAsync: boolean, copiedRef: boolean, discardRet: boolean): string {
+        const sfx = copiedRef ? '_ref' : '';
+        const bindings: string[] = [];
+        const dynArgs: string[] = [];
+        for (let i = 0; i < sig.paramTys.length; i++) {
+            const pty = sig.paramTys[i];
+            if (pty === 'OptStrRef') {
+                bindings.push(`let __da${i} = crate::value::arg_ref${sfx}(args, ${i}).as_text();`);
+                dynArgs.push(`__da${i}.as_deref()`);
+            } else if (pty === 'StrRef') {
+                bindings.push(`let __da${i} = crate::value::arg_ref${sfx}(args, ${i}).as_text();`);
+                dynArgs.push(`__da${i}.as_deref().unwrap_or("")`);
+            } else if (pty === 'ValRef') {
+                dynArgs.push(`crate::value::arg_ref${sfx}(args, ${i})`);
+            } else if (pty === 'DictRef') {
+                dynArgs.push(`crate::value::arg_dict_borrow${sfx}(args, ${i})`);
+            } else if (pty === 'OptDictRef') {
+                dynArgs.push(`crate::value::arg_opt_dict_borrow${sfx}(args, ${i})`);
+            } else if (pty === 'ListRef') {
+                dynArgs.push(`crate::value::arg_list_borrow${sfx}(args, ${i})`);
+            } else if (pty === 'OptListRef') {
+                dynArgs.push(`crate::value::arg_opt_list_borrow${sfx}(args, ${i})`);
+            } else if (pty === 'MarketRef') {
+                bindings.push(`let __da${i} = ${dynArgExtract('Market', i, copiedRef)};`);
+                dynArgs.push(`&__da${i}`);
+            } else if (pty === 'OptMarketRef') {
+                bindings.push(`let __da${i} = ${dynArgExtract('OptMarket', i, copiedRef)};`);
+                dynArgs.push(`__da${i}.as_ref()`);
+            } else if (pty === 'CurrencyRef') {
+                bindings.push(`let __da${i} = ${dynArgExtract('Currency', i, copiedRef)};`);
+                dynArgs.push(`&__da${i}`);
+            } else if (pty === 'OptCurrencyRef') {
+                bindings.push(`let __da${i} = ${dynArgExtract('OptCurrency', i, copiedRef)};`);
+                dynArgs.push(`__da${i}.as_ref()`);
+            } else if (pty === 'ClientHandleRef') {
+                bindings.push(`let __da${i} = ${dynArgExtract('ClientHandle', i, copiedRef)};`);
+                dynArgs.push(`&__da${i}`);
+            } else {
+                dynArgs.push(dynArgExtract(pty, i, copiedRef));
+            }
+        }
+        const call = `self.${snake}(${dynArgs.join(', ')})${isAsync ? '.await' : ''}`;
+        if (discardRet) {
+            return `{ ${bindings.join(' ')}${bindings.length ? ' ' : ''}${call}; }`;
+        }
+        const ret = sig.retTy === 'Void' ? `${call}; crate::Value::Null` : coerce(typed(call, sig.retTy), 'Value');
+        return bindings.length > 0 || sig.retTy === 'Void' ? `{ ${bindings.join(' ')}${bindings.length ? ' ' : ''}${ret} }` : ret;
     }
 
     private emitMethod(lines: string[], m: IRMethod): void {
@@ -535,10 +879,59 @@ export class RustPrinter implements IRPrinter {
         if (isHandleDelta) {
             const p0 = m.params[0]?.name ?? 'bookside';
             const p1 = m.params[1]?.name ?? 'delta';
-            const paramMap = new Map<string, RustTy>([[p0, 'SideRef'], [p1, 'Value']]);
+            const paramMap = new Map<string, RustTy>([[p0, 'SideRef'], [p1, 'ValRef']]);
             const ctx = this.makeCtx(m, false, false, false, 'Void', paramMap);
-            lines.push(`    pub fn handle_delta(&self, ${rustIdent(p0)}: &mut crate::pro::order_book::Side, mut ${rustIdent(p1)}: Value) {`);
+            lines.push(`    pub fn handle_delta(&self, ${rustIdent(p0)}: &mut crate::pro::order_book::Side, ${rustIdent(p1)}: &Value) {`);
             printStmts(ctx, lines, m.body, 2);
+            lines.push('    }');
+            lines.push('');
+            return;
+        }
+
+        const slot = DERIVED_EXCHANGE_SLOTS[snake];
+        if (slot && !m.isAsync) {
+            const fallibleSlot = m.name === 'handleErrors';
+            this.emitDirectDerivedSlot(lines, m, slot, fallibleSlot);
+            const selfSig = slot.mutSelf ? '&mut self' : '&self';
+            const paramsSig = m.params.map((p, i) => `${rustIdent(p.name)}: ${rustTyToSyntax(sig.paramTys[i])}`).join(', ');
+            const retSig = sig.retTy === 'Void' ? '' : ` -> ${rustTyToSyntax(sig.retTy)}`;
+            const traitArgs: string[] = [];
+            for (let i = 0; i < slot.fixedParams.length; i++) {
+                const kind = slot.fixedParams[i];
+                if (i < m.params.length) {
+                    traitArgs.push(inherentArgToTraitArg(kind, rustIdent(m.params[i].name), sig.paramTys[i]));
+                } else {
+                    traitArgs.push(defaultDerivedTraitArg(kind));
+                }
+            }
+            if (slot.hasOptionalSlice) {
+                const optItems = m.params.slice(slot.fixedParams.length).map((p, idx) =>
+                    coerce(typed(rustIdent(p.name), sig.paramTys[slot.fixedParams.length + idx]), 'Value'),
+                );
+                traitArgs.push(`&[${optItems.join(', ')}]`);
+            }
+            if (fallibleSlot) {
+                const trySlotCall = `Self::__slot_try_${snake}(self${traitArgs.length ? ', ' + traitArgs.join(', ') : ''})`;
+                const tryRet = `Result<${sig.retTy === 'Void' ? '()' : rustTyToSyntax(sig.retTy)}, String>`;
+                const mapped = sig.retTy === 'Void'
+                    ? `${trySlotCall}.map(|_| ())`
+                    : sig.retTy === slot.slotRetTy
+                        ? trySlotCall
+                        : `${trySlotCall}.map(|__v| ${coerce(typed('__v', slot.slotRetTy), sig.retTy)})`;
+                lines.push(`    pub fn try_${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''}) -> ${tryRet} {`);
+                lines.push(`        ${mapped}`);
+                lines.push('    }');
+                lines.push('');
+                const fwdArgs = m.params.map((p) => rustIdent(p.name)).join(', ');
+                lines.push(`    pub fn ${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''})${retSig} {`);
+                lines.push(`        match self.try_${snake}(${fwdArgs}) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }`);
+                lines.push('    }');
+                lines.push('');
+                return;
+            }
+            const slotCall = `Self::__slot_${snake}(self${traitArgs.length ? ', ' + traitArgs.join(', ') : ''})`;
+            lines.push(`    pub fn ${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''})${retSig} {`);
+            lines.push(`        ${sig.retTy === 'Void' ? `${slotCall};` : coerce(typed(slotCall, slot.slotRetTy), sig.retTy)}`);
             lines.push('    }');
             lines.push('');
             return;
@@ -548,13 +941,12 @@ export class RustPrinter implements IRPrinter {
         for (let i = 0; i < m.params.length; i++) {
             paramMap.set(m.params[i].name, sig.paramTys[i]);
         }
-        const ctx = this.makeCtx(m, false, false, mutatesThis, sig.retTy, paramMap);
         const selfSig = mutatesThis ? '&mut self' : '&self';
         const paramsSig = m.params.map((p, i) => formatRustParamDecl(p.name, sig.paramTys[i])).join(', ');
         const retSig = sig.retTy === 'Void' ? '' : ` -> ${rustTyToSyntax(sig.retTy)}`;
         const asyncKw = m.isAsync ? 'async ' : '';
+        const ctx = this.makeCtx(m, false, false, mutatesThis, sig.retTy, paramMap);
         lines.push(`    pub ${asyncKw}fn ${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''})${retSig} {`);
-        if (ctx.localOptions) lines.push('        let mut __options = self.options.clone();');
         this.emitParamDefaults(ctx, lines, m, 2);
         printStmts(ctx, lines, m.body, 2);
         if (sig.retTy !== 'Void' && !this.endsWithReturn(m.body)) {
@@ -571,6 +963,7 @@ export class RustPrinter implements IRPrinter {
         mutatesThis: boolean,
         retTy: RustTy,
         params: Map<string, RustTy>,
+        fallible = false,
     ): RustMethodContext {
         return {
             method: m,
@@ -584,6 +977,7 @@ export class RustPrinter implements IRPrinter {
             isAsync: m.isAsync,
             mutatesThis,
             localOptions: this.localOptions.has(m.name),
+            fallible,
             mutatingMethods: this.mutatingMethods,
             recursiveCalls: this.recursiveCalls.get(m.name) ?? new Set(),
             retTy,
@@ -602,12 +996,25 @@ export class RustPrinter implements IRPrinter {
     private emitParamDefaults(ctx: RustMethodContext, lines: string[], m: IRMethod, level: number): void {
         const pad = this.indentUnit.repeat(level);
         for (const p of m.params) {
-            if (!p.defaultValue || isNullLit(p.defaultValue)) continue;
-            const ty = ctx.params.get(p.name) ?? 'Value';
+            if (!p.defaultValue || isNullLit(p.defaultValue) || !ctx.params.has(p.name)) continue;
+            const ty = ctx.params.get(p.name)!;
             const rn = rustIdent(p.name);
             if (ty === 'Value') {
                 const def = coerce(printExpr(ctx, p.defaultValue), 'Value');
                 lines.push(`${pad}if matches!(&${rn}, Value::Null) { ${rn} = ${def}; }`);
+            } else if (ty === 'ValRef') {
+                const def = coerce(printExpr(ctx, p.defaultValue), 'Value');
+                const slot = freshTmp(ctx, '__def');
+                lines.push(`${pad}let ${slot}: Value;`);
+                lines.push(`${pad}let ${rn}: &Value = if matches!(${rn}, Value::Null) { ${slot} = ${def}; &${slot} } else { ${rn} };`);
+            } else if (ty === 'OptStrRef' && p.defaultValue.kind === 'strLit') {
+                lines.push(`${pad}let ${rn}: Option<&str> = if ${rn}.is_none() { Some(${escapeRustString(p.defaultValue.value)}) } else { ${rn} };`);
+            } else if (isOptionalTy(ty) && isRefTy(ty)) {
+                const ownedTy = toOwnedTy(ty);
+                const def = coerce(printExpr(ctx, p.defaultValue), ownedTy);
+                const slot = freshTmp(ctx, '__def');
+                lines.push(`${pad}let ${slot}: ${rustTyToSyntax(ownedTy)};`);
+                lines.push(`${pad}let ${rn}: ${rustTyToSyntax(ty)} = if ${rn}.is_none() { ${slot} = ${def}; ${coerce({ code: slot, ty: ownedTy, place: true }, ty)} } else { ${rn} };`);
             } else if (isOptionalTy(ty)) {
                 const def = coerce(printExpr(ctx, p.defaultValue), ty);
                 lines.push(`${pad}if ${rn}.is_none() { ${rn} = ${def}; }`);
