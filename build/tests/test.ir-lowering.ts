@@ -185,6 +185,13 @@ function printMarketDefaults(literal: string, update = '') {
     return new RustBasePrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
 }
 
+test('Rust null checks borrow market values without cloning them', () => {
+    const out = printMarketDefaults("{ 'limits': undefined }",
+        "if ((market === undefined) || !('limits' in market)) { defaults['limits'] = {}; }");
+    assert.match(out, /matches!\(&\(market\), Value::Null\)/);
+    assert.doesNotMatch(out, /matches!\(&\(market\.clone\(\)\), Value::Null\)/);
+});
+
 test('Rust derives shared defaults from the TS literal, including renamed locals and new fields', () => {
     const shared = printMarketDefaults("{ 'spot': false, 'limits': { 'min': undefined } }");
     assert.match(shared, /static MARKET_DEFAULTS: LazyLock<Dict>/);
