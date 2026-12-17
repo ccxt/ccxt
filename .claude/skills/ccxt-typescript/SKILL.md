@@ -881,6 +881,10 @@ await exchange.fetchTicker('ETH/USDT')
 console.log(exchange.rateLimit)  // Milliseconds between requests
 ```
 
+## Jupiter conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
 ## Common Pitfalls
 
 ### Forgetting `await`

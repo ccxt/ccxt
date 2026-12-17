@@ -239,6 +239,10 @@ Order cancelled = exchange.cancelOrder("orderId123", "BTC/USDT");
 List<Order> cancelled = exchange.cancelAllOrdersAsync("BTC/USDT", null).join(); // no typed sync overload
 ```
 
+## Jupiter conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
 ## Exchange-Specific (Implicit) API
 
 Each exchange class inherits exchange-specific endpoint methods from its Api class. These return `CompletableFuture<Object>` (untyped):

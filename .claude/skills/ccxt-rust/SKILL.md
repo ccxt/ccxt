@@ -1140,6 +1140,10 @@ be a live position, and re-placing it is the double-fill this class exists to pr
 attempt is reported as `attempt`. The router sets no client order id of its own — venues disagree on
 length and charset, so whatever you pass in `orderParams` travels untouched.
 
+## Jupiter conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
 ## Common Pitfalls
 
 ### Not loading markets first

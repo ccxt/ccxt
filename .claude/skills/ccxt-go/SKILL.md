@@ -725,6 +725,10 @@ exchange.WsProxy = "http://proxy-host:8080"              // WebSocket connection
 
 Set only one of `HttpProxy` / `HttpsProxy` / `SocksProxy` at a time.
 
+## Jupiter conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
 ## Common Pitfalls
 
 ### Old-style API from other CCXT ports

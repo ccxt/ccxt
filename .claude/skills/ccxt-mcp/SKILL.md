@@ -118,6 +118,10 @@ For "where should I buy 1 BTC?" or "what's the best way to turn 5,000 USDT into 
 - Use `get_orderbook` / `get_tickers` when you need one venue's book or price itself, not a conversion decision.
 - `fetch_route` is a quote, not an order. To act on it, pass its `routeId` to `execute_route` (trading tier). Each venue the route uses needs a trading-enabled account (matched automatically when there is one per exchange; otherwise pass `accounts`). Execution choices are yours: `strategy`, `slippageBps`, `allowMarketOrders`, `maxPlanAgeMs`, `dryRun`. Every order still goes through the account's caps, symbol lists and confirmation, and a route executes once. If it halts mid-route, the result's `unwind` is a suggestion only — nothing is reversed automatically.
 
+## Jupiter conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
 ## Trading safely
 
 1. Start on `sandbox: true` with testnet keys.

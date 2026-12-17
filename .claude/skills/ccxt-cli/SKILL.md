@@ -275,6 +275,10 @@ capping the resolutions kept.
 > it becomes the reference all seven languages are verified against. If the endpoint is unreachable (no
 > credentials, geo-block, venue down), ship no fixture and say so rather than guessing one.
 
+## Jupiter conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
 ## Trading safely
 
 ```bash

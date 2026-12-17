@@ -8391,6 +8391,8 @@ Returns
 ### Conversion
 
 The `fetchConvertQuote` method can be used to retrieve a quote that can be used for a conversion trade.
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
 The quote usually needs to be used within a certain timeframe specified by the exchange for the convert trade to execute successfully.
 
 ```javascript
