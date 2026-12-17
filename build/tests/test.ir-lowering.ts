@@ -6,6 +6,7 @@ import { GoPrinter } from '../ir/printers/go.js';
 import { JavaPrinter } from '../ir/printers/java.js';
 import { CSharpPrinter } from '../ir/printers/csharp.js';
 import { RustPrinter } from '../ir/printers/rust.js';
+import { RustBasePrinter } from '../ir/printers/rust/basePrinter.js';
 import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
 
 function declaration(body: readonly IRStmt[], name: string) {
@@ -123,4 +124,97 @@ test('Rust dictLit preallocates IndexMap capacity for large literals and safeTra
     assert.match(rustOut, /IndexMap::with_capacity\(5\)/);
     assert.match(rustOut, /IndexMap::with_capacity\(4\)/);
     assert.match(rustOut, /IndexMap::with_capacity\(6\)/);
+});
+
+test('Rust borrows markets for parser reads and keeps mutable inputs owned', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        interface MarketInterface { symbol: string; spot: boolean; }
+        type Market = MarketInterface | undefined;
+        class demo {
+            parseTrade(trade: Dict, market: Market = undefined): Dict {
+                return { 'spot': market !== undefined && market['spot'], 'id': trade['id'] };
+            }
+            parseOrder(order: Dict, market: Market = undefined): Dict {
+                market = undefined;
+                return order;
+            }
+        }`);
+    const out = new RustPrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+    assert.match(out, /pub fn parse_trade\(.*market: Option<&Market>/);
+    assert.match(out, /fn __slot_parse_trade\(.*market: Option<&Market>/);
+    assert.match(out, /pub fn parse_order\(.*market: Option<Market>/);
+    assert.doesNotMatch(out, /trade\.clone\(\)|market\.clone\(\)/);
+});
+
+test('Rust forwards borrowed markets through safeMarket and reads resolved fields in place', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        interface MarketInterface { symbol: string; spot: boolean; }
+        type Market = MarketInterface | undefined;
+        class demo {
+            safeMarket(marketId: string, market: Market = undefined): MarketInterface {
+                if (market !== undefined) return market;
+                return { 'symbol': marketId, 'spot': true };
+            }
+            parseTicker(ticker: Dict, market: Market = undefined): Dict {
+                const resolved = this.safeMarket('BTC', market);
+                return { 'symbol': resolved['symbol'], 'spot': resolved['spot'] };
+            }
+            parseTrade(trade: Dict, market: Market = undefined): Dict {
+                if (market !== undefined) market['spot'] = false;
+                return trade;
+            }
+        }`);
+    const out = new RustPrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+    assert.match(out, /self\.safe_market\(.*?, market, None, None\)/);
+    assert.doesNotMatch(out, /resolved\.clone\(\)/);
+    assert.match(out, /pub fn parse_trade\(.*market: Option<Market>/);
+});
+
+function printMarketDefaults(literal: string, update = '') {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        class Exchange {
+            safeMarketStructure(market: Dict = undefined): Dict {
+                const defaults = ${literal};
+                ${update}
+                return this.extend(defaults, market);
+            }
+        }`);
+    return new RustBasePrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+}
+
+test('Rust derives shared defaults from the TS literal, including renamed locals and new fields', () => {
+    const shared = printMarketDefaults("{ 'spot': false, 'limits': { 'min': undefined } }");
+    assert.match(shared, /static MARKET_DEFAULTS: LazyLock<Dict>/);
+    assert.match(shared, /let defaults = MARKET_DEFAULTS\.clone\(\);/);
+    assert.match(shared, /self\.extend_t\(.*defaults.*market/);
+    const changed = printMarketDefaults("{ 'spot': true, 'limits': { 'step': 42 }, 'category': 'new' }");
+    assert.match(changed, /static MARKET_DEFAULTS: .*"spot".*true.*"step".*42.*"category".*"new"/);
+    assert.doesNotMatch(changed, /"min"\.to_string\(\)/);
+});
+
+test('Rust builds market defaults per call when TS starts reading runtime data or mutating defaults', () => {
+    for (const literal of [
+        "{ 'limits': { 'min': market['min'] } }",
+        "{ 'spot': this.safeBool(market, 'spot') }",
+        "{ ...market, 'spot': false }",
+        "{ [market['id']]: false }",
+    ]) {
+        assert.doesNotMatch(printMarketDefaults(literal), /MARKET_DEFAULTS/);
+    }
+    const updated = printMarketDefaults("{ 'spot': false }", "defaults['spot'] = market['spot'];");
+    assert.doesNotMatch(updated, /MARKET_DEFAULTS/);
+    assert.match(updated, /let mut defaults:/);
+    assert.doesNotMatch(printMarketDefaults("{ 'spot': false }", 'this.log(defaults);'), /MARKET_DEFAULTS/);
+});
+
+test('Rust only shares literal nested defaults on the lazy initialization path', () => {
+    const out = printMarketDefaults("{ 'limits': undefined, 'precision': undefined }",
+        "const result = this.extend(defaults, market); if (!('limits' in market)) { result['limits'] = { 'cost': { 'min': undefined } }; } if (!('precision' in market)) { result['precision'] = { 'amount': market['step'] }; }");
+    assert.match(out, /\(market\)\.as_map\(\).*contains_key\("limits"\)/);
+    assert.equal(out.match(/static DEFAULT:/g)?.length, 1);
+    assert.match(out, /static DEFAULT: .*"cost".*"min"/);
+    assert.match(out, /"precision".*"step"/);
 });
