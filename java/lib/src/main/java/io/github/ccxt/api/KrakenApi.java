@@ -714,4 +714,213 @@ public class KrakenApi extends Exchange
         return this.callAsync ("privatePostEarnAllocations", optionalArgs);
     }
 
+    /**
+     * Calls the privatePostGetClosedStrategies endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostGetClosedStrategies (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostGetClosedStrategies", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostGetOpenStrategies endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostGetOpenStrategies (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostGetOpenStrategies", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostListAccountTransfers endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostListAccountTransfers (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostListAccountTransfers", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostQueryStrategies endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostQueryStrategies (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostQueryStrategies", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1FeesMethodId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1FeesMethodId (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1FeesMethodId", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1Addresses endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1Addresses (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1Addresses", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1AssetsDirection endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1AssetsDirection (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1AssetsDirection", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV2DepositAddresses endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV2DepositAddresses (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV2DepositAddresses", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1LimitsDepositAssetClassAsset endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1LimitsDepositAssetClassAsset (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1LimitsDepositAssetClassAsset", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1Deposits endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1Deposits (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1Deposits", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1MethodsDirection endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1MethodsDirection (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1MethodsDirection", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1Networks endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1Networks (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1Networks", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1LimitsWithdrawalAssetClassAsset endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1LimitsWithdrawalAssetClassAsset (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1LimitsWithdrawalAssetClassAsset", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingGetV1Withdrawals endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingGetV1Withdrawals (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingGetV1Withdrawals", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingPostV1Addresses endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingPostV1Addresses (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingPostV1Addresses", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingPostV1Withdrawals endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingPostV1Withdrawals (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingPostV1Withdrawals", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingPutV1DepositAddress endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingPutV1DepositAddress (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingPutV1DepositAddress", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingPutV1AddressesId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingPutV1AddressesId (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingPutV1AddressesId", optionalArgs);
+    }
+
+    /**
+     * Calls the fundingDeleteV1AddressesId endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  fundingDeleteV1AddressesId (Object... optionalArgs)
+    {
+        return this.callAsync ("fundingDeleteV1AddressesId", optionalArgs);
+    }
+
 }
