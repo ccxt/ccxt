@@ -1212,7 +1212,7 @@ class bitstamp extends bitstamp$1["default"] {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if (this.safeString(marketResolved, 'id') === undefined) {
+        if (this.safeString(marketResolved, 'symbol') === undefined) {
             marketResolved = this.getMarketFromTrade(trade);
         }
         const feeCostString = this.safeString(trade, 'fee');
@@ -2442,7 +2442,7 @@ class bitstamp extends bitstamp$1["default"] {
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if (this.safeString(market, 'id') === undefined) {
+            if (this.safeString(market, 'symbol') === undefined) {
                 market = this.getMarketFromTrade(item);
             }
             const direction = (this.safeString(parsedTrade, 'side') === 'buy') ? 'in' : 'out';
