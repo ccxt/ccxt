@@ -1,5 +1,5 @@
 import Exchange from './abstract/btcmarkets.js';
-import type { Balances, Currency, Dict, NullableDict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Bool } from './base/types.js';
+import type { Balances, Currency, Dict, NullableDict, List, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Bool } from './base/types.js';
 /**
  * @class btcmarkets
  * @augments Exchange
@@ -7,6 +7,7 @@ import type { Balances, Currency, Dict, NullableDict, Int, Market, Num, OHLCV, O
 export default class btcmarkets extends Exchange {
     describe(): Dict;
     fetchTransactionsWithMethod(method: string, code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
+    fetchTransferHistory(method: string, request: Dict): Promise<List>;
     /**
      * @method
      * @name btcmarkets#fetchDepositsWithdrawals
@@ -75,7 +76,7 @@ export default class btcmarkets extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name btcmarkets#fetchOHLCV
@@ -162,10 +163,10 @@ export default class btcmarkets extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
-    calculateFee(symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker?: any, params?: Dict): {
-        type: any;
+    calculateFee(symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker?: 'taker' | 'maker', params?: Dict): {
+        type: string;
         currency: Str;
-        rate: any;
+        rate: number;
         cost: number;
     };
     parseOrderStatus(status: Str): Str;
@@ -244,5 +245,5 @@ export default class btcmarkets extends Exchange {
     withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

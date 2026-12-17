@@ -13,7 +13,7 @@ function test_fetch_markets($exchange, $skipped_properties) {
     $method = 'fetchMarkets';
     $markets = $exchange->fetch_markets();
     assert_dictionary_response($exchange, $method, $markets);
-    $market_values = is_array($markets) ? array_values($markets) : array();
+    $market_values = (is_array($markets) ? array_values($markets) : array());
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $market_values);
     for ($i = 0; $i < count($market_values); $i++) {
         $market_item = $exchange->safe_dict($market_values, $i, array());
@@ -23,14 +23,13 @@ function test_fetch_markets($exchange, $skipped_properties) {
     return true;
 }
 
-
 function detect_market_conflicts($exchange, $market_values) {
     // detect if there are markets with different ids for the same symbol
     $ids = array();
     for ($i = 0; $i < count($market_values); $i++) {
         $market = $exchange->safe_dict($market_values, $i, array());
         $symbol = $market['symbol'];
-        if (!(is_array($ids) && array_key_exists($symbol, $ids))) {
+        if (!(is_array($ids) && array_key_exists($symbol ?? '', $ids))) {
             $ids[$symbol] = $market['id'];
         } else {
             $is_different = $ids[$symbol] !== $market['id'];

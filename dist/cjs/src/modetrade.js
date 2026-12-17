@@ -1042,7 +1042,7 @@ class modetrade extends modetrade$1["default"] {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
             request['symbol'] = market['id'];
         }
         if (since !== undefined) {
@@ -1742,10 +1742,10 @@ class modetrade extends modetrade$1["default"] {
             'side': orderSide,
         };
         const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue(params, 'stopLoss');
-        const takeProfit = this.safeValue(params, 'takeProfit');
-        const hasStopLoss = stopLoss !== undefined;
-        const hasTakeProfit = takeProfit !== undefined;
+        const stopLoss = this.safeDict(params, 'stopLoss');
+        const takeProfit = this.safeDict(params, 'takeProfit');
+        const hasStopLoss = (stopLoss !== undefined) || (this.safeString(params, 'stopLoss') !== undefined);
+        const hasTakeProfit = (takeProfit !== undefined) || (this.safeString(params, 'takeProfit') !== undefined);
         const algoType = this.safeString(params, 'algoType');
         const paramsChildOrders = this.safeList(params, 'childOrders');
         const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (paramsChildOrders !== undefined);
@@ -1880,14 +1880,27 @@ class modetrade extends modetrade$1["default"] {
         }
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        const response = await this.submitOrder(request, params);
+        const data = this.safeDict(response, 'data', {});
+        const rows = this.safeList(data, 'rows');
+        let orderData = data;
+        if (rows !== undefined) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict(rows, 0, {});
+        }
+        const parsedInput = this.extend(orderData, { 'timestamp': this.safeInteger(response, 'timestamp') });
+        const order = this.parseOrder(parsedInput, market);
+        order['type'] = type;
+        return order;
+    }
+    async submitOrder(request, params = {}) {
         const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue(params, 'stopLoss');
-        const takeProfit = this.safeValue(params, 'takeProfit');
+        const hasStopLoss = (this.safeDict(params, 'stopLoss') !== undefined) || (this.safeString(params, 'stopLoss') !== undefined);
+        const hasTakeProfit = (this.safeDict(params, 'takeProfit') !== undefined) || (this.safeString(params, 'takeProfit') !== undefined);
         const childOrders = this.safeList(params, 'childOrders');
-        const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (childOrders !== undefined);
-        let response;
+        const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (childOrders !== undefined);
         if (isConditional) {
-            response = await this.v1PrivatePostAlgoOrder(request);
             //
             // {
             //     "success": true,
@@ -1900,9 +1913,9 @@ class modetrade extends modetrade$1["default"] {
             //     }
             // }
             //
+            return await this.v1PrivatePostAlgoOrder(request);
         }
         else {
-            response = await this.v1PrivatePostOrder(request);
             //
             // {
             //     "success": true,
@@ -1918,19 +1931,8 @@ class modetrade extends modetrade$1["default"] {
             //     }
             // }
             //
+            return await this.v1PrivatePostOrder(request);
         }
-        const data = this.safeDict(response, 'data', {});
-        const rows = this.safeList(data, 'rows');
-        let orderData = data;
-        if (rows !== undefined) {
-            // an order with an attached stop loss or take profit answers with
-            // one row per leg, the first one is the entry order being created
-            orderData = this.safeDict(rows, 0, {});
-        }
-        const parsedInput = this.extend(orderData, { 'timestamp': this.safeInteger(response, 'timestamp') });
-        const order = this.parseOrder(parsedInput, market);
-        order['type'] = type;
-        return order;
     }
     /**
      * @method
@@ -2040,9 +2042,11 @@ class modetrade extends modetrade$1["default"] {
             request[orderQtyKey] = this.amountToPrecision(symbol, amount);
         }
         const paramsOmitted = this.omit(params, ['stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent']);
-        let response;
         if (isConditional) {
-            response = await this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted));
+            const algoResponse = await this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted));
+            const algoData = this.safeDict(algoResponse, 'data', {});
+            algoData['timestamp'] = this.safeInteger(algoResponse, 'timestamp');
+            return this.parseOrder(algoData, market);
         }
         else {
             request['symbol'] = market['id'];
@@ -2072,20 +2076,20 @@ class modetrade extends modetrade$1["default"] {
             }
             // request['side'] = side.toUpperCase ();
             // request['symbol'] = market['id'];
-            response = await this.v1PrivatePutOrder(this.extend(request, paramsOrder));
+            const response = await this.v1PrivatePutOrder(this.extend(request, paramsOrder));
+            //
+            // {
+            //     "success": true,
+            //     "timestamp": 1702989203989,
+            //     "data": {
+            //       "status": "EDIT_SENT"
+            //     }
+            // }
+            //
+            const data = this.safeDict(response, 'data', {});
+            data['timestamp'] = this.safeInteger(response, 'timestamp');
+            return this.parseOrder(data, market);
         }
-        //
-        // {
-        //     "success": true,
-        //     "timestamp": 1702989203989,
-        //     "data": {
-        //       "status": "EDIT_SENT"
-        //     }
-        // }
-        //
-        const data = this.safeDict(response, 'data', {});
-        data['timestamp'] = this.safeInteger(response, 'timestamp');
-        return this.parseOrder(data, market);
     }
     /**
      * @method
@@ -2120,29 +2124,7 @@ class modetrade extends modetrade$1["default"] {
         };
         const clientOrderIdUnified = this.safeString2(paramsOmitted, 'clOrdID', 'clientOrderId');
         const clientOrderIdExchangeSpecific = this.safeString(paramsOmitted, 'client_order_id', clientOrderIdUnified);
-        const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
-        const paramsClientOrder = this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']);
-        let response;
-        if (trigger) {
-            if (isByClientOrder) {
-                request['client_order_id'] = clientOrderIdExchangeSpecific;
-                response = await this.v1PrivateDeleteAlgoClientOrder(this.extend(request, paramsClientOrder));
-            }
-            else {
-                request['order_id'] = id;
-                response = await this.v1PrivateDeleteAlgoOrder(this.extend(request, paramsOmitted));
-            }
-        }
-        else {
-            if (isByClientOrder) {
-                request['client_order_id'] = clientOrderIdExchangeSpecific;
-                response = await this.v1PrivateDeleteClientOrder(this.extend(request, paramsClientOrder));
-            }
-            else {
-                request['order_id'] = id;
-                response = await this.v1PrivateDeleteOrder(this.extend(request, paramsOmitted));
-            }
-        }
+        const response = await this.requestOrderCancellation(id, clientOrderIdExchangeSpecific, trigger === true, request, paramsOmitted);
         //
         // {
         //     "success": true,
@@ -2159,7 +2141,7 @@ class modetrade extends modetrade$1["default"] {
         // }
         //
         const extendParams = { 'symbol': symbol };
-        if (isByClientOrder) {
+        if (clientOrderIdExchangeSpecific !== undefined) {
             extendParams['client_order_id'] = clientOrderIdExchangeSpecific;
         }
         else {
@@ -2170,6 +2152,21 @@ class modetrade extends modetrade$1["default"] {
         }
         const data = this.safeDict(response, 'data', {});
         return this.extend(this.parseOrder(data), extendParams);
+    }
+    async requestOrderCancellation(id, clientOrderId, trigger, request, params = {}) {
+        if (clientOrderId !== undefined) {
+            request['client_order_id'] = clientOrderId;
+            const paramsClientOrder = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
+            if (trigger === true) {
+                return await this.v1PrivateDeleteAlgoClientOrder(this.extend(request, paramsClientOrder));
+            }
+            return await this.v1PrivateDeleteClientOrder(this.extend(request, paramsClientOrder));
+        }
+        request['order_id'] = id;
+        if (trigger === true) {
+            return await this.v1PrivateDeleteAlgoOrder(this.extend(request, params));
+        }
+        return await this.v1PrivateDeleteOrder(this.extend(request, params));
     }
     /**
      * @method
@@ -2190,15 +2187,12 @@ class modetrade extends modetrade$1["default"] {
         const clientOrderIds = this.safeListN(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids']);
         const paramsOmitted = this.omit(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids']);
         const request = {};
-        let response;
         if (clientOrderIds !== undefined) {
             request['client_order_ids'] = clientOrderIds.join(',');
-            response = await this.v1PrivateDeleteClientBatchOrder(this.extend(request, paramsOmitted));
+            const clientResponse = await this.v1PrivateDeleteClientBatchOrder(this.extend(request, paramsOmitted));
+            return [this.safeOrder({ 'info': clientResponse })];
         }
-        else {
-            request['order_ids'] = ids.join(',');
-            response = await this.v1PrivateDeleteBatchOrder(this.extend(request, paramsOmitted));
-        }
+        request['order_ids'] = ids.join(',');
         //
         // {
         //     "success": true,
@@ -2208,6 +2202,7 @@ class modetrade extends modetrade$1["default"] {
         //     }
         // }
         //
+        const response = await this.v1PrivateDeleteBatchOrder(this.extend(request, paramsOmitted));
         return [this.safeOrder({
                 'info': response,
             })];
@@ -2234,13 +2229,6 @@ class modetrade extends modetrade$1["default"] {
             const market = this.market(symbol);
             request['symbol'] = market['id'];
         }
-        let response = undefined;
-        if (trigger === true) {
-            response = await this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted));
-        }
         // trigger
         // {
         //     "success": true,
@@ -2256,11 +2244,11 @@ class modetrade extends modetrade$1["default"] {
         //     }
         // }
         //
-        return [
-            this.safeOrder({
-                'info': response,
-            }),
-        ];
+        if (trigger === true) {
+            const algoResponse = await this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted));
+            return [this.safeOrder({ 'info': algoResponse })];
+        }
+        return [this.safeOrder({ 'info': await this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted)) })];
     }
     /**
      * @method
@@ -2286,30 +2274,9 @@ class modetrade extends modetrade$1["default"] {
             market = this.market(symbol);
         }
         const trigger = this.safeBool2(params, 'stop', 'trigger', false);
-        const request = {};
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
         const paramsOmitted = this.omit(params, ['stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id']);
-        let response;
-        if (trigger) {
-            if (clientOrderId !== undefined && clientOrderId !== '') {
-                request['client_order_id'] = clientOrderId;
-                response = await this.v1PrivateGetAlgoClientOrderClientOrderId(this.extend(request, paramsOmitted));
-            }
-            else {
-                request['oid'] = id;
-                response = await this.v1PrivateGetAlgoOrderOid(this.extend(request, paramsOmitted));
-            }
-        }
-        else {
-            if ((clientOrderId !== undefined) && (clientOrderId !== '')) {
-                request['client_order_id'] = clientOrderId;
-                response = await this.v1PrivateGetClientOrderClientOrderId(this.extend(request, paramsOmitted));
-            }
-            else {
-                request['oid'] = id;
-                response = await this.v1PrivateGetOrderOid(this.extend(request, paramsOmitted));
-            }
-        }
+        const response = await this.requestOrderDetails(id, clientOrderId, trigger === true, paramsOmitted);
         //
         // {
         //     "success": true,
@@ -2339,6 +2306,21 @@ class modetrade extends modetrade$1["default"] {
         //
         const orders = this.safeDict(response, 'data', response);
         return this.parseOrder(this.extend({}, orders), market);
+    }
+    async requestOrderDetails(id, clientOrderId, trigger, params = {}) {
+        const request = {};
+        if ((clientOrderId !== undefined) && (clientOrderId !== '')) {
+            request['client_order_id'] = clientOrderId;
+            if (trigger === true) {
+                return await this.v1PrivateGetAlgoClientOrderClientOrderId(this.extend(request, params));
+            }
+            return await this.v1PrivateGetClientOrderClientOrderId(this.extend(request, params));
+        }
+        request['oid'] = id;
+        if (trigger === true) {
+            return await this.v1PrivateGetAlgoOrderOid(this.extend(request, params));
+        }
+        return await this.v1PrivateGetOrderOid(this.extend(request, params));
     }
     /**
      * @method
@@ -2387,13 +2369,13 @@ class modetrade extends modetrade$1["default"] {
             request['algo_type'] = 'STOP';
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('end_t', request, paramsOmitted);
-        let response;
         if (isTrigger) {
-            response = await this.v1PrivateGetAlgoOrders(this.extend(requestUntil, paramsUntil));
+            const algoResponse = await this.v1PrivateGetAlgoOrders(this.extend(requestUntil, paramsUntil));
+            const algoData = this.safeDict(algoResponse, 'data', algoResponse);
+            const algoOrders = this.safeList(algoData, 'rows', []);
+            return this.parseOrders(algoOrders, market, since, limit);
         }
-        else {
-            response = await this.v1PrivateGetOrders(this.extend(requestUntil, paramsUntil));
-        }
+        const response = await this.v1PrivateGetOrders(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "success": true,

@@ -10,6 +10,4 @@ use super::*;
 
 pub async fn testFetchTransactionFees(mut exchange: Value, mut skippedProperties: Value) -> Value {
     return Value::Null;
-
-    Value::Null
 }

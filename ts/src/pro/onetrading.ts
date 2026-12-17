@@ -89,7 +89,7 @@ export default class onetrading extends onetradingRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.authenticate (params);
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const messageHash = 'balance';
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
@@ -106,7 +106,7 @@ export default class onetrading extends onetradingRest {
         return await this.watch (url, messageHash, request, subscribeHash, request);
     }
 
-    handleBalanceSnapshot (client: Client, message: Dict) {
+    handleBalanceSnapshot (client: Client, message: Dict): void {
         //
         // snapshot
         //     {
@@ -174,7 +174,7 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const subscriptionHash = 'MARKET_TICKER';
         const messageHash = 'ticker.' + symbolValue;
         const request: Dict = {
@@ -186,7 +186,7 @@ export default class onetrading extends onetradingRest {
                 },
             ],
         };
-        return await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params);
+        return await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params) as Ticker;
     }
 
     /**
@@ -215,11 +215,11 @@ export default class onetrading extends onetradingRest {
                 },
             ],
         };
-        const tickers = await this.watchMany (messageHash, request, subscriptionHash, symbolsList, params);
+        const tickers = await this.watchMany (messageHash, request, subscriptionHash, symbolsList, params) as Tickers;
         return this.filterByArray (tickers, 'symbol', symbolsList);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "ticker_updates": [{
@@ -307,12 +307,12 @@ export default class onetrading extends onetradingRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const symbolValue = this.safeString (market, 'symbol', '');
+            const symbolValue = market['symbol'];
             symbolResolved = symbolValue;
             messageHash = 'myTrades:' + symbolValue;
         }
         await this.authenticate (params);
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
         const subscribe: Dict = {
@@ -353,7 +353,7 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const messageHash = 'book:' + symbolValue;
         const subscriptionHash = 'ORDER_BOOK';
         let depth = 0;
@@ -369,11 +369,11 @@ export default class onetrading extends onetradingRest {
                 },
             ],
         };
-        const orderbook: WsOrderBook = await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params);
+        const orderbook = await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -408,10 +408,10 @@ export default class onetrading extends onetradingRest {
         const dateTime = this.safeString (message, 'time');
         const timestamp = this.parse8601 (dateTime);
         const channel = 'book:' + symbol;
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
         }
+        const orderbook = this.orderbooks[symbol];
         if (type === 'ORDER_BOOK_SNAPSHOT') {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks');
             orderbook.reset (snapshot);
@@ -421,31 +421,32 @@ export default class onetrading extends onetradingRest {
         } else {
             throw new NotSupported (this.id + ' watchOrderBook() did not recognize message type ' + type);
         }
-        orderbook['nonce'] = timestamp;
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601 (timestamp);
-        this.orderbooks[symbol] = orderbook;
+        const book: Dict = orderbook;
+        book['nonce'] = timestamp;
+        book['timestamp'] = timestamp;
+        book['datetime'] = this.iso8601 (timestamp);
         client.resolve (orderbook, channel);
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List): void {
         //
         //   [ 'BUY', "0.053595", "0" ]
         //
         const bidAsk = this.parseOrderBookBidAsk (delta, 1, 2);
         const type = this.safeString (delta, 0);
+        const sides: Dict = orderbook;
         if (type === 'BUY') {
-            const bids = orderbook['bids'];
+            const bids = sides['bids'];
             bids.storeArray (bidAsk);
         } else if (type === 'SELL') {
-            const asks = orderbook['asks'];
+            const asks = sides['asks'];
             asks.storeArray (bidAsk);
         } else {
             throw new NotSupported (this.id + ' watchOrderBook () received unknown change type ' + this.json (delta));
         }
     }
 
-    override handleBookDeltas (orderbook: WsOrderBook, deltas: any[]) {
+    override handleBookDeltas (orderbook: WsOrderBook, deltas: List[]): void {
         //
         //    [
         //       [ 'BUY', "0.053593", "0" ],
@@ -477,12 +478,12 @@ export default class onetrading extends onetradingRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const symbolValue = this.safeString (market, 'symbol', '');
+            const symbolValue = market['symbol'];
             symbolResolved = symbolValue;
             messageHash = 'orders:' + symbolValue;
         }
         await this.authenticate (params);
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const subscribeHash = this.safeString (params, 'channel', 'ACCOUNT_HISTORY');
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
         const subscribe: Dict = {
@@ -508,7 +509,7 @@ export default class onetrading extends onetradingRest {
         return filtered;
     }
 
-    handleTrading (client: Client, message: Dict) {
+    handleTrading (client: Client, message: Dict): void {
         //
         //     {
         //         "order_book_sequence": 892925263,
@@ -691,7 +692,7 @@ export default class onetrading extends onetradingRest {
         return this.safeString (statuses, status, status);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -778,7 +779,7 @@ export default class onetrading extends onetradingRest {
         client.resolve (this.myTrades, 'myTrades');
     }
 
-    handleAccountUpdate (client: Client, message: Dict) {
+    handleAccountUpdate (client: Client, message: Dict): void {
         //
         // order created
         //     {
@@ -1036,7 +1037,9 @@ export default class onetrading extends onetradingRest {
             symbol = this.safeString (parsed, 'symbol', '');
             orders.append (parsed);
         }
-        client.resolve (this.orders, 'orders:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve (this.orders, 'orders:' + symbol);
+        }
         client.resolve (this.orders, 'orders');
         // update balance
         const balanceKeys = [ 'locked', 'unlocked', 'spent', 'spent_on_fees', 'credited', 'deducted' ];
@@ -1067,7 +1070,7 @@ export default class onetrading extends onetradingRest {
         return this.safeString (statuses, status, status);
     }
 
-    updateBalance (balance: Dict) {
+    updateBalance (balance: Dict): void {
         //
         //     {
         //         "currency_code": "EUR",
@@ -1078,13 +1081,18 @@ export default class onetrading extends onetradingRest {
         //
         const currencyId = this.safeString (balance, 'currency_code');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (balance, 'new_available');
         account['used'] = this.safeString (balance, 'new_locked');
         if (code !== undefined) {
             this.balance[code] = account;
         }
         this.balance = this.safeBalance (this.balance);
+    }
+
+    resetSubscription (client: Client, subscriptionHash: string): string {
+        client.subscriptions[subscriptionHash] = undefined;
+        return 'UPDATE_SUBSCRIPTION';
     }
 
     /**
@@ -1104,27 +1112,26 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
-        const url = this.safeString (this.urls['api'], 'ws');
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const url: Str = this.urls['api']['ws'];
+        const timeframes: Dict = this.options['timeframes'];
         const timeframeId = this.safeDict (timeframes, timeframe);
         if (timeframeId === undefined) {
             throw new NotSupported (this.id + ' this interval is not supported, please provide one of the supported timeframes');
         }
         const messageHash = 'ohlcv.' + symbolValue + '.' + timeframe;
         const subscriptionHash = 'CANDLESTICKS';
-        const client = this.safeValue (this.clients, url);
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
-        if (client !== undefined) {
+        if ((url !== undefined) && (url in this.clients)) {
+            const client = this.client (url);
             subscription = this.safeDict (client.subscriptions, subscriptionHash) as Dict;
             if (subscription !== undefined) {
                 const ohlcvMarket = this.safeDict (subscription, marketId, {});
                 const marketSubscribed = this.safeBool (ohlcvMarket, timeframe, false);
                 if (!marketSubscribed) {
-                    type = 'UPDATE_SUBSCRIPTION';
-                    client.subscriptions[subscriptionHash] = undefined;
+                    type = this.resetSubscription (client, subscriptionHash);
                 }
             } else {
                 subscription = {};
@@ -1167,7 +1174,7 @@ export default class onetrading extends onetradingRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -1206,9 +1213,8 @@ export default class onetrading extends onetradingRest {
         const symbol = this.safeSymbol (marketId);
         const dateTime = this.safeString (message, 'time');
         const timeframeId = this.safeDict (message, 'granularity', {});
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframeByGranularity (timeframeId, timeframes);
-        const channel = 'ohlcv.' + symbol + '.' + timeframe;
         const parsed = [
             this.parse8601 (dateTime),
             this.safeNumber (message, 'open'),
@@ -1217,17 +1223,18 @@ export default class onetrading extends onetradingRest {
             this.safeNumber (message, 'close'),
             this.safeNumber (message, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
+        if ((symbol !== undefined) && (timeframe !== undefined)) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
+            stored.append (parsed);
+            const channel = 'ohlcv.' + symbol + '.' + timeframe;
+            client.resolve (stored, channel);
         }
-        stored.append (parsed);
-        if (symbol !== undefined && timeframe !== undefined) {
-            this.ohlcvs[symbol][timeframe] = stored;
-        }
-        client.resolve (stored, channel);
     }
 
     findTimeframeByGranularity (timeframe: Dict, timeframes: NullableDict = undefined): Str {
@@ -1240,8 +1247,9 @@ export default class onetrading extends onetradingRest {
         const keys = Object.keys (timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const rowUnit = this.safeString (timeframesResolved[key], 'unit');
-            const rowPeriod = this.safeString (timeframesResolved[key], 'period');
+            const row = this.safeDict (timeframesResolved, key);
+            const rowUnit = this.safeString (row, 'unit');
+            const rowPeriod = this.safeString (row, 'period');
             if (rowUnit === unit && rowPeriod === period) {
                 return key;
             }
@@ -1288,7 +1296,7 @@ export default class onetrading extends onetradingRest {
         throw new ExchangeError (this.id + ' ' + this.json (message));
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const error = this.safeString (message, 'error');
         if (error !== undefined) {
             this.handleErrorMessage (client, message);
@@ -1321,8 +1329,8 @@ export default class onetrading extends onetradingRest {
             'STOP_TRACKED': this.handleTrading,
             'STOP_TRIGGERED': this.handleTrading,
         };
-        const handler = this.safeValue (handlers, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in handlers)) {
+            const handler = handlers[type];
             handler.call (this, client, message);
         }
     }
@@ -1357,18 +1365,18 @@ export default class onetrading extends onetradingRest {
         //        "time": "2022-06-24T20:45:25.447488Z"
         //    }
         //
-        const future = this.safeValue (client.futures, 'authenticated');
-        if (future !== undefined) {
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve (true);
         }
         return message;
     }
 
-    async watchMany (messageHash: string, request: Dict, subscriptionHash: string, symbols: Strings = [], params: Dict = {}) {
+    async watchMany (messageHash: string, request: Dict, subscriptionHash: string, symbols: Strings = [], params: Dict = {}): Promise<unknown> {
         let marketIds: string[] = [];
         const numSymbols = symbols.length;
         if (numSymbols === 0) {
-            const marketsById = this.markets_by_id;
+            const marketsById: NullableDict = this.markets_by_id;
             if (marketsById === undefined) {
                 return [];
             }
@@ -1376,19 +1384,18 @@ export default class onetrading extends onetradingRest {
         } else {
             marketIds = this.marketIds (symbols);
         }
-        const url = this.safeString (this.urls['api'], 'ws');
-        const client = this.safeValue (this.clients, url);
+        const url: Str = this.urls['api']['ws'];
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
-        if (client !== undefined) {
+        if ((url !== undefined) && (url in this.clients)) {
+            const client = this.client (url);
             subscription = this.safeDict (client.subscriptions, subscriptionHash) as Dict;
             if (subscription !== undefined) {
                 for (let i = 0; i < marketIds.length; i++) {
                     const marketId = marketIds[i];
                     const marketSubscribed = this.safeBool (subscription, marketId, false);
                     if (!marketSubscribed) {
-                        type = 'UPDATE_SUBSCRIPTION';
-                        client.subscriptions[subscriptionHash] = undefined;
+                        type = this.resetSubscription (client, subscriptionHash);
                     }
                 }
             } else {
@@ -1409,8 +1416,8 @@ export default class onetrading extends onetradingRest {
         return await this.watch (url, messageHash, this.deepExtend (request, params), subscriptionHash, subscription);
     }
 
-    async authenticate (params: Dict = {}) {
-        const url = this.safeString (this.urls['api'], 'ws');
+    async authenticate (params: Dict = {}): Promise<boolean> {
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture ('authenticated');

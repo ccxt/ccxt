@@ -894,7 +894,7 @@ class hibachi extends hibachi$1["default"] {
         const message = this.orderMessage(market, nonce, feeRate, type, side, amount, price);
         const signature = this.signMessage(message, this.privateKey);
         const request = {
-            'symbol': this.safeString(market, 'id'),
+            'symbol': market['id'],
             'nonce': nonce,
             'side': sideInternal,
             'orderType': type.toUpperCase(),
@@ -2200,7 +2200,7 @@ class hibachi extends hibachi$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['contractId'] = market['numericId'];
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         if (since !== undefined) {
             request['startTime'] = this.parseToInt(since / 1000);

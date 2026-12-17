@@ -5,13 +5,13 @@
 
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.kalshi import ImplicitAPI
-from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition, PredictionOpenInterest, PredictionSettlement
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOpenInterest, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Status, Str, Strings, fetchEventsParams
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFillable
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
 
@@ -84,128 +84,276 @@ class kalshi(PredictionExchange, ImplicitAPI):
                 'kalshi': {
                     'public': {
                         'get': {
-                            'events': {'cost': 1},
-                            'events/multivariate': {'cost': 1},
-                            'events/fee_changes': {'cost': 1},
-                            'events/{event_ticker}': {'cost': 1},
-                            'events/{event_ticker}/metadata': {'cost': 1},
-                            'series': {'cost': 1},
-                            'series/fee_changes': {'cost': 1},
-                            'series/{series_ticker}': {'cost': 1},
-                            'series/{series_ticker}/markets/{ticker}/candlesticks': {'cost': 1},
-                            'series/{series_ticker}/events/{ticker}/candlesticks': {'cost': 1},
-                            'series/{series_ticker}/events/{ticker}/forecast_percentile_history': {'cost': 1},
-                            'markets': {'cost': 1},
-                            'markets/trades': {'cost': 1},
-                            'markets/orderbooks': {'cost': 1},
-                            'markets/candlesticks': {'cost': 1},
-                            'markets/{ticker}': {'cost': 1},
-                            'markets/{ticker}/orderbook': {'cost': 1},
-                            'exchange/status': {'cost': 1},
-                            'exchange/schedule': {'cost': 1},
-                            'exchange/announcements': {'cost': 1},
-                            'exchange/user_data_timestamp': {'cost': 1},
-                            'milestones': {'cost': 1},
-                            'milestones/{milestone_id}': {'cost': 1},
-                            'structured_targets': {'cost': 1},
-                            'structured_targets/{structured_target_id}': {'cost': 1},
-                            'search/filters_by_sport': {'cost': 1},
-                            'search/tags_by_categories': {'cost': 1},
-                            'live_data/batch': {'cost': 1},
-                            'live_data/milestone/{milestone_id}': {'cost': 1},
-                            'historical/markets': {'cost': 1},
-                            'historical/markets/{ticker}/candlesticks': {'cost': 1},
-                            'historical/trades': {'cost': 1},
-                            'historical/cutoff_timestamps': {'cost': 1},
-                            'multivariate_event_collections': {'cost': 1},
-                            'multivariate_event_collections/{collection_ticker}': {'cost': 1},
-                            'multivariate_event_collections/{collection_ticker}/lookup': {'cost': 1},
-                            'incentive_programs': {'cost': 1},
+                            'events': {
+                                'cost': 1,
+                            },
+                            'events/multivariate': {
+                                'cost': 1,
+                            },
+                            'events/fee_changes': {
+                                'cost': 1,
+                            },
+                            'events/{event_ticker}': {
+                                'cost': 1,
+                            },
+                            'events/{event_ticker}/metadata': {
+                                'cost': 1,
+                            },
+                            'series': {
+                                'cost': 1,
+                            },
+                            'series/fee_changes': {
+                                'cost': 1,
+                            },
+                            'series/{series_ticker}': {
+                                'cost': 1,
+                            },
+                            'series/{series_ticker}/markets/{ticker}/candlesticks': {
+                                'cost': 1,
+                            },
+                            'series/{series_ticker}/events/{ticker}/candlesticks': {
+                                'cost': 1,
+                            },
+                            'series/{series_ticker}/events/{ticker}/forecast_percentile_history': {
+                                'cost': 1,
+                            },
+                            'markets': {
+                                'cost': 1,
+                            },
+                            'markets/trades': {
+                                'cost': 1,
+                            },
+                            'markets/orderbooks': {
+                                'cost': 1,
+                            },
+                            'markets/candlesticks': {
+                                'cost': 1,
+                            },
+                            'markets/{ticker}': {
+                                'cost': 1,
+                            },
+                            'markets/{ticker}/orderbook': {
+                                'cost': 1,
+                            },
+                            'exchange/status': {
+                                'cost': 1,
+                            },
+                            'exchange/schedule': {
+                                'cost': 1,
+                            },
+                            'exchange/announcements': {
+                                'cost': 1,
+                            },
+                            'exchange/user_data_timestamp': {
+                                'cost': 1,
+                            },
+                            'milestones': {
+                                'cost': 1,
+                            },
+                            'milestones/{milestone_id}': {
+                                'cost': 1,
+                            },
+                            'structured_targets': {
+                                'cost': 1,
+                            },
+                            'structured_targets/{structured_target_id}': {
+                                'cost': 1,
+                            },
+                            'search/filters_by_sport': {
+                                'cost': 1,
+                            },
+                            'search/tags_by_categories': {
+                                'cost': 1,
+                            },
+                            'live_data/batch': {
+                                'cost': 1,
+                            },
+                            'live_data/milestone/{milestone_id}': {
+                                'cost': 1,
+                            },
+                            'historical/markets': {
+                                'cost': 1,
+                            },
+                            'historical/markets/{ticker}/candlesticks': {
+                                'cost': 1,
+                            },
+                            'historical/trades': {
+                                'cost': 1,
+                            },
+                            'historical/cutoff_timestamps': {
+                                'cost': 1,
+                            },
+                            'multivariate_event_collections': {
+                                'cost': 1,
+                            },
+                            'multivariate_event_collections/{collection_ticker}': {
+                                'cost': 1,
+                            },
+                            'multivariate_event_collections/{collection_ticker}/lookup': {
+                                'cost': 1,
+                            },
+                            'incentive_programs': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'portfolio/balance': {'cost': 1},
-                            'portfolio/orders': {'cost': 1},
-                            'portfolio/orders/{order_id}': {'cost': 1},
-                            'portfolio/orders/{order_id}/queue_position': {'cost': 1},
-                            'portfolio/orders/queue_positions': {'cost': 1},
-                            'portfolio/positions': {'cost': 1},
-                            'portfolio/fills': {'cost': 1},
-                            'portfolio/settlements': {'cost': 1},
-                            'portfolio/deposits': {'cost': 1},
-                            'portfolio/withdrawals': {'cost': 1},
-                            'portfolio/order_groups': {'cost': 1},
-                            'portfolio/order_groups/{order_group_id}': {'cost': 1},
-                            'portfolio/summary/total_resting_order_value': {'cost': 1},
-                            'portfolio/subaccounts/balances': {'cost': 1},
-                            'portfolio/subaccounts/netting': {'cost': 1},
-                            'portfolio/subaccounts/transfers': {'cost': 1},
-                            'historical/fills': {'cost': 1},
-                            'historical/orders': {'cost': 1},
+                            'portfolio/balance': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/{order_id}/queue_position': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/queue_positions': {
+                                'cost': 1,
+                            },
+                            'portfolio/positions': {
+                                'cost': 1,
+                            },
+                            'portfolio/fills': {
+                                'cost': 1,
+                            },
+                            'portfolio/settlements': {
+                                'cost': 1,
+                            },
+                            'portfolio/deposits': {
+                                'cost': 1,
+                            },
+                            'portfolio/withdrawals': {
+                                'cost': 1,
+                            },
+                            'portfolio/order_groups': {
+                                'cost': 1,
+                            },
+                            'portfolio/order_groups/{order_group_id}': {
+                                'cost': 1,
+                            },
+                            'portfolio/summary/total_resting_order_value': {
+                                'cost': 1,
+                            },
+                            'portfolio/subaccounts/balances': {
+                                'cost': 1,
+                            },
+                            'portfolio/subaccounts/netting': {
+                                'cost': 1,
+                            },
+                            'portfolio/subaccounts/transfers': {
+                                'cost': 1,
+                            },
+                            'historical/fills': {
+                                'cost': 1,
+                            },
+                            'historical/orders': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'portfolio/orders': {'cost': 1},
-                            'portfolio/events/orders': {'cost': 1},
-                            'portfolio/orders/batched': {'cost': 1},
-                            'portfolio/orders/{order_id}/amend': {'cost': 1},
-                            'portfolio/orders/{order_id}/decrease': {'cost': 1},
-                            'portfolio/order_groups/create': {'cost': 1},
-                            'portfolio/subaccounts': {'cost': 1},
-                            'portfolio/subaccounts/transfer': {'cost': 1},
-                            'multivariate_event_collections/{collection_ticker}': {'cost': 1},
+                            'portfolio/orders': {
+                                'cost': 1,
+                            },
+                            'portfolio/events/orders': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/batched': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/{order_id}/amend': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/{order_id}/decrease': {
+                                'cost': 1,
+                            },
+                            'portfolio/order_groups/create': {
+                                'cost': 1,
+                            },
+                            'portfolio/subaccounts': {
+                                'cost': 1,
+                            },
+                            'portfolio/subaccounts/transfer': {
+                                'cost': 1,
+                            },
+                            'multivariate_event_collections/{collection_ticker}': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'portfolio/order_groups/{order_group_id}/reset': {'cost': 1},
-                            'portfolio/order_groups/{order_group_id}/trigger': {'cost': 1},
-                            'portfolio/order_groups/{order_group_id}/limit': {'cost': 1},
-                            'portfolio/subaccounts/netting': {'cost': 1},
-                            'multivariate_event_collections/{collection_ticker}/lookup': {'cost': 1},
+                            'portfolio/order_groups/{order_group_id}/reset': {
+                                'cost': 1,
+                            },
+                            'portfolio/order_groups/{order_group_id}/trigger': {
+                                'cost': 1,
+                            },
+                            'portfolio/order_groups/{order_group_id}/limit': {
+                                'cost': 1,
+                            },
+                            'portfolio/subaccounts/netting': {
+                                'cost': 1,
+                            },
+                            'multivariate_event_collections/{collection_ticker}/lookup': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'portfolio/orders/{order_id}': {'cost': 1},
-                            'portfolio/orders/batched': {'cost': 1},
-                            'portfolio/events/orders/{order_id}': {'cost': 1},  # v2 cancel (the non-v2 paths above are 410 Gone)
-                            'portfolio/order_groups/{order_group_id}': {'cost': 1},
+                            'portfolio/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'portfolio/orders/batched': {
+                                'cost': 1,
+                            },
+                            'portfolio/events/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'portfolio/order_groups/{order_group_id}': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'elections': {
                     'public': {
                         'get': {
-                            'search/series': {'cost': 1},   # free-text series/event search — elections web host only
+                            'search/series': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
             },
             'requiredCredentials': {
-                'apiKey': True,   # KALSHI-ACCESS-KEY (UUID)
-                'secret': False,   # not used — signing is RSA with privateKey, override base default
-                'privateKey': True,   # RSA PEM private key for signing
+                'apiKey': True,
+                'secret': False,
+                'privateKey': True,
             },
             'fees': {
                 'trading': {
                     'tierBased': False,
                     'percentage': True,
-                    'maker': 0.0,
-                    'taker': 0.07,  # 7% fee on profit
+                    'maker': 0,
+                    'taker': 0.07,
                 },
             },
             'exceptions': {
                 'exact': {
-                    'not_found': BadSymbol,   # 404 for an unknown market/ticker id — distinguish from an outage
-                    'invalid_order': InvalidOrder,   # bad price/size/params on a 400
-                    'fill_or_kill_insufficient_resting_volume': OrderNotFillable,   # a killed FOK is a normal outcome, not an outage
+                    'not_found': BadSymbol,
+                    'invalid_order': InvalidOrder,
+                    'fill_or_kill_insufficient_resting_volume': OrderNotFillable,
                 },
                 'broad': {},
             },
             'options': {
-                'defaultFetchEventsLimit': 200,   # events page size for the per-series /events cursor scan
-                'maxFetchMarketsLimit': 1000,      # markets page size / max markets collected per unscoped listing
-                'searchSeriesLimit': 25,           # page_size for the free-text series search endpoint (used when no limit is given)
-                'maxFetchEventsResults': 100,      # default cap on events actually fetched when the caller gives no limit
-                'maxEventPagesPerSeries': 20,      # safety cap on /events pages fetched per resolved series
-                'defaultEventStatus': 'open',  # 'open' | 'closed' | 'settled'
+                'defaultFetchEventsLimit': 200,
+                'maxFetchMarketsLimit': 1000,
+                'searchSeriesLimit': 25,
+                'maxFetchEventsResults': 100,
+                'maxEventPagesPerSeries': 20,
+                'defaultEventStatus': 'open',
                 # venue-specific fetchEvents scope params accepted by requireEventQuery in
                 # addition to the unified query/queries/tags/eventId/slug
                 'eventScopeParams': ['category', 'series_ticker'],
@@ -219,9 +367,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         https://trading-api.readme.io/reference/getmarkets
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.query]: a single search query; resolved against the events endpoint(event title/ticker), then the matched events' markets are returned
-        :param str[] [params.queries]: multiple search queries(alternative to query); markets from any matching event are returned
-        :param int [params.limit]: for an unscoped listing(no query), the max number of markets to collect(defaults to options.maxFetchMarketsLimit, 1000)
+        :param str [params.query]: a single search query; resolved against the events endpoint (event title/ticker), then the matched events' markets are returned
+        :param str[] [params.queries]: multiple search queries (alternative to query); markets from any matching event are returned
+        :param int [params.limit]: for an unscoped listing (no query), the max number of markets to collect (defaults to options.maxFetchMarketsLimit, 1000)
         :returns dict[]: an array of objects representing market data
         """
         queries = self.parse_search_queries(params)
@@ -258,8 +406,11 @@ class kalshi(PredictionExchange, ImplicitAPI):
         # an unfiltered cursor pages through those, so loadMarkets would otherwise return mostly
         # closed markets. Pass params.status (e.g. 'closed', 'settled', 'unopened') to override
         status = self.safe_string(rest, 'status', 'open')
-        while(True):
-            request = {'limit': limit, 'status': status}
+        while True:
+            request = {
+                'limit': limit,
+                'status': status,
+            }
             if cursor is not None:
                 request['cursor'] = cursor
             response = await self.kalshiPublicGetMarkets(self.extend(request, rest))
@@ -297,19 +448,19 @@ class kalshi(PredictionExchange, ImplicitAPI):
         self.events = eventsDict
         flatMarketsLength = len(flatMarkets)
         if flatMarketsLength > maxMarkets:
-            return self.array_slice(flatMarkets, 0, maxMarkets)
+            return flatMarkets[0:maxMarkets]
         return flatMarkets
 
     def parse_binary_market_to_outcomes(self, raw: dict) -> list[Market]:
         return [self.parse_market(raw)]
 
-    async def fetch_outcome(self, outcomeSymbol: str) -> object:
+    async def fetch_outcome(self, outcomeSymbol: str) -> dict:
         """
- @ignore
+        @ignore
         resolves a single outcome on demand instead of bulk-loading. kalshi has tens of
- thousands of markets, so an id-form miss fetches just the requested market by ticker, and a
- handle-form miss resolves through the series-scoped events listing(a handle's first token is
- its series ticker); both merge into the cache so repeat lookups are free
+        thousands of markets, so an id-form miss fetches just the requested market by ticker, and a
+        handle-form miss resolves through the series-scoped events listing (a handle's first token is
+        its series ticker); both merge into the cache so repeat lookups are free
         :param str outcomeSymbol: an outcome id — a kalshi ticker, or a ticker with a '-NO' suffix — or a unified handle like KXBTCD_26JUL1417_53_000_ABOVE:YES
         :returns dict: the resolved outcome object
         """
@@ -324,23 +475,24 @@ class kalshi(PredictionExchange, ImplicitAPI):
             baseTicker = outcomeSymbol
             if isNo:
                 baseTicker = outcomeSymbol[0:-3]
-            response = None
+            rawMarket = None
             try:
-                response = await self.kalshiPublicGetMarketsTicker({'ticker': baseTicker})
+                response = await self.kalshiPublicGetMarketsTicker({
+                    'ticker': baseTicker,
+                })
+                nested = self.safe_dict(response, 'market')
+                rawMarket = nested if (nested is not None) else response
             except Exception as e:
-                # an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                # fall through to the search-driven base resolution; let network failures propagate
+                # An unknown ticker is a miss; let network failures propagate.
                 if not (isinstance(e, BadSymbol)):
                     raise e
-                response = None
-            if response is not None:
-                rawMarket = self.safe_dict(response, 'market', response)
+            if rawMarket is not None:
                 parsed = self.parse_market(rawMarket)
                 if self.markets is None:
                     self.markets = self.create_safe_dictionary()
                 if parsed is None:
                     raise ExchangeError(self.id + ' fetchOutcome() could not resolve parsed')
-                self.markets[parsed['market']] = parsed
+                self.markets[self.safe_string(parsed, 'market')] = parsed
                 # index only the market just fetched, not a full O(markets x outcomes) rebuild of the
                 # whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
                 self.index_market_outcomes(parsed)
@@ -356,7 +508,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
             seriesTicker = self.safe_string(parts, 0)
             if (seriesTicker is not None) and (seriesTicker != ''):
                 try:
-                    await self.fetch_events({'series_ticker': seriesTicker})
+                    await self.fetch_events({
+                        'series_ticker': seriesTicker,
+                    })
                 except Exception as e:
                     # an unknown series is a plain miss — the free-text fallback below still runs;
                     # let network failures propagate
@@ -369,14 +523,14 @@ class kalshi(PredictionExchange, ImplicitAPI):
         # on a genuine miss
         return await super(kalshi, self).fetch_outcome(outcomeSymbol)
 
-    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> object:
+    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> dict:
         """
- @ignore
+        @ignore
         resolves several uncached outcomes at once — ticker-shaped ids are batched through the markets listing's tickers filter (100 per request); anything left unresolved (handle-shaped symbols, unknown tickers) falls back to the single fetch and its guidance-rich BadSymbol
 
         https://docs.kalshi.com/api-reference/market/get-markets
 
-        :param str[] outcomeSymbols: kalshi tickers(optionally with a '-NO' suffix) or outcome handles
+        :param str[] outcomeSymbols: kalshi tickers (optionally with a '-NO' suffix) or outcome handles
         :returns dict: the outcome cache
         """
         tickers = []
@@ -416,7 +570,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
                 parsed = self.parse_market(rawMarkets[i])
                 if parsed is None:
                     raise ExchangeError(self.id + ' fetchOutcomes() could not resolve parsed')
-                self.markets[parsed['market']] = parsed
+                self.markets[self.safe_string(parsed, 'market')] = parsed
                 self.index_market_outcomes(parsed)
         for i in range(0, outcomeSymbolsLength):
             pendingSymbol = self.safe_string(outcomeSymbols, i, '')
@@ -424,7 +578,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
                 await self.fetch_outcome(pendingSymbol)
         return self.outcomes
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         # kalshi returns { "error": { "code": "...", ... } } with a 4xx; map known codes to ccxt
         # errors (e.g. not_found -> BadSymbol) so callers can distinguish them from a transport
         # outage (the base otherwise maps a bare 404 to the exchange-not-available error). unmapped codes fall
@@ -444,7 +598,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
             raise BadRequest(feedback)
         return None
 
-    def calculate_fee(self, symbol: str, type: str, side: str, amount: float, price: float, takerOrMaker='taker', params: dict = {}):
+    def calculate_fee(self, symbol: str, type: str, side: str, amount: float, price: float, takerOrMaker='taker', params: dict = {}) -> dict:
         # kalshi's trading fee is NOT a flat 7% — it is 0.07 * contracts * price * (1 - price), which
         # peaks at price 0.5 and vanishes near 0 or 1. the describe() `taker: 0.07` is only the
         # coefficient; compute the real per-contract formula here so fee estimates are accurate
@@ -559,6 +713,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
         outcomes = []
         resolvedOutcome = None
         resultText = self.safe_string_lower(raw, 'result', '')
+        tickerStr = self.safe_string(raw, 'ticker', '')
         for oi in range(0, len(outcomeLabels)):
             label = outcomeLabels[oi]
             outcomeHandle = self.slug_to_outcome_symbol(eventTicker, subtitleOrTicker, label)
@@ -576,7 +731,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
             outcomeSuffix = ''
             if oi > 0:
                 outcomeSuffix = '-NO'
-            outcomeId = ticker + outcomeSuffix
+            outcomeId = tickerStr + outcomeSuffix
             outcomes.append({
                 'id': outcomeId,
                 'outcomeId': outcomeId,
@@ -600,6 +755,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
             })
         # effectively-final copy for the market object literal below (reassigned in the loop)
         marketResolvedOutcome = resolvedOutcome
+        expiry = self.parse8601(endDate) if (endDate is not None and endDate != '') else None
         return {
             'id': ticker,
             'market': marketSymbol,
@@ -625,21 +781,33 @@ class kalshi(PredictionExchange, ImplicitAPI):
             'linear': None,
             'inverse': None,
             'contractSize': None,
-            'expiry': self.parse8601(endDate) if (endDate is not None and endDate != '') else None,
+            'expiry': expiry,
             'expiryDatetime': endDate,
             'strike': None,
             'optionType': None,
             'taker': 0.07,
-            'maker': 0.0,
+            'maker': 0,
             'percentage': True,
             'tierBased': False,
             'feeSide': 'get',
             'precision': precision,
             'limits': {
-                'leverage': {'min': 1, 'max': 1},
-                'amount': {'min': 1, 'max': None},
-                'price': {'min': 0.01, 'max': 0.99},
-                'cost': {'min': None, 'max': None},
+                'leverage': {
+                    'min': 1,
+                    'max': 1,
+                },
+                'amount': {
+                    'min': 1,
+                    'max': None,
+                },
+                'price': {
+                    'min': 0.01,
+                    'max': 0.99,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': self.extend(raw, {
@@ -729,7 +897,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
         raw = self.extend({}, self.safe_dict(response, 'market', response))
         return self.parse_prediction_ticker(raw, outcomeObj)
 
-    async def fetch_status(self, params: dict = {}) -> object:
+    async def fetch_status(self, params: dict = {}) -> Status:
         """
         fetches the kalshi exchange status
 
@@ -743,8 +911,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         #     { "exchange_active": true, "trading_active": true }
         #
         tradingActive = self.safe_bool(response, 'trading_active', False)
+        status = 'ok' if (tradingActive) else 'maintenance'
         return {
-            'status': 'ok' if (tradingActive) else 'maintenance',
+            'status': status,
             'updated': None,
             'eta': None,
             'url': None,
@@ -764,7 +933,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
         ticker = self.safe_string(outcomeObj['info'], 'ticker')
-        request = {'ticker': ticker}
+        request = {
+            'ticker': ticker,
+        }
         response = await self.kalshiPublicGetMarketsTicker(self.extend(request, params))
         raw = self.safe_dict(response, 'market', response)
         return self.parse_prediction_open_interest(raw, outcomeObj)
@@ -784,14 +955,14 @@ class kalshi(PredictionExchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'info': interest,
         }, market)
-        openInterest['outcome'] = self.safe_outcome_symbol(None, market)
-        openInterest['outcomeId'] = self.safe_string(market, 'outcomeId')
-        del openInterest['symbol']
-        return openInterest
+        return self.extend(self.omit(openInterest, 'symbol'), {
+            'outcome': self.safe_outcome_symbol(None, market),
+            'outcomeId': self.safe_string(market, 'outcomeId'),
+        })
 
     def parse_prediction_ticker(self, raw: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
+        @ignore
         parses a raw kalshi market object into a unified ticker object
         :param dict raw: the raw market object
         :param dict [market]: the outcome object the ticker belongs to
@@ -862,9 +1033,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         noAsk = self.safe_number(raw, 'no_ask_dollars')
         noBid = self.safe_number(raw, 'no_bid_dollars')
         last = self.safe_number(raw, 'last_price_dollars')
-        bid: Num
-        ask: Num
-        close: Num
+        bid = None
+        ask = None
+        close = None
         if isNo:
             bid = noBid
             ask = noAsk
@@ -916,14 +1087,14 @@ class kalshi(PredictionExchange, ImplicitAPI):
             'change': None,
             'percentage': None,
             'average': average,
-            'baseVolume': self.safe_number_n(raw, ['volume_24h_fp', 'volume_24h', 'volume']),  # 24h volume in contracts
+            'baseVolume': self.safe_number_n(raw, ['volume_24h_fp', 'volume_24h', 'volume']),
             'quoteVolume': None,
             'info': raw,
         }, market)
 
     async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
         """
-        fetches tickers for multiple outcomes at once, batching their market tickers through the markets endpoint(100 per request)
+        fetches tickers for multiple outcomes at once, batching their market tickers through the markets endpoint (100 per request)
 
         https://docs.kalshi.com/api-reference/market/get-markets
 
@@ -988,7 +1159,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
         https://docs.kalshi.com/api-reference/market/get-market-orderbook
 
         :param str outcome: unified outcome or outcome id
-        :param int [limit]: the maximum number of bids/asks to return(not enforced by kalshis API, reserved for future client-side trimming)
+        :param int [limit]: the maximum number of bids/asks to return (not enforced by kalshis API, reserved for future client-side trimming)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
         """
@@ -1039,9 +1210,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
                 asks.append([price, self.safe_number(rawNo[ai], 1)])
         return self.safe_prediction_order_book(self.sorted_orders(self.safe_string(outcomeObj, 'outcome', outcome), None, bids, asks), outcomeObj)
 
-    def sorted_orders(self, outcome: Str, timestamp: Int, bids: list[object], asks: list[object]) -> PredictionOrderBook:
+    def sorted_orders(self, outcome: Str, timestamp: Int, bids: list[list[Num]], asks: list[list[Num]]) -> PredictionOrderBook:
         """
- @ignore
+        @ignore
         sorts bids descending and asks ascending, then returns a CCXT-shaped order book object
         :param str outcome: unified outcome
         :param int timestamp: timestamp in ms
@@ -1082,7 +1253,8 @@ class kalshi(PredictionExchange, ImplicitAPI):
         if periodMin is None:
             # reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             # hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            tfKeys = list(self.timeframes.keys())
+            timeframes = self.extend({}, self.timeframes)
+            tfKeys = list(timeframes.keys())
             supported = ', '.join(tfKeys)
             raise BadRequest(self.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe (supported: ' + supported + ')')
         request = {
@@ -1096,7 +1268,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
             sinceS = self.parse_to_int(since / 1000)
             request['start_ts'] = sinceS
             if limit is not None:
-                end = self.sum(sinceS, limit * tf)
+                end = self.parse_to_int((sinceS + (limit * tf)))
                 request['end_ts'] = end if (end < now) else now
             else:
                 # the candlesticks endpoint requires end_ts - default to now
@@ -1108,9 +1280,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
                 candlesCount = limit
             request['end_ts'] = now
             request['start_ts'] = now - (candlesCount * tf)
-        response = await self.kalshiPublicGetSeriesSeriesTickerMarketsTickerCandlesticks(
-            self.extend(request, params)
-        )
+        response = await self.kalshiPublicGetSeriesSeriesTickerMarketsTickerCandlesticks(self.extend(request, params))
         #
         #     {
         #         "candlesticks": [
@@ -1159,9 +1329,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         self.options['ohlcvCandleDurationSeconds'] = tf
         return self.parse_ohlcvs(usableCandles, outcomeObj, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         """
- @ignore
+        @ignore
         parses a single kalshi candlestick object into a CCXT OHLCV tuple, converting cent prices to decimals
         :param dict ohlcv: the raw candlestick object
         :param dict [market]: the outcome object the candle belongs to
@@ -1230,7 +1400,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
         ticker = self.safe_string(outcomeObj['info'], 'ticker')
-        request = {'ticker': ticker}
+        request = {
+            'ticker': ticker,
+        }
         if limit is not None:
             request['limit'] = min(limit, 1000)
         response = await self.kalshiPublicGetMarketsTrades(self.extend(request, params))
@@ -1245,7 +1417,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_trade(self, trade: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses a raw kalshi trade object into a unified trade object
         :param dict trade: the raw trade object
         :param dict [market]: the outcome object the trade belongs to
@@ -1296,12 +1468,12 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
-        fetch the fills(executed trades) of the authenticated kalshi user
+        fetch the fills (executed trades) of the authenticated kalshi user
 
         https://trading-api.readme.io/reference/getfills
 
         :param str [outcome]: filter to a single unified outcome
-        :param int [since]: the earliest fill timestamp(ms) to fetch
+        :param int [since]: the earliest fill timestamp (ms) to fetch
         :param int [limit]: the maximum number of fills to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
@@ -1336,7 +1508,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_my_trade(self, fill: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses one raw kalshi fill into the unified trade shape
         :param dict fill: the raw kalshi fill
         :param dict [market]: a resolved outcome/market hint
@@ -1416,18 +1588,24 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_balance(self, response: dict) -> Balances:
         """
- @ignore
-        parses a kalshi balance response(cents) into a unified balances object with a USD entry
+        @ignore
+        parses a kalshi balance response (cents) into a unified balances object with a USD entry
         :param dict response: the raw balance response
         :returns dict: a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
         """
         # Kalshi balance in cents → divide by 100
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         balanceCents = self.safe_number(response, 'balance')
         total = None
         if balanceCents is not None:
             total = balanceCents / 100
-        result['USD'] = {'free': total, 'used': 0, 'total': total}
+        result['USD'] = {
+            'free': total,
+            'used': 0,
+            'total': total,
+        }
         return self.safe_balance(result)
 
     async def fetch_positions(self, outcomes: Strings = None, params: dict = {}) -> list[PredictionPosition]:
@@ -1506,7 +1684,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_settlement(self, settlement: dict, market: Market = None) -> dict:
         """
- @ignore
+        @ignore
         parses one raw kalshi settlement into the unified prediction settlement shape
         :param dict settlement: the raw kalshi settlement
         :param dict [market]: a resolved outcome/market hint
@@ -1550,6 +1728,8 @@ class kalshi(PredictionExchange, ImplicitAPI):
         if (payout is not None) and (cost is not None):
             pnl = payout - cost
         ts = self.parse8601(self.safe_string(settlement, 'settled_time'))
+        amount = yesCount if (heldYes) else noCount
+        price = 1 if (won) else 0
         return {
             'info': settlement,
             'id': ticker,
@@ -1561,8 +1741,8 @@ class kalshi(PredictionExchange, ImplicitAPI):
             'event': None,
             'result': marketResult,
             'won': won,
-            'amount': yesCount if (heldYes) else noCount,
-            'price': 1 if (won) else 0,
+            'amount': amount,
+            'price': price,
             'cost': cost,
             'payout': payout,
             'pnl': pnl,
@@ -1570,7 +1750,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_position(self, position: dict, market: Market = None) -> PredictionPosition:
         """
- @ignore
+        @ignore
         parses a raw kalshi portfolio position into a unified position object
         :param dict position: the raw position object
         :param dict [market]: the outcome object the position belongs to
@@ -1617,7 +1797,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def fetch_open_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        fetches resting(open) orders for the authenticated kalshi user, optionally filtered by ticker
+        fetches resting (open) orders for the authenticated kalshi user, optionally filtered by ticker
 
         https://trading-api.readme.io/reference/getorders
 
@@ -1629,7 +1809,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         """
         if outcome is not None:
             await self.load_outcome(outcome)
-        request = {'status': 'resting'}
+        request = {
+            'status': 'resting',
+        }
         outcomeObj = None
         if outcome is not None:
             outcomeObj = self.outcome(outcome)
@@ -1642,7 +1824,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def fetch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        fetches all orders(resting, executed and canceled) for the authenticated kalshi user
+        fetches all orders (resting, executed and canceled) for the authenticated kalshi user
 
         https://trading-api.readme.io/reference/getorders
 
@@ -1668,7 +1850,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def fetch_closed_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
-        fetches the closed(executed or canceled) orders for the authenticated kalshi user
+        fetches the closed (executed or canceled) orders for the authenticated kalshi user
 
         https://trading-api.readme.io/reference/getorders
 
@@ -1704,12 +1886,14 @@ class kalshi(PredictionExchange, ImplicitAPI):
         # parsePredictionOrder resolves identity cache-only, so don't force a full market scan
         if outcome is not None:
             await self.load_outcome(outcome)
-        response = await self.kalshiPrivateGetPortfolioOrdersOrderId(self.extend({'order_id': id}, params))
+        response = await self.kalshiPrivateGetPortfolioOrdersOrderId(self.extend({
+            'order_id': id,
+        }, params))
         return self.parse_prediction_order(self.extend({}, self.safe_dict(response, 'order', response)))
 
     def parse_prediction_order(self, order: dict, market: Market = None) -> PredictionOrder:
         """
- @ignore
+        @ignore
         parses a raw kalshi order object into a unified order object
         :param dict order: the raw order object
         :param dict [market]: the outcome object the order belongs to
@@ -1784,7 +1968,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_order_status(self, status: Str) -> Str:
         """
- @ignore
+        @ignore
         maps a kalshi order status string to the CCXT unified status vocabulary
         :param str status: the raw kalshi order status
         :returns str: the unified order status
@@ -1807,13 +1991,13 @@ class kalshi(PredictionExchange, ImplicitAPI):
         :param str type: 'limit' or 'market'
         :param str side: 'buy' or 'sell'
         :param float amount: number of contracts
-        :param float [price]: limit price in dollars(0–1 range)
+        :param float [price]: limit price in dollars (0–1 range)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         # kalshi has no market orders — every order is a limit order and the price is required
         if price is None:
-            raise ArgumentsRequired(self.id + " createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params {'time_in_force': 'immediate_or_cancel'}")
+            raise ArgumentsRequired(self.id + ' createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params { \'time_in_force\': \'immediate_or_cancel\' }')
         await self.load_outcome(outcome)
         outcomeObj = self.outcome(outcome)
         ticker = self.safe_string(outcomeObj['info'], 'ticker')
@@ -1888,10 +2072,10 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
         :param str id: the id of the order to edit
         :param str outcome: unified outcome
-        :param str type: 'limit'(kalshi has only limit orders)
+        :param str type: 'limit' (kalshi has only limit orders)
         :param str side: 'buy' or 'sell'
         :param float [amount]: the new number of contracts
-        :param float [price]: the new price(0..1)
+        :param float [price]: the new price (0..1)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1920,10 +2104,13 @@ class kalshi(PredictionExchange, ImplicitAPI):
         """
         outcomeObj = None
         if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
+            await self.load_outcome(outcome)
+            outcomeObj = self.outcome(outcome)
         # v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         # and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
-        response = await self.kalshiPrivateDeletePortfolioEventsOrdersOrderId(self.extend({'order_id': id}, params))
+        response = await self.kalshiPrivateDeletePortfolioEventsOrdersOrderId(self.extend({
+            'order_id': id,
+        }, params))
         # the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
         # the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
         order = self.parse_prediction_order(self.extend({}, self.safe_dict(response, 'order', response)), outcomeObj)
@@ -1948,7 +2135,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         # kalshi has no "cancel all" / batch-cancel endpoint (the v1 DELETE /portfolio/orders
         # and /portfolio/orders/batched paths are 410 Gone) — fetch the resting orders and
         # cancel them one by one via the v2 DELETE /portfolio/events/orders/{order_id}
-        request = {'status': 'resting'}
+        request = {
+            'status': 'resting',
+        }
         if outcome is not None:
             outcomeObj = self.outcome(outcome)
             request['ticker'] = self.safe_string(outcomeObj['info'], 'ticker')
@@ -1959,7 +2148,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         for i in range(0, restingOrdersLength):
             orderId = self.safe_string(restingOrders[i], 'order_id')
             if orderId is not None:
-                await self.kalshiPrivateDeletePortfolioEventsOrdersOrderId(self.extend({'order_id': orderId}, params))
+                await self.kalshiPrivateDeletePortfolioEventsOrdersOrderId(self.extend({
+                    'order_id': orderId,
+                }, params))
                 # the DELETE body is minimal — parse the already-fetched resting order instead, which
                 # carries the true side/outcome/price/count, then mark it canceled
                 parsed = self.parse_prediction_order(self.safe_dict(restingOrders, i, {}))
@@ -1969,16 +2160,16 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         """
-        fetches kalshi events scoped by a search query, tag, category or series ticker — always live from the API, never from the local cache(it POPULATES the cache for later event()/outcome lookups). the scope decides the endpoint: a free-text `query` hits kalshi's ranked search endpoint and the top `limit` matches are fetched canonically; `tags`/`category` resolve to series via the /series listing then fetch their events; `series_ticker` is used verbatim. `limit` bounds how many events are actually fetched (broad scopes stop early), and any other param is forwarded straight to the /events endpoint.
+        fetches kalshi events scoped by a search query, tag, category or series ticker — always live from the API, never from the local cache (it POPULATES the cache for later event()/outcome lookups). the scope decides the endpoint: a free-text `query` hits kalshi's ranked search endpoint and the top `limit` matches are fetched canonically; `tags`/`category` resolve to series via the /series listing then fetch their events; `series_ticker` is used verbatim. `limit` bounds how many events are actually fetched (broad scopes stop early), and any other param is forwarded straight to the /events endpoint.
 
         https://docs.kalshi.com/api-reference/events/get-events
 
-        :param dict [params]: extra parameters specific to the exchange API endpoint(unrecognised keys are forwarded to GET /events)
+        :param dict [params]: extra parameters specific to the exchange API endpoint (unrecognised keys are forwarded to GET /events)
         :param str [params.query]: free-text search resolved server-side via kalshi's series search endpoint
-        :param str[] [params.queries]: multiple free-text searches(alternative to query, unioned)
-        :param str [params.series_ticker]: one or more comma-separated kalshi series tickers(e.g. 'KXBTC') — used verbatim, no search
-        :param str[] [params.tags]: kalshi series tags(e.g. ['BTC']) — resolved to series via the /series listing
-        :param str [params.category]: a kalshi series category(e.g. 'Crypto') — resolved to series via the /series listing
+        :param str[] [params.queries]: multiple free-text searches (alternative to query, unioned)
+        :param str [params.series_ticker]: one or more comma-separated kalshi series tickers (e.g. 'KXBTC') — used verbatim, no search
+        :param str[] [params.tags]: kalshi series tags (e.g. ['BTC']) — resolved to series via the /series listing
+        :param str [params.category]: a kalshi series category (e.g. 'Crypto') — resolved to series via the /series listing
         :param str [params.status]: 'active' | 'inactive' | 'closed', defaults to options.defaultEventStatus
         :param int [params.limit]: max number of events to return
         :returns dict[]: an array of event structures
@@ -2006,25 +2197,40 @@ class kalshi(PredictionExchange, ImplicitAPI):
         elif (requestedStatus == 'settled') or (requestedStatus == 'resolved'):
             status = 'settled'
         # anything beyond the unified keys is forwarded verbatim to the events endpoint (kalshi filters)
-        rest = self.omit(paramsOmitted, ['status', 'limit', 'maxPages', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'category', 'series_ticker'])
+        rest = self.omit(paramsOmitted, [
+            'status',
+            'limit',
+            'maxPages',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'tags',
+            'category',
+            'series_ticker',
+        ])
         if self.markets is None:
             self.markets = self.create_safe_dictionary()
         eventId = self.safe_string_2(paramsOmitted, 'eventId', 'slug')
         rawEvents = []
         if queriesLength > 0:
             # free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = await self.fetch_events_by_query(queries, fetchCap, rest)
+            matches = await self.fetch_events_by_query(queries, fetchCap, rest)
+            for i in range(0, len(matches)):
+                rawEvents.append(matches[i])
         elif eventId is not None:
             # kalshi's event id (and slug) is the event_ticker — fetch it directly
             fullEvent = await self.fetch_raw_event_by_ticker(eventId, rest)
-            rawEvents = [fullEvent]
+            rawEvents.append(fullEvent)
         else:
             # tags / category / series_ticker resolve to a set of series; fetch their events, capped
             seriesTickers = await self.resolve_event_series_tickers(paramsOmitted)
             seriesTickersLength = len(seriesTickers)
             if seriesTickersLength == 0:
                 self.require_event_query(paramsOmitted)
-            rawEvents = await self.fetch_series_events(seriesTickers, status, fetchCap, rest)
+            seriesEvents = await self.fetch_series_events(seriesTickers, status, fetchCap, rest)
+            for i in range(0, len(seriesEvents)):
+                rawEvents.append(seriesEvents[i])
         rawEventsLength = len(rawEvents)
         result = []
         for di in range(0, rawEventsLength):
@@ -2044,9 +2250,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         postParams = self.omit(paramsOmitted, ['tags', 'category', 'series_ticker'])
         return self.apply_event_fetch_params(result, postParams, [])
 
-    async def fetch_events_by_query(self, queries: list[str], limit: Int, rest: dict = {}) -> list[object]:
+    async def fetch_events_by_query(self, queries: list[str], limit: Int, rest: dict = {}) -> list[dict]:
         """
- @ignore
+        @ignore
         resolves free-text queries to ranked event tickers via kalshi's search endpoint, then fetches the top `limit` events canonically (with nested markets)
         :param str[] queries: free-text search strings
         :param int [limit]: max number of events to fetch
@@ -2094,13 +2300,16 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def fetch_raw_event_by_ticker(self, ticker: str, params: dict = {}) -> dict:
         """
- @ignore
-        fetches a single raw kalshi event object(with nested markets) by its event ticker
+        @ignore
+        fetches a single raw kalshi event object (with nested markets) by its event ticker
         :param str ticker: the kalshi event ticker
         :param dict [params]: extra params forwarded verbatim to the events endpoint
         :returns dict: the raw kalshi event object with nested markets
         """
-        request = {'event_ticker': ticker, 'with_nested_markets': True}
+        request = {
+            'event_ticker': ticker,
+            'with_nested_markets': True,
+        }
         response = await self.kalshiPublicGetEventsEventTicker(self.extend(request, params))
         # a typed copy of the event row: the caller-facing dict is never the raw response
         fullEvent = self.extend({}, self.safe_dict(response, 'event', response))
@@ -2111,8 +2320,8 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     async def resolve_event_series_tickers(self, params: dict = {}) -> list[str]:
         """
- @ignore
-        resolves a fetchEvents scope(tags, category or series_ticker) to a deduplicated list of kalshi series tickers, preserving discovery order
+        @ignore
+        resolves a fetchEvents scope (tags, category or series_ticker) to a deduplicated list of kalshi series tickers, preserving discovery order
         :param dict [params]: the fetchEvents params carrying tags / category / series_ticker
         :returns str[]: deduplicated series tickers
         """
@@ -2121,7 +2330,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
         tags = self.safe_list(params, 'tags', [])
         tagsLength = len(tags)
         for ti in range(0, tagsLength):
-            seriesResponse = await self.kalshiPublicGetSeries({'tags': tags[ti]})
+            seriesResponse = await self.kalshiPublicGetSeries({
+                'tags': tags[ti],
+            })
             seriesList = self.safe_list(seriesResponse, 'series', [])
             seriesListLength = len(seriesList)
             for si in range(0, seriesListLength):
@@ -2130,7 +2341,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
                     collected.append(st)
         category = self.safe_string(params, 'category')
         if category is not None:
-            seriesResponse = await self.kalshiPublicGetSeries({'category': category})
+            seriesResponse = await self.kalshiPublicGetSeries({
+                'category': category,
+            })
             seriesList = self.safe_list(seriesResponse, 'series', [])
             seriesListLength = len(seriesList)
             for si in range(0, seriesListLength):
@@ -2156,13 +2369,13 @@ class kalshi(PredictionExchange, ImplicitAPI):
                 ordered.append(st)
         return ordered
 
-    async def fetch_series_events(self, seriesTickers: list[str], status: Str, limit: Int, rest: dict = {}) -> list[object]:
+    async def fetch_series_events(self, seriesTickers: list[str], status: Str, limit: Int, rest: dict = {}) -> list[dict]:
         """
- @ignore
-        fetches the canonical events(with nested markets) of the given kalshi series, cursor-paginated per series and stopping once `limit` events are gathered
+        @ignore
+        fetches the canonical events (with nested markets) of the given kalshi series, cursor-paginated per series and stopping once `limit` events are gathered
         :param str[] seriesTickers: the series to fetch events for
-        :param str status: the kalshi event status('open' | 'closed')
-        :param int [limit]: stop fetching once self many events are gathered
+        :param str status: the kalshi event status ('open' | 'closed')
+        :param int [limit]: stop fetching once this many events are gathered
         :param dict [rest]: extra params forwarded verbatim to the events endpoint
         :returns dict[]: raw kalshi event objects with nested markets
         """
@@ -2225,8 +2438,8 @@ class kalshi(PredictionExchange, ImplicitAPI):
 
     def parse_event(self, rawEvent: dict) -> PredictionEvent:
         """
- @ignore
-        parses a raw kalshi event object(with nested markets) into the unified CCXT event shape
+        @ignore
+        parses a raw kalshi event object (with nested markets) into the unified CCXT event shape
         :param dict rawEvent: the raw event object
         :returns dict: an event structure
         """
@@ -2311,8 +2524,8 @@ class kalshi(PredictionExchange, ImplicitAPI):
             rawMarket = rawMarkets[i]
             parsed = self.parse_market(rawMarket)
             marketsList.append(parsed)
-            totalVolume = self.sum(totalVolume, self.safe_number_2(rawMarket, 'volume_fp', 'volume', 0))
-            totalLiquidity = self.sum(totalLiquidity, self.safe_number_2(rawMarket, 'liquidity_dollars', 'liquidity', 0))
+            totalVolume = (totalVolume + self.safe_number_2(rawMarket, 'volume_fp', 'volume', 0))
+            totalLiquidity = (totalLiquidity + self.safe_number_2(rawMarket, 'liquidity_dollars', 'liquidity', 0))
             marketCreated = self.parse8601(self.safe_string(rawMarket, 'open_time'))
             if (marketCreated is not None) and ((earliestCreated is None) or (marketCreated < earliestCreated)):
                 earliestCreated = marketCreated
@@ -2369,12 +2582,12 @@ class kalshi(PredictionExchange, ImplicitAPI):
             'info': rawEvent,
         })
 
-    def sign(self, path: str, api: list[str] = ['kalshi'], method: str = 'GET', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['kalshi'], method: str = 'GET', params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds the request URL and attaches RSA-PSS SHA-256 authentication headers for private endpoints
         :param str path: the endpoint path
-        :param string|str[] [api]: the api group and access level
+        :param str|str[] [api]: the api group and access level
         :param str [method]: HTTP method
         :param dict [params]: request parameters
         :returns dict: a dictionary with url, method, body and headers
@@ -2418,4 +2631,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
             if method != 'GET' and (querystring != ''):
                 # kalshi expects a JSON body; the signature covers only timestamp+method+path
                 bodyValue = self.json(query)
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersValue,
+        }

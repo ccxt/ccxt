@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -20,21 +22,22 @@ async def example():
     exchange.set_sandbox_mode(True)
     await exchange.load_markets()
     exchange.verbose = True  # uncomment for debugging purposes if necessary
-    orders = await exchange.create_orders([{
-    'symbol': 'LTC/USDT:USDT',
-    'type': 'limit',
-    'side': 'buy',
-    'amount': 10,
-    'price': 55,
-}, {
-    'symbol': 'ETH/USDT:USDT',
-    'type': 'market',
-    'side': 'buy',
-    'amount': 0.5,
-}])
+    orders = await exchange.create_orders([
+        {
+            'symbol': 'LTC/USDT:USDT',
+            'type': 'limit',
+            'side': 'buy',
+            'amount': 10,
+            'price': 55,
+        },
+        {
+            'symbol': 'ETH/USDT:USDT',
+            'type': 'market',
+            'side': 'buy',
+            'amount': 0.5,
+        },
+    ])
     print(orders)
-
     await exchange.close()
-
 
 asyncio.run(example())

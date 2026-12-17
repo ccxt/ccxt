@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="186" viewBox="0 0 720 186" role="img" aria-labelledby="title desc">
+  <title id="title">Peak process memory</title>
+  <desc id="desc">Rust 161 MiB, async Python (json) 291 MiB.</desc>
+  <rect width="720" height="186" rx="14" fill="#101b2c"/>
+  <g font-family="system-ui, sans-serif" fill="#f3f7fc">
+    <text x="24" y="37" font-size="21" font-weight="650">Peak process memory</text>
+    <text x="696" y="36" text-anchor="end" font-size="15" fill="#b5c5da">Binance · 4,763 markets</text>
+    <path d="M24 55H696" stroke="#304058"/>
+    <g transform="translate(0 93)">
+      <text x="24" y="6" font-size="18">Rust</text>
+      <rect x="187" y="-10" width="390" height="20" rx="4" fill="#24344a"/>
+      <rect x="187" y="-10" width="202.54" height="20" rx="4" fill="#51debd"/>
+      <text x="696" y="6" font-size="18" font-weight="600" text-anchor="end">161 MiB</text>
+    </g>
+    <g transform="translate(0 143)">
+      <text x="24" y="6" font-size="18">Python (json)</text>
+      <rect x="187" y="-10" width="390" height="20" rx="4" fill="#24344a"/>
+      <rect x="187" y="-10" width="366.60" height="20" rx="4" fill="#8bb7ff"/>
+      <text x="696" y="6" font-size="18" font-weight="600" text-anchor="end">291 MiB</text>
+    </g>
+  </g>
+</svg>

@@ -9,121 +9,79 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFetchOHLCV(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: String = "fetchOHLCV".to_string();
-    let timeframeKeys: Value = Value::Array(exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), Value::from(method.as_str()), Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }));
-    assert!(Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)); // prefer 1m timeframe if available, otherwise return the first one
-    let mut chosenTimeframeKey: Value = Value::Str("1m".into());
-    if !exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone()) {
-        chosenTimeframeKey = timeframeKeys.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+    let mut method = Value::Str("fetchOHLCV".into());
+    let mut timeframeKeys = exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    let mut logText = crate::tests_support::shared::log_template(&exchange, method.clone(), Value::Map(indexmap::IndexMap::new()));
+    assert!(((timeframeKeys.len() as i64) > 0i64));
+    let mut chosenTimeframeKey = Value::Str("1m".into());
+    if !(exchange.in_array(chosenTimeframeKey.clone(), Value::Array(timeframeKeys.clone()))) {
+        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).cloned().unwrap_or(Value::Null);
     }
-    let durationMs: Value = (match (&(Value::Int(exchange.parse_timeframe(&chosenTimeframeKey))), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null });
-    //
-    // check for all possible "since" & "limit" combinations, where one of them could be undefined and the other not
-    //
-    let sinceArray: Value = Value::from(vec![Value::Null, (match (&(Value::Int(exchange.milliseconds())), &((match (&(durationMs), &(Value::Int(2800))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
-        Value::Float(y)) => Value::Float(x * y), _ => Value::Null }))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })]); // eg, "since" was a date of 2800 bars back
-    let limitsArray: Value = Value::from(vec![Value::Null, Value::Int(50), Value::Int(25000)]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (sinceArray.len() as i64) } {
-        let sinceCurrent: Value = sinceArray.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (limitsArray.len() as i64) } {
-            let limit: Value = limitsArray.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
-            let ohlcvs: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![symbol.clone(), chosenTimeframeKey.clone(), sinceCurrent.clone(), limit.clone()]).await;
-            // we can't expect array to have values, because requested period might have zero bars for valid reason
-            // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
-            helperFetchOHLCVChecker(exchange.clone(), skippedProperties.clone(), symbol.clone(), ohlcvs, chosenTimeframeKey.clone(), sinceCurrent.clone(), limit);
+    let mut durationMs = (exchange.parse_timeframe(chosenTimeframeKey.clone()) * 1000i64);
+    let mut sinceArray = vec![Value::Null, Value::Int((exchange.milliseconds() - (durationMs * 2800i64)))];
+    let mut limitsArray = vec![Value::Null, Value::Int(50i64), Value::Int(25000i64)];
+    for i in 0i64..(sinceArray.len() as i64) {
+        let mut sinceCurrent = sinceArray.get(i as usize).cloned().unwrap_or(Value::Null);
+        for j in 0i64..(limitsArray.len() as i64) {
+            let mut limit = limitsArray.get(j as usize).cloned().unwrap_or(Value::Null);
+            let mut ohlcvs = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![symbol.clone(), chosenTimeframeKey.clone(), sinceCurrent.clone(), limit.clone()]).await;
+            helperFetchOHLCVChecker(exchange.clone(), skippedProperties.clone(), symbol.clone(), ohlcvs.clone(), chosenTimeframeKey.clone(), sinceCurrent.clone(), limit.clone());
         }
-        }
-    }
     }
     return Value::Bool(true);
-
-    Value::Null
 }
 fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value, mut ohlcvs: Value, mut timeframe: Value, mut since: Value, mut limit: Value) {
-    let method: Value = Value::Str("fetchOHLCV".into());
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }));
-    assert!((matches!(&ohlcvs, Value::Arr(_))));
-    let now: Value = Value::Int(exchange.milliseconds());
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_2: bool = true;
-        while { if !__for_first_2 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_2 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(ohlcvs.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]), symbol.clone(), now.clone());
+    let mut method = Value::Str("fetchOHLCV".into());
+    let mut logText = crate::tests_support::shared::log_template(&exchange, method.clone(), Value::Map(indexmap::IndexMap::new()));
+    assert!(matches!(&ohlcvs, Value::Arr(_)));
+    let mut now = exchange.milliseconds();
+    for i in 0i64..(ohlcvs.len() as i64) {
+        testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_list(&ohlcvs, Value::Int(i), &[Value::Array(Vec::<Value>::new())]), symbol.clone(), Value::Int(now));
     }
-    }
-    let durationMs: Value = (match (&(Value::Int(exchange.parse_timeframe(timeframe))), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null });
-    let mut barsLength: i64 = ohlcvs.len() as i64;
-    // check bars amounts, to be between 0 and limit
-    // less then limit
+    let mut durationMs = (exchange.parse_timeframe(timeframe.clone()) * 1000i64);
+    let mut barsLength = (ohlcvs.len() as i64);
     if (limit != Value::Null) {
-        assert!((barsLength as f64) <= limit.as_f64().unwrap_or(f64::NAN));
+        assert!(((barsLength as f64) <= limit.clone().as_f64().unwrap_or(f64::NAN)));
     }
-    // ensure bars amount is more than zero
-    if (barsLength == 0) {
-        // zero-amount of bars should not be tolerated for major exchanges, because it would indicate implementation issue
-        // so unless the target exchange (probably mostly lower end exchanges) is skipped, we should assert that
-        if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareAmountToZero"))) {
-            assert!(barsLength > 0);
+    if (Value::Int(barsLength) == Value::Int(0i64)) {
+        if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareAmountToZero"))) {
+            assert!((barsLength > 0i64));
         }
         return;
     }
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_3: bool = true;
-        while { if !__for_first_3 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_3 = false; i.as_f64().unwrap_or(f64::NAN) < (barsLength as f64) } {
-        let ohlcv: Value = exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]);
-        let mut barTs: Value = exchange.safe_integer(&ohlcv, Value::Int(0), &[]);
+    for i in 0i64..barsLength {
+        let mut ohlcv = exchange.safe_list(&ohlcvs, Value::Int(i), &[Value::Array(Vec::<Value>::new())]);
+        let mut barTs = exchange.safe_integer(&ohlcv, Value::Int(0i64), &[]);
         if (barTs != Value::Null) {
-            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-            if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareTimestampToSince"))) {
-                if (i.as_f64() == Some(0.0)) && (since != Value::Null) {
-                    assert!(barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN));
+            if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareTimestampToSince"))) {
+                if ((Value::Int(i) == Value::Int(0i64)) && (since != Value::Null)) {
+                    assert!((barTs.clone().as_f64().unwrap_or(f64::NAN) >= since.clone().as_f64().unwrap_or(f64::NAN)));
                 }
             }
-            // if this is the last bar, then check if it's <= now
-            if (i.as_f64() == Value::Int((barsLength - 1)).as_f64()) {
-                if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareToNow"))) {
-                    assert!(barTs.as_f64().unwrap_or(f64::NAN) <= now.as_f64().unwrap_or(f64::NAN));
+            if (Value::Int(i) == Value::Int((barsLength - 1i64))) {
+                if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareToNow"))) {
+                    assert!((barTs.clone().as_f64().unwrap_or(f64::NAN) <= (now as f64)));
                 }
-                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-                if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareTimestampToLimit"))) {
-                    if (since != Value::Null) && (limit != Value::Null) {
-                        let maxExpectedTs: Value = (match (&(since), &(((match (&(limit), &(durationMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
-                            _ => Value::Null })))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                        assert!(barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs.as_f64().unwrap_or(f64::NAN));
+                if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareTimestampToLimit"))) {
+                    if ((since != Value::Null) && (limit != Value::Null)) {
+                        let mut maxExpectedTs = (since.clone().as_f64().unwrap_or(f64::NAN) + (limit.clone().as_f64().unwrap_or(f64::NAN) * (durationMs as f64)));
+                        assert!((barTs.clone().as_f64().unwrap_or(f64::NAN) <= maxExpectedTs));
                     }
                 }
             }
         }
-        // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
-        if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareDuration"))) {
-            if i.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN) {
-                let barTsInt: Option<i64> = exchange.safe_integer(&ohlcv, Value::Int(0), &[]).as_i64();
-                let previousBarTs: Option<i64> = exchange.safe_integer(exchange.safe_list(&ohlcvs, (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-                    Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &[]), Value::Int(0), &[]).as_i64();
-                assert!((barTsInt.is_some()) && (previousBarTs.is_some()));
-                if (barTsInt.is_some()) && (previousBarTs.is_some()) {
-                    let mut diffBetweenCurrentAndPrevious: Value = Value::from((if let (Some(__l), Some(__r)) = (barTsInt, previousBarTs) { Some(__l - __r) } else { None }));
-                    assert!(diffBetweenCurrentAndPrevious.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
-                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                    let mut isRoundNumber: Value = exchange.is_round_number((match ((diffBetweenCurrentAndPrevious).as_f64(), (durationMs).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
-                    assert!(isRoundNumber.as_bool() == Some(true));
+        if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareDuration"))) {
+            if (i > 0i64) {
+                let mut barTsInt = exchange.safe_integer(&ohlcv, Value::Int(0i64), &[]);
+                let mut previousBarTs = exchange.safe_integer(&exchange.safe_list(&ohlcvs, Value::Int((i - 1i64)), &[]), Value::Int(0i64), &[]);
+                assert!(((barTsInt != Value::Null) && (previousBarTs != Value::Null)));
+                if ((barTsInt != Value::Null) && (previousBarTs != Value::Null)) {
+                    let mut diffBetweenCurrentAndPrevious = (barTsInt.clone().as_f64().unwrap_or(f64::NAN) - previousBarTs.clone().as_f64().unwrap_or(f64::NAN));
+                    assert!((diffBetweenCurrentAndPrevious > (0i64 as f64)));
+                    let mut isRoundNumber = exchange.is_round_number(Value::Float((diffBetweenCurrentAndPrevious / (durationMs as f64))));
+                    assert!(crate::test_helpers::Truthy::truthy(&isRoundNumber.clone()));
                 }
             }
         }
-    }
     }
 }

@@ -8,16 +8,16 @@ from ccxt.abstract.zebpay import ImplicitAPI
 import asyncio
 import hashlib
 from ccxt.base.types import Balances, Bool, Currencies, CurrencyInterface, Int, Leverage, Leverages, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -113,91 +113,192 @@ class zebpay(Exchange, ImplicitAPI):
                 'public': {
                     'spot': {
                         'get': {
-                            'v2/system/time': {'cost': 10},
-                            'v2/system/status': {'cost': 10},
-                            'v2/market/orderbook': {'cost': 10},
-                            'v2/market/orderbook/ticker': {'cost': 10},
-                            'v2/market/trades': {'cost': 10},
-                            'v2/market/ticker': {'cost': 10},
-                            'v2/market/allTickers': {'cost': 10},
-                            'v2/ex/exchangeInfo': {'cost': 10},
-                            'v2/ex/currencies': {'cost': 10},
-                            'v2/market/klines': {'cost': 10},
-                            'v2/ex/tradefees': {'cost': 10},
+                            'v2/system/time': {
+                                'cost': 10,
+                            },
+                            'v2/system/status': {
+                                'cost': 10,
+                            },
+                            'v2/market/orderbook': {
+                                'cost': 10,
+                            },
+                            'v2/market/orderbook/ticker': {
+                                'cost': 10,
+                            },
+                            'v2/market/trades': {
+                                'cost': 10,
+                            },
+                            'v2/market/ticker': {
+                                'cost': 10,
+                            },
+                            'v2/market/allTickers': {
+                                'cost': 10,
+                            },
+                            'v2/ex/exchangeInfo': {
+                                'cost': 10,
+                            },
+                            'v2/ex/currencies': {
+                                'cost': 10,
+                            },
+                            'v2/market/klines': {
+                                'cost': 10,
+                            },
+                            'v2/ex/tradefees': {
+                                'cost': 10,
+                            },
                         },
                     },
                     'swap': {
                         'get': {
-                            'v1/system/time': {'cost': 10},
-                            'v1/system/status': {'cost': 10},
-                            'v1/exchange/tradefee': {'cost': 10},
-                            'v1/exchange/tradefees': {'cost': 10},
-                            'v1/exchange/exchangeInfo': {'cost': 10},
-                            'v1/exchange/pairs': {'cost': 10},
-                            'v1/market/orderBook': {'cost': 10},
-                            'v1/market/ticker24Hr': {'cost': 10},
-                            'v1/market/markets': {'cost': 10},
-                            'v1/market/marketInfo': {'cost': 10},
-                            'v1/market/aggTrade': {'cost': 10},
+                            'v1/system/time': {
+                                'cost': 10,
+                            },
+                            'v1/system/status': {
+                                'cost': 10,
+                            },
+                            'v1/exchange/tradefee': {
+                                'cost': 10,
+                            },
+                            'v1/exchange/tradefees': {
+                                'cost': 10,
+                            },
+                            'v1/exchange/exchangeInfo': {
+                                'cost': 10,
+                            },
+                            'v1/exchange/pairs': {
+                                'cost': 10,
+                            },
+                            'v1/market/orderBook': {
+                                'cost': 10,
+                            },
+                            'v1/market/ticker24Hr': {
+                                'cost': 10,
+                            },
+                            'v1/market/markets': {
+                                'cost': 10,
+                            },
+                            'v1/market/marketInfo': {
+                                'cost': 10,
+                            },
+                            'v1/market/aggTrade': {
+                                'cost': 10,
+                            },
                         },
                         'post': {
-                            'v1/market/klines': {'cost': 10},
+                            'v1/market/klines': {
+                                'cost': 10,
+                            },
                         },
                     },
                 },
                 'private': {
                     'spot': {
                         'post': {
-                            'v2/ex/orders': {'cost': 10},
+                            'v2/ex/orders': {
+                                'cost': 10,
+                            },
                         },
                         'get': {
-                            'v2/ex/orders': {'cost': 10},
-                            'v2/account/balance': {'cost': 10},
-                            'v2/ex/tradefee': {'cost': 10},
-                            'v2/ex/myfee/{symbol}': {'cost': 10},
-                            'v2/ex/order': {'cost': 10},
-                            'v2/ex/order/fills': {'cost': 10},
+                            'v2/ex/orders': {
+                                'cost': 10,
+                            },
+                            'v2/account/balance': {
+                                'cost': 10,
+                            },
+                            'v2/ex/tradefee': {
+                                'cost': 10,
+                            },
+                            'v2/ex/myfee/{symbol}': {
+                                'cost': 10,
+                            },
+                            'v2/ex/order': {
+                                'cost': 10,
+                            },
+                            'v2/ex/order/fills': {
+                                'cost': 10,
+                            },
                         },
                         'delete': {
-                            'v2/ex/order': {'cost': 10},
-                            'v2/ex/orders': {'cost': 10},
-                            'v2/ex/orders/cancelAll': {'cost': 10},
+                            'v2/ex/order': {
+                                'cost': 10,
+                            },
+                            'v2/ex/orders': {
+                                'cost': 10,
+                            },
+                            'v2/ex/orders/cancelAll': {
+                                'cost': 10,
+                            },
                         },
                     },
                     'swap': {
                         'get': {
-                            'v1/wallet/balance': {'cost': 10},
-                            'v1/trade/order': {'cost': 10},
-                            'v1/trade/order/open-orders': {'cost': 10},
-                            'v1/trade/order/history': {'cost': 10},
-                            'v1/trade/userLeverages': {'cost': 10},
-                            'v1/trade/userLeverage': {'cost': 10},
-                            'v1/trade/positions': {'cost': 10},
-                            'v1/trade/history': {'cost': 10},
-                            'v1/trade/transaction/history': {'cost': 10},
+                            'v1/wallet/balance': {
+                                'cost': 10,
+                            },
+                            'v1/trade/order': {
+                                'cost': 10,
+                            },
+                            'v1/trade/order/open-orders': {
+                                'cost': 10,
+                            },
+                            'v1/trade/order/history': {
+                                'cost': 10,
+                            },
+                            'v1/trade/userLeverages': {
+                                'cost': 10,
+                            },
+                            'v1/trade/userLeverage': {
+                                'cost': 10,
+                            },
+                            'v1/trade/positions': {
+                                'cost': 10,
+                            },
+                            'v1/trade/history': {
+                                'cost': 10,
+                            },
+                            'v1/trade/transaction/history': {
+                                'cost': 10,
+                            },
                         },
                         'post': {
-                            'v1/trade/order': {'cost': 10},
-                            'v1/trade/order/addTPSL': {'cost': 10},
-                            'v1/trade/addMargin': {'cost': 10},
-                            'v1/trade/reduceMargin': {'cost': 10},
-                            'v1/trade/position/close': {'cost': 10},
-                            'v1/trade/update/userLeverage': {'cost': 10},
+                            'v1/trade/order': {
+                                'cost': 10,
+                            },
+                            'v1/trade/order/addTPSL': {
+                                'cost': 10,
+                            },
+                            'v1/trade/addMargin': {
+                                'cost': 10,
+                            },
+                            'v1/trade/reduceMargin': {
+                                'cost': 10,
+                            },
+                            'v1/trade/position/close': {
+                                'cost': 10,
+                            },
+                            'v1/trade/update/userLeverage': {
+                                'cost': 10,
+                            },
                         },
                         'delete': {
-                            'v1/trade/order': {'cost': 10},
-                            'v1/trade/order/all': {'cost': 10},
+                            'v1/trade/order': {
+                                'cost': 10,
+                            },
+                            'v1/trade/order/all': {
+                                'cost': 10,
+                            },
                         },
                         'patch': {
-                            'v1/trade/order': {'cost': 10},
+                            'v1/trade/order': {
+                                'cost': 10,
+                            },
                         },
                     },
                 },
             },
             'precisionMode': TICK_SIZE,
             'fees': {},
-            'commonCurrencies': {
-            },
+            'commonCurrencies': {},
             'requiredCredentials': {
                 'apiKey': True,
                 'secret': True,
@@ -206,7 +307,7 @@ class zebpay(Exchange, ImplicitAPI):
                 'fetchMarkets': {
                     'types': ['spot', 'swap'],
                 },
-                'defaultType': 'spot',  # 'spot', 'swap'
+                'defaultType': 'spot',
             },
             'features': {
                 'default': {
@@ -218,13 +319,13 @@ class zebpay(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     '77': InvalidOrder,
-                    '400': BadRequest,  # Bad Request -- Invalid request format
-                    '401': AuthenticationError,  # Unauthorized -- Invalid API Key
-                    '403': NotSupported,  # Forbidden -- The request is forbidden
-                    '404': NotSupported,  # Not Found -- The specified resource could not be found
-                    '429': RateLimitExceeded,  # Too Many Requests -- Access limit breached
-                    '500': ExchangeNotAvailable,  # Internal Server Error -- We had a problem with our server. Try again later.
-                    '503': ExchangeNotAvailable,  # Service Unavailable -- We're temporarily offline for maintenance. Please try again later.
+                    '400': BadRequest,
+                    '401': AuthenticationError,
+                    '403': NotSupported,
+                    '404': NotSupported,
+                    '429': RateLimitExceeded,
+                    '500': ExchangeNotAvailable,
+                    '503': ExchangeNotAvailable,
                     '3013': OrderNotFound,
                     'Order quantity is out of range': InvalidOrder,
                     'Invalid trade order type': InvalidOrder,
@@ -234,7 +335,7 @@ class zebpay(Exchange, ImplicitAPI):
                     'the request you sent is invalid': BadRequest,
                 },
                 'broad': {
-                    'InvalidOrder': InvalidOrder,  # Rate should be in the range of
+                    'InvalidOrder': InvalidOrder,
                 },
             },
         })
@@ -251,14 +352,8 @@ class zebpay(Exchange, ImplicitAPI):
         """
         type, paramsMarketType = self.handle_market_type_and_params('fetchStatus', None, params)
         isSpot = (type == 'spot')
-        response = None
-        data = {}
-        if isSpot:
-            response = await self.publicSpotGetV2SystemStatus(paramsMarketType)
-            data = response
-        else:
-            response = await self.publicSwapGetV1SystemStatus(paramsMarketType)
-            data = self.safe_dict(response, 'data', {})
+        response = await self.publicSpotGetV2SystemStatus(paramsMarketType) if (isSpot) else await self.publicSwapGetV1SystemStatus(paramsMarketType)
+        data = response if (isSpot) else self.safe_dict(response, 'data', {})
         #
         # {
         #     "statusDescription": "OK",
@@ -291,14 +386,8 @@ class zebpay(Exchange, ImplicitAPI):
         """
         type, paramsMarketType = self.handle_market_type_and_params('fetchTime', None, params)
         isSpot = (type == 'spot')
-        response = None
-        data = {}
-        if isSpot:
-            response = await self.publicSpotGetV2SystemTime(paramsMarketType)
-            data = response
-        else:
-            response = await self.publicSwapGetV1SystemTime(paramsMarketType)
-            data = self.safe_dict(response, 'data', {})
+        response = await self.publicSpotGetV2SystemTime(paramsMarketType) if (isSpot) else await self.publicSwapGetV1SystemTime(paramsMarketType)
+        data = response if (isSpot) else self.safe_dict(response, 'data', {})
         #
         # {
         #     "statusDescription": "OK",
@@ -324,7 +413,7 @@ class zebpay(Exchange, ImplicitAPI):
         :returns dict[]: an array of objects representing market data
         """
         promisesUnresolved = []
-        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
+        fetchMarketsOptions = self.options['fetchMarkets']
         defaultMarkets = ['spot', 'swap']
         types = self.safe_list(fetchMarketsOptions, 'types', defaultMarkets)
         for i in range(0, len(types)):
@@ -334,11 +423,11 @@ class zebpay(Exchange, ImplicitAPI):
             elif type == 'swap':
                 promisesUnresolved.append(self.fetch_swap_markets(params))
             else:
-                raise ExchangeError(self.id + ' fetchMarkets() self.options fetchMarkets "' + type + '" is not a supported market type')
+                raise ExchangeError(self.id + ' fetchMarkets() this.options fetchMarkets "' + type + '" is not a supported market type')
         promises = await asyncio.gather(*promisesUnresolved)
         spotMarkets = self.safe_list(promises, 0, [])
         futureMarkets = self.safe_list(promises, 1, [])
-        return self.array_concat(spotMarkets, futureMarkets)
+        return (spotMarkets + futureMarkets)
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
@@ -487,12 +576,10 @@ class zebpay(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        response = None
-        data = None
         request = {
             'symbol': market['id'],
         }
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             response = await self.privateSpotGetV2ExTradefee(self.extend(request, params))
             #
             # {
@@ -506,7 +593,7 @@ class zebpay(Exchange, ImplicitAPI):
             #       } ,
             #     "statusCode": 200,
             # }
-            data = self.safe_dict(response, 'data', {})
+            return self.parse_trading_fee(self.safe_dict(response, 'data', {}), market)
         else:
             response = await self.publicSwapGetV1ExchangeTradefee(self.extend(request, params))
             #
@@ -525,8 +612,7 @@ class zebpay(Exchange, ImplicitAPI):
             # }
             #
             responseData = self.safe_list(response, 'data', [])
-            data = self.safe_dict(responseData, 0, {})
-        return self.parse_trading_fee(data, market)
+            return self.parse_trading_fee(self.safe_dict(responseData, 0, {}), market)
 
     async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -538,11 +624,7 @@ class zebpay(Exchange, ImplicitAPI):
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         type, paramsMarketType = self.handle_market_type_and_params('fetchTradingFees', None, params)
-        response = None
-        if type == 'spot':
-            response = await self.publicSpotGetV2ExTradefees(paramsMarketType)
-        else:
-            response = await self.publicSwapGetV1ExchangeTradefees(paramsMarketType)
+        response = await self.publicSpotGetV2ExTradefees(paramsMarketType) if (type == 'spot') else await self.publicSwapGetV1ExchangeTradefees(paramsMarketType)
         #
         # {
         #     "statusDescription": "OK",
@@ -569,7 +651,7 @@ class zebpay(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         [Spot] https://github.com/zebpay/zebpay-api-references/blob/main/spot/api-reference/public-endpoints.md#get-order-book
         [Swap] https://github.com/zebpay/zebpay-api-references/blob/main/futures/api-reference/public-endpoints/market.md#get-order-book
@@ -587,23 +669,19 @@ class zebpay(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            #
-            #       {
-            #         "asks": [
-            #                 [5000, 1000],           //Price, quantity
-            #                 [6000, 1983]            //Price, quantity
-            #         ],
-            #         "bids": [
-            #                 [3200, 800],            //Price, quantity
-            #                 [3100, 100]             //Price, quantity
-            #         ],
-            #       }
-            # }
-            response = await self.publicSpotGetV2MarketOrderbook(self.extend(request, params))
-        else:
-            response = await self.publicSwapGetV1MarketOrderBook(self.extend(request, params))
+        response = await self.publicSpotGetV2MarketOrderbook(self.extend(request, params)) if (market['spot']) else await self.publicSwapGetV1MarketOrderBook(self.extend(request, params))
+        #
+        #       {
+        #         "asks": [
+        #                 [5000, 1000],           //Price, quantity
+        #                 [6000, 1983]            //Price, quantity
+        #         ],
+        #         "bids": [
+        #                 [3200, 800],            //Price, quantity
+        #                 [3100, 100]             //Price, quantity
+        #         ],
+        #       }
+        # }
         bookData = self.safe_dict(response, 'data', {})
         orderbook = self.parse_order_book(bookData, market['symbol'], None, 'bids', 'asks', 0, 1)
         orderbook['nonce'] = self.safe_integer(bookData, 'nonce')
@@ -626,29 +704,25 @@ class zebpay(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            response = await self.publicSpotGetV2MarketTicker(self.extend(request, params))
-            #
-            #     [
-            #        {
-            #            "symbol": "BTC-INR",
-            #            "bestBid": "4900000",
-            #            "bestBidQty": "0.00014938",
-            #            "bestAsk": "",
-            #            "bestAskQty": "0",
-            #            "priceChange": "-98134.56",
-            #            "priceChangePercent": "-1.84",
-            #            "high": "5433400",
-            #            "low": "5333400",
-            #            "vol": "0.0002",
-            #            "volValue": "1066.68",
-            #            "last": "5333400"
-            #        }
-            #     ]
-            #
-        else:
-            response = await self.publicSwapGetV1MarketTicker24Hr(self.extend(request, params))
+        response = await self.publicSpotGetV2MarketTicker(self.extend(request, params)) if (market['spot']) else await self.publicSwapGetV1MarketTicker24Hr(self.extend(request, params))
+        #
+        #     [
+        #        {
+        #            "symbol": "BTC-INR",
+        #            "bestBid": "4900000",
+        #            "bestBidQty": "0.00014938",
+        #            "bestAsk": "",
+        #            "bestAskQty": "0",
+        #            "priceChange": "-98134.56",
+        #            "priceChangePercent": "-1.84",
+        #            "high": "5433400",
+        #            "low": "5333400",
+        #            "vol": "0.0002",
+        #            "volValue": "1066.68",
+        #            "last": "5333400"
+        #        }
+        #     ]
+        #
         data = self.safe_dict(response, 'data', {})
         return self.parse_ticker(data, market)
 
@@ -702,9 +776,9 @@ class zebpay(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch. Swap: 1–1000, omit for 1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest candle to fetch(inclusive). Swap: requires since
+        :param int [params.until]: timestamp in ms of the latest candle to fetch (inclusive). Swap: requires since
         :param int [params.endtime]: the latest time in ms to fetch orders for
-        :param str [params.priceType]: *swap only* LTP(default) or MARK_PRICE
+        :param str [params.priceType]: *swap only* LTP (default) or MARK_PRICE
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -715,9 +789,9 @@ class zebpay(Exchange, ImplicitAPI):
         }
         until = self.safe_integer_2(params, 'until', 'endtime')
         paramsOmitted = self.omit(params, ['until', 'endtime', 'endTime', 'interval', 'startTime'])
-        response = None
         limitResolved = limit
-        if self.safe_bool(market, 'spot', False):
+        isSpot = market['spot']
+        if isSpot:
             if limit is None:
                 limitResolved = 100
             request['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
@@ -727,8 +801,6 @@ class zebpay(Exchange, ImplicitAPI):
                 request['endTime'] = until
             if until is None or since is None:
                 raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a both a since and until/endtime parameter for spot markets')
-            paramsSpot = self.omit(paramsOmitted, 'priceType')
-            response = await self.publicSpotGetV2MarketKlines(self.extend(request, paramsSpot))
         else:
             request['timeframe'] = timeframe
             if limit is not None:
@@ -739,7 +811,7 @@ class zebpay(Exchange, ImplicitAPI):
                 if since is None:
                     raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a since argument when params["until"] is used')
                 request['until'] = until
-            response = await self.publicSwapPostV1MarketKlines(self.extend(request, paramsOmitted))
+        response = await self.publicSpotGetV2MarketKlines(self.extend(request, self.omit(paramsOmitted, 'priceType'))) if (isSpot) else await self.publicSwapPostV1MarketKlines(self.extend(request, paramsOmitted))
         #
         #             [
         #                 [
@@ -793,13 +865,9 @@ class zebpay(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        if (self.safe_bool(market, 'spot', False)) and limit is not None:
+        if (market['spot']) and limit is not None:
             request['limit'] = limit
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            response = await self.publicSpotGetV2MarketTrades(self.extend(request, params))
-        else:
-            response = await self.publicSwapGetV1MarketAggTrade(self.extend(request, params))
+        response = await self.publicSpotGetV2MarketTrades(self.extend(request, params)) if (market['spot']) else await self.publicSwapGetV1MarketAggTrade(self.extend(request, params))
         #
         #     [
         #         {
@@ -833,11 +901,9 @@ class zebpay(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
-        response = None
         if type == 'spot':
             raise NotSupported(self.id + ' fetchMyTrades() does not support spot markets')
-        else:
-            response = await self.privateSwapGetV1TradeHistory(paramsMarketType)
+        response = await self.privateSwapGetV1TradeHistory(paramsMarketType)
         data = self.safe_dict(response, 'data', {})
         items = self.safe_list(data, 'items', [])
         return self.parse_trades(items, market, since, limit)
@@ -957,11 +1023,7 @@ class zebpay(Exchange, ImplicitAPI):
             await self.load_markets()
         type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         isSpot = (type == 'spot')
-        response = None
-        if isSpot:
-            response = await self.privateSpotGetV2AccountBalance(paramsMarketType)
-        else:
-            response = await self.privateSwapGetV1WalletBalance(paramsMarketType)
+        response = await self.privateSpotGetV2AccountBalance(paramsMarketType) if (isSpot) else await self.privateSwapGetV1WalletBalance(paramsMarketType)
         #
         #     {
         #         "data": [
@@ -994,7 +1056,7 @@ class zebpay(Exchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.formType]: The price at which a trigger order is triggered at
         :param str [params.marginAsset]: The asset the order creates, default is INR.
         :param boolean [params.takeProfit]: Takeprofit flag for the order.
@@ -1014,30 +1076,28 @@ class zebpay(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'side': side.upper(),
         }
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            response = await self.privateSpotPostV2ExOrders(self.spot_order_body(symbol, type, amount, request, price, query))
+        if market['spot']:
+            spotResponse = await self.privateSpotPostV2ExOrders(self.spot_order_body(symbol, type, amount, request, price, query))
+            return self.parse_order(self.safe_dict(spotResponse, 'data', {}), market)
+        marginAsset = self.safe_string(query, 'marginAsset', 'INR')
+        formType = self.safe_string_upper(query, 'formType', 'ORDER_FORM')
+        request['formType'] = formType
+        request['amount'] = self.parse_to_numeric(self.amount_to_precision(market['id'], amount))
+        request['marginAsset'] = marginAsset
+        hasTP = takeProfitPrice is not None
+        hasSL = stopLossPrice is not None
+        if hasTP or hasSL:
+            if hasTP:
+                request['takeProfitPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, takeProfitPrice))
+            if hasSL:
+                request['stopLossPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
         else:
-            marginAsset = self.safe_string(query, 'marginAsset', 'INR')
-            formType = self.safe_string_upper(query, 'formType', 'ORDER_FORM')
-            request['formType'] = formType
-            request['amount'] = self.parse_to_numeric(self.amount_to_precision(self.safe_string(market, 'id'), amount))
-            request['marginAsset'] = marginAsset
-            hasTP = takeProfitPrice is not None
-            hasSL = stopLossPrice is not None
-            if hasTP or hasSL:
-                if hasTP:
-                    request['takeProfitPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, takeProfitPrice))
-                if hasSL:
-                    request['stopLossPrice'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
-                response = await self.privateSwapPostV1TradeOrderAddTPSL(self.extend(request, query))
-            else:
-                request['type'] = upperCaseType
-                if type == 'limit':
-                    if price is None:
-                        raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for limit orders')
-                    request['price'] = self.parse_to_numeric(self.price_to_precision(symbol, price))
-                response = await self.privateSwapPostV1TradeOrder(self.extend(request, query))
+            request['type'] = upperCaseType
+            if type == 'limit':
+                if price is None:
+                    raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for limit orders')
+                request['price'] = self.parse_to_numeric(self.price_to_precision(symbol, price))
+        response = await self.privateSwapPostV1TradeOrderAddTPSL(self.extend(request, query)) if (hasTP or hasSL) else await self.privateSwapPostV1TradeOrder(self.extend(request, query))
         #
         #    {
         #        "data": {
@@ -1085,18 +1145,17 @@ class zebpay(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        response = None
         request = {}
-        if self.safe_bool(market, 'spot', False):
+        isSpot = market['spot']
+        if isSpot:
             request['orderId'] = id
-            response = await self.privateSpotDeleteV2ExOrder(self.extend(request, params))
         else:
             clientOrderId = self.safe_string(params, 'clientOrderId')
             if clientOrderId is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a clientOrderId parameter for swap orders')
             request['clientOrderId'] = clientOrderId
             request['symbol'] = market['id']
-            response = await self.privateSwapDeleteV1TradeOrder(self.extend(request, params))
+        response = await self.privateSpotDeleteV2ExOrder(self.extend(request, params)) if (isSpot) else await self.privateSwapDeleteV1TradeOrder(self.extend(request, params))
         #
         #    {
         #        "data": {
@@ -1155,9 +1214,8 @@ class zebpay(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
         orders = []
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             request['currentPage'] = 1
             if limit is not None:
                 request['pageSize'] = limit
@@ -1217,13 +1275,12 @@ class zebpay(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         request = {}
-        response = None
-        if self.safe_bool(market, 'spot', False):
+        isSpot = market['spot']
+        if isSpot:
             request['orderId'] = id
-            response = await self.privateSpotGetV2ExOrder(self.extend(request, params))
         else:
             request['id'] = id
-            response = await self.privateSwapGetV1TradeOrder(self.extend(request, params))
+        response = await self.privateSpotGetV2ExOrder(self.extend(request, params)) if (isSpot) else await self.privateSwapGetV1TradeOrder(self.extend(request, params))
         #
         #     {
         #         "data": {
@@ -1385,7 +1442,7 @@ class zebpay(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_leverage(data, market)
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -1413,7 +1470,6 @@ class zebpay(Exchange, ImplicitAPI):
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
-
         [Swap] https://github.com/zebpay/zebpay-api-references/blob/main/futures/api-reference/private-endpoints/trade.md#--get-positions
 
         Fetches current contract trading positions
@@ -1575,7 +1631,7 @@ class zebpay(Exchange, ImplicitAPI):
                 'future': False,
                 'option': False,
                 'active': None,
-                'contract': None,
+                'contract': False,
                 'taker': self.safe_number(market, 'takerFee'),
                 'maker': self.safe_number(market, 'makerFee'),
                 'strike': None,
@@ -1693,7 +1749,7 @@ class zebpay(Exchange, ImplicitAPI):
                 result[code] = account
         return self.safe_balance(result)
 
-    def parse_position(self, position: dict, market: Market = None):
+    def parse_position(self, position: dict, market: Market = None) -> Position:
         #
         # isolated
         #    {
@@ -1851,7 +1907,7 @@ class zebpay(Exchange, ImplicitAPI):
             marketType = 'swap'
         baseApiUrl = self.safe_string(self.urls['api'], marketType)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         tail = '/api/' + self.implode_params(path, paramsOmitted)
         suffix = ''
         timestamp = str(self.milliseconds())
@@ -1866,7 +1922,9 @@ class zebpay(Exchange, ImplicitAPI):
                 priceType = self.safe_string(paramsOmitted, 'priceType')
                 paramsBody = self.omit(paramsOmitted, 'priceType')
                 if priceType is not None:
-                    suffix = '?' + self.urlencode({'priceType': priceType})
+                    suffix = '?' + self.urlencode({
+                        'priceType': priceType,
+                    })
                 bodySigned = self.json(paramsBody)
                 headersSigned = {
                     'Referrer': 'ccxt',
@@ -1875,7 +1933,9 @@ class zebpay(Exchange, ImplicitAPI):
         else:
             self.check_required_credentials()
             isSpot = marketType == 'spot'
-            paramsSigned = self.extend(paramsOmitted, {'timestamp': timestamp})
+            paramsSigned = self.extend(paramsOmitted, {
+                'timestamp': timestamp,
+            })
             if method == 'GET' or (method == 'DELETE' and isSpot):
                 # For GET/DELETE: Append params to URL and sign the query string
                 queryString = self.urlencode(paramsSigned)
@@ -1894,9 +1954,14 @@ class zebpay(Exchange, ImplicitAPI):
         url = baseApiUrl + tail + suffix
         headersResolved = headersSigned
         bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, body)
             return None

@@ -329,10 +329,10 @@ export default class hyperliquid extends Exchange {
                         }
                         else if (index >= thresholdsLength) {
                             const lastIdx = thresholdsLength - 1;
-                            bucketLabel = 'ABOVE_' + thresholds[lastIdx];
+                            bucketLabel = 'ABOVE_' + this.safeString(thresholds, lastIdx, '');
                         }
                         else {
-                            bucketLabel = 'BETWEEN_' + thresholds[index - 1] + '_' + thresholds[index];
+                            bucketLabel = 'BETWEEN_' + this.safeString(thresholds, index - 1, '') + '_' + this.safeString(thresholds, index, '');
                         }
                         const upperUnderlying = questionUnderlying.toUpperCase();
                         return upperUnderlying + '_' + bucketLabel + questionExpiryPart;
@@ -712,7 +712,7 @@ export default class hyperliquid extends Exchange {
             if (outcomes !== undefined && !(outcomeHandle in requestedOutcomeSymbols)) {
                 continue;
             }
-            const outcomeObj = this.safeDict(outcomesMap, outcomeHandle, {});
+            const outcomeObj = this.safeOutcome(outcomeHandle);
             const info = this.safeDict(outcomeObj, 'info', {});
             const coin = this.safeString(info, 'coinName');
             const mid = this.safeNumber(mids, coin);
@@ -761,7 +761,8 @@ export default class hyperliquid extends Exchange {
         // Use synthetic mid if no l2Book
         let mid = this.safeNumber(raw, 'mid');
         if (mid === undefined && bid !== undefined && ask !== undefined) {
-            mid = this.sum(bid, ask) / 2;
+            const sum = Precise.stringAdd(this.numberToString(bid), this.numberToString(ask));
+            mid = this.parseNumber(Precise.stringDiv(sum, '2'));
         }
         // day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         const parentSymbol = this.safeString(mkt, 'market');
@@ -868,7 +869,7 @@ export default class hyperliquid extends Exchange {
             const tf = this.parseTimeframe(timeframe);
             const candleCount = (limit !== undefined) ? limit : 100;
             const startOffset = tf * candleCount * -1000;
-            const shiftedStart = this.sum(until, startOffset);
+            const shiftedStart = this.parseToInt(this.sum(until, startOffset));
             startTime = shiftedStart;
             if (startTime === undefined) {
                 throw new ExchangeError(this.id + ' fetchOHLCV() missing startTime');
@@ -1435,16 +1436,17 @@ export default class hyperliquid extends Exchange {
             const status = statuses[i];
             const error = this.safeString(status, 'error');
             if (error !== undefined) {
-                throw new OrderNotFound(this.id + ' cancelOrders() failed for ' + this.safeString(requestIds, i, this.safeString(requestIds, 0)) + ': ' + error);
+                throw new OrderNotFound(this.id + ' cancelOrders() failed for ' + this.safeString(requestIds, i, this.safeString(requestIds, 0, '')) + ': ' + error);
             }
             const success = (this.safeString(statuses, i) === 'success') || (this.safeString(status, 'status') === 'success');
             if (!success) {
                 throw new ExchangeError(this.id + ' cancelOrders() received an unexpected status: ' + this.json(status));
             }
             const requestId = this.safeString(requestIds, i, this.safeString(requestIds, 0));
+            const clientOrderId = (clientOrderIds !== undefined) ? requestId : undefined;
             const order = {
                 'id': requestId,
-                'clientOrderId': (clientOrderIds !== undefined) ? requestId : undefined,
+                'clientOrderId': clientOrderId,
                 'info': status,
                 'status': 'canceled',
                 'outcome': outcomeSymbol,
@@ -1574,7 +1576,8 @@ export default class hyperliquid extends Exchange {
             const outcomeObj = this.outcome(outcome);
             const expected = this.safeString(outcomeObj, 'outcome');
             if (this.safeString(parsed, 'outcome') !== expected) {
-                throw new OrderNotFound(this.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expected);
+                const expectedDisplay = (expected !== undefined) ? expected : '';
+                throw new OrderNotFound(this.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expectedDisplay);
             }
         }
         return parsed;
@@ -2137,8 +2140,9 @@ export default class hyperliquid extends Exchange {
     async approveBuilderFee(builder, maxFeeRate) {
         const nonce = this.incrementingNonce();
         const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
@@ -2210,12 +2214,11 @@ export default class hyperliquid extends Exchange {
         const sandboxMode = this.safeBool(this.options, 'sandboxMode', false);
         let baseUrl;
         if (sandboxMode) {
-            const testUrls = this.safeDict(this.urls, 'test', {});
-            baseUrl = this.safeString(testUrls, apiGroup, this.safeString(testUrls, 'public', ''));
+            const testUrls = this.urls['test'];
+            baseUrl = this.safeString(testUrls, apiGroup, testUrls['public']);
         }
         else {
-            const apiUrls = this.safeDict(this.urls, 'api', {});
-            baseUrl = this.safeString(apiUrls, apiGroup, this.safeString(apiUrls, 'public', ''));
+            baseUrl = this.safeString(this.urls['api'], apiGroup, this.urls['api']['public']);
         }
         const url = baseUrl + '/' + path;
         let headersValue = undefined;
@@ -2263,7 +2266,7 @@ export default class hyperliquid extends Exchange {
                 }
             }
         }
-        return this.safeValue(config, 'cost', 1);
+        return this.safeNumber(config, 'cost', 1);
     }
     /**
      * @ignore

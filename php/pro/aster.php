@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -73,17 +73,17 @@ class aster extends \ccxt\async\aster {
                     'swap' => 0,
                 ),
                 'listenKeyRefreshRate' => array(
-                    'spot' => 3600000, // 60 minutes
+                    'spot' => 3600000,
                     'swap' => 3600000,
                 ),
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => false, // or true
-                    'awaitBalanceSnapshot' => true, // whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot' => false,
+                    'awaitBalanceSnapshot' => true,
                 ),
-                'wallet' => 'wb', // wb = wallet balance, cw = cross balance
+                'wallet' => 'wb',
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
             ),
             'streaming' => array(),
@@ -92,7 +92,7 @@ class aster extends \ccxt\async\aster {
     }
 
     public function get_account_type_from_url(string $url): string {
-        if (mb_strpos($url, 'fstream') > -1) {
+        if (mb_strpos($url, 'fstream') !== false) {
             return 'swap';
         }
         return 'spot';
@@ -106,25 +106,25 @@ class aster extends \ccxt\async\aster {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#simplified-ticker-by-$symbol
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#compact-$tickers-for-all-symbols-in-the-entire-market
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#full-ticker-per-$symbol
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#simplified-ticker-by-symbol
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#compact-tickers-for-all-symbols-in-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#full-ticker-per-symbol
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#complete-ticker-for-all-trading-pairs-on-the-entire-market
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-$symbol-mini-ticker-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-mini-$tickers-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-$symbol-ticker-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-$tickers-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-symbol-mini-ticker-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-mini-tickers-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-symbol-ticker-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-tickers-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $params['callerMethodName'] = 'watchTicker';
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->safe_symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $params));
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $params));
         return $tickers[$symbolValue];
     }
 
@@ -136,21 +136,21 @@ class aster extends \ccxt\async\aster {
         /**
          * unWatches a price ticker
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#simplified-ticker-by-$symbol
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#simplified-ticker-by-symbol
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#compact-tickers-for-all-symbols-in-the-entire-market
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#full-ticker-per-$symbol
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#full-ticker-per-symbol
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#complete-ticker-for-all-trading-pairs-on-the-entire-market
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-$symbol-mini-ticker-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-symbol-mini-ticker-stream
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-mini-tickers-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-$symbol-ticker-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-symbol-ticker-streams
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-tickers-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $params['callerMethodName'] = 'unWatchTicker';
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -161,14 +161,14 @@ class aster extends \ccxt\async\aster {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#compact-tickers-for-all-$symbols-in-the-entire-$market
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#complete-ticker-for-all-trading-pairs-on-the-entire-$market
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#all-$market-mini-tickers-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#all-$market-tickers-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#compact-tickers-for-all-symbols-in-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#complete-ticker-for-all-trading-pairs-on-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-mini-tickers-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-tickers-streams
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -193,7 +193,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@ticker';
-            $messageHashes[] = 'ticker:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'ticker:' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
@@ -219,14 +219,14 @@ class aster extends \ccxt\async\aster {
         /**
          * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#compact-tickers-for-all-$symbols-in-the-entire-$market
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#complete-ticker-for-all-trading-pairs-on-the-entire-$market
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#all-$market-mini-tickers-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#all-$market-tickers-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#compact-tickers-for-all-symbols-in-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#complete-ticker-for-all-trading-pairs-on-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-mini-tickers-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-market-tickers-streams
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -251,7 +251,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@ticker';
-            $messageHashes[] = 'unsubscribe:ticker:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'unsubscribe:ticker:' . $market['symbol'];
         }
         $request = array(
             'method' => 'UNSUBSCRIBE',
@@ -271,17 +271,17 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream-for-all-market
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $params['callerMethodName'] = 'watchMarkPrice';
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->safe_symbol($symbol);
-        $tickers = Async\await($this->watch_mark_prices(array( $symbolValue ), $params));
+        $tickers = Async\await($this->watch_mark_prices(array($symbolValue), $params));
         return $tickers[$symbolValue];
     }
 
@@ -296,13 +296,13 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream-for-all-market
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $params['callerMethodName'] = 'unWatchMarkPrice';
-        return Async\await($this->un_watch_mark_prices(array( $symbol ), $params));
+        return Async\await($this->un_watch_mark_prices(array($symbol), $params));
     }
 
     public function watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
@@ -313,13 +313,13 @@ class aster extends \ccxt\async\aster {
         /**
          * watches the mark price for all markets
          *
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#mark-price-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#mark-price-stream-for-all-$market
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream-for-all-market
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -350,7 +350,7 @@ class aster extends \ccxt\async\aster {
                 $suffix = '@1s';
             }
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@markPrice' . $suffix;
-            $messageHashes[] = 'ticker:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'ticker:' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
@@ -376,13 +376,13 @@ class aster extends \ccxt\async\aster {
         /**
          * watches the mark price for all markets
          *
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#mark-price-stream
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#mark-price-stream-for-all-$market
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#mark-price-stream-for-all-market
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -413,7 +413,7 @@ class aster extends \ccxt\async\aster {
                 $suffix = '@1s';
             }
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@markPrice' . $suffix;
-            $messageHashes[] = 'unsubscribe:ticker:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'unsubscribe:ticker:' . $market['symbol'];
         }
         $request = array(
             'method' => 'UNSUBSCRIBE',
@@ -422,7 +422,7 @@ class aster extends \ccxt\async\aster {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsOmitted), $messageHashes));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //             "e": "24hrTicker",
@@ -457,7 +457,7 @@ class aster extends \ccxt\async\aster {
         //
         $marketType = $this->get_account_type_from_url($client->url);
         $parsed = $this->parse_ws_ticker($message, $marketType);
-        $symbol = $this->safe_string($parsed, 'symbol');
+        $symbol = $parsed['symbol'];
         if ($symbol !== null) {
             $messageHash = 'ticker:' . $symbol;
             $this->tickers[$symbol] = $parsed;
@@ -511,16 +511,16 @@ class aster extends \ccxt\async\aster {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#best-order-book-information-by-symbol
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#best-order-book-information-across-the-entire-$market
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#individual-symbol-book-ticker-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#all-book-tickers-stream
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#best-order-book-information-by-symbol
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#best-order-book-information-across-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-symbol-book-ticker-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-book-tickers-stream
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -544,7 +544,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@bookTicker';
-            $messageHashes[] = 'bidask:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'bidask:' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
@@ -568,16 +568,16 @@ class aster extends \ccxt\async\aster {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unWatches best bid & ask for $symbols
+         * unWatches best bid & ask for symbols
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#best-order-book-information-by-symbol
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#best-order-book-information-across-the-entire-$market
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#individual-symbol-book-ticker-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#all-book-tickers-stream
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#best-order-book-information-by-symbol
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#best-order-book-information-across-the-entire-market
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#individual-symbol-book-ticker-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#all-book-tickers-stream
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -601,7 +601,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@bookTicker';
-            $messageHashes[] = 'unsubscribe:bidask:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'unsubscribe:bidask:' . $market['symbol'];
         }
         $request = array(
             'method' => 'UNSUBSCRIBE',
@@ -610,7 +610,7 @@ class aster extends \ccxt\async\aster {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes));
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //             "e": "bookTicker",
@@ -628,7 +628,7 @@ class aster extends \ccxt\async\aster {
         $marketId = $this->safe_string($message, 's');
         $market = $this->safe_market($marketId, null, null, $marketType);
         $ticker = $this->parse_ws_bid_ask($message, $market);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         if ($symbol !== null) {
             $this->bidsasks[$symbol] = $ticker;
         }
@@ -636,7 +636,7 @@ class aster extends \ccxt\async\aster {
         $client->resolve($ticker, $messageHash);
     }
 
-    public function parse_ws_bid_ask(array $message, array $market): array {
+    public function parse_ws_bid_ask(array $message, ?array $market): array {
         $timestamp = $this->safe_integer($message, 'T');
         $bidAskSymbol = null;
         if ($market !== null) {
@@ -666,14 +666,14 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#tick-by-tick-trades
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#aggregate-trade-streams
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $params['callerMethodName'] = 'watchTrades';
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
@@ -688,12 +688,12 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#tick-by-tick-trades
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#aggregate-trade-streams
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $params['callerMethodName'] = 'unWatchTrades';
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -702,17 +702,17 @@ class aster extends \ccxt\async\aster {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#collection-transaction-flow
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#tick-by-tick-$trades
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#aggregate-trade-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#collection-transaction-flow
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#tick-by-tick-trades
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#aggregate-trade-streams
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -738,7 +738,7 @@ class aster extends \ccxt\async\aster {
                 continue;
             }
             $subscriptionArgs[] = $marketId . '@aggTrade';
-            $messageHashes[] = 'trade::' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'trade::' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
@@ -766,9 +766,9 @@ class aster extends \ccxt\async\aster {
          * @see https://github.com/asterdex/api-docs/blob/master/aster-finance-spot-api.md#collection-transaction-flow
          * @see https://github.com/asterdex/api-docs/blob/master/aster-finance-futures-api.md#aggregate-trade-streams
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -790,7 +790,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@aggTrade';
-            $messageHashes[] = 'unsubscribe:trade:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'unsubscribe:trade:' . $market['symbol'];
         }
         $request = array(
             'method' => 'UNSUBSCRIBE',
@@ -799,7 +799,7 @@ class aster extends \ccxt\async\aster {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "e": "aggTrade",
@@ -818,7 +818,7 @@ class aster extends \ccxt\async\aster {
         $marketId = $this->safe_string($message, 's');
         $market = $this->safe_market($marketId, null, null, $marketType);
         $parsed = $this->parse_ws_trade($message, $market);
-        $symbol = $this->safe_string($parsed, 'symbol');
+        $symbol = $parsed['symbol'];
         if ($symbol === null) {
             return;
         }
@@ -999,13 +999,13 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#partial-book-depth-streams
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#diff-book-depth-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $params['callerMethodName'] = 'watchOrderBook';
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
@@ -1023,11 +1023,11 @@ class aster extends \ccxt\async\aster {
          *
          * @param {string} $symbol symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook limit, default is null
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is undefined
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         $params['callerMethodName'] = 'unWatchOrderBook';
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1038,15 +1038,15 @@ class aster extends \ccxt\async\aster {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#limited-depth-information
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#incremental-depth-information
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#partial-book-depth-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#diff-book-depth-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#limited-depth-information
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#incremental-depth-information
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#partial-book-depth-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#diff-book-depth-streams
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1074,7 +1074,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . $depthSuffix;
-            $messageHashes[] = 'orderbook:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'orderbook:' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
@@ -1092,15 +1092,15 @@ class aster extends \ccxt\async\aster {
         /**
          * unsubscribe from the orderbook channel
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#limited-depth-information
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#incremental-depth-information
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#partial-book-depth-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#diff-book-depth-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#limited-depth-information
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#incremental-depth-information
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#partial-book-depth-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#diff-book-depth-streams
          *
-         * @param {string[]} $symbols unified symbol of the $market to unwatch the trades for
+         * @param {string[]} $symbols unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook $limit, default is null
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is undefined
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1130,7 +1130,7 @@ class aster extends \ccxt\async\aster {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . $depthSuffix;
-            $messageHashes[] = 'unsubscribe:orderbook:' . $this->safe_string($market, 'symbol', '');
+            $messageHashes[] = 'unsubscribe:orderbook:' . $market['symbol'];
         }
         $request = array(
             'method' => 'UNSUBSCRIBE',
@@ -1139,7 +1139,7 @@ class aster extends \ccxt\async\aster {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsOmitted, 'limit')), $messageHashes));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //             "e": "depthUpdate",
@@ -1190,7 +1190,7 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#k-line-streams
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#klinecandlestick-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1202,7 +1202,9 @@ class aster extends \ccxt\async\aster {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->safe_symbol($symbol);
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbolValue, $timeframe ) ), $since, $limit, $params));
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbolValue, $timeframe),
+        ), $since, $limit, $params));
         $bySymbol = $result[$symbolValue];
         return $bySymbol[$timeframe];
     }
@@ -1218,27 +1220,29 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#k-line-streams
          * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#klinecandlestick-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'unWatchOHLCV';
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#k-line-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#klinecandlestick-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#k-line-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#klinecandlestick-streams
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified $symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1269,11 +1273,11 @@ class aster extends \ccxt\async\aster {
                 continue;
             }
             $market = $this->market($symbolString);
-            $symbolString = $this->safe_string($market, 'symbol');
+            $symbolString = $market['symbol'];
             $unfiedTimeframe = $this->safe_string($data, 1, '');
             $timeframeId = $this->safe_string($this->timeframes, $unfiedTimeframe, $unfiedTimeframe);
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@kline_' . $timeframeId;
-            $messageHashes[] = 'ohlcv:' . $this->safe_string($market, 'symbol', '') . ':' . $unfiedTimeframe;
+            $messageHashes[] = 'ohlcv:' . $market['symbol'] . ':' . $unfiedTimeframe;
         }
         $request = array(
             'method' => 'SUBSCRIBE',
@@ -1294,12 +1298,12 @@ class aster extends \ccxt\async\aster {
 
     private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
         /**
-         * unWatches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-$market-streams/#k-line-streams
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-$market-streams/#klinecandlestick-streams
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-market-streams/#k-line-streams
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/websocket-market-streams/#klinecandlestick-streams
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified $symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -1328,11 +1332,11 @@ class aster extends \ccxt\async\aster {
                 continue;
             }
             $market = $this->market($symbolString);
-            $symbolString = $this->safe_string($market, 'symbol');
+            $symbolString = $market['symbol'];
             $unfiedTimeframe = $this->safe_string($data, 1, '');
             $timeframeId = $this->safe_string($this->timeframes, $unfiedTimeframe, $unfiedTimeframe);
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@kline_' . $timeframeId;
-            $messageHashes[] = 'unsubscribe:ohlcv:' . $this->safe_string($market, 'symbol', '') . ':' . $unfiedTimeframe;
+            $messageHashes[] = 'unsubscribe:ohlcv:' . $market['symbol'] . ':' . $unfiedTimeframe;
         }
         $request = array(
             'method' => 'UNSUBSCRIBE',
@@ -1341,7 +1345,7 @@ class aster extends \ccxt\async\aster {
         return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //             "e": "kline",
@@ -1389,7 +1393,7 @@ class aster extends \ccxt\async\aster {
         $parsed = $this->parse_ws_ohlcv($kline);
         $stored->append($parsed);
         $messageHash = 'ohlcv:' . $symbol . ':' . $timeframe;
-        $resolveData = array( $symbol, $timeframe, $stored );
+        $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -1404,7 +1408,20 @@ class aster extends \ccxt\async\aster {
         );
     }
 
-    public function authenticate(string $type = 'spot', $params = array()) {
+    public function request_listen_key(string $type, array $params): PromiseInterface {
+        return Async\async(self::do_request_listen_key(...))($type, $params);
+    }
+
+    private function do_request_listen_key(string $type, array $params) {
+        if ($type === 'spot') {
+            $spotResponse = Async\await($this->sapiPrivatePostV3ListenKey($params));
+            return $spotResponse;
+        }
+        $futuresResponse = Async\await($this->fapiPrivatePostV3ListenKey($params));
+        return $futuresResponse;
+    }
+
+    public function authenticate(string $type = 'spot', $params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($type, $params);
     }
 
@@ -1412,7 +1429,7 @@ class aster extends \ccxt\async\aster {
         $time = $this->milliseconds();
         $lastAuthenticatedTimeOptions = $this->safe_dict($this->options, 'lastAuthenticatedTime', array());
         $lastAuthenticatedTime = $this->safe_integer($lastAuthenticatedTimeOptions, $type, 0);
-        $listenKeyRefreshRateOptions = $this->safe_dict($this->options, 'listenKeyRefreshRate', array());
+        $listenKeyRefreshRateOptions = $this->options['listenKeyRefreshRate'];
         $listenKeyRefreshRate = $this->safe_integer($listenKeyRefreshRateOptions, $type, 3600000); // 1 hour
         if ($time - $lastAuthenticatedTime > $listenKeyRefreshRate) {
             // single-flight leader election on a never-dialed client, see
@@ -1437,13 +1454,7 @@ class aster extends \ccxt\async\aster {
             // that the trailing suspension point below would panic on
             $future = $client->reusableFuture($messageHash);
             try {
-                $response = array();
-                if ($type === 'spot') {
-                    $response = Async\await($this->sapiPrivatePostV3ListenKey($params));
-                } else {
-                    $response = Async\await($this->fapiPrivatePostV3ListenKey($params));
-                }
-                $listenKey = $this->safe_string($response, 'listenKey');
+                $listenKey = $this->safe_string(Async\await($this->request_listen_key($type, $params)), 'listenKey');
                 if ($listenKey === null) {
                     // reject instead of caching an empty credential, so
                     // waiters retry rather than proceed unauthenticated
@@ -1455,7 +1466,9 @@ class aster extends \ccxt\async\aster {
                 $lastAuthenticatedTimes = $this->safe_dict($this->options, 'lastAuthenticatedTime', array());
                 $lastAuthenticatedTimes[$type] = $time;
                 $this->options['lastAuthenticatedTime'] = $lastAuthenticatedTimes;
-                $keepAliveParams = $this->extend(array( 'type' => $type ), $params);
+                $keepAliveParams = $this->extend(array(
+                    'type' => $type,
+                ), $params);
                 $this->delay($listenKeyRefreshRate, array($this, 'keep_alive_listen_key'), $keepAliveParams);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
@@ -1470,7 +1483,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function keep_alive_listen_key($params = array()) {
+    public function keep_alive_listen_key($params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($params);
     }
 
@@ -1490,7 +1503,7 @@ class aster extends \ccxt\async\aster {
         } catch (Exception $error) {
             $url = $this->safe_string($this->urls['api']['ws']['private'], $type, '') . '/' . $listenKey;
             $client = $this->client($url);
-            $messageHashes = is_array($client->futures) ? array_keys($client->futures) : array();
+            $messageHashes = $this->find_message_hashes($client, '');
             for ($i = 0; $i < count($messageHashes); $i++) {
                 $messageHash = $messageHashes[$i];
                 $client->reject($error, $messageHash);
@@ -1527,8 +1540,8 @@ class aster extends \ccxt\async\aster {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/user-data-streams/#event-balance-and-position-update
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', default is 'spot'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] 'spot' or 'swap', default is 'spot'
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1541,7 +1554,7 @@ class aster extends \ccxt\async\aster {
         $url = $this->get_private_url($typeMarketType);
         $client = $this->client($url);
         $this->set_balance_cache($client, $typeMarketType);
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         $awaitBalanceSnapshot = $this->safe_bool($options, 'awaitBalanceSnapshot', true);
         if (($fetchBalanceSnapshot) && ($awaitBalanceSnapshot)) {
@@ -1552,11 +1565,11 @@ class aster extends \ccxt\async\aster {
         return Async\await($this->watch($url, $messageHash, $message, $typeMarketType));
     }
 
-    public function set_balance_cache(Client $client, string $type) {
+    public function set_balance_cache(Client $client, string $type): void {
         if ((is_array($client->subscriptions) && array_key_exists($type ?? '', $client->subscriptions)) && (is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             return;
         }
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         if ($fetchBalanceSnapshot) {
             $messageHash = $type . ':fetchBalanceSnapshot';
@@ -1569,7 +1582,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type);
     }
 
@@ -1587,7 +1600,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot balance update
         //     {
@@ -1680,9 +1693,9 @@ class aster extends \ccxt\async\aster {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/user-data-streams/#event-balance-and-position-update
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
-         * @param {number} [$since] $since timestamp
-         * @param {number} [$limit] $limit
+         * @param {string[]|undefined} $symbols list of unified market symbols
+         * @param {number} [$since] since timestamp
+         * @param {number} [$limit] limit
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -1712,14 +1725,14 @@ class aster extends \ccxt\async\aster {
             $snapshot = Async\await($client->future('fetchPositionsSnapshot'));
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
-        $newPositions = Async\await($this->watch_multiple($url, $messageHashes, null, array( $type )));
+        $newPositions = Async\await($this->watch_multiple($url, $messageHashes, null, array($type)));
         if ($this->newUpdates) {
             return $newPositions;
         }
         return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client) {
+    public function set_positions_cache(Client $client): void {
         if ($this->positions !== null) {
             return;
         }
@@ -1735,7 +1748,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
@@ -1758,7 +1771,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         "e": "ACCOUNT_UPDATE",
@@ -1879,17 +1892,17 @@ class aster extends \ccxt\async\aster {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-account-info/#payload-order-update
          * @see https://asterdex.github.io/aster-api-website/futures-v3/user-data-streams/#event-order-update
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', default is 'spot' if $symbol is not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot' or 'swap', default is 'spot' if symbol is not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1898,7 +1911,7 @@ class aster extends \ccxt\async\aster {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $messageHash = 'orders';
         list($typeMarketType, $paramsMarketType) = $this->handle_market_type_and_params('watchOrders', $market, $params);
@@ -1907,12 +1920,12 @@ class aster extends \ccxt\async\aster {
         }
         Async\await($this->authenticate($typeMarketType, $paramsMarketType));
         if ($market !== null) {
-            $messageHash = 'orders' . '::' . $this->safe_string($market, 'symbol', '');
+            $messageHash = 'orders' . '::' . $market['symbol'];
         }
         $url = $this->get_private_url($typeMarketType);
         $client = $this->client($url);
         $this->set_balance_cache($client, $typeMarketType);
-        $orders = Async\await($this->watch_multiple($url, array( $messageHash ), null, array( $typeMarketType )));
+        $orders = Async\await($this->watch_multiple($url, array($messageHash), null, array($typeMarketType)));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
@@ -1926,17 +1939,17 @@ class aster extends \ccxt\async\aster {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/websocket-account-info/#payload-order-update
          * @see https://asterdex.github.io/aster-api-website/futures-v3/user-data-streams/#event-order-update
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', default is 'spot' if $symbol is not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {string} [$params.type] 'spot' or 'swap', default is 'spot' if symbol is not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1945,7 +1958,7 @@ class aster extends \ccxt\async\aster {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $messageHash = 'myTrades';
         list($typeMarketType, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
@@ -1954,12 +1967,12 @@ class aster extends \ccxt\async\aster {
         }
         Async\await($this->authenticate($typeMarketType, $paramsMarketType));
         if ($market !== null) {
-            $messageHash = 'myTrades' . '::' . $this->safe_string($market, 'symbol', '');
+            $messageHash = 'myTrades' . '::' . $market['symbol'];
         }
         $url = $this->get_private_url($typeMarketType);
         $client = $this->client($url);
         $this->set_balance_cache($client, $typeMarketType);
-        $trades = Async\await($this->watch_multiple($url, array( $messageHash ), null, array( $typeMarketType )));
+        $trades = Async\await($this->watch_multiple($url, array($messageHash), null, array($typeMarketType)));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolResolved, $limit);
@@ -1967,7 +1980,7 @@ class aster extends \ccxt\async\aster {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order_update(Client $client, array $message) {
+    public function handle_order_update(Client $client, array $message): void {
         $rawOrder = $this->safe_dict($message, 'o', $message);
         $e = $this->safe_string($message, 'e');
         $isOrderUpdate = ($e === 'ORDER_TRADE_UPDATE') || ($e === 'ALGO_UPDATE');
@@ -1980,7 +1993,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         $messageHash = 'myTrades';
         $executionType = $this->safe_string($message, 'x');
         if ($executionType === 'TRADE') {
@@ -1989,11 +2002,13 @@ class aster extends \ccxt\async\aster {
             if ($isSwap) {
                 $type = 'swap';
             }
-            $fakeMarket = $this->safe_market_structure(array( 'type' => $type ));
+            $fakeMarket = $this->safe_market_structure(array(
+                'type' => $type,
+            ));
             $trade = $this->parse_ws_trade($message, $fakeMarket);
             $orderId = $this->safe_string($trade, 'order');
             $tradeFee = $this->extend(array(), $this->safe_dict($trade, 'fee', array()));
-            $symbol = $this->safe_string($trade, 'symbol');
+            $symbol = $trade['symbol'];
             if ($orderId !== null && $tradeFee !== null && $symbol !== null) {
                 $cachedOrders = $this->orders;
                 if ($cachedOrders !== null) {
@@ -2011,7 +2026,7 @@ class aster extends \ccxt\async\aster {
                             for ($i = 0; $i < count($fees); $i++) {
                                 $orderFee = $this->extend(array(), $fees[$i]);
                                 if ($insertNewFeeCurrency && $this->safe_string($orderFee, 'currency') === $tradeFeeCurrency) {
-                                    $feeCost = $this->sum($tradeFeeCost, $this->safe_number($orderFee, 'cost'));
+                                    $feeCost = (($tradeFeeCost ?? 0) + ($this->safe_number($orderFee, 'cost') ?? 0));
                                     $feeCostString = $this->currency_to_precision($tradeFeeCurrency, $feeCost);
                                     if ($feeCostString !== null) {
                                         $orderFee['cost'] = floatval($feeCostString);
@@ -2029,7 +2044,7 @@ class aster extends \ccxt\async\aster {
                         } elseif ($fee !== null) {
                             $feeCurrency = $this->safe_string($fee, 'currency');
                             if ($feeCurrency === $tradeFeeCurrency) {
-                                $feeCost = $this->sum($this->safe_number($fee, 'cost'), $tradeFeeCost);
+                                $feeCost = (($this->safe_number($fee, 'cost') ?? 0) + ($tradeFeeCost ?? 0));
                                 $feeCostString = $this->currency_to_precision($tradeFeeCurrency, $feeCost);
                                 $newFee = $this->extend(array(), $fee);
                                 if ($feeCostString !== null) {
@@ -2041,7 +2056,7 @@ class aster extends \ccxt\async\aster {
                             } elseif ($feeCurrency === null) {
                                 $order['fee'] = $tradeFee;
                             } else {
-                                $order['fees'] = array( $fee, $tradeFee );
+                                $order['fees'] = array($fee, $tradeFee);
                                 $order['fee'] = null;
                             }
                         } else {
@@ -2051,8 +2066,6 @@ class aster extends \ccxt\async\aster {
                         $orderTrades = $this->safe_list($order, 'trades', array());
                         $orderTrades[] = $trade;
                         $order['trades'] = $orderTrades;
-                        // don't append twice cause it breaks newUpdates mode
-                        // this order already exists in the cache
                     }
                 }
             }
@@ -2068,7 +2081,7 @@ class aster extends \ccxt\async\aster {
         }
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // spot
         //     {
@@ -2192,7 +2205,7 @@ class aster extends \ccxt\async\aster {
         if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
-        $stopPrice = $this->safe_string_n($order, array( 'P', 'sp', 'tp' ));
+        $stopPrice = $this->safe_string_n($order, array('P', 'sp', 'tp'));
         $timeInForce = $this->safe_string($order, 'f');
         if ($timeInForce === 'GTX') {
             // GTX means "Good Till Crossing" and is an equivalent way of saying Post Only
@@ -2207,7 +2220,7 @@ class aster extends \ccxt\async\aster {
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => $lastTradeTimestamp,
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
-            'type' => $this->parseOrderType($this->safe_string_lower($order, 'o')),
+            'type' => $this->parse_order_type($this->safe_string_lower($order, 'o')),
             'timeInForce' => $timeInForce,
             'postOnly' => null,
             'reduceOnly' => $this->safe_bool($order, 'R'),
@@ -2232,12 +2245,12 @@ class aster extends \ccxt\async\aster {
         return $this->safe_market($marketId, null, null, $marketType);
     }
 
-    public function handle_balance_and_position(Client $client, array $message) {
+    public function handle_balance_and_position(Client $client, array $message): void {
         $this->handle_balance($client, $message);
         $this->handle_positions($client, $message);
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $messageInner = $this->safe_dict($message, 'data', $message); // can be either wrapped in 'data' or full object itself
         $event = $this->safe_string($messageInner, 'e');
         $methods = array(
@@ -2252,8 +2265,8 @@ class aster extends \ccxt\async\aster {
             'executionReport' => array($this, 'handle_order_update'),
             'ORDER_TRADE_UPDATE' => array($this, 'handle_order_update'),
         );
-        $method = ($event === null) ? null : $this->safe_value($methods, $event);
-        if ($method !== null) {
+        if (($event !== null) && (is_array($methods) && array_key_exists($event ?? '', $methods))) {
+            $method = $methods[$event];
             $method($client, $messageInner);
         }
     }

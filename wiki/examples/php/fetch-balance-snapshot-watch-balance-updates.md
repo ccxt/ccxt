@@ -17,12 +17,6 @@ use React\Async;
 use React\Promise;
 
 
-'use strict';
-
-
-var_dump('CCXT Version:', $ccxt->version); // eslint-disable-line import/no-named-as-default-member
-
-
 // This example will run silent and will return your balance only when the balance is updated.
 //
 // 1. launch the example with your keys and keep it running
@@ -33,20 +27,20 @@ var_dump('CCXT Version:', $ccxt->version); // eslint-disable-line import/no-name
 // Warning! This example might produce a lot of output to your screen
 function watch_balance($exchange) {
     return Async\async(function () use ($exchange) {
-        $balance = \React\Async\await($exchange->fetch_balance());
+        $balance = Async\await($exchange->fetch_balance());
         var_dump('------------- Initial -------------');
         var_dump($exchange->iso8601($exchange->milliseconds()));
         var_dump($balance);
         while (true) {
             try {
-                $update = \React\Async\await($exchange->watch_balance());
+                $update = Async\await($exchange->watch_balance());
                 $balance = $exchange->deep_extend($balance, $update);
                 // it will print the balance update when the balance changes
                 // if the balance remains unchanged the exchange will not send it
                 var_dump('------------- Update -------------');
                 var_dump($exchange->iso8601($exchange->milliseconds()));
                 var_dump($balance);
-            } catch(Exception $e) {
+            } catch (Exception $e) {
                 var_dump($e);
                 break;
             }
@@ -54,20 +48,20 @@ function watch_balance($exchange) {
     }) ();
 }
 
-
 function main() {
     return Async\async(function () {
         $exchange = new \ccxt\pro\binance(array(
             'apiKey' => 'YOUR_API_KEY',
             'secret' => 'YOUR_SECRET',
         ));
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         // exchange.verbose = true // uncomment for debugging purposes if necessary
-        \React\Async\await(watch_balance($exchange));
-        \React\Async\await($exchange->close());
+        Async\await(watch_balance($exchange));
+        Async\await($exchange->close());
     }) ();
 }
 
+var_dump('CCXT Version:', \ccxt\Exchange::VERSION); // eslint-disable-line import/no-named-as-default-member
 
 main();
 

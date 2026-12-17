@@ -7,26 +7,25 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.htx import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Account, ADL, Balances, BorrowInterest, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Int, IsolatedBorrowRate, IsolatedBorrowRates, LastPrice, LastPrices, LedgerEntry, LeverageTier, LeverageTiers, Liquidation, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountNotEnabled
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import OperationFailed
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.types import ADL, Account, Balances, Bool, BorrowInterest, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, IsolatedBorrowRate, IsolatedBorrowRates, LastPrice, LastPrices, LedgerEntry, LeverageTier, LeverageTiers, Liquidation, MarginLoan, Market, MarketInterface, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import AccountNotEnabled
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import NotSupported
 from ccxt.base.errors import NullResponse
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -41,7 +40,7 @@ class htx(Exchange, ImplicitAPI):
             'userAgent': self.userAgents['chrome100'],
             'certified': False,
             'version': 'v1',
-            'hostname': 'api.huobi.pro',  # api.testnet.huobi.pro
+            'hostname': 'api.huobi.pro',
             'pro': True,
             'has': {
                 'CORS': None,
@@ -178,11 +177,8 @@ class htx(Exchange, ImplicitAPI):
                 # },
                 'logo': 'https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg',
                 'hostnames': {
-                    'contract': 'api.hbdm.vn',  # alternatively use api.hbdm.com
+                    'contract': 'api.hbdm.vn',
                     'spot': 'api.huobi.pro',
-                    # recommended for AWS
-                    # 'contract': 'api.hbdm.vn',
-                    # 'spot': 'api-aws.huobi.pro',
                 },
                 'api': {
                     'status': 'https://{hostname}',
@@ -212,131 +208,335 @@ class htx(Exchange, ImplicitAPI):
                 # old api definitions
                 'v2Public': {
                     'get': {
-                        'reference/currencies': {'cost': 1},  # 币链参考信息
-                        'market-status': {'cost': 1},  # 获取当前市场状态
+                        'reference/currencies': {
+                            'cost': 1,
+                        },
+                        'market-status': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2Private': {
                     'get': {
-                        'account/ledger': {'cost': 1},
-                        'account/withdraw/quota': {'cost': 1},
-                        'account/withdraw/address': {'cost': 1},  # 提币地址查询(限母用户可用)
-                        'account/deposit/address': {'cost': 1},
-                        'account/repayment': {'cost': 5},  # 还币交易记录查询
-                        'reference/transact-fee-rate': {'cost': 1},
-                        'account/asset-valuation': {'cost': 0.2},  # 获取账户资产估值
-                        'point/account': {'cost': 5},  # 点卡余额查询
-                        'sub-user/user-list': {'cost': 1},  # 获取子用户列表
-                        'sub-user/user-state': {'cost': 1},  # 获取特定子用户的用户状态
-                        'sub-user/account-list': {'cost': 1},  # 获取特定子用户的账户列表
-                        'sub-user/deposit-address': {'cost': 1},  # 子用户充币地址查询
-                        'sub-user/query-deposit': {'cost': 1},  # 子用户充币记录查询
-                        'user/api-key': {'cost': 1},  # 母子用户API key信息查询
-                        'user/uid': {'cost': 1},  # 母子用户获取用户UID
-                        'algo-orders/opening': {'cost': 1},  # 查询未触发OPEN策略委托
-                        'algo-orders/history': {'cost': 1},  # 查询策略委托历史
-                        'algo-orders/specific': {'cost': 1},  # 查询特定策略委托
-                        'c2c/offers': {'cost': 1},  # 查询借入借出订单
-                        'c2c/offer': {'cost': 1},  # 查询特定借入借出订单及其交易记录
-                        'c2c/transactions': {'cost': 1},  # 查询借入借出交易记录
-                        'c2c/repayment': {'cost': 1},  # 查询还币交易记录
-                        'c2c/account': {'cost': 1},  # 查询账户余额
-                        'etp/reference': {'cost': 1},  # 基础参考信息
-                        'etp/transactions': {'cost': 5},  # 获取杠杆ETP申赎记录
-                        'etp/transaction': {'cost': 5},  # 获取特定杠杆ETP申赎记录
-                        'etp/rebalance': {'cost': 1},  # 获取杠杆ETP调仓记录
-                        'etp/limit': {'cost': 1},  # 获取ETP持仓限额
+                        'account/ledger': {
+                            'cost': 1,
+                        },
+                        'account/withdraw/quota': {
+                            'cost': 1,
+                        },
+                        'account/withdraw/address': {
+                            'cost': 1,
+                        },
+                        'account/deposit/address': {
+                            'cost': 1,
+                        },
+                        'account/repayment': {
+                            'cost': 5,
+                        },
+                        'reference/transact-fee-rate': {
+                            'cost': 1,
+                        },
+                        'account/asset-valuation': {
+                            'cost': 0.2,
+                        },
+                        'point/account': {
+                            'cost': 5,
+                        },
+                        'sub-user/user-list': {
+                            'cost': 1,
+                        },
+                        'sub-user/user-state': {
+                            'cost': 1,
+                        },
+                        'sub-user/account-list': {
+                            'cost': 1,
+                        },
+                        'sub-user/deposit-address': {
+                            'cost': 1,
+                        },
+                        'sub-user/query-deposit': {
+                            'cost': 1,
+                        },
+                        'user/api-key': {
+                            'cost': 1,
+                        },
+                        'user/uid': {
+                            'cost': 1,
+                        },
+                        'algo-orders/opening': {
+                            'cost': 1,
+                        },
+                        'algo-orders/history': {
+                            'cost': 1,
+                        },
+                        'algo-orders/specific': {
+                            'cost': 1,
+                        },
+                        'c2c/offers': {
+                            'cost': 1,
+                        },
+                        'c2c/offer': {
+                            'cost': 1,
+                        },
+                        'c2c/transactions': {
+                            'cost': 1,
+                        },
+                        'c2c/repayment': {
+                            'cost': 1,
+                        },
+                        'c2c/account': {
+                            'cost': 1,
+                        },
+                        'etp/reference': {
+                            'cost': 1,
+                        },
+                        'etp/transactions': {
+                            'cost': 5,
+                        },
+                        'etp/transaction': {
+                            'cost': 5,
+                        },
+                        'etp/rebalance': {
+                            'cost': 1,
+                        },
+                        'etp/limit': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'account/transfer': {'cost': 1},
-                        'account/repayment': {'cost': 5},  # 归还借币（全仓逐仓通用）
-                        'point/transfer': {'cost': 5},  # 点卡划转
-                        'sub-user/management': {'cost': 1},  # 冻结/解冻子用户
-                        'sub-user/creation': {'cost': 1},  # 子用户创建
-                        'sub-user/tradable-market': {'cost': 1},  # 设置子用户交易权限
-                        'sub-user/transferability': {'cost': 1},  # 设置子用户资产转出权限
-                        'sub-user/api-key-generation': {'cost': 1},  # 子用户API key创建
-                        'sub-user/api-key-modification': {'cost': 1},  # 修改子用户API key
-                        'sub-user/api-key-deletion': {'cost': 1},  # 删除子用户API key
-                        'sub-user/deduct-mode': {'cost': 1},  # 设置子用户手续费抵扣模式
-                        'algo-orders': {'cost': 1},  # 策略委托下单
-                        'algo-orders/cancel-all-after': {'cost': 1},  # 自动撤销订单
-                        'algo-orders/cancellation': {'cost': 1},  # 策略委托（触发前）撤单
-                        'c2c/offer': {'cost': 1},  # 借入借出下单
-                        'c2c/cancellation': {'cost': 1},  # 借入借出撤单
-                        'c2c/cancel-all': {'cost': 1},  # 撤销所有借入借出订单
-                        'c2c/repayment': {'cost': 1},  # 还币
-                        'c2c/transfer': {'cost': 1},  # 资产划转
-                        'etp/creation': {'cost': 5},  # 杠杆ETP换入
-                        'etp/redemption': {'cost': 5},  # 杠杆ETP换出
-                        'etp/{transactId}/cancel': {'cost': 10},  # 杠杆ETP单个撤单
-                        'etp/batch-cancel': {'cost': 50},  # 杠杆ETP批量撤单
+                        'account/transfer': {
+                            'cost': 1,
+                        },
+                        'account/repayment': {
+                            'cost': 5,
+                        },
+                        'point/transfer': {
+                            'cost': 5,
+                        },
+                        'sub-user/management': {
+                            'cost': 1,
+                        },
+                        'sub-user/creation': {
+                            'cost': 1,
+                        },
+                        'sub-user/tradable-market': {
+                            'cost': 1,
+                        },
+                        'sub-user/transferability': {
+                            'cost': 1,
+                        },
+                        'sub-user/api-key-generation': {
+                            'cost': 1,
+                        },
+                        'sub-user/api-key-modification': {
+                            'cost': 1,
+                        },
+                        'sub-user/api-key-deletion': {
+                            'cost': 1,
+                        },
+                        'sub-user/deduct-mode': {
+                            'cost': 1,
+                        },
+                        'algo-orders': {
+                            'cost': 1,
+                        },
+                        'algo-orders/cancel-all-after': {
+                            'cost': 1,
+                        },
+                        'algo-orders/cancellation': {
+                            'cost': 1,
+                        },
+                        'c2c/offer': {
+                            'cost': 1,
+                        },
+                        'c2c/cancellation': {
+                            'cost': 1,
+                        },
+                        'c2c/cancel-all': {
+                            'cost': 1,
+                        },
+                        'c2c/repayment': {
+                            'cost': 1,
+                        },
+                        'c2c/transfer': {
+                            'cost': 1,
+                        },
+                        'etp/creation': {
+                            'cost': 5,
+                        },
+                        'etp/redemption': {
+                            'cost': 5,
+                        },
+                        'etp/{transactId}/cancel': {
+                            'cost': 10,
+                        },
+                        'etp/batch-cancel': {
+                            'cost': 50,
+                        },
                     },
                 },
                 'public': {
                     'get': {
-                        'common/symbols': {'cost': 1},  # 查询系统支持的所有交易对
-                        'common/currencys': {'cost': 1},  # 查询系统支持的所有币种
-                        'common/timestamp': {'cost': 1},  # 查询系统当前时间
-                        'common/exchange': {'cost': 1},  # order limits
-                        'settings/currencys': {'cost': 1},  # ?language=en-US
+                        'common/symbols': {
+                            'cost': 1,
+                        },
+                        'common/currencys': {
+                            'cost': 1,
+                        },
+                        'common/timestamp': {
+                            'cost': 1,
+                        },
+                        'common/exchange': {
+                            'cost': 1,
+                        },
+                        'settings/currencys': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account/accounts': {'cost': 0.2},  # 查询当前用户的所有账户(即account-id)
-                        'account/accounts/{id}/balance': {'cost': 0.2},  # 查询指定账户的余额
-                        'account/accounts/{sub-uid}': {'cost': 1},
-                        'account/history': {'cost': 4},
-                        'cross-margin/loan-info': {'cost': 1},
-                        'margin/loan-info': {'cost': 1},  # 查询借币币息率及额度
-                        'fee/fee-rate/get': {'cost': 1},
-                        'order/openOrders': {'cost': 0.4},
-                        'order/orders': {'cost': 0.4},
-                        'order/orders/{id}': {'cost': 0.4},  # 查询某个订单详情
-                        'order/orders/{id}/matchresults': {'cost': 0.4},  # 查询某个订单的成交明细
-                        'order/orders/getClientOrder': {'cost': 0.4},
-                        'order/history': {'cost': 1},  # 查询当前委托、历史委托
-                        'order/matchresults': {'cost': 1},  # 查询当前成交、历史成交
+                        'account/accounts': {
+                            'cost': 0.2,
+                        },
+                        'account/accounts/{id}/balance': {
+                            'cost': 0.2,
+                        },
+                        'account/accounts/{sub-uid}': {
+                            'cost': 1,
+                        },
+                        'account/history': {
+                            'cost': 4,
+                        },
+                        'cross-margin/loan-info': {
+                            'cost': 1,
+                        },
+                        'margin/loan-info': {
+                            'cost': 1,
+                        },
+                        'fee/fee-rate/get': {
+                            'cost': 1,
+                        },
+                        'order/openOrders': {
+                            'cost': 0.4,
+                        },
+                        'order/orders': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/{id}': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/{id}/matchresults': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/getClientOrder': {
+                            'cost': 0.4,
+                        },
+                        'order/history': {
+                            'cost': 1,
+                        },
+                        'order/matchresults': {
+                            'cost': 1,
+                        },
                         # 'dw/withdraw-virtual/addresses', // 查询虚拟币提现地址（Deprecated）
-                        'query/deposit-withdraw': {'cost': 1},
+                        'query/deposit-withdraw': {
+                            'cost': 1,
+                        },
                         # 'margin/loan-info', // duplicate
-                        'margin/loan-orders': {'cost': 0.2},  # 借贷订单
-                        'margin/accounts/balance': {'cost': 0.2},  # 借贷账户详情
-                        'cross-margin/loan-orders': {'cost': 1},  # 查询借币订单
-                        'cross-margin/accounts/balance': {'cost': 1},  # 借币账户详情
-                        'points/actions': {'cost': 1},
-                        'points/orders': {'cost': 1},
-                        'subuser/aggregate-balance': {'cost': 10},
-                        'stable-coin/exchange_rate': {'cost': 1},
-                        'stable-coin/quote': {'cost': 1},
+                        'margin/loan-orders': {
+                            'cost': 0.2,
+                        },
+                        'margin/accounts/balance': {
+                            'cost': 0.2,
+                        },
+                        'cross-margin/loan-orders': {
+                            'cost': 1,
+                        },
+                        'cross-margin/accounts/balance': {
+                            'cost': 1,
+                        },
+                        'points/actions': {
+                            'cost': 1,
+                        },
+                        'points/orders': {
+                            'cost': 1,
+                        },
+                        'subuser/aggregate-balance': {
+                            'cost': 10,
+                        },
+                        'stable-coin/exchange_rate': {
+                            'cost': 1,
+                        },
+                        'stable-coin/quote': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'account/transfer': {'cost': 1},  # 资产划转(该节点为母用户和子用户进行资产划转的通用接口。)
-                        'futures/transfer': {'cost': 1},
-                        'order/batch-orders': {'cost': 0.4},
-                        'order/orders/place': {'cost': 0.2},  # 创建并执行一个新订单 (一步下单， 推荐使用)
-                        'order/orders/submitCancelClientOrder': {'cost': 0.2},
-                        'order/orders/batchCancelOpenOrders': {'cost': 0.4},
+                        'account/transfer': {
+                            'cost': 1,
+                        },
+                        'futures/transfer': {
+                            'cost': 1,
+                        },
+                        'order/batch-orders': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/place': {
+                            'cost': 0.2,
+                        },
+                        'order/orders/submitCancelClientOrder': {
+                            'cost': 0.2,
+                        },
+                        'order/orders/batchCancelOpenOrders': {
+                            'cost': 0.4,
+                        },
                         # 'order/orders', // 创建一个新的订单请求 （仅创建订单，不执行下单）
                         # 'order/orders/{id}/place', // 执行一个订单 （仅执行已创建的订单）
-                        'order/orders/{id}/submitcancel': {'cost': 0.2},  # 申请撤销一个订单请求
-                        'order/orders/batchcancel': {'cost': 0.4},  # 批量撤销订单
+                        'order/orders/{id}/submitcancel': {
+                            'cost': 0.2,
+                        },
+                        'order/orders/batchcancel': {
+                            'cost': 0.4,
+                        },
                         # 'dw/balance/transfer', // 资产划转
-                        'dw/withdraw/api/create': {'cost': 1},  # 申请提现虚拟币
+                        'dw/withdraw/api/create': {
+                            'cost': 1,
+                        },
                         # 'dw/withdraw-virtual/create', // 申请提现虚拟币
                         # 'dw/withdraw-virtual/{id}/place', // 确认申请虚拟币提现（Deprecated）
-                        'dw/withdraw-virtual/{id}/cancel': {'cost': 1},  # 申请取消提现虚拟币
-                        'dw/transfer-in/margin': {'cost': 10},  # 现货账户划入至借贷账户
-                        'dw/transfer-out/margin': {'cost': 10},  # 借贷账户划出至现货账户
-                        'margin/orders': {'cost': 10},  # 申请借贷
-                        'margin/orders/{id}/repay': {'cost': 10},  # 归还借贷
-                        'cross-margin/transfer-in': {'cost': 1},  # 资产划转
-                        'cross-margin/transfer-out': {'cost': 1},  # 资产划转
-                        'cross-margin/orders': {'cost': 1},  # 申请借币
-                        'cross-margin/orders/{id}/repay': {'cost': 1},  # 归还借币
-                        'stable-coin/exchange': {'cost': 1},
-                        'subuser/transfer': {'cost': 10},
+                        'dw/withdraw-virtual/{id}/cancel': {
+                            'cost': 1,
+                        },
+                        'dw/transfer-in/margin': {
+                            'cost': 10,
+                        },
+                        'dw/transfer-out/margin': {
+                            'cost': 10,
+                        },
+                        'margin/orders': {
+                            'cost': 10,
+                        },
+                        'margin/orders/{id}/repay': {
+                            'cost': 10,
+                        },
+                        'cross-margin/transfer-in': {
+                            'cost': 1,
+                        },
+                        'cross-margin/transfer-out': {
+                            'cost': 1,
+                        },
+                        'cross-margin/orders': {
+                            'cost': 1,
+                        },
+                        'cross-margin/orders/{id}/repay': {
+                            'cost': 1,
+                        },
+                        'stable-coin/exchange': {
+                            'cost': 1,
+                        },
+                        'subuser/transfer': {
+                            'cost': 10,
+                        },
                     },
                 },
                 # ------------------------------------------------------------
@@ -344,435 +544,1185 @@ class htx(Exchange, ImplicitAPI):
                 'spot': {
                     'public': {
                         'get': {
-                            'v2/market-status': {'cost': 1},
-                            'v1/common/symbols': {'cost': 1},
-                            'v1/common/currencys': {'cost': 1},
-                            'v2/settings/common/currencies': {'cost': 1},
-                            'v2/reference/currencies': {'cost': 1},
-                            'v1/common/timestamp': {'cost': 1},
-                            'v1/common/exchange': {'cost': 1},  # order limits
-                            'v1/settings/common/chains': {'cost': 1},
-                            'v1/settings/common/currencys': {'cost': 1},
-                            'v1/settings/common/symbols': {'cost': 1},
-                            'v2/settings/common/symbols': {'cost': 1},
-                            'v1/settings/common/market-symbols': {'cost': 1},
+                            'v2/market-status': {
+                                'cost': 1,
+                            },
+                            'v1/common/symbols': {
+                                'cost': 1,
+                            },
+                            'v1/common/currencys': {
+                                'cost': 1,
+                            },
+                            'v2/settings/common/currencies': {
+                                'cost': 1,
+                            },
+                            'v2/reference/currencies': {
+                                'cost': 1,
+                            },
+                            'v1/common/timestamp': {
+                                'cost': 1,
+                            },
+                            'v1/common/exchange': {
+                                'cost': 1,
+                            },
+                            'v1/settings/common/chains': {
+                                'cost': 1,
+                            },
+                            'v1/settings/common/currencys': {
+                                'cost': 1,
+                            },
+                            'v1/settings/common/symbols': {
+                                'cost': 1,
+                            },
+                            'v2/settings/common/symbols': {
+                                'cost': 1,
+                            },
+                            'v1/settings/common/market-symbols': {
+                                'cost': 1,
+                            },
                             # Market Data
-                            'market/history/candles': {'cost': 1},
-                            'market/history/kline': {'cost': 1},
-                            'market/detail/merged': {'cost': 1},
-                            'market/tickers': {'cost': 1},
-                            'market/detail': {'cost': 1},
-                            'market/depth': {'cost': 1},
-                            'market/trade': {'cost': 1},
-                            'market/history/trade': {'cost': 1},
-                            'market/etp': {'cost': 1},  # Get real-time equity of leveraged ETP
+                            'market/history/candles': {
+                                'cost': 1,
+                            },
+                            'market/history/kline': {
+                                'cost': 1,
+                            },
+                            'market/detail/merged': {
+                                'cost': 1,
+                            },
+                            'market/tickers': {
+                                'cost': 1,
+                            },
+                            'market/detail': {
+                                'cost': 1,
+                            },
+                            'market/depth': {
+                                'cost': 1,
+                            },
+                            'market/trade': {
+                                'cost': 1,
+                            },
+                            'market/history/trade': {
+                                'cost': 1,
+                            },
+                            'market/etp': {
+                                'cost': 1,
+                            },
                             # ETP
-                            'v2/etp/reference': {'cost': 1},
-                            'v2/etp/rebalance': {'cost': 1},
+                            'v2/etp/reference': {
+                                'cost': 1,
+                            },
+                            'v2/etp/rebalance': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
                             # Account
-                            'v1/account/accounts': {'cost': 0.2},
-                            'v1/account/accounts/{account-id}/balance': {'cost': 0.2},
-                            'v2/account/valuation': {'cost': 1},
-                            'v2/account/asset-valuation': {'cost': 0.2},
-                            'v1/account/history': {'cost': 4},
-                            'v2/account/ledger': {'cost': 1},
-                            'v2/point/account': {'cost': 5},
+                            'v1/account/accounts': {
+                                'cost': 0.2,
+                            },
+                            'v1/account/accounts/{account-id}/balance': {
+                                'cost': 0.2,
+                            },
+                            'v2/account/valuation': {
+                                'cost': 1,
+                            },
+                            'v2/account/asset-valuation': {
+                                'cost': 0.2,
+                            },
+                            'v1/account/history': {
+                                'cost': 4,
+                            },
+                            'v2/account/ledger': {
+                                'cost': 1,
+                            },
+                            'v2/point/account': {
+                                'cost': 5,
+                            },
                             # Wallet (Deposit and Withdraw)
-                            'v2/account/deposit/address': {'cost': 1},
-                            'v2/account/withdraw/quota': {'cost': 1},
-                            'v2/account/withdraw/address': {'cost': 1},
-                            'v2/reference/currencies': {'cost': 1},
-                            'v1/query/deposit-withdraw': {'cost': 1},
-                            'v1/query/withdraw/client-order-id': {'cost': 1},
+                            'v2/account/deposit/address': {
+                                'cost': 1,
+                            },
+                            'v2/account/withdraw/quota': {
+                                'cost': 1,
+                            },
+                            'v2/account/withdraw/address': {
+                                'cost': 1,
+                            },
+                            'v2/reference/currencies': {
+                                'cost': 1,
+                            },
+                            'v1/query/deposit-withdraw': {
+                                'cost': 1,
+                            },
+                            'v1/query/withdraw/client-order-id': {
+                                'cost': 1,
+                            },
                             # Sub user management
-                            'v2/user/api-key': {'cost': 1},
-                            'v2/user/uid': {'cost': 1},
-                            'v2/sub-user/user-list': {'cost': 1},
-                            'v2/sub-user/user-state': {'cost': 1},
-                            'v2/sub-user/account-list': {'cost': 1},
-                            'v2/sub-user/deposit-address': {'cost': 1},
-                            'v2/sub-user/query-deposit': {'cost': 1},
-                            'v1/subuser/aggregate-balance': {'cost': 10},
-                            'v1/account/accounts/{sub-uid}': {'cost': 1},
+                            'v2/user/api-key': {
+                                'cost': 1,
+                            },
+                            'v2/user/uid': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/user-list': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/user-state': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/account-list': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/deposit-address': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/query-deposit': {
+                                'cost': 1,
+                            },
+                            'v1/subuser/aggregate-balance': {
+                                'cost': 10,
+                            },
+                            'v1/account/accounts/{sub-uid}': {
+                                'cost': 1,
+                            },
                             # Trading
-                            'v1/order/openOrders': {'cost': 0.4},
-                            'v1/order/orders/{order-id}': {'cost': 0.4},
-                            'v1/order/orders/getClientOrder': {'cost': 0.4},
-                            'v1/order/orders/{order-id}/matchresult': {'cost': 0.4},
-                            'v1/order/orders/{order-id}/matchresults': {'cost': 0.4},
-                            'v1/order/orders': {'cost': 0.4},
-                            'v1/order/history': {'cost': 1},
-                            'v1/order/matchresults': {'cost': 1},
-                            'v2/reference/transact-fee-rate': {'cost': 1},
+                            'v1/order/openOrders': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/orders/{order-id}': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/orders/getClientOrder': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/orders/{order-id}/matchresult': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/orders/{order-id}/matchresults': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/orders': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/history': {
+                                'cost': 1,
+                            },
+                            'v1/order/matchresults': {
+                                'cost': 1,
+                            },
+                            'v2/reference/transact-fee-rate': {
+                                'cost': 1,
+                            },
                             # Conditional Order
-                            'v2/algo-orders/opening': {'cost': 1},
-                            'v2/algo-orders/history': {'cost': 1},
-                            'v2/algo-orders/specific': {'cost': 1},
+                            'v2/algo-orders/opening': {
+                                'cost': 1,
+                            },
+                            'v2/algo-orders/history': {
+                                'cost': 1,
+                            },
+                            'v2/algo-orders/specific': {
+                                'cost': 1,
+                            },
                             # Margin Loan (Cross/Isolated)
-                            'v1/margin/loan-info': {'cost': 1},
-                            'v1/margin/loan-orders': {'cost': 0.2},
-                            'v1/margin/accounts/balance': {'cost': 0.2},
-                            'v1/cross-margin/loan-info': {'cost': 1},
-                            'v1/cross-margin/loan-orders': {'cost': 1},
-                            'v1/cross-margin/accounts/balance': {'cost': 1},
-                            'v2/account/repayment': {'cost': 5},
+                            'v1/margin/loan-info': {
+                                'cost': 1,
+                            },
+                            'v1/margin/loan-orders': {
+                                'cost': 0.2,
+                            },
+                            'v1/margin/accounts/balance': {
+                                'cost': 0.2,
+                            },
+                            'v1/cross-margin/loan-info': {
+                                'cost': 1,
+                            },
+                            'v1/cross-margin/loan-orders': {
+                                'cost': 1,
+                            },
+                            'v1/cross-margin/accounts/balance': {
+                                'cost': 1,
+                            },
+                            'v2/account/repayment': {
+                                'cost': 5,
+                            },
                             # Universal Transfer
-                            'v5/account/universal_transfer_records': {'cost': 4},  # 5 requests per 2 seconds
+                            'v5/account/universal_transfer_records': {
+                                'cost': 4,
+                            },
                             # Stable Coin Exchange
-                            'v1/stable-coin/quote': {'cost': 1},
-                            'v1/stable_coin/exchange_rate': {'cost': 1},
+                            'v1/stable-coin/quote': {
+                                'cost': 1,
+                            },
+                            'v1/stable_coin/exchange_rate': {
+                                'cost': 1,
+                            },
                             # ETP
-                            'v2/etp/transactions': {'cost': 5},
-                            'v2/etp/transaction': {'cost': 5},
-                            'v2/etp/limit': {'cost': 1},
+                            'v2/etp/transactions': {
+                                'cost': 5,
+                            },
+                            'v2/etp/transaction': {
+                                'cost': 5,
+                            },
+                            'v2/etp/limit': {
+                                'cost': 1,
+                            },
                             # Referral
-                            'v2/invitee/rebate/referrals': {'cost': 10},  # 1 request per second
-                            'v2/invitee/rebate/detail': {'cost': 1},
-                            'v2/invitee/rebate/history': {'cost': 1},
-                            'v2/invitee/rebate/all_rebate/detail': {'cost': 1},
-                            'v2/invitee/rebate/batcher_rebate/detail': {'cost': 1},
+                            'v2/invitee/rebate/referrals': {
+                                'cost': 10,
+                            },
+                            'v2/invitee/rebate/detail': {
+                                'cost': 1,
+                            },
+                            'v2/invitee/rebate/history': {
+                                'cost': 1,
+                            },
+                            'v2/invitee/rebate/all_rebate/detail': {
+                                'cost': 1,
+                            },
+                            'v2/invitee/rebate/batcher_rebate/detail': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
                             # Account
-                            'v1/account/transfer': {'cost': 1},
-                            'v1/futures/transfer': {'cost': 1},  # future transfers
-                            'v2/point/transfer': {'cost': 5},
-                            'v2/account/transfer': {'cost': 1},  # swap transfers
+                            'v1/account/transfer': {
+                                'cost': 1,
+                            },
+                            'v1/futures/transfer': {
+                                'cost': 1,
+                            },
+                            'v2/point/transfer': {
+                                'cost': 5,
+                            },
+                            'v2/account/transfer': {
+                                'cost': 1,
+                            },
                             # Wallet (Deposit and Withdraw)
-                            'v1/dw/withdraw/api/create': {'cost': 1},
-                            'v1/dw/withdraw-virtual/{withdraw-id}/cancel': {'cost': 1},
+                            'v1/dw/withdraw/api/create': {
+                                'cost': 1,
+                            },
+                            'v1/dw/withdraw-virtual/{withdraw-id}/cancel': {
+                                'cost': 1,
+                            },
                             # Sub user management
-                            'v2/sub-user/deduct-mode': {'cost': 1},
-                            'v2/sub-user/creation': {'cost': 1},
-                            'v2/sub-user/management': {'cost': 1},
-                            'v2/sub-user/tradable-market': {'cost': 1},
-                            'v2/sub-user/transferability': {'cost': 1},
-                            'v2/sub-user/api-key-generation': {'cost': 1},
-                            'v2/sub-user/api-key-modification': {'cost': 1},
-                            'v2/sub-user/api-key-deletion': {'cost': 1},
-                            'v1/subuser/transfer': {'cost': 10},
-                            'v1/trust/user/active/credit': {'cost': 10},
+                            'v2/sub-user/deduct-mode': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/creation': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/management': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/tradable-market': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/transferability': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/api-key-generation': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/api-key-modification': {
+                                'cost': 1,
+                            },
+                            'v2/sub-user/api-key-deletion': {
+                                'cost': 1,
+                            },
+                            'v1/subuser/transfer': {
+                                'cost': 10,
+                            },
+                            'v1/trust/user/active/credit': {
+                                'cost': 10,
+                            },
                             # Trading
-                            'v1/order/orders/place': {'cost': 0.2},
-                            'v1/order/batch-orders': {'cost': 0.4},
-                            'v1/order/auto/place': {'cost': 0.2},
-                            'v1/order/orders/{order-id}/submitcancel': {'cost': 0.2},
-                            'v1/order/orders/submitCancelClientOrder': {'cost': 0.2},
-                            'v1/order/orders/batchCancelOpenOrders': {'cost': 0.4},
-                            'v1/order/orders/batchcancel': {'cost': 0.4},
-                            'v2/algo-orders/cancel-all-after': {'cost': 1},
+                            'v1/order/orders/place': {
+                                'cost': 0.2,
+                            },
+                            'v1/order/batch-orders': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/auto/place': {
+                                'cost': 0.2,
+                            },
+                            'v1/order/orders/{order-id}/submitcancel': {
+                                'cost': 0.2,
+                            },
+                            'v1/order/orders/submitCancelClientOrder': {
+                                'cost': 0.2,
+                            },
+                            'v1/order/orders/batchCancelOpenOrders': {
+                                'cost': 0.4,
+                            },
+                            'v1/order/orders/batchcancel': {
+                                'cost': 0.4,
+                            },
+                            'v2/algo-orders/cancel-all-after': {
+                                'cost': 1,
+                            },
                             # Conditional Order
-                            'v2/algo-orders': {'cost': 1},
-                            'v2/algo-orders/cancellation': {'cost': 1},
+                            'v2/algo-orders': {
+                                'cost': 1,
+                            },
+                            'v2/algo-orders/cancellation': {
+                                'cost': 1,
+                            },
                             # Margin Loan (Cross/Isolated)
-                            'v2/account/repayment': {'cost': 5},
-                            'v1/dw/transfer-in/margin': {'cost': 10},
-                            'v1/dw/transfer-out/margin': {'cost': 10},
-                            'v1/margin/orders': {'cost': 10},
-                            'v1/margin/orders/{order-id}/repay': {'cost': 10},
-                            'v1/cross-margin/transfer-in': {'cost': 1},
-                            'v1/cross-margin/transfer-out': {'cost': 1},
-                            'v1/cross-margin/orders': {'cost': 1},
-                            'v1/cross-margin/orders/{order-id}/repay': {'cost': 1},
+                            'v2/account/repayment': {
+                                'cost': 5,
+                            },
+                            'v1/dw/transfer-in/margin': {
+                                'cost': 10,
+                            },
+                            'v1/dw/transfer-out/margin': {
+                                'cost': 10,
+                            },
+                            'v1/margin/orders': {
+                                'cost': 10,
+                            },
+                            'v1/margin/orders/{order-id}/repay': {
+                                'cost': 10,
+                            },
+                            'v1/cross-margin/transfer-in': {
+                                'cost': 1,
+                            },
+                            'v1/cross-margin/transfer-out': {
+                                'cost': 1,
+                            },
+                            'v1/cross-margin/orders': {
+                                'cost': 1,
+                            },
+                            'v1/cross-margin/orders/{order-id}/repay': {
+                                'cost': 1,
+                            },
                             # Stable Coin Exchange
-                            'v1/stable-coin/exchange': {'cost': 1},
+                            'v1/stable-coin/exchange': {
+                                'cost': 1,
+                            },
                             # ETP
-                            'v2/etp/creation': {'cost': 5},
-                            'v2/etp/redemption': {'cost': 5},
-                            'v2/etp/{transactId}/cancel': {'cost': 10},
-                            'v2/etp/batch-cancel': {'cost': 50},
+                            'v2/etp/creation': {
+                                'cost': 5,
+                            },
+                            'v2/etp/redemption': {
+                                'cost': 5,
+                            },
+                            'v2/etp/{transactId}/cancel': {
+                                'cost': 10,
+                            },
+                            'v2/etp/batch-cancel': {
+                                'cost': 50,
+                            },
                             # Universal Transfer
-                            'v5/account/universal_transfer': {'cost': 4},  # 5 requests per 2 seconds
+                            'v5/account/universal_transfer': {
+                                'cost': 4,
+                            },
                         },
                     },
                 },
                 'contract': {
                     'public': {
                         'get': {
-                            'api/v1/timestamp': {'cost': 1},
-                            'heartbeat/': {'cost': 1},  # backslash is not a typo
+                            'api/v1/timestamp': {
+                                'cost': 1,
+                            },
+                            'heartbeat/': {
+                                'cost': 1,
+                            },
                             # Future Market Data interface
-                            'api/v1/contract_contract_info': {'cost': 1},
-                            'api/v1/contract_index': {'cost': 1},
-                            'api/v1/contract_query_elements': {'cost': 1},
-                            'api/v1/contract_price_limit': {'cost': 1},
-                            'api/v1/contract_open_interest': {'cost': 1},
-                            'api/v1/contract_delivery_price': {'cost': 1},
-                            'market/depth': {'cost': 1},
-                            'market/bbo': {'cost': 1},
-                            'market/history/kline': {'cost': 1},
-                            'index/market/history/mark_price_kline': {'cost': 1},
-                            'market/detail/merged': {'cost': 1},
-                            'market/detail/batch_merged': {'cost': 1},
-                            'v2/market/detail/batch_merged': {'cost': 1},
-                            'market/trade': {'cost': 1},
-                            'market/history/trade': {'cost': 1},
-                            'api/v1/contract_risk_info': {'cost': 1},
-                            'api/v1/contract_insurance_fund': {'cost': 1},
-                            'api/v1/contract_adjustfactor': {'cost': 1},
-                            'api/v1/contract_his_open_interest': {'cost': 1},
-                            'api/v1/contract_ladder_margin': {'cost': 1},
-                            'api/v1/contract_api_state': {'cost': 1},
-                            'api/v1/contract_elite_account_ratio': {'cost': 1},
-                            'api/v1/contract_elite_position_ratio': {'cost': 1},
-                            'api/v1/contract_liquidation_orders': {'cost': 1},
-                            'api/v1/contract_settlement_records': {'cost': 1},
-                            'index/market/history/index': {'cost': 1},
-                            'index/market/history/basis': {'cost': 1},
-                            'api/v1/contract_estimated_settlement_price': {'cost': 1},
-                            'api/v3/contract_liquidation_orders': {'cost': 1},
+                            'api/v1/contract_contract_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_index': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_query_elements': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_price_limit': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_open_interest': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_delivery_price': {
+                                'cost': 1,
+                            },
+                            'market/depth': {
+                                'cost': 1,
+                            },
+                            'market/bbo': {
+                                'cost': 1,
+                            },
+                            'market/history/kline': {
+                                'cost': 1,
+                            },
+                            'index/market/history/mark_price_kline': {
+                                'cost': 1,
+                            },
+                            'market/detail/merged': {
+                                'cost': 1,
+                            },
+                            'market/detail/batch_merged': {
+                                'cost': 1,
+                            },
+                            'v2/market/detail/batch_merged': {
+                                'cost': 1,
+                            },
+                            'market/trade': {
+                                'cost': 1,
+                            },
+                            'market/history/trade': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_risk_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_insurance_fund': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_adjustfactor': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_his_open_interest': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_ladder_margin': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_api_state': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_elite_account_ratio': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_elite_position_ratio': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_liquidation_orders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_settlement_records': {
+                                'cost': 1,
+                            },
+                            'index/market/history/index': {
+                                'cost': 1,
+                            },
+                            'index/market/history/basis': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_estimated_settlement_price': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_liquidation_orders': {
+                                'cost': 1,
+                            },
                             # Swap Market Data interface
-                            'swap-api/v1/swap_contract_info': {'cost': 1},
-                            'swap-api/v1/swap_index': {'cost': 1},
-                            'swap-api/v1/swap_query_elements': {'cost': 1},
-                            'swap-api/v1/swap_price_limit': {'cost': 1},
-                            'swap-api/v1/swap_open_interest': {'cost': 1},
-                            'swap-ex/market/depth': {'cost': 1},
-                            'swap-ex/market/bbo': {'cost': 1},
-                            'swap-ex/market/history/kline': {'cost': 1},
-                            'index/market/history/swap_mark_price_kline': {'cost': 1},
-                            'swap-ex/market/detail/merged': {'cost': 1},
-                            'v2/swap-ex/market/detail/batch_merged': {'cost': 1},
-                            'index/market/history/swap_premium_index_kline': {'cost': 1},
-                            'swap-ex/market/detail/batch_merged': {'cost': 1},
-                            'swap-ex/market/trade': {'cost': 1},
-                            'swap-ex/market/history/trade': {'cost': 1},
-                            'swap-api/v1/swap_risk_info': {'cost': 1},
-                            'swap-api/v1/swap_insurance_fund': {'cost': 1},
-                            'swap-api/v1/swap_adjustfactor': {'cost': 1},
-                            'swap-api/v1/swap_his_open_interest': {'cost': 1},
-                            'swap-api/v1/swap_ladder_margin': {'cost': 1},
-                            'swap-api/v1/swap_api_state': {'cost': 1},
-                            'swap-api/v1/swap_elite_account_ratio': {'cost': 1},
-                            'swap-api/v1/swap_elite_position_ratio': {'cost': 1},
-                            'swap-api/v1/swap_estimated_settlement_price': {'cost': 1},
-                            'swap-api/v1/swap_liquidation_orders': {'cost': 1},
-                            'swap-api/v1/swap_settlement_records': {'cost': 1},
-                            'swap-api/v1/swap_funding_rate': {'cost': 1},
-                            'swap-api/v1/swap_batch_funding_rate': {'cost': 1},
-                            'swap-api/v1/swap_historical_funding_rate': {'cost': 1},
-                            'swap-api/v3/swap_liquidation_orders': {'cost': 1},
-                            'index/market/history/swap_estimated_rate_kline': {'cost': 1},
-                            'index/market/history/swap_basis': {'cost': 1},
+                            'swap-api/v1/swap_contract_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_index': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_query_elements': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_price_limit': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_open_interest': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/depth': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/bbo': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/history/kline': {
+                                'cost': 1,
+                            },
+                            'index/market/history/swap_mark_price_kline': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/detail/merged': {
+                                'cost': 1,
+                            },
+                            'v2/swap-ex/market/detail/batch_merged': {
+                                'cost': 1,
+                            },
+                            'index/market/history/swap_premium_index_kline': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/detail/batch_merged': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/trade': {
+                                'cost': 1,
+                            },
+                            'swap-ex/market/history/trade': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_risk_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_insurance_fund': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_adjustfactor': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_his_open_interest': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_ladder_margin': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_api_state': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_elite_account_ratio': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_elite_position_ratio': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_estimated_settlement_price': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_liquidation_orders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_settlement_records': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_funding_rate': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_batch_funding_rate': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_historical_funding_rate': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_liquidation_orders': {
+                                'cost': 1,
+                            },
+                            'index/market/history/swap_estimated_rate_kline': {
+                                'cost': 1,
+                            },
+                            'index/market/history/swap_basis': {
+                                'cost': 1,
+                            },
                             # Linear Swap Market Data interface
-                            'linear-swap-api/v1/swap_contract_info': {'cost': 1},
-                            'linear-swap-api/v1/swap_index': {'cost': 1},
-                            'linear-swap-api/v1/swap_query_elements': {'cost': 1},
-                            'linear-swap-api/v1/swap_price_limit': {'cost': 1},
-                            'linear-swap-ex/market/depth': {'cost': 1},
-                            'linear-swap-ex/market/bbo': {'cost': 1},
-                            'linear-swap-ex/market/history/kline': {'cost': 1},
-                            'index/market/history/linear_swap_mark_price_kline': {'cost': 1},
-                            'linear-swap-ex/market/detail/merged': {'cost': 1},
-                            'linear-swap-ex/market/detail/batch_merged': {'cost': 1},
-                            'v2/linear-swap-ex/market/detail/batch_merged': {'cost': 1},
-                            'linear-swap-ex/market/trade': {'cost': 1},
-                            'linear-swap-ex/market/history/trade': {'cost': 1},
-                            'swap-api/v1/linear-swap-api/v1/swap_insurance_fund': {'cost': 1},
-                            'linear-swap-api/v1/swap_adjustfactor': {'cost': 1},
-                            'linear-swap-api/v1/swap_cross_adjustfactor': {'cost': 1},
-                            'linear-swap-api/v1/swap_his_open_interest': {'cost': 1},
-                            'linear-swap-api/v1/swap_ladder_margin': {'cost': 1},
-                            'linear-swap-api/v1/swap_cross_ladder_margin': {'cost': 1},
-                            'linear-swap-api/v1/swap_api_state': {'cost': 1},
-                            'linear-swap-api/v1/swap_elite_account_ratio': {'cost': 1},
-                            'linear-swap-api/v1/swap_elite_position_ratio': {'cost': 1},
-                            'linear-swap-api/v1/swap_settlement_records': {'cost': 1},
-                            'linear-swap-api/v3/swap_liquidation_orders': {'cost': 1},
-                            'index/market/history/linear_swap_premium_index_kline': {'cost': 1},
-                            'index/market/history/linear_swap_estimated_rate_kline': {'cost': 1},
-                            'index/market/history/linear_swap_basis': {'cost': 1},
-                            'linear-swap-api/v1/swap_estimated_settlement_price': {'cost': 1},
-                            'v5/market/funding_rate': {'cost': 0.125},  # 80 requests per second = 1000ms / ( 100 * 0.125)
-                            'v5/market/funding_rate_history': {'cost': 0.125},
-                            'v5/market/open_interest': {'cost': 0.125},
-                            'v5/market/liquidation_orders': {'cost': 0.125},
-                            'v5/market/settlement_history': {'cost': 0.125},
-                            'v5/market/elite_account_ratio': {'cost': 0.125},
-                            'v5/market/elite_position_ratio': {'cost': 0.125},
-                            'v5/market/estimated_settlement_price': {'cost': 0.125},
-                            'v5/market/price_limit': {'cost': 0.125},
+                            'linear-swap-api/v1/swap_contract_info': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_index': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_query_elements': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_price_limit': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/depth': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/bbo': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/history/kline': {
+                                'cost': 1,
+                            },
+                            'index/market/history/linear_swap_mark_price_kline': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/detail/merged': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/detail/batch_merged': {
+                                'cost': 1,
+                            },
+                            'v2/linear-swap-ex/market/detail/batch_merged': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/trade': {
+                                'cost': 1,
+                            },
+                            'linear-swap-ex/market/history/trade': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/linear-swap-api/v1/swap_insurance_fund': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_adjustfactor': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_cross_adjustfactor': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_his_open_interest': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_ladder_margin': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_cross_ladder_margin': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_api_state': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_elite_account_ratio': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_elite_position_ratio': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_settlement_records': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v3/swap_liquidation_orders': {
+                                'cost': 1,
+                            },
+                            'index/market/history/linear_swap_premium_index_kline': {
+                                'cost': 1,
+                            },
+                            'index/market/history/linear_swap_estimated_rate_kline': {
+                                'cost': 1,
+                            },
+                            'index/market/history/linear_swap_basis': {
+                                'cost': 1,
+                            },
+                            'linear-swap-api/v1/swap_estimated_settlement_price': {
+                                'cost': 1,
+                            },
+                            'v5/market/funding_rate': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/funding_rate_history': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/open_interest': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/liquidation_orders': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/settlement_history': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/elite_account_ratio': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/elite_position_ratio': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/estimated_settlement_price': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/price_limit': {
+                                'cost': 0.125,
+                            },
                         },
                     },
                     'private': {
                         'get': {
                             # Future Account Interface
-                            'api/v1/contract_sub_auth_list': {'cost': 1},
-                            'api/v1/contract_api_trading_status': {'cost': 1},
+                            'api/v1/contract_sub_auth_list': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_api_trading_status': {
+                                'cost': 1,
+                            },
                             # Swap Account Interface
-                            'swap-api/v1/swap_sub_auth_list': {'cost': 1},
-                            'swap-api/v1/swap_api_trading_status': {'cost': 1},
+                            'swap-api/v1/swap_sub_auth_list': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_api_trading_status': {
+                                'cost': 1,
+                            },
                             # Linear Swap Interface
-                            'v5/account/asset_mode': {'cost': 0.20834},  # 48 requests per second = 1000ms / ( 100 * 0.20834)
-                            'v5/account/balance': {'cost': 0.20834},
-                            'v5/account/bills': {'cost': 0.20834},
-                            'v5/account/fee_deduction_currency': {'cost': 0.20834},
-                            'v5/trade/position/opens': {'cost': 0.41679},  # 24 requests per second = 1000ms / ( 100 * 0.41679)
-                            'v5/trade/order/opens': {'cost': 0.41679},
-                            'v5/trade/order/details': {'cost': 0.41679},
-                            'v5/trade/order/history': {'cost': 0.41679},
-                            'v5/trade/order': {'cost': 0.41679},
-                            'v5/position/lever': {'cost': 0.20834},
-                            'v5/position/mode': {'cost': 0.20834},
-                            'v5/position/risk/limit': {'cost': 0.20834},
-                            'v5/position/risk/limit_tier': {'cost': 0.20834},
-                            'v5/market/risk/limit': {'cost': 0.125},
-                            'v5/market/assets_deduction_currency': {'cost': 0.125},
-                            'v5/market/multi_assets_margin': {'cost': 0.125},
-                            'v5/algo/order/opens': {'cost': 0.41679},
-                            'v5/algo/order': {'cost': 0.41679},
-                            'v5/algo/order/history': {'cost': 0.41679},
+                            'v5/account/asset_mode': {
+                                'cost': 0.20834,
+                            },
+                            'v5/account/balance': {
+                                'cost': 0.20834,
+                            },
+                            'v5/account/bills': {
+                                'cost': 0.20834,
+                            },
+                            'v5/account/fee_deduction_currency': {
+                                'cost': 0.20834,
+                            },
+                            'v5/trade/position/opens': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/order/opens': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/order/details': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/order/history': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/order': {
+                                'cost': 0.41679,
+                            },
+                            'v5/position/lever': {
+                                'cost': 0.20834,
+                            },
+                            'v5/position/mode': {
+                                'cost': 0.20834,
+                            },
+                            'v5/position/risk/limit': {
+                                'cost': 0.20834,
+                            },
+                            'v5/position/risk/limit_tier': {
+                                'cost': 0.20834,
+                            },
+                            'v5/market/risk/limit': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/assets_deduction_currency': {
+                                'cost': 0.125,
+                            },
+                            'v5/market/multi_assets_margin': {
+                                'cost': 0.125,
+                            },
+                            'v5/algo/order/opens': {
+                                'cost': 0.41679,
+                            },
+                            'v5/algo/order': {
+                                'cost': 0.41679,
+                            },
+                            'v5/algo/order/history': {
+                                'cost': 0.41679,
+                            },
                             # Copy Trading
-                            'api/v6/copyTrading/trader/instruments': {'cost': 2},
-                            'api/v6/copyTrading/trader/statistics': {'cost': 2},
-                            'api/v6/copyTrading/trader/profit-sharing-history': {'cost': 2},
-                            'api/v6/copyTrading/trader/profit-sharing-history-summary': {'cost': 2},
-                            'api/v6/copyTrading/trader/unrealized-profit-sharing-summary': {'cost': 2},
-                            'api/v6/copyTrading/trader/followers': {'cost': 2},
+                            'api/v6/copyTrading/trader/instruments': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/statistics': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/profit-sharing-history': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/profit-sharing-history-summary': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/unrealized-profit-sharing-summary': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/followers': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
                             # Future Account Interface
-                            'api/v1/contract_balance_valuation': {'cost': 1},
-                            'api/v1/contract_account_info': {'cost': 1},
-                            'api/v1/contract_position_info': {'cost': 1},
-                            'api/v1/contract_sub_auth': {'cost': 1},
-                            'api/v1/contract_sub_account_list': {'cost': 1},
-                            'api/v1/contract_sub_account_info_list': {'cost': 1},
-                            'api/v1/contract_sub_account_info': {'cost': 1},
-                            'api/v1/contract_sub_position_info': {'cost': 1},
-                            'api/v1/contract_financial_record': {'cost': 1},
-                            'api/v1/contract_financial_record_exact': {'cost': 1},
-                            'api/v1/contract_user_settlement_records': {'cost': 1},
-                            'api/v1/contract_order_limit': {'cost': 1},
-                            'api/v1/contract_fee': {'cost': 1},
-                            'api/v1/contract_transfer_limit': {'cost': 1},
-                            'api/v1/contract_position_limit': {'cost': 1},
-                            'api/v1/contract_account_position_info': {'cost': 1},
-                            'api/v1/contract_master_sub_transfer': {'cost': 1},
-                            'api/v1/contract_master_sub_transfer_record': {'cost': 1},
-                            'api/v1/contract_available_level_rate': {'cost': 1},
-                            'api/v3/contract_financial_record': {'cost': 1},
-                            'api/v3/contract_financial_record_exact': {'cost': 1},
+                            'api/v1/contract_balance_valuation': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_account_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_position_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_sub_auth': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_sub_account_list': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_sub_account_info_list': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_sub_account_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_sub_position_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_financial_record': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_financial_record_exact': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_user_settlement_records': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_order_limit': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_fee': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_transfer_limit': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_position_limit': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_account_position_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_master_sub_transfer': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_master_sub_transfer_record': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_available_level_rate': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_financial_record': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_financial_record_exact': {
+                                'cost': 1,
+                            },
                             # Future Trade Interface
-                            'api/v1/contract-cancel-after': {'cost': 1},
-                            'api/v1/contract_order': {'cost': 1},
-                            'api/v1/contract_batchorder': {'cost': 1},
-                            'api/v1/contract_cancel': {'cost': 1},
-                            'api/v1/contract_cancelall': {'cost': 1},
-                            'api/v1/contract_switch_lever_rate': {'cost': 30},
-                            'api/v1/lightning_close_position': {'cost': 1},
-                            'api/v1/contract_order_info': {'cost': 1},
-                            'api/v1/contract_order_detail': {'cost': 1},
-                            'api/v1/contract_openorders': {'cost': 1},
-                            'api/v1/contract_hisorders': {'cost': 1},
-                            'api/v1/contract_hisorders_exact': {'cost': 1},
-                            'api/v1/contract_matchresults': {'cost': 1},
-                            'api/v1/contract_matchresults_exact': {'cost': 1},
-                            'api/v3/contract_hisorders': {'cost': 1},
-                            'api/v3/contract_hisorders_exact': {'cost': 1},
-                            'api/v3/contract_matchresults': {'cost': 1},
-                            'api/v3/contract_matchresults_exact': {'cost': 1},
+                            'api/v1/contract-cancel-after': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_order': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_batchorder': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_cancel': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_cancelall': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_switch_lever_rate': {
+                                'cost': 30,
+                            },
+                            'api/v1/lightning_close_position': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_order_info': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_order_detail': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_openorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_hisorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_hisorders_exact': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_matchresults': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_matchresults_exact': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_hisorders': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_hisorders_exact': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_matchresults': {
+                                'cost': 1,
+                            },
+                            'api/v3/contract_matchresults_exact': {
+                                'cost': 1,
+                            },
                             # Contract Strategy Order Interface
-                            'api/v1/contract_trigger_order': {'cost': 1},
-                            'api/v1/contract_trigger_cancel': {'cost': 1},
-                            'api/v1/contract_trigger_cancelall': {'cost': 1},
-                            'api/v1/contract_trigger_openorders': {'cost': 1},
-                            'api/v1/contract_trigger_hisorders': {'cost': 1},
-                            'api/v1/contract_tpsl_order': {'cost': 1},
-                            'api/v1/contract_tpsl_cancel': {'cost': 1},
-                            'api/v1/contract_tpsl_cancelall': {'cost': 1},
-                            'api/v1/contract_tpsl_openorders': {'cost': 1},
-                            'api/v1/contract_tpsl_hisorders': {'cost': 1},
-                            'api/v1/contract_relation_tpsl_order': {'cost': 1},
-                            'api/v1/contract_track_order': {'cost': 1},
-                            'api/v1/contract_track_cancel': {'cost': 1},
-                            'api/v1/contract_track_cancelall': {'cost': 1},
-                            'api/v1/contract_track_openorders': {'cost': 1},
-                            'api/v1/contract_track_hisorders': {'cost': 1},
+                            'api/v1/contract_trigger_order': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_trigger_cancel': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_trigger_cancelall': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_trigger_openorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_trigger_hisorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_tpsl_order': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_tpsl_cancel': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_tpsl_cancelall': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_tpsl_openorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_tpsl_hisorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_relation_tpsl_order': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_track_order': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_track_cancel': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_track_cancelall': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_track_openorders': {
+                                'cost': 1,
+                            },
+                            'api/v1/contract_track_hisorders': {
+                                'cost': 1,
+                            },
                             # Swap Account Interface
-                            'swap-api/v1/swap_balance_valuation': {'cost': 1},
-                            'swap-api/v1/swap_account_info': {'cost': 1},
-                            'swap-api/v1/swap_position_info': {'cost': 1},
-                            'swap-api/v1/swap_account_position_info': {'cost': 1},
-                            'swap-api/v1/swap_sub_auth': {'cost': 1},
-                            'swap-api/v1/swap_sub_account_list': {'cost': 1},
-                            'swap-api/v1/swap_sub_account_info_list': {'cost': 1},
-                            'swap-api/v1/swap_sub_account_info': {'cost': 1},
-                            'swap-api/v1/swap_sub_position_info': {'cost': 1},
-                            'swap-api/v1/swap_financial_record': {'cost': 1},
-                            'swap-api/v1/swap_financial_record_exact': {'cost': 1},
-                            'swap-api/v1/swap_user_settlement_records': {'cost': 1},
-                            'swap-api/v1/swap_available_level_rate': {'cost': 1},
-                            'swap-api/v1/swap_order_limit': {'cost': 1},
-                            'swap-api/v1/swap_fee': {'cost': 1},
-                            'swap-api/v1/swap_transfer_limit': {'cost': 1},
-                            'swap-api/v1/swap_position_limit': {'cost': 1},
-                            'swap-api/v1/swap_master_sub_transfer': {'cost': 1},
-                            'swap-api/v1/swap_master_sub_transfer_record': {'cost': 1},
-                            'swap-api/v3/swap_financial_record': {'cost': 1},
-                            'swap-api/v3/swap_financial_record_exact': {'cost': 1},
+                            'swap-api/v1/swap_balance_valuation': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_account_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_position_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_account_position_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_sub_auth': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_sub_account_list': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_sub_account_info_list': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_sub_account_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_sub_position_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_financial_record': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_financial_record_exact': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_user_settlement_records': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_available_level_rate': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_order_limit': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_fee': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_transfer_limit': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_position_limit': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_master_sub_transfer': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_master_sub_transfer_record': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_financial_record': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_financial_record_exact': {
+                                'cost': 1,
+                            },
                             # Swap Trade Interface
-                            'swap-api/v1/swap-cancel-after': {'cost': 1},
-                            'swap-api/v1/swap_order': {'cost': 1},
-                            'swap-api/v1/swap_batchorder': {'cost': 1},
-                            'swap-api/v1/swap_cancel': {'cost': 1},
-                            'swap-api/v1/swap_cancelall': {'cost': 1},
-                            'swap-api/v1/swap_lightning_close_position': {'cost': 1},
-                            'swap-api/v1/swap_switch_lever_rate': {'cost': 30},
-                            'swap-api/v1/swap_order_info': {'cost': 1},
-                            'swap-api/v1/swap_order_detail': {'cost': 1},
-                            'swap-api/v1/swap_openorders': {'cost': 1},
-                            'swap-api/v1/swap_hisorders': {'cost': 1},
-                            'swap-api/v1/swap_hisorders_exact': {'cost': 1},
-                            'swap-api/v1/swap_matchresults': {'cost': 1},
-                            'swap-api/v1/swap_matchresults_exact': {'cost': 1},
-                            'swap-api/v3/swap_matchresults': {'cost': 1},
-                            'swap-api/v3/swap_matchresults_exact': {'cost': 1},
-                            'swap-api/v3/swap_hisorders': {'cost': 1},
-                            'swap-api/v3/swap_hisorders_exact': {'cost': 1},
+                            'swap-api/v1/swap-cancel-after': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_order': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_batchorder': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_cancel': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_cancelall': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_lightning_close_position': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_switch_lever_rate': {
+                                'cost': 30,
+                            },
+                            'swap-api/v1/swap_order_info': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_order_detail': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_openorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_hisorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_hisorders_exact': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_matchresults': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_matchresults_exact': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_matchresults': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_matchresults_exact': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_hisorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v3/swap_hisorders_exact': {
+                                'cost': 1,
+                            },
                             # Swap Strategy Order Interface
-                            'swap-api/v1/swap_trigger_order': {'cost': 1},
-                            'swap-api/v1/swap_trigger_cancel': {'cost': 1},
-                            'swap-api/v1/swap_trigger_cancelall': {'cost': 1},
-                            'swap-api/v1/swap_trigger_openorders': {'cost': 1},
-                            'swap-api/v1/swap_trigger_hisorders': {'cost': 1},
-                            'swap-api/v1/swap_tpsl_order': {'cost': 1},
-                            'swap-api/v1/swap_tpsl_cancel': {'cost': 1},
-                            'swap-api/v1/swap_tpsl_cancelall': {'cost': 1},
-                            'swap-api/v1/swap_tpsl_openorders': {'cost': 1},
-                            'swap-api/v1/swap_tpsl_hisorders': {'cost': 1},
-                            'swap-api/v1/swap_relation_tpsl_order': {'cost': 1},
-                            'swap-api/v1/swap_track_order': {'cost': 1},
-                            'swap-api/v1/swap_track_cancel': {'cost': 1},
-                            'swap-api/v1/swap_track_cancelall': {'cost': 1},
-                            'swap-api/v1/swap_track_openorders': {'cost': 1},
-                            'swap-api/v1/swap_track_hisorders': {'cost': 1},
+                            'swap-api/v1/swap_trigger_order': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_trigger_cancel': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_trigger_cancelall': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_trigger_openorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_trigger_hisorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_tpsl_order': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_tpsl_cancel': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_tpsl_cancelall': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_tpsl_openorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_tpsl_hisorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_relation_tpsl_order': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_track_order': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_track_cancel': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_track_cancelall': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_track_openorders': {
+                                'cost': 1,
+                            },
+                            'swap-api/v1/swap_track_hisorders': {
+                                'cost': 1,
+                            },
                             # Linear Swap Interface
-                            'v5/account/asset_mode': {'cost': 100},  # 0.1 requests per second = 1000ms / (100 * 100)
-                            'v5/trade/order': {'cost': 0.41679},
-                            'v5/trade/batch_orders': {'cost': 0.41679},
-                            'v5/trade/cancel_order': {'cost': 0.41679},
-                            'v5/trade/cancel_batch_orders': {'cost': 0.41679},
-                            'v5/trade/cancel_all_orders': {'cost': 0.41679},
-                            'v5/trade/cancel-after': {'cost': 0.41679},
-                            'v5/trade/position': {'cost': 0.41679},
-                            'v5/trade/position_all': {'cost': 0.41679},
-                            'v5/position/lever': {'cost': 0.20834},
-                            'v5/position/mode': {'cost': 0.20834},
-                            'v5/position/margin': {'cost': 0.20834},
-                            'v5/account/fee_deduction_currency': {'cost': 0.20834},
-                            'v5/algo/order': {'cost': 0.41679},
-                            'v5/algo/cancel_orders': {'cost': 0.41679},
+                            'v5/account/asset_mode': {
+                                'cost': 100,
+                            },
+                            'v5/trade/order': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/batch_orders': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/cancel_order': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/cancel_batch_orders': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/cancel_all_orders': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/cancel-after': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/position': {
+                                'cost': 0.41679,
+                            },
+                            'v5/trade/position_all': {
+                                'cost': 0.41679,
+                            },
+                            'v5/position/lever': {
+                                'cost': 0.20834,
+                            },
+                            'v5/position/mode': {
+                                'cost': 0.20834,
+                            },
+                            'v5/position/margin': {
+                                'cost': 0.20834,
+                            },
+                            'v5/account/fee_deduction_currency': {
+                                'cost': 0.20834,
+                            },
+                            'v5/algo/order': {
+                                'cost': 0.41679,
+                            },
+                            'v5/algo/cancel_orders': {
+                                'cost': 0.41679,
+                            },
                             # Copy Trading
-                            'api/v6/copyTrading/trader/follower': {'cost': 2},
-                            'api/v6/copyTrading/trader/transfer': {'cost': 2},
-                            'api/v6/copyTrading/trader/follower-settings': {'cost': 2},
-                            'api/v6/copyTrading/trader/config': {'cost': 2},
-                            'api/v6/copyTrading/trader/apikey': {'cost': 2},
+                            'api/v6/copyTrading/trader/follower': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/transfer': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/follower-settings': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/config': {
+                                'cost': 2,
+                            },
+                            'api/v6/copyTrading/trader/apikey': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
@@ -790,80 +1740,80 @@ class htx(Exchange, ImplicitAPI):
                 'broad': {
                     'contract is restricted of closing positions on API.  Please contact customer service': OnMaintenance,
                     'maintain': OnMaintenance,
-                    'API key has no permission': PermissionDenied,  # {"status":"error","err-code":"api-signature-not-valid","err-msg":"Signature not valid: API key has no permission [API Key没有权限]","data":null}
+                    'API key has no permission': PermissionDenied,
                 },
                 'exact': {
                     # err-code
-                    '403': AuthenticationError,  # {"status":"error","err_code":403,"err_msg":"Incorrect Access key [Access key错误]","ts":1652774224344}
-                    '1010': AccountNotEnabled,  # {"status":"error","err_code":1010,"err_msg":"Account doesnt exist.","ts":1648137970490}
-                    '1003': AuthenticationError,  # {code: '1003', message: 'invalid signature'}
-                    '1013': BadSymbol,  # {"status":"error","err_code":1013,"err_msg":"This contract symbol doesnt exist.","ts":1640550459583}
-                    '1017': OrderNotFound,  # {"status":"error","err_code":1017,"err_msg":"Order doesnt exist.","ts":1640550859242}
-                    '1034': InvalidOrder,  # {"status":"error","err_code":1034,"err_msg":"Incorrect field of order price type.","ts":1643802870182}
-                    '1036': InvalidOrder,  # {"status":"error","err_code":1036,"err_msg":"Incorrect field of open long form.","ts":1643802518986}
-                    '1039': InvalidOrder,  # {"status":"error","err_code":1039,"err_msg":"Buy price must be lower than 39270.9USDT. Sell price must exceed 37731USDT.","ts":1643802374403}
-                    '1041': InvalidOrder,  # {"status":"error","err_code":1041,"err_msg":"The order amount exceeds the limit (170000Cont), please modify and order again.","ts":1643802784940}
-                    '1047': InsufficientFunds,  # {"status":"error","err_code":1047,"err_msg":"Insufficient margin available.","ts":1643802672652}
-                    '1048': InsufficientFunds,  # {"status":"error","err_code":1048,"err_msg":"Insufficient close amount available.","ts":1652772408864}
-                    '1061': OrderNotFound,  # {"status":"ok","data":{"errors":[{"order_id":"1349442392365359104","err_code":1061,"err_msg":"The order does not exist."}],"successes":""},"ts":1741773744526}
-                    '1051': InvalidOrder,  # {"status":"error","err_code":1051,"err_msg":"No orders to cancel.","ts":1652552125876}
-                    '1066': BadSymbol,  # {"status":"error","err_code":1066,"err_msg":"The symbol field cannot be empty. Please re-enter.","ts":1640550819147}
-                    '1067': InvalidOrder,  # {"status":"error","err_code":1067,"err_msg":"The client_order_id field is invalid. Please re-enter.","ts":1643802119413}
-                    '1094': InvalidOrder,  # {"status":"error","err_code":1094,"err_msg":"The leverage cannot be empty, please switch the leverage or contact customer service","ts":1640496946243}
-                    '1220': AccountNotEnabled,  # {"status":"error","err_code":1220,"err_msg":"You don’t have access permission as you have not opened contracts trading.","ts":1645096660718}
-                    '1303': BadRequest,  # {"code":1303,"data":null,"message":"Each transfer-out cannot be less than 5USDT.","success":false,"print-log":true}
-                    '1461': InvalidOrder,  # {"status":"error","err_code":1461,"err_msg":"Current positions have triggered position limits (5000USDT). Please modify.","ts":1652554651234}
-                    '4007': BadRequest,  # {"code":"4007","msg":"Unified account special interface, non - one account is not available","data":null,"ts":"1698413427651"}'
+                    '403': AuthenticationError,
+                    '1010': AccountNotEnabled,
+                    '1003': AuthenticationError,
+                    '1013': BadSymbol,
+                    '1017': OrderNotFound,
+                    '1034': InvalidOrder,
+                    '1036': InvalidOrder,
+                    '1039': InvalidOrder,
+                    '1041': InvalidOrder,
+                    '1047': InsufficientFunds,
+                    '1048': InsufficientFunds,
+                    '1061': OrderNotFound,
+                    '1051': InvalidOrder,
+                    '1066': BadSymbol,
+                    '1067': InvalidOrder,
+                    '1094': InvalidOrder,
+                    '1220': AccountNotEnabled,
+                    '1303': BadRequest,
+                    '1461': InvalidOrder,
+                    '4007': BadRequest,
                     'bad-request': BadRequest,
-                    'validation-format-error': BadRequest,  # {"status":"error","err-code":"validation-format-error","err-msg":"Format Error: order-id.","data":null}
-                    'validation-constraints-required': BadRequest,  # {"status":"error","err-code":"validation-constraints-required","err-msg":"Field is missing: client-order-id.","data":null}
-                    'base-date-limit-error': BadRequest,  # {"status":"error","err-code":"base-date-limit-error","err-msg":"date less than system limit","data":null}
-                    'api-not-support-temp-addr': PermissionDenied,  # {"status":"error","err-code":"api-not-support-temp-addr","err-msg":"API withdrawal does not support temporary addresses","data":null}
-                    'timeout': RequestTimeout,  # {"ts":1571653730865,"status":"error","err-code":"timeout","err-msg":"Request Timeout"}
-                    'gateway-internal-error': ExchangeNotAvailable,  # {"status":"error","err-code":"gateway-internal-error","err-msg":"Failed to load data. Try again later.","data":null}
-                    'account-frozen-balance-insufficient-error': InsufficientFunds,  # {"status":"error","err-code":"account-frozen-balance-insufficient-error","err-msg":"trade account balance is not enough, left: `0.0027`","data":null}
-                    'invalid-amount': InvalidOrder,  # eg "Paramemter `amount` is invalid."
-                    'order-limitorder-amount-min-error': InvalidOrder,  # limit order amount error, min: `0.001`
-                    'order-limitorder-amount-max-error': InvalidOrder,  # market order amount error, max: `1000000`
-                    'order-marketorder-amount-min-error': InvalidOrder,  # market order amount error, min: `0.01`
-                    'order-limitorder-price-min-error': InvalidOrder,  # limit order price error
-                    'order-limitorder-price-max-error': InvalidOrder,  # limit order price error
-                    'order-limitorder-price-buy-min-error': InvalidOrder,  # {"status":"error","err-code":"order-limitorder-price-buy-min-error","err-msg":"The price cannot be lower than 0.0006 USDT","data":null}
-                    'order-limitorder-price-buy-max-error': InvalidOrder,  # limit order price error
-                    'order-limitorder-price-sell-min-error': InvalidOrder,  # limit order price error
-                    'order-limitorder-price-sell-max-error': InvalidOrder,  # limit order price error
-                    'order-stop-order-hit-trigger': InvalidOrder,  # {"status":"error","err-code":"order-stop-order-hit-trigger","err-msg":"Orders that are triggered immediately are not supported.","data":null}
-                    'order-value-min-error': InvalidOrder,  # {"status":"error","err-code":"order-value-min-error","err-msg":"Order total cannot be lower than: 1 USDT","data":null}
-                    'order-invalid-price': InvalidOrder,  # {"status":"error","err-code":"order-invalid-price","err-msg":"invalid price","data":null}
-                    'order-holding-limit-failed': InvalidOrder,  # {"status":"error","err-code":"order-holding-limit-failed","err-msg":"Order failed, exceeded the holding limit of this currency","data":null}
-                    'order-orderprice-precision-error': InvalidOrder,  # {"status":"error","err-code":"order-orderprice-precision-error","err-msg":"order price precision error, scale: `4`","data":null}
-                    'order-etp-nav-price-max-error': InvalidOrder,  # {"status":"error","err-code":"order-etp-nav-price-max-error","err-msg":"Order price cannot be higher than 5% of NAV","data":null}
-                    'order-orderstate-error': OrderNotFound,  # canceling an already canceled order
-                    'order-queryorder-invalid': OrderNotFound,  # querying a non-existent order
-                    'order-update-error': ExchangeNotAvailable,  # undocumented error
+                    'validation-format-error': BadRequest,
+                    'validation-constraints-required': BadRequest,
+                    'base-date-limit-error': BadRequest,
+                    'api-not-support-temp-addr': PermissionDenied,
+                    'timeout': RequestTimeout,
+                    'gateway-internal-error': ExchangeNotAvailable,
+                    'account-frozen-balance-insufficient-error': InsufficientFunds,
+                    'invalid-amount': InvalidOrder,
+                    'order-limitorder-amount-min-error': InvalidOrder,
+                    'order-limitorder-amount-max-error': InvalidOrder,
+                    'order-marketorder-amount-min-error': InvalidOrder,
+                    'order-limitorder-price-min-error': InvalidOrder,
+                    'order-limitorder-price-max-error': InvalidOrder,
+                    'order-limitorder-price-buy-min-error': InvalidOrder,
+                    'order-limitorder-price-buy-max-error': InvalidOrder,
+                    'order-limitorder-price-sell-min-error': InvalidOrder,
+                    'order-limitorder-price-sell-max-error': InvalidOrder,
+                    'order-stop-order-hit-trigger': InvalidOrder,
+                    'order-value-min-error': InvalidOrder,
+                    'order-invalid-price': InvalidOrder,
+                    'order-holding-limit-failed': InvalidOrder,
+                    'order-orderprice-precision-error': InvalidOrder,
+                    'order-etp-nav-price-max-error': InvalidOrder,
+                    'order-orderstate-error': OrderNotFound,
+                    'order-queryorder-invalid': OrderNotFound,
+                    'order-update-error': ExchangeNotAvailable,
                     'api-signature-check-failed': AuthenticationError,
-                    'api-signature-not-valid': AuthenticationError,  # {"status":"error","err-code":"api-signature-not-valid","err-msg":"Signature not valid: Incorrect Access key [Access key错误]","data":null}
-                    'base-record-invalid': OrderNotFound,  # https://github.com/ccxt/ccxt/issues/5750
-                    'base-symbol-trade-disabled': BadSymbol,  # {"status":"error","err-code":"base-symbol-trade-disabled","err-msg":"Trading is disabled for this symbol","data":null}
-                    'base-symbol-error': BadSymbol,  # {"status":"error","err-code":"base-symbol-error","err-msg":"The symbol is invalid","data":null}
-                    'system-maintenance': OnMaintenance,  # {"status": "error", "err-code": "system-maintenance", "err-msg": "System is in maintenance!", "data": null}
-                    'base-request-exceed-frequency-limit': RateLimitExceeded,  # {"status":"error","err-code":"base-request-exceed-frequency-limit","err-msg":"Frequency of requests has exceeded the limit, please try again later","data":null}
-                    'rate-too-many-requests': RateLimitExceeded,  # {"status":"error","err-code":"rate-too-many-requests","err-msg":"exceeded rate limit","data":null}
+                    'api-signature-not-valid': AuthenticationError,
+                    'base-record-invalid': OrderNotFound,
+                    'base-symbol-trade-disabled': BadSymbol,
+                    'base-symbol-error': BadSymbol,
+                    'system-maintenance': OnMaintenance,
+                    'base-request-exceed-frequency-limit': RateLimitExceeded,
+                    'rate-too-many-requests': RateLimitExceeded,
                     # err-msg
-                    'invalid symbol': BadSymbol,  # {"ts":1568813334794,"status":"error","err-code":"invalid-parameter","err-msg":"invalid symbol"}
-                    'symbol trade not open now': BadSymbol,  # {"ts":1576210479343,"status":"error","err-code":"invalid-parameter","err-msg":"symbol trade not open now"}
-                    'require-symbol': BadSymbol,  # {"status":"error","err-code":"require-symbol","err-msg":"Parameter `symbol` is required.","data":null},
-                    'invalid-address': BadRequest,  # {"status":"error","err-code":"invalid-address","err-msg":"Invalid address.","data":null},
-                    'base-currency-chain-error': BadRequest,  # {"status":"error","err-code":"base-currency-chain-error","err-msg":"The current currency chain does not exist","data":null},
-                    'dw-insufficient-balance': InsufficientFunds,  # {"status":"error","err-code":"dw-insufficient-balance","err-msg":"Insufficient balance. You can only transfer `12.3456` at most.","data":null}
-                    'base-withdraw-fee-error': BadRequest,  # {"status":"error","err-code":"base-withdraw-fee-error","err-msg":"withdrawal fee is not within limits","data":null}
-                    'dw-withdraw-min-limit': BadRequest,  # {"status":"error","err-code":"dw-withdraw-min-limit","err-msg":"The withdrawal amount is less than the minimum limit.","data":null}
-                    'request limit': RateLimitExceeded,  # {"ts":1687004814731,"status":"error","err-code":"invalid-parameter","err-msg":"request limit"}
+                    'invalid symbol': BadSymbol,
+                    'symbol trade not open now': BadSymbol,
+                    'require-symbol': BadSymbol,
+                    'invalid-address': BadRequest,
+                    'base-currency-chain-error': BadRequest,
+                    'dw-insufficient-balance': InsufficientFunds,
+                    'base-withdraw-fee-error': BadRequest,
+                    'dw-withdraw-min-limit': BadRequest,
+                    'request limit': RateLimitExceeded,
                 },
             },
             'precisionMode': TICK_SIZE,
             'options': {
-                'include_OS_certificates': False,  # temporarily leave this, remove in future
+                'include_OS_certificates': False,
                 'fetchMarkets': {
                     'types': {
                         'spot': True,
@@ -871,16 +1821,16 @@ class htx(Exchange, ImplicitAPI):
                         'inverse': True,
                     },
                 },
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'fetchOHLCV': {
                     'useHistoricalEndpointForSpot': True,
                 },
                 'withdraw': {
                     'includeFee': False,
                 },
-                'defaultType': 'spot',  # spot, future, swap
-                'defaultSubType': 'linear',  # inverse, linear
+                'defaultType': 'spot',
+                'defaultSubType': 'linear',
                 'defaultNetwork': 'ERC20',
                 'defaultNetworks': {
                     'ETH': 'ERC20',
@@ -889,9 +1839,9 @@ class htx(Exchange, ImplicitAPI):
                 },
                 'networks': {
                     # by displaynames
-                    'TRC20': 'TRX',  # TRON for mainnet
+                    'TRC20': 'TRX',
                     'BTC': 'BTC',
-                    'ERC20': 'ETH',  # ETH for mainnet
+                    'ERC20': 'ETH',
                     'SOL': 'SOLANA',
                     'HRC20': 'HECO',
                     'BEP20': 'BSC',
@@ -1061,29 +2011,12 @@ class htx(Exchange, ImplicitAPI):
                     'WEMIX': 'WEMIX',
                     'XDC': 'XDC',
                     'XPLA': 'XPLA',
-                    # todo: below
-                    # 'LUNC': 'LUNC',
-                    # 'TERRA': 'TERRA', // tbd
-                    # 'LUNA': 'LUNA', tbd
-                    # 'FCT2': 'FCT2',
-                    # FIL-0X ?
-                    # 'COSMOS': 'ATOM1',
-                    # 'ATOM': 'ATOM1',
-                    # 'CRO': 'CRO',
-                    # 'OP': [ 'OPTIMISM', 'OPTIMISMETH' ]
-                    # 'ARB': ['ARB', 'ARBITRUMETH']
-                    # 'CHZ': [ 'CHZ', 'CZH' ],
-                    # todo: AVAXCCHAIN CCHAIN AVAX
-                    # 'ALGO': ['ALGO', 'ALGOUSDT']
-                    # 'ONT': [ 'ONT', 'ONTOLOGY' ],
-                    # 'BCC': 'BCC', BCH's somewhat chain
-                    # 'DBC1': 'DBC1',
                 },
                 'networksById': {
                     'MATIC': 'MATIC',
                 },
                 # https://github.com/ccxt/ccxt/issues/5376
-                'fetchOrdersByStatesMethod': 'spot_private_get_v1_order_orders',  # 'spot_private_get_v1_order_history' // https://github.com/ccxt/ccxt/pull/5392
+                'fetchOrdersByStatesMethod': 'spot_private_get_v1_order_orders',
                 'createMarketBuyOrderRequiresPrice': True,
                 'language': 'en-US',
                 'broker': {
@@ -1149,8 +2082,8 @@ class htx(Exchange, ImplicitAPI):
                 # https://github.com/ccxt/ccxt/issues/3365
                 # https://github.com/ccxt/ccxt/issues/2873
                 'NGL': 'GFNGL',
-                'GET': 'THEMIS',  # conflict with GET (Guaranteed Entrance Token, GET Protocol)
-                'GTC': 'GAMECOM',  # conflict with Gitcoin and Gastrocoin
+                'GET': 'THEMIS',
+                'GTC': 'GAMECOM',
                 'HIT': 'HITCHAIN',
                 # https://github.com/ccxt/ccxt/issues/7399
                 # https://coinmarketcap.com/currencies/pnetwork/
@@ -1159,7 +2092,7 @@ class htx(Exchange, ImplicitAPI):
                 'PNT': 'PENTA',
                 'SBTC': 'SUPERBITCOIN',
                 'SOUL': 'SOULSAVER',
-                'BIFI': 'BITCOINFILE',  # conflict with Beefy.Finance https://github.com/ccxt/ccxt/issues/8706
+                'BIFI': 'BITCOINFILE',
                 'FUD': 'FTX Users Debt',
             },
             'features': {
@@ -1170,7 +2103,7 @@ class htx(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerDirection': True,
                         'triggerPriceType': None,
-                        'stopLossPrice': False,  # todo: add support by triggerprice
+                        'stopLossPrice': False,
                         'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
@@ -1182,8 +2115,8 @@ class htx(Exchange, ImplicitAPI):
                         'hedged': False,
                         'trailing': False,
                         'iceberg': False,
-                        'selfTradePrevention': True,  # todo implement
-                        'leverage': True,  # todo implement
+                        'selfTradePrevention': True,
+                        'leverage': True,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': True,
                     },
@@ -1230,7 +2163,7 @@ class htx(Exchange, ImplicitAPI):
                         'symbolRequired': False,
                     },
                     'fetchOHLCV': {
-                        'limit': 1000,  # 2000 for non-historical
+                        'limit': 1000,
                     },
                 },
                 'forDerivatives': {
@@ -1240,7 +2173,6 @@ class htx(Exchange, ImplicitAPI):
                         'takeProfitPrice': True,
                         'trailing': True,
                         'hedged': True,
-                        # 'leverage': true, // todo
                     },
                     'createOrders': {
                         'max': 25,
@@ -1291,7 +2223,7 @@ class htx(Exchange, ImplicitAPI):
                     },
                 },
             },
-            'rollingWindowSize': 2000.0,
+            'rollingWindowSize': 2000,
         })
 
     async def fetch_status(self, params: dict = {}) -> Status:
@@ -1299,7 +2231,7 @@ class htx(Exchange, ImplicitAPI):
         the latest known information on the availability of the exchange API
 
         https://huobiapi.github.io/docs/spot/v1/en/#get-market-status
-        https://huobiapi.github.io/docs/usdt_swap/v1/en/#query-whether-the-system-is-available  # contractPublicGetHeartbeat
+        https://huobiapi.github.io/docs/usdt_swap/v1/en/#query-whether-the-system-is-available  // contractPublicGetHeartbeat
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
@@ -1308,9 +2240,6 @@ class htx(Exchange, ImplicitAPI):
         # decommissioned after the huobi -> htx rebrand and no longer resolve,
         # so this method uses the live native endpoints instead
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchStatus', None, params)
-        status = None
-        eta = None
-        response = None
         if marketType == 'spot':
             response = await self.spotPublicGetV2MarketStatus(paramsMarketType)
             #
@@ -1324,13 +2253,7 @@ class htx(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            data = self.safe_dict(response, 'data', {})
-            marketStatus = self.safe_integer(data, 'marketStatus')
-            if marketStatus == 1:
-                status = 'ok'
-            else:
-                status = 'maintenance'
-            eta = self.safe_integer(data, 'haltEndTime')
+            return self.parse_market_status(response, 'marketStatus', 'haltEndTime')
         else:
             subType, paramsSubType = self.handle_sub_type_and_params('fetchStatus', None, paramsMarketType)
             response = await self.contractPublicGetHeartbeat(paramsSubType)
@@ -1350,7 +2273,6 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1557714418033 // stale on the exchange side, do not trust as an update time
             #     }
             #
-            data = self.safe_dict(response, 'data', {})
             heartbeatKey = 'heartbeat'
             etaKey = 'estimated_recovery_time'
             if subType == 'linear':
@@ -1359,16 +2281,15 @@ class htx(Exchange, ImplicitAPI):
             elif marketType == 'swap':
                 heartbeatKey = 'swap_heartbeat'
                 etaKey = 'swap_estimated_recovery_time'
-            heartbeat = self.safe_integer(data, heartbeatKey)
-            if heartbeat == 1:
-                status = 'ok'
-            else:
-                status = 'maintenance'
-            eta = self.safe_integer(data, etaKey)
+            return self.parse_market_status(response, heartbeatKey, etaKey)
+
+    def parse_market_status(self, response: dict, statusKey: str, etaKey: str) -> Status:
+        data = self.safe_dict(response, 'data', {})
+        status = 'ok' if (self.safe_integer(data, statusKey) == 1) else 'maintenance'
         return {
             'status': status,
             'updated': None,
-            'eta': eta,
+            'eta': self.safe_integer(data, etaKey),
             'url': None,
             'info': response,
         }
@@ -1387,11 +2308,7 @@ class htx(Exchange, ImplicitAPI):
         defaultType = self.safe_string(self.options, 'defaultType', 'spot')
         type = self.safe_string(options, 'type', defaultType)
         type = self.safe_string(params, 'type', type)
-        response = None
-        if (type == 'future') or (type == 'swap'):
-            response = await self.contractPublicGetApiV1Timestamp(params)
-        else:
-            response = await self.spotPublicGetV1CommonTimestamp(params)
+        response = await self.contractPublicGetApiV1Timestamp(params) if ((type == 'future') or (type == 'swap')) else await self.spotPublicGetV1CommonTimestamp(params)
         #
         # spot
         #
@@ -1436,7 +2353,7 @@ class htx(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         request = {
-            'symbols': market['id'],  # trading symbols comma-separated
+            'symbols': market['id'],
         }
         response = await self.spotPrivateGetV2ReferenceTransactFeeRate(self.extend(request, params))
         #
@@ -1477,7 +2394,7 @@ class htx(Exchange, ImplicitAPI):
 
     async def fetch_trading_limits_by_id(self, id: Str, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
 
         https://huobiapi.github.io/docs/spot/v1/en/#get-current-fee-rate-applied-to-the-user
 
@@ -1533,9 +2450,9 @@ class htx(Exchange, ImplicitAPI):
             },
         }
 
-    def cost_to_precision(self, symbol: Str, cost: object) -> str:
+    def cost_to_precision(self, symbol: Str, cost: str | float | None) -> str:
         market = self.market(symbol)
-        return self.decimal_to_precision(cost, TRUNCATE, self.safe_value(market['precision'], 'cost'), self.precisionMode)
+        return self.decimal_to_precision(cost, TRUNCATE, self.safe_number(market['precision'], 'cost'), self.precisionMode)
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -1570,12 +2487,26 @@ class htx(Exchange, ImplicitAPI):
                     promises.append(self.fetch_markets_by_type_and_sub_type('future', 'inverse', paramsTypes))
         responses = await asyncio.gather(*promises)
         for i in range(0, len(responses)):
-            allMarkets = self.array_concat(allMarkets, responses[i])
+            allMarkets = (allMarkets + (responses[i] or []))
         return allMarkets
+
+    async def fetch_markets_response(self, type: Str, subType: Str, params: dict = {}) -> dict:
+        request = {}
+        if type == 'spot':
+            return await self.spotPublicGetV1CommonSymbols(self.extend(request, params))
+        if subType == 'linear':
+            request['business_type'] = 'all'  # override default to fetch all linear markets
+            return await self.contractPublicGetLinearSwapApiV1SwapContractInfo(self.extend(request, params))
+        if subType == 'inverse':
+            if type == 'future':
+                return await self.contractPublicGetApiV1ContractContractInfo(self.extend(request, params))
+            elif type == 'swap':
+                return await self.contractPublicGetSwapApiV1SwapContractInfo(self.extend(request, params))
+        return None
 
     async def fetch_markets_by_type_and_sub_type(self, type: Str, subType: Str, params: dict = {}) -> list[Market]:
         """
- @ignore
+        @ignore
         retrieves data on all markets of a certain type and/or subtype
 
         https://huobiapi.github.io/docs/spot/v1/en/#get-all-supported-trading-symbol-v1-deprecated
@@ -1588,22 +2519,7 @@ class htx(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        typeStr = type
-        subTypeStr = subType
-        isSpot = (typeStr == 'spot')
-        request = {}
-        response = None
-        if not isSpot:
-            if subTypeStr == 'linear':
-                request['business_type'] = 'all'  # override default to fetch all linear markets
-                response = await self.contractPublicGetLinearSwapApiV1SwapContractInfo(self.extend(request, params))
-            elif subTypeStr == 'inverse':
-                if typeStr == 'future':
-                    response = await self.contractPublicGetApiV1ContractContractInfo(self.extend(request, params))
-                elif typeStr == 'swap':
-                    response = await self.contractPublicGetSwapApiV1SwapContractInfo(self.extend(request, params))
-        else:
-            response = await self.spotPublicGetV1CommonSymbols(self.extend(request, params))
+        response = await self.fetch_markets_response(type, subType, params)
         #
         # spot
         #
@@ -1886,7 +2802,7 @@ class htx(Exchange, ImplicitAPI):
             })
         return result
 
-    def try_get_symbol_from_future_markets(self, symbolOrMarketId: str):
+    def try_get_symbol_from_future_markets(self, symbolOrMarketId: str) -> str:
         if (self.markets is not None) and (symbolOrMarketId in self.markets):
             return symbolOrMarketId
         # only on "future" market type (inverse & linear), market-id differs between "fetchMarkets" and "fetchTicker"
@@ -2049,21 +2965,29 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        response = await self.fetch_ticker_response(market, params)
+        tick = self.safe_dict(response, 'tick', {})
+        ticker = self.parse_ticker(tick, market)
+        timestamp = self.safe_integer(response, 'ts')
+        ticker['timestamp'] = timestamp
+        ticker['datetime'] = self.iso8601(timestamp)
+        return ticker
+
+    async def fetch_ticker_response(self, market: MarketInterface, params: dict = {}) -> dict:
         request = {}
-        response = None
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             request['contract_code'] = market['id']
-            response = await self.contractPublicGetLinearSwapExMarketDetailMerged(self.extend(request, params))
-        elif self.safe_bool(market, 'inverse', False):
-            if self.safe_bool(market, 'future', False):
+            return await self.contractPublicGetLinearSwapExMarketDetailMerged(self.extend(request, params))
+        elif market['inverse']:
+            if market['future']:
                 request['symbol'] = market['id']
-                response = await self.contractPublicGetMarketDetailMerged(self.extend(request, params))
-            elif self.safe_bool(market, 'swap', False):
+                return await self.contractPublicGetMarketDetailMerged(self.extend(request, params))
+            elif market['swap']:
                 request['contract_code'] = market['id']
-                response = await self.contractPublicGetSwapExMarketDetailMerged(self.extend(request, params))
+                return await self.contractPublicGetSwapExMarketDetailMerged(self.extend(request, params))
         else:
             request['symbol'] = market['id']
-            response = await self.spotPublicGetMarketDetailMerged(self.extend(request, params))
+            return await self.spotPublicGetMarketDetailMerged(self.extend(request, params))
         #
         # spot
         #
@@ -2107,12 +3031,7 @@ class htx(Exchange, ImplicitAPI):
         #         "ts":1637502670059
         #     }
         #
-        tick = self.safe_dict(response, 'tick', {})
-        ticker = self.parse_ticker(tick, market)
-        timestamp = self.safe_integer(response, 'ts')
-        ticker['timestamp'] = timestamp
-        ticker['datetime'] = self.iso8601(timestamp)
-        return ticker
+        return None
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -2137,13 +3056,18 @@ class htx(Exchange, ImplicitAPI):
         isSubTypeRequested = ('subType' in params) or ('business_type' in params)
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchTickers', market, paramsMarketType)
+        response = await self.fetch_tickers_response(type, subType, isSubTypeRequested, paramsSubType)
+        rawTickers = self.safe_list_2(response, 'data', 'ticks', [])
+        tickers = self.parse_tickers(rawTickers, symbolsNormalized, paramsSubType)
+        return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
+
+    async def fetch_tickers_response(self, type: str, subType: SubType, isSubTypeRequested: bool, paramsSubType: dict) -> dict:
         request = {}
         isSpot = (type == 'spot')
         future = (type == 'future')
         swap = (type == 'swap')
         linear = (subType == 'linear')
         inverse = (subType == 'inverse')
-        response = None
         if not isSpot or isSubTypeRequested:
             if linear:
                 # independently of type, supports calling all linear symbols i.e. fetchTickers(undefined, {subType:'linear'})
@@ -2153,71 +3077,18 @@ class htx(Exchange, ImplicitAPI):
                     request['business_type'] = 'swap'
                 else:
                     request['business_type'] = 'all'
-                response = await self.contractPublicGetLinearSwapExMarketDetailBatchMerged(self.extend(request, paramsSubType))
+                return await self.contractPublicGetLinearSwapExMarketDetailBatchMerged(self.extend(request, paramsSubType))
             elif inverse:
                 if future:
-                    response = await self.contractPublicGetMarketDetailBatchMerged(self.extend(request, paramsSubType))
+                    return await self.contractPublicGetMarketDetailBatchMerged(self.extend(request, paramsSubType))
                 elif swap:
-                    response = await self.contractPublicGetSwapExMarketDetailBatchMerged(self.extend(request, paramsSubType))
+                    return await self.contractPublicGetSwapExMarketDetailBatchMerged(self.extend(request, paramsSubType))
                 else:
                     raise NotSupported(self.id + ' fetchTickers() you have to set params["type"] to either "swap" or "future" for inverse contracts')
             else:
                 raise NotSupported(self.id + ' fetchTickers() you have to set params["subType"] to either "linear" or "inverse" for contracts')
         else:
-            response = await self.spotPublicGetMarketTickers(self.extend(request, paramsSubType))
-        #
-        # spot
-        #
-        #     {
-        #         "data":[
-        #             {
-        #                 "symbol":"hbcbtc",
-        #                 "open":5.313E-5,
-        #                 "high":5.34E-5,
-        #                 "low":5.112E-5,
-        #                 "close":5.175E-5,
-        #                 "amount":1183.87,
-        #                 "vol":0.0618599229,
-        #                 "count":205,
-        #                 "bid":5.126E-5,
-        #                 "bidSize":5.25,
-        #                 "ask":5.214E-5,
-        #                 "askSize":150.0
-        #             },
-        #         ],
-        #         "status":"ok",
-        #         "ts":1639547261293
-        #     }
-        #
-        # linear swap, linear future, inverse swap, inverse future
-        #
-        #     {
-        #         "status":"ok",
-        #         "ticks":[
-        #             {
-        #                 "id":1637504679,
-        #                 "ts":1637504679372,
-        #                 "ask":[0.10644,100],
-        #                 "bid":[0.10624,26],
-        #                 "symbol":"TRX_CW",
-        #                 "open":"0.10233",
-        #                 "close":"0.10644",
-        #                 "low":"0.1017",
-        #                 "high":"0.10725",
-        #                 "amount":"2340267.415144052378486261756692535687481566",
-        #                 "count":882,
-        #                 "vol":"24706",
-        #                 "trade_turnover":"840726.5048", // only in linear futures
-        #                 "business_type":"futures", // only in linear futures
-        #                 "contract_code":"BTC-USDT-CW", // only in linear futures, instead of 'symbol'
-        #             }
-        #         ],
-        #         "ts":1637504679376
-        #     }
-        #
-        rawTickers = self.safe_list_2(response, 'data', 'ticks', [])
-        tickers = self.parse_tickers(rawTickers, symbolsNormalized, paramsSubType)
-        return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
+            return await self.spotPublicGetMarketTickers(self.extend(request, paramsSubType))
 
     async def fetch_last_prices(self, symbols: Strings = None, params: dict = {}) -> LastPrices:
         """
@@ -2237,87 +3108,20 @@ class htx(Exchange, ImplicitAPI):
         market = self.get_market_from_symbols(symbolsNormalized)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchLastPrices', market, params)
         type, paramsMarketType = self.handle_market_type_and_params('fetchLastPrices', market, paramsSubType)
-        response = None
-        if ((type == 'swap') or (type == 'future')) and (subType == 'linear'):
-            response = await self.contractPublicGetLinearSwapExMarketTrade(paramsMarketType)
-            #
-            #     {
-            #         "ch": "market.*.trade.detail",
-            #         "status": "ok",
-            #         "tick": {
-            #           "data": [
-            #             {
-            #               "amount": "4",
-            #               "quantity": "40",
-            #               "trade_turnover": "22.176",
-            #               "ts": 1703697705028,
-            #               "id": 1000003558478170000,
-            #               "price": "0.5544",
-            #               "direction": "buy",
-            #               "contract_code": "MANA-USDT",
-            #               "business_type": "swap",
-            #               "trade_partition": "USDT"
-            #             },
-            #           ],
-            #           "id": 1703697740147,
-            #           "ts": 1703697740147
-            #         },
-            #         "ts": 1703697740147
-            #     }
-            #
-        elif (type == 'swap') and (subType == 'inverse'):
-            response = await self.contractPublicGetSwapExMarketTrade(paramsMarketType)
-            #
-            #     {
-            #         "ch": "market.*.trade.detail",
-            #         "status": "ok",
-            #         "tick": {
-            #           "data": [
-            #             {
-            #               "amount": "6",
-            #               "quantity": "94.5000945000945000945000945000945000945",
-            #               "ts": 1703698704594,
-            #               "id": 1000001187811060000,
-            #               "price": "0.63492",
-            #               "direction": "buy",
-            #               "contract_code": "XRP-USD"
-            #             },
-            #           ],
-            #           "id": 1703698706589,
-            #           "ts": 1703698706589
-            #         },
-            #         "ts": 1703698706589
-            #     }
-            #
-        elif (type == 'future') and (subType == 'inverse'):
-            response = await self.contractPublicGetMarketTrade(paramsMarketType)
-            #
-            #     {
-            #         "ch": "market.*.trade.detail",
-            #         "status": "ok",
-            #         "tick": {
-            #           "data": [
-            #             {
-            #               "amount": "20",
-            #               "quantity": "44.4444444444444444444444444444444444444",
-            #               "ts": 1686134498885,
-            #               "id": 2323000000174820000,
-            #               "price": "4.5",
-            #               "direction": "sell",
-            #               "symbol": "DORA_CW"
-            #             },
-            #           ],
-            #           "id": 1703698855142,
-            #           "ts": 1703698855142
-            #         },
-            #         "ts": 1703698855142
-            #     }
-            #
-        else:
-            raise NotSupported(self.id + ' fetchLastPrices() does not support ' + type + ' markets yet')
+        response = await self.fetch_last_prices_response(type, subType, paramsMarketType)
         tick = self.safe_dict(response, 'tick', {})
         data = self.safe_list(tick, 'data', [])
         return self.parse_last_prices(data, symbolsNormalized)
+
+    async def fetch_last_prices_response(self, type: str, subType: SubType, paramsMarketType: dict) -> dict:
+        if ((type == 'swap') or (type == 'future')) and (subType == 'linear'):
+            return await self.contractPublicGetLinearSwapExMarketTrade(paramsMarketType)
+        elif (type == 'swap') and (subType == 'inverse'):
+            return await self.contractPublicGetSwapExMarketTrade(paramsMarketType)
+        elif (type == 'future') and (subType == 'inverse'):
+            return await self.contractPublicGetMarketTrade(paramsMarketType)
+        else:
+            raise NotSupported(self.id + ' fetchLastPrices() does not support ' + type + ' markets yet')
 
     def parse_last_price(self, entry: dict, market: Market = None) -> LastPrice:
         # example responses are documented in fetchLastPrices
@@ -2337,7 +3141,7 @@ class htx(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://huobiapi.github.io/docs/spot/v1/en/#get-market-depth
         https://huobiapi.github.io/docs/dm/v1/en/#get-market-depth
@@ -2352,6 +3156,20 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        response = await self.fetch_order_book_response(market, limit, params)
+        if response is None:
+            raise NullResponse(self.id + ' fetchOrderBook() returned empty response')
+        if 'tick' in response:
+            tick = self.safe_dict(response, 'tick')
+            if tick is None:
+                raise BadSymbol(self.id + ' fetchOrderBook() returned empty response: ' + self.json(response))
+            timestamp = self.safe_integer(tick, 'ts', self.safe_integer(response, 'ts'))
+            result = self.parse_order_book(tick, symbol, timestamp)
+            result['nonce'] = self.safe_integer(tick, 'version')
+            return result
+        raise ExchangeError(self.id + ' fetchOrderBook() returned unrecognized response: ' + self.json(response))
+
+    async def fetch_order_book_response(self, market: MarketInterface, limit: Int, params: dict = {}) -> dict:
         request = {
             #
             # from the API docs
@@ -2360,32 +3178,29 @@ class htx(Exchange, ImplicitAPI):
             #     to get depth data within step 20, use step6, step7, step8, step9, step10, step11, step12, step13(merged depth data 7-13), when step is 6, depth data will not be merged
             #
             'type': 'step0',
-            # 'symbol': market['id'], // spot, future
-            # 'contract_code': market['id'], // swap
         }
-        response = None
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             request['contract_code'] = market['id']
-            response = await self.contractPublicGetLinearSwapExMarketDepth(self.extend(request, params))
-        elif self.safe_bool(market, 'inverse', False):
-            if self.safe_bool(market, 'future', False):
+            return await self.contractPublicGetLinearSwapExMarketDepth(self.extend(request, params))
+        elif market['inverse']:
+            if market['future']:
                 request['symbol'] = market['id']
-                response = await self.contractPublicGetMarketDepth(self.extend(request, params))
-            elif self.safe_bool(market, 'swap', False):
+                return await self.contractPublicGetMarketDepth(self.extend(request, params))
+            elif market['swap']:
                 request['contract_code'] = market['id']
-                response = await self.contractPublicGetSwapExMarketDepth(self.extend(request, params))
+                return await self.contractPublicGetSwapExMarketDepth(self.extend(request, params))
         else:
             if limit is not None:
                 # Valid depths are 5, 10, 20 or empty https://huobiapi.github.io/docs/spot/v1/en/#get-market-depth
                 if (limit != 5) and (limit != 10) and (limit != 20) and (limit != 150):
-                    raise BadRequest(self.id + ' fetchOrderBook() limit argument must be None, 5, 10, 20, or 150, default is 150')
+                    raise BadRequest(self.id + ' fetchOrderBook() limit argument must be undefined, 5, 10, 20, or 150, default is 150')
                 # only set the depth if it is not 150
                 # 150 is the implicit default on the exchange side for step0 and no orderbook aggregation
                 # it is not accepted by the exchange if you set it explicitly
                 if limit != 150:
                     request['depth'] = limit
             request['symbol'] = market['id']
-            response = await self.spotPublicGetMarketDepth(self.extend(request, params))
+            return await self.spotPublicGetMarketDepth(self.extend(request, params))
         #
         # spot, future, swap
         #
@@ -2412,17 +3227,7 @@ class htx(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        if response is None:
-            raise NullResponse(self.id + ' fetchOrderBook() returned empty response')
-        if 'tick' in response:
-            tick = self.safe_dict(response, 'tick')
-            if tick is None:
-                raise BadSymbol(self.id + ' fetchOrderBook() returned empty response: ' + self.json(response))
-            timestamp = self.safe_integer(tick, 'ts', self.safe_integer(response, 'ts'))
-            result = self.parse_order_book(tick, symbol, timestamp)
-            result['nonce'] = self.safe_integer(tick, 'version')
-            return result
-        raise ExchangeError(self.id + ' fetchOrderBook() returned unrecognized response: ' + self.json(response))
+        return None
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -2612,7 +3417,7 @@ class htx(Exchange, ImplicitAPI):
 
     async def fetch_spot_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
- @ignore
+        @ignore
         fetch all the trades made from a single order
 
         https://huobiapi.github.io/docs/spot/v1/en/#get-the-match-result-of-an-order
@@ -2645,7 +3450,7 @@ class htx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -2656,60 +3461,46 @@ class htx(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, paramsPaginate)
+        response = await self.fetch_my_trades_response(market, since, limit, paramsPaginate)
+        trades = self.safe_list(response, 'data')
+        if trades is None:
+            trades = self.safe_list(self.safe_dict(response, 'data'), 'trades', [])
+        return self.parse_trades(trades, market, since, limit)
+
+    async def fetch_my_trades_response(self, market: Market, since: Int, limit: Int, params: dict = {}) -> dict:
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
         paramsUntil = None
-        request = {
-            # spot -----------------------------------------------------------
-            # 'symbol': market['id'],
-            # 'types': 'buy-market,sell-market,buy-limit,sell-limit,buy-ioc,sell-ioc,buy-limit-maker,sell-limit-maker,buy-stop-limit,sell-stop-limit',
-            # 'start-time': since, // max 48 hours within 120 days
-            # 'end-time': this.milliseconds (), // max 48 hours within 120 days
-            # 'from': 'id', // tring false N/A Search internal id to begin with if search next page, then this should be the last id (not trade-id) of last page; if search previous page, then this should be the first id (not trade-id) of last page
-            # 'direct': 'next', // next, prev
-            # 'size': limit, // default 100, max 500 The number of orders to return [1-500]
-            # contracts ------------------------------------------------------
-            # 'symbol': market['settleId'], // required
-            # 'trade_type': 0, // required, 0 all, 1 open long, 2 open short, 3 close short, 4 close long, 5 liquidate long positions, 6 liquidate short positions
-            # 'contract_code': market['id'],
-            # 'start_time': since, // max 48 hours within 120 days
-            # 'end_time': this.milliseconds (), // max 48 hours within 120 days
-            # 'from_id': 'id', // tring false N/A Search internal id to begin with if search next page, then this should be the last id (not trade-id) of last page; if search previous page, then this should be the first id (not trade-id) of last page
-            # 'direct': 'prev', // next, prev
-            # 'size': limit, // default 20, max 50
-        }
-        response = None
+        request = {}
         if marketType == 'spot':
-            if symbol is not None:
-                market = self.market(symbol)
+            if market is not None:
                 request['symbol'] = market['id']
             if limit is not None:
                 request['size'] = limit  # default 100, max 500
             if since is not None:
                 request['start-time'] = since  # a date within 120 days from today
-                # request['end-time'] = this.sum (since, 172800000); // 48 hours window
             request, paramsUntil = self.handle_until_option('end-time', request, paramsMarketType)
-            response = await self.spotPrivateGetV1OrderMatchresults(self.extend(request, paramsUntil))
+            return await self.spotPrivateGetV1OrderMatchresults(self.extend(request, paramsUntil))
         else:
-            if symbol is None:
+            if market is None:
                 raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument')
             if since is not None:
                 request['start_time'] = since
             request, paramsUntil = self.handle_until_option('end_time', request, paramsMarketType)
-            if self.safe_bool(market, 'linear', False):
-                request['contract_code'] = self.safe_string(market, 'id')
+            if market['linear']:
+                request['contract_code'] = market['id']
                 if limit is not None:
                     request['limit'] = limit  # default 100, max 500
-                response = await self.contractPrivateGetV5TradeOrderDetails(self.extend(request, paramsUntil))
-            elif self.safe_bool(market, 'inverse', False):
+                return await self.contractPrivateGetV5TradeOrderDetails(self.extend(request, paramsUntil))
+            elif market['inverse']:
                 if limit is not None:
                     request['page_size'] = limit  # default 100, max 500
-                request['contract'] = self.safe_string(market, 'id')
+                request['contract'] = market['id']
                 request['trade_type'] = 0  # 0 all, 1 open long, 2 open short, 3 close short, 4 close long, 5 liquidate long positions, 6 liquidate short positions
                 if marketType == 'future':
                     request['symbol'] = self.safe_string(market, 'settleId')
-                    response = await self.contractPrivatePostApiV3ContractMatchresultsExact(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostApiV3ContractMatchresultsExact(self.extend(request, paramsUntil))
                 elif marketType == 'swap':
-                    response = await self.contractPrivatePostSwapApiV3SwapMatchresultsExact(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostSwapApiV3SwapMatchresultsExact(self.extend(request, paramsUntil))
                 else:
                     raise NotSupported(self.id + ' fetchMyTrades() does not support ' + marketType + ' markets')
         #
@@ -2811,14 +3602,10 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1781066959396
         #     }
         #
-        trades = self.safe_list(response, 'data')
-        if trades is None:
-            trades = self.safe_list(self.safe_dict(response, 'data'), 'trades', [])
-        return self.parse_trades(trades, market, since, limit)
+        return None
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = 1000, params: dict = {}) -> list[Trade]:
         """
-
         https://huobiapi.github.io/docs/spot/v1/en/#get-the-most-recent-trades
         https://huobiapi.github.io/docs/dm/v1/en/#query-a-batch-of-trade-records-of-a-contract
         https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-a-batch-of-trade-records-of-a-contract
@@ -2834,29 +3621,37 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {
-            # 'symbol': market['id'], // spot, future
-            # 'contract_code': market['id'], // swap
-        }
+        response = await self.fetch_trades_response(market, limit, params)
+        data = self.safe_list(response, 'data', [])
+        result = []
+        for i in range(0, len(data)):
+            trades = self.safe_list(data[i], 'data', [])
+            for j in range(0, len(trades)):
+                trade = self.parse_trade(self.safe_dict(trades, j, {}), market)
+                result.append(trade)
+        result = self.sort_by(result, 'timestamp')
+        return self.filter_by_symbol_since_limit(result, market['symbol'], since, limit)
+
+    async def fetch_trades_response(self, market: MarketInterface, limit: Int, params: dict = {}) -> dict:
+        request = {}
         if limit is not None:
             request['size'] = min(limit, 2000)  # max 2000
-        response = None
-        if self.safe_bool(market, 'future', False):
-            if self.safe_bool(market, 'inverse', False):
+        if market['future']:
+            if market['inverse']:
                 request['symbol'] = market['id']
-                response = await self.contractPublicGetMarketHistoryTrade(self.extend(request, params))
-            elif self.safe_bool(market, 'linear', False):
+                return await self.contractPublicGetMarketHistoryTrade(self.extend(request, params))
+            elif market['linear']:
                 request['contract_code'] = market['id']
-                response = await self.contractPublicGetLinearSwapExMarketHistoryTrade(self.extend(request, params))
-        elif self.safe_bool(market, 'swap', False):
+                return await self.contractPublicGetLinearSwapExMarketHistoryTrade(self.extend(request, params))
+        elif market['swap']:
             request['contract_code'] = market['id']
-            if self.safe_bool(market, 'inverse', False):
-                response = await self.contractPublicGetSwapExMarketHistoryTrade(self.extend(request, params))
-            elif self.safe_bool(market, 'linear', False):
-                response = await self.contractPublicGetLinearSwapExMarketHistoryTrade(self.extend(request, params))
+            if market['inverse']:
+                return await self.contractPublicGetSwapExMarketHistoryTrade(self.extend(request, params))
+            elif market['linear']:
+                return await self.contractPublicGetLinearSwapExMarketHistoryTrade(self.extend(request, params))
         else:
             request['symbol'] = market['id']
-            response = await self.spotPublicGetMarketHistoryTrade(self.extend(request, params))
+            return await self.spotPublicGetMarketHistoryTrade(self.extend(request, params))
         #
         #     {
         #         "status": "ok",
@@ -2881,17 +3676,9 @@ class htx(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_list(response, 'data', [])
-        result = []
-        for i in range(0, len(data)):
-            trades = self.safe_list(data[i], 'data', [])
-            for j in range(0, len(trades)):
-                trade = self.parse_trade(self.safe_dict(trades, j, {}), market)
-                result.append(trade)
-        result = self.sort_by(result, 'timestamp')
-        return self.filter_by_symbol_since_limit(result, self.safe_string(market, 'symbol'), since, limit)
+        return None
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "amount":1.2082,
@@ -2927,8 +3714,8 @@ class htx(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.useHistoricalEndpointForSpot]: True/false - whether use the historical candles endpoint for spot markets or default klines endpoint
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.useHistoricalEndpointForSpot]: True/False - whether use the historical candles endpoint for spot markets or default klines endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -2939,11 +3726,6 @@ class htx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'period': self.safe_string(self.timeframes, timeframe, timeframe),
-            # 'symbol': market['id'], // spot, future
-            # 'contract_code': market['id'], // swap
-            # 'size': 1000, // max 1000 for spot, 2000 for contracts
-            # 'from': parseInt ((since / 1000).toString ()), spot only
-            # 'to': this.seconds (), spot only
         }
         priceType = self.safe_string_2(paramsPaginate, 'priceType', 'price')
         paramsOmitted = self.omit(paramsPaginate, ['priceType', 'price'])
@@ -2953,7 +3735,6 @@ class htx(Exchange, ImplicitAPI):
         if until is not None:
             untilSeconds = self.parse_to_int(until / 1000)
         isContract = (market['contract'] is True)
-        marketType = self.safe_string(market, 'type', '')
         contractLimit = limit if (limit is not None) else 2000  # only used for from/to calculation
         rangeLimit = limit
         if isContract:
@@ -2961,7 +3742,6 @@ class htx(Exchange, ImplicitAPI):
         if isContract:
             if limit is not None:
                 request['size'] = min(limit, 2000)  # when using limit: from & to are ignored
-                # https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
             if priceType is None:
                 duration = self.parse_timeframe(timeframe)
                 calcualtedEnd = None
@@ -2972,57 +3752,62 @@ class htx(Exchange, ImplicitAPI):
                 else:
                     start = self.parse_to_int(since / 1000)
                     request['from'] = start
-                    calcualtedEnd = self.sum(start, duration * (contractLimit - 1))
+                    calcualtedEnd = (start + (duration * (contractLimit - 1)))
                 request['to'] = untilSeconds if (untilSeconds is not None) else calcualtedEnd
-        response = None
-        if self.safe_bool(market, 'future', False):
-            if self.safe_bool(market, 'inverse', False):
+        response = await self.fetch_ohlcv_response(market, request, priceType, since, untilSeconds, limit, paramsUntil)
+        data = self.safe_list(response, 'data', [])
+        return self.parse_ohlcvs(data, market, timeframe, since, rangeLimit)
+
+    async def fetch_ohlcv_response(self, market: MarketInterface, request: dict, priceType: Str, since: Int, untilSeconds: Int, limit: Int, paramsUntil: dict) -> dict:
+        marketType = self.safe_string(market, 'type', '')
+        if market['future']:
+            if market['inverse']:
                 request['symbol'] = market['id']
                 if priceType == 'mark':
-                    response = await self.contractPublicGetIndexMarketHistoryMarkPriceKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistoryMarkPriceKline(self.extend(request, paramsUntil))
                 elif priceType == 'index':
-                    response = await self.contractPublicGetIndexMarketHistoryIndex(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistoryIndex(self.extend(request, paramsUntil))
                 elif priceType == 'premiumIndex':
                     raise BadRequest(self.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data')
                 else:
-                    response = await self.contractPublicGetMarketHistoryKline(self.extend(request, paramsUntil))
-            elif self.safe_bool(market, 'linear', False):
+                    return await self.contractPublicGetMarketHistoryKline(self.extend(request, paramsUntil))
+            elif market['linear']:
                 request['contract_code'] = market['id']
                 if priceType == 'mark':
-                    response = await self.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(self.extend(request, paramsUntil))
                 elif priceType == 'index':
                     raise BadRequest(self.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data')
                 elif priceType == 'premiumIndex':
-                    response = await self.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(self.extend(request, paramsUntil))
                 else:
-                    response = await self.contractPublicGetLinearSwapExMarketHistoryKline(self.extend(request, paramsUntil))
-        elif self.safe_bool(market, 'swap', False):
+                    return await self.contractPublicGetLinearSwapExMarketHistoryKline(self.extend(request, paramsUntil))
+        elif market['swap']:
             request['contract_code'] = market['id']
-            if self.safe_bool(market, 'inverse', False):
+            if market['inverse']:
                 if priceType == 'mark':
-                    response = await self.contractPublicGetIndexMarketHistorySwapMarkPriceKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistorySwapMarkPriceKline(self.extend(request, paramsUntil))
                 elif priceType == 'index':
                     raise BadRequest(self.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data')
                 elif priceType == 'premiumIndex':
-                    response = await self.contractPublicGetIndexMarketHistorySwapPremiumIndexKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistorySwapPremiumIndexKline(self.extend(request, paramsUntil))
                 else:
-                    response = await self.contractPublicGetSwapExMarketHistoryKline(self.extend(request, paramsUntil))
-            elif self.safe_bool(market, 'linear', False):
+                    return await self.contractPublicGetSwapExMarketHistoryKline(self.extend(request, paramsUntil))
+            elif market['linear']:
                 if priceType == 'mark':
-                    response = await self.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(self.extend(request, paramsUntil))
                 elif priceType == 'index':
                     raise BadRequest(self.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data')
                 elif priceType == 'premiumIndex':
-                    response = await self.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(self.extend(request, paramsUntil))
                 else:
-                    response = await self.contractPublicGetLinearSwapExMarketHistoryKline(self.extend(request, paramsUntil))
+                    return await self.contractPublicGetLinearSwapExMarketHistoryKline(self.extend(request, paramsUntil))
         else:
             request['symbol'] = market['id']
             useHistorical, paramsHistorical = self.handle_option_bool_and_params(paramsUntil, 'fetchOHLCV', 'useHistoricalEndpointForSpot', True)
             if not useHistorical:
                 if limit is not None:
                     request['size'] = min(limit, 2000)  # max 2000
-                response = await self.spotPublicGetMarketHistoryKline(self.extend(request, paramsHistorical))
+                return await self.spotPublicGetMarketHistoryKline(self.extend(request, paramsHistorical))
             else:
                 # "from & to" only available for the this endpoint
                 if since is not None:
@@ -3031,7 +3816,7 @@ class htx(Exchange, ImplicitAPI):
                     request['to'] = untilSeconds
                 if limit is not None:
                     request['size'] = min(1000, limit)  # max 1000, otherwise default returns 150
-                response = await self.spotPublicGetMarketHistoryCandles(self.extend(request, paramsHistorical))
+                return await self.spotPublicGetMarketHistoryCandles(self.extend(request, paramsHistorical))
         #
         #     {
         #         "status":"ok",
@@ -3044,8 +3829,7 @@ class htx(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_list(response, 'data', [])
-        return self.parse_ohlcvs(data, market, timeframe, since, rangeLimit)
+        return None
 
     async def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -3081,7 +3865,7 @@ class htx(Exchange, ImplicitAPI):
         #     }
         #
         typeId = self.safe_string(account, 'type')
-        accountsById = self.safe_dict(self.options, 'accountsById', {})
+        accountsById = self.options['accountsById']
         type = self.safe_string(accountsById, typeId, typeId)
         return {
             'info': account,
@@ -3117,16 +3901,14 @@ class htx(Exchange, ImplicitAPI):
             marketId = self.market_id(symbol)
         for i in range(0, len(accounts)):
             account = self.safe_dict(accounts, i)
-            info = self.safe_dict(account, 'info')
-            subtype = self.safe_string(info, 'subtype')
+            subtype = self.safe_string(self.safe_dict(account, 'info'), 'subtype')
             typeFromAccount = self.safe_string(account, 'type')
             if accountType == 'margin':
                 if subtype == marketId:
                     return self.safe_string(account, 'id')
             elif accountType == typeFromAccount:
                 return self.safe_string(account, 'id')
-        defaultAccount = self.safe_dict(accounts, 0, {})
-        return self.safe_string(defaultAccount, 'id')
+        return self.safe_string(self.safe_dict(accounts, 0, {}), 'id')
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
@@ -3290,6 +4072,25 @@ class htx(Exchange, ImplicitAPI):
             networkTitle = super(htx, self).network_code_to_id(networkCode, currencyCode)
             return self.safe_string(uniqueNetworkIds, networkTitle, networkTitle)
 
+    async def fetch_balance_response(self, type: str, linearBalance: bool, margin: bool, isolated: bool, inverse: bool, params: dict = {}) -> dict:
+        request = {}
+        if linearBalance:
+            return await self.contractPrivateGetV5AccountBalance(self.extend(request, params))
+        if margin:
+            if isolated:
+                return await self.spotPrivateGetV1MarginAccountsBalance(self.extend(request, params))
+            return await self.spotPrivateGetV1CrossMarginAccountsBalance(self.extend(request, params))
+        if type == 'spot':
+            await self.load_accounts()
+            accountId = await self.fetch_account_id_by_type('spot', None, None, params)
+            request['account-id'] = accountId
+            return await self.spotPrivateGetV1AccountAccountsAccountIdBalance(self.extend(request, params))
+        if inverse:
+            if type == 'future':
+                return await self.contractPrivatePostApiV1ContractAccountInfo(self.extend(request, params))
+            return await self.contractPrivatePostSwapApiV1SwapAccountInfo(self.extend(request, params))
+        return None
+
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
@@ -3314,7 +4115,6 @@ class htx(Exchange, ImplicitAPI):
         type, paramsType = self.handle_market_type_and_params('fetchBalance', None, paramsUnified)
         subTypeOption, paramsSubType = self.handle_option_string_and_params_2(paramsType, 'fetchBalance', 'defaultSubType', 'subType')
         isMultiAssetMode, paramsMultiAsset = self.handle_option_bool_and_params(paramsSubType, 'fetchBalance', 'multiAssetMode', False)
-        request = {}
         spot = (type == 'spot')
         future = (type == 'future')
         swap = (type == 'swap')
@@ -3324,25 +4124,8 @@ class htx(Exchange, ImplicitAPI):
         isolated = (marginMode == 'isolated')
         cross = (marginMode == 'cross')
         margin = (type == 'margin') or (spot and (cross or isolated))
-        response = None
-        if isMultiAssetMode or (linear and (swap or future)):
-            response = await self.contractPrivateGetV5AccountBalance(self.extend(request, paramsMarginMode))
-        elif spot or margin:
-            if margin:
-                if isolated:
-                    response = await self.spotPrivateGetV1MarginAccountsBalance(self.extend(request, paramsMarginMode))
-                else:
-                    response = await self.spotPrivateGetV1CrossMarginAccountsBalance(self.extend(request, paramsMarginMode))
-            else:
-                await self.load_accounts()
-                accountId = await self.fetch_account_id_by_type('spot', None, None, paramsMarginMode)
-                request['account-id'] = accountId
-                response = await self.spotPrivateGetV1AccountAccountsAccountIdBalance(self.extend(request, paramsMarginMode))
-        elif inverse:
-            if future:
-                response = await self.contractPrivatePostApiV1ContractAccountInfo(self.extend(request, paramsMarginMode))
-            else:
-                response = await self.contractPrivatePostSwapApiV1SwapAccountInfo(self.extend(request, paramsMarginMode))
+        linearBalance = isMultiAssetMode or (linear and (swap or future))
+        response = await self.fetch_balance_response(type, linearBalance, margin, isolated, inverse, paramsMarginMode)
         #
         # spot
         #
@@ -3484,10 +4267,12 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1770293281344
         #     }
         #
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         dataRows = self.safe_list(response, 'data', [])
-        data = self.safe_value(response, 'data')
-        if isMultiAssetMode or (linear and (swap or future)):
+        data = self.safe_dict(response, 'data')
+        if linearBalance:
             details = self.safe_list(data, 'details', [])
             for i in range(0, len(details)):
                 balance = self.safe_dict(details, i)
@@ -3563,31 +4348,25 @@ class htx(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        response = await self.fetch_order_response(id, market, params)
+        order = self.safe_dict(response, 'data')
+        if order is None:
+            order = self.safe_dict(self.safe_list(response, 'data', []), 0, {})
+        return self.parse_order(self.extend({}, order), market)
+
+    async def fetch_order_response(self, id: str, market: Market, params: dict = {}) -> dict:
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
-        request = {
-            # spot -----------------------------------------------------------
-            # 'order-id': 'id',
-            # 'symbol': market['id'],
-            # 'client-order-id': clientOrderId,
-            # 'clientOrderId': clientOrderId,
-            # contracts ------------------------------------------------------
-            # 'order_id': id,
-            # 'client_order_id': clientOrderId,
-            # 'contract_code': market['id'],
-            # 'pair': 'BTC-USDT',
-            # 'contract_type': 'this_week', // swap, this_week, next_week, quarter, next_ quarter
-        }
-        response = None
+        request = {}
         if marketType == 'spot':
             clientOrderId = self.safe_string(paramsMarketType, 'clientOrderId')
             if clientOrderId is not None:
                 # will be filled below in extend ()
                 # they expect clientOrderId instead of client-order-id
                 # request['clientOrderId'] = clientOrderId;
-                response = await self.spotPrivateGetV1OrderOrdersGetClientOrder(self.extend(request, paramsMarketType))
+                return await self.spotPrivateGetV1OrderOrdersGetClientOrder(self.extend(request, paramsMarketType))
             else:
                 request['order-id'] = id
-                response = await self.spotPrivateGetV1OrderOrdersOrderId(self.extend(request, paramsMarketType))
+                return await self.spotPrivateGetV1OrderOrdersOrderId(self.extend(request, paramsMarketType))
         else:
             trigger = self.safe_bool_2(paramsMarketType, 'stop', 'trigger')
             stopLossTakeProfit = self.safe_bool(paramsMarketType, 'stopLossTakeProfit', False)
@@ -3603,11 +4382,10 @@ class htx(Exchange, ImplicitAPI):
                     request['algo_id'] = id
                 else:
                     request['order_id'] = id
+            elif isAlgo:
+                request['algo_client_order_id'] = clientOrderId
             else:
-                if isAlgo:
-                    request['algo_client_order_id'] = clientOrderId
-                else:
-                    request['client_order_id'] = clientOrderId
+                request['client_order_id'] = clientOrderId
             if self.safe_bool(market, 'linear', False):
                 if isAlgo:
                     if trigger is True:
@@ -3620,21 +4398,21 @@ class htx(Exchange, ImplicitAPI):
                         request['type'] = 'sl'
                     elif takeProfit:
                         request['type'] = 'tp'
-                    response = await self.contractPrivateGetV5AlgoOrder(self.extend(request, paramsClientOrderId))
+                    return await self.contractPrivateGetV5AlgoOrder(self.extend(request, paramsClientOrderId))
                 else:
-                    if symbol is None:
+                    if market is None:
                         raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument')
-                    request['contract_code'] = self.safe_string(market, 'id')
+                    request['contract_code'] = market['id']
                     marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrder', paramsClientOrderId, 'cross')
                     request['margin_mode'] = marginMode
-                    response = await self.contractPrivateGetV5TradeOrder(self.extend(request, paramsMarginMode))
+                    return await self.contractPrivateGetV5TradeOrder(self.extend(request, paramsMarginMode))
             elif self.safe_bool(market, 'inverse', False):
                 if marketType == 'future':
                     request['symbol'] = self.safe_string(market, 'settleId')
-                    response = await self.contractPrivatePostApiV1ContractOrderInfo(self.extend(request, paramsClientOrderId))
+                    return await self.contractPrivatePostApiV1ContractOrderInfo(self.extend(request, paramsClientOrderId))
                 elif marketType == 'swap':
                     request['contract_code'] = self.safe_string(market, 'id')
-                    response = await self.contractPrivatePostSwapApiV1SwapOrderInfo(self.extend(request, paramsClientOrderId))
+                    return await self.contractPrivatePostSwapApiV1SwapOrderInfo(self.extend(request, paramsClientOrderId))
                 else:
                     raise NotSupported(self.id + ' fetchOrder() does not support ' + marketType + ' markets')
         #
@@ -3736,10 +4514,7 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1780967407144
         #     }
         #
-        order = self.safe_dict(response, 'data')
-        if order is None:
-            order = self.safe_dict(self.safe_list(response, 'data', []), 0, {})
-        return self.parse_order(self.extend({}, order), market)
+        return None
 
     def parse_margin_balance_helper(self, balance: dict, code: str, result: dict) -> dict:
         account = self.account()
@@ -3766,31 +4541,19 @@ class htx(Exchange, ImplicitAPI):
             # 'types': 'buy-market,sell-market,buy-limit,sell-limit,buy-ioc,sell-ioc,buy-stop-limit,sell-stop-limit,buy-limit-fok,sell-limit-fok,buy-stop-limit-fok,sell-stop-limit-fok',
             # 'start-time': since, // max window of 48h within a range of 180 days, within past 2 hours for cancelled orders
             # 'end-time': this.milliseconds (),
-            'states': states,  # filled, partial-canceled, canceled
-            # 'from': order['id'],
-            # 'direct': 'next', // next, prev, used with from
-            # 'size': 100, // max 100
-            # spot_private_get_v1_order_history GET /v1/order/history --------
-            # 'symbol': market['id'], // optional
-            # 'start-time': since, // max window of 48h within a range of 180 days, within past 2 hours for cancelled orders
-            # 'end-time': this.milliseconds (),
-            # 'direct': 'next', // next, prev, used with from
-            # 'size': 100, // max 100
+            'states': states,
         }
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
         if since is not None:
             request['start-time'] = since  # a window of 48 hours within 180 days
-            request['end-time'] = self.sum(since, 48 * 60 * 60 * 1000)
+            request['end-time'] = (since + (48 * 60 * 60 * 1000))
         requestUntil, paramsUntil = self.handle_until_option('end-time', request, params)
         if limit is not None:
             requestUntil['size'] = limit
-        response = None
-        if method == 'spot_private_get_v1_order_orders':
-            response = await self.spotPrivateGetV1OrderOrders(self.extend(requestUntil, paramsUntil))
-        else:
-            response = await self.spotPrivateGetV1OrderHistory(self.extend(requestUntil, paramsUntil))
+        query = self.extend(requestUntil, paramsUntil)
+        response = await self.spotPrivateGetV1OrderOrders(query) if (method == 'spot_private_get_v1_order_orders') else await self.spotPrivateGetV1OrderHistory(query)
         #
         # spot_private_get_v1_order_orders GET /v1/order/orders
         #
@@ -3832,9 +4595,18 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        response = await self.fetch_contract_orders_response(market, since, limit, params)
+        return self.parse_orders_response(response, market, since, limit)
+
+    def parse_orders_response(self, response: dict, market: Market, since: Int, limit: Int) -> list[Order]:
+        orders = self.safe_list(response, 'data')
+        if orders is None:
+            orders = self.safe_list(self.safe_dict(response, 'data'), 'orders', [])
+        return self.parse_orders(orders, market, since, limit)
+
+    async def fetch_contract_orders_response(self, market: MarketInterface, since: Int, limit: Int, params: dict = {}) -> dict:
         request = {}
         paramsUntil = None
-        response = None
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit', False)
         stopLoss = self.safe_bool(params, 'stopLoss', False)
@@ -3845,7 +4617,7 @@ class htx(Exchange, ImplicitAPI):
         if since is not None:
             request['start_time'] = since
         request, paramsUntil = self.handle_until_option('end_time', request, paramsOmitted)
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             if limit is not None:
                 request['limit'] = limit
             marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchContractOrders', paramsUntil, 'cross')
@@ -3862,111 +4634,34 @@ class htx(Exchange, ImplicitAPI):
                     request['type'] = 'sl'
                 elif takeProfit:
                     request['type'] = 'tp'
-                response = await self.contractPrivateGetV5AlgoOrderHistory(self.extend(request, paramsMarginMode))
-                #
-                #     {
-                #         "code": 200,
-                #         "message": "Success",
-                #         "data": [
-                #             {
-                #                 "id": "162320614",
-                #                 "volume": "2",
-                #                 "type": "tp",
-                #                 "state": "canceled",
-                #                 "side": "sell",
-                #                 "algo_id": "1513832307038027776",
-                #                 "contract_code": "BTC-USDT",
-                #                 "position_side": "long",
-                #                 "margin_mode": "cross",
-                #                 "created_time": "1780967347642",
-                #                 "updated_time": "1780967772476",
-                #                 "order_source": "api",
-                #                 "tp_trigger_price": "101000",
-                #                 "tp_order_price": "0",
-                #                 "tp_type": "market",
-                #                 "tp_trigger_price_type": "last"
-                #             }
-                #         ],
-                #         "ts": 1780997351797
-                #     }
-                #
+                return await self.contractPrivateGetV5AlgoOrderHistory(self.extend(request, paramsMarginMode))
             else:
-                response = await self.contractPrivateGetV5TradeOrderHistory(self.extend(request, paramsMarginMode))
-                #
-                #     {
-                #         "code": 200,
-                #         "message": "Success",
-                #         "data": [
-                #             {
-                #                 "id": "1513834754654384129",
-                #                 "side": "sell",
-                #                 "type": "market",
-                #                 "price": "0",
-                #                 "volume": "2",
-                #                 "state": "filled",
-                #                 "profit": "-0.3656",
-                #                 "contract_code": "BTC-USDT",
-                #                 "position_side": "long",
-                #                 "price_match": null,
-                #                 "order_id": "1513834754585190400",
-                #                 "client_order_id": "1513834754585190400",
-                #                 "margin_mode": "cross",
-                #                 "lever_rate": 20,
-                #                 "order_source": "api",
-                #                 "reduce_only": true,
-                #                 "time_in_force": "gtc",
-                #                 "tp_trigger_price": "",
-                #                 "tp_order_price": "",
-                #                 "tp_type": null,
-                #                 "tp_trigger_price_type": null,
-                #                 "sl_trigger_price": "",
-                #                 "sl_order_price": "",
-                #                 "sl_type": null,
-                #                 "sl_trigger_price_type": null,
-                #                 "trade_avg_price": "62688.2",
-                #                 "trade_volume": "2",
-                #                 "trade_turnover": "125.3764",
-                #                 "fee_currency": "USDT",
-                #                 "fee": "-0.07522584",
-                #                 "price_protect": false,
-                #                 "contract_type": "swap",
-                #                 "created_time": "1780967931182",
-                #                 "updated_time": "1780967931194",
-                #                 "cancel_reason": null,
-                #                 "self_match_prevent": "cancel_taker"
-                #             }
-                #         ],
-                #         "ts": 1780998077332
-                #     }
-                #
-        elif self.safe_bool(market, 'inverse', False):
+                return await self.contractPrivateGetV5TradeOrderHistory(self.extend(request, paramsMarginMode))
+        elif market['inverse']:
             request['contract'] = market['id']
             request['type'] = 1  # 1:All Orders,2:Order in Finished Status
             request['trade_type'] = 0  # 0:All; 1: Open long; 2: Open short; 3: Close short; 4: Close long; 5: Liquidate long positions; 6: Liquidate short positions, 17:buy(one-way mode), 18:sell(one-way mode)
             request['status'] = '0'  # support multiple query separated by ',',such as '3,4,5', 0: all. 3. Have submitted the orders; 4. Orders partially matched; 5. Orders cancelled with partially matched; 6. Orders fully matched; 7. Orders cancelled;
-            if self.safe_bool(market, 'swap', False):
+            if market['swap']:
                 if trigger is True:
-                    response = await self.contractPrivatePostSwapApiV1SwapTriggerHisorders(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostSwapApiV1SwapTriggerHisorders(self.extend(request, paramsUntil))
                 elif stopLossTakeProfit:
-                    response = await self.contractPrivatePostSwapApiV1SwapTpslHisorders(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostSwapApiV1SwapTpslHisorders(self.extend(request, paramsUntil))
                 elif trailing:
-                    response = await self.contractPrivatePostSwapApiV1SwapTrackHisorders(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostSwapApiV1SwapTrackHisorders(self.extend(request, paramsUntil))
                 else:
-                    response = await self.contractPrivatePostSwapApiV3SwapHisorders(self.extend(request, paramsUntil))
-            elif self.safe_bool(market, 'future', False):
+                    return await self.contractPrivatePostSwapApiV3SwapHisorders(self.extend(request, paramsUntil))
+            elif market['future']:
                 request['symbol'] = market['settleId']
                 if trigger is True:
-                    response = await self.contractPrivatePostApiV1ContractTriggerHisorders(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostApiV1ContractTriggerHisorders(self.extend(request, paramsUntil))
                 elif stopLossTakeProfit:
-                    response = await self.contractPrivatePostApiV1ContractTpslHisorders(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostApiV1ContractTpslHisorders(self.extend(request, paramsUntil))
                 elif trailing:
-                    response = await self.contractPrivatePostApiV1ContractTrackHisorders(self.extend(request, paramsUntil))
+                    return await self.contractPrivatePostApiV1ContractTrackHisorders(self.extend(request, paramsUntil))
                 else:
-                    response = await self.contractPrivatePostApiV3ContractHisorders(self.extend(request, paramsUntil))
-        orders = self.safe_list(response, 'data')
-        if orders is None:
-            orders = self.safe_list(self.safe_dict(response, 'data'), 'orders', [])
-        return self.parse_orders(orders, market, since, limit)
+                    return await self.contractPrivatePostApiV3ContractHisorders(self.extend(request, paramsUntil))
+        return None
 
     async def fetch_closed_contract_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         if symbol is None:
@@ -3975,7 +4670,7 @@ class htx(Exchange, ImplicitAPI):
             await self.load_markets()
         request = {}
         market = self.market(symbol)
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             trigger = self.safe_bool_2(params, 'stop', 'trigger')
             stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit', False)
             stopLoss = self.safe_bool(params, 'stopLoss', False)
@@ -4043,7 +4738,7 @@ class htx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4092,7 +4787,7 @@ class htx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4133,21 +4828,24 @@ class htx(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        response = await self.fetch_open_orders_response(market, limit, params)
+        return self.parse_orders_response(response, market, since, limit)
+
+    async def fetch_open_orders_response(self, market: Market, limit: Int, params: dict = {}) -> dict:
         request = {}
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenOrders', market, paramsMarketType, 'linear')
         isLinear = (subType == 'linear')
-        response = None
         if marketType == 'spot':
-            if symbol is not None:
-                request['symbol'] = self.safe_string(market, 'id')
+            if market is not None:
+                request['symbol'] = market['id']
             # todo replace with fetchAccountIdByType
             accountId = self.safe_string(paramsSubType, 'account-id')
             if accountId is None:
                 # pick the first account
-                await self.load_accounts()
-                for i in range(0, len(self.accounts)):
-                    account = self.accounts[i]
+                accounts = await self.load_accounts()
+                for i in range(0, len(accounts)):
+                    account = self.safe_dict(accounts, i)
                     if self.safe_string(account, 'type') == 'spot':
                         accountId = self.safe_string(account, 'id')
                         if accountId is not None:
@@ -4156,11 +4854,11 @@ class htx(Exchange, ImplicitAPI):
             if limit is not None:
                 request['size'] = limit
             paramsOmitted = self.omit(paramsSubType, 'account-id')
-            response = await self.spotPrivateGetV1OrderOpenOrders(self.extend(request, paramsOmitted))
+            return await self.spotPrivateGetV1OrderOpenOrders(self.extend(request, paramsOmitted))
         else:
-            if symbol is not None:
+            if market is not None:
                 # throw new ArgumentsRequired (this.id + ' fetchOpenOrders() requires a symbol argument');
-                request['contract_code'] = self.safe_string(market, 'id')
+                request['contract_code'] = market['id']
             if limit is not None:
                 if isLinear:
                     request['limit'] = limit
@@ -4184,29 +4882,29 @@ class htx(Exchange, ImplicitAPI):
                         request['type'] = 'sl'
                     elif takeProfit:
                         request['type'] = 'tp'
-                    response = await self.contractPrivateGetV5AlgoOrderOpens(self.extend(request, paramsOmitted))
+                    return await self.contractPrivateGetV5AlgoOrderOpens(self.extend(request, paramsOmitted))
                 else:
-                    response = await self.contractPrivateGetV5TradeOrderOpens(self.extend(request, paramsOmitted))
+                    return await self.contractPrivateGetV5TradeOrderOpens(self.extend(request, paramsOmitted))
             elif subType == 'inverse':
                 if marketType == 'swap':
                     if trigger is True:
-                        response = await self.contractPrivatePostSwapApiV1SwapTriggerOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostSwapApiV1SwapTriggerOpenorders(self.extend(request, paramsOmitted))
                     elif stopLossTakeProfit:
-                        response = await self.contractPrivatePostSwapApiV1SwapTpslOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostSwapApiV1SwapTpslOpenorders(self.extend(request, paramsOmitted))
                     elif trailing:
-                        response = await self.contractPrivatePostSwapApiV1SwapTrackOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostSwapApiV1SwapTrackOpenorders(self.extend(request, paramsOmitted))
                     else:
-                        response = await self.contractPrivatePostSwapApiV1SwapOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostSwapApiV1SwapOpenorders(self.extend(request, paramsOmitted))
                 elif marketType == 'future':
                     request['symbol'] = self.safe_string(market, 'settleId', 'usdt')
                     if trigger is True:
-                        response = await self.contractPrivatePostApiV1ContractTriggerOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostApiV1ContractTriggerOpenorders(self.extend(request, paramsOmitted))
                     elif stopLossTakeProfit:
-                        response = await self.contractPrivatePostApiV1ContractTpslOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostApiV1ContractTpslOpenorders(self.extend(request, paramsOmitted))
                     elif trailing:
-                        response = await self.contractPrivatePostApiV1ContractTrackOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostApiV1ContractTrackOpenorders(self.extend(request, paramsOmitted))
                     else:
-                        response = await self.contractPrivatePostApiV1ContractOpenorders(self.extend(request, paramsOmitted))
+                        return await self.contractPrivatePostApiV1ContractOpenorders(self.extend(request, paramsOmitted))
         #
         # spot
         #
@@ -4467,10 +5165,7 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1780739390596
         #     }
         #
-        orders = self.safe_list(response, 'data')
-        if orders is None:
-            orders = self.safe_list(self.safe_dict(response, 'data'), 'orders', [])
-        return self.parse_orders(orders, market, since, limit)
+        return None
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
@@ -4480,13 +5175,13 @@ class htx(Exchange, ImplicitAPI):
             'filled': 'closed',
             'canceled': 'canceled',
             'submitted': 'open',
-            'created': 'open',  # For stop orders
+            'created': 'open',
             # contract
             '1': 'open',
             '2': 'open',
             '3': 'open',
             '4': 'open',
-            '5': 'canceled',  # partially matched
+            '5': 'canceled',
             '6': 'closed',
             '7': 'canceled',
             '11': 'canceling',
@@ -4748,11 +5443,10 @@ class htx(Exchange, ImplicitAPI):
             feeCurrencyId = self.safe_string_2(order, 'fee_asset', 'fee_currency')
             if feeCurrencyId is not None:
                 feeCurrency = self.safe_currency_code(feeCurrencyId)
+            elif side == 'sell':
+                feeCurrency = self.safe_string(marketResolved, 'quote')
             else:
-                if side == 'sell':
-                    feeCurrency = self.safe_string(marketResolved, 'quote')
-                else:
-                    feeCurrency = self.safe_string(marketResolved, 'base')
+                feeCurrency = self.safe_string(marketResolved, 'base')
             fee = {
                 'cost': feeCost,
                 'currency': feeCurrency,
@@ -4810,7 +5504,7 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return await self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -4838,7 +5532,7 @@ class htx(Exchange, ImplicitAPI):
 
     async def create_spot_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         helper function to build request
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -4861,18 +5555,11 @@ class htx(Exchange, ImplicitAPI):
         sideStr = side
         market = self.market(symbol)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrder', params)
-        accountId = await self.fetch_account_id_by_type(self.safe_string(market, 'type', ''), marginMode, symbol)
+        accountId = await self.fetch_account_id_by_type(market['type'], marginMode, symbol)
         request = {
             # spot -----------------------------------------------------------
             'account-id': accountId,
             'symbol': market['id'],
-            # 'type': side + '-' + type, // buy-market, sell-market, buy-limit, sell-limit, buy-ioc, sell-ioc, buy-limit-maker, sell-limit-maker, buy-stop-limit, sell-stop-limit, buy-limit-fok, sell-limit-fok, buy-stop-limit-fok, sell-stop-limit-fok
-            # 'amount': this.amountToPrecision (symbol, amount), // for buy market orders it's the order cost
-            # 'price': this.priceToPrecision (symbol, price),
-            # 'source': 'spot-api', // optional, spot-api, margin-api = isolated margin, super-margin-api = cross margin, c2c-margin-api
-            # 'client-order-id': clientOrderId, // optional, max 64 chars, must be unique within 8 hours
-            # 'stop-price': this.priceToPrecision (symbol, stopPrice), // trigger price for stop limit orders
-            # 'operator': 'gte', // gte, lte, trigger price condition
         }
         orderType = typeStr.replace('buy-', '')
         orderType = orderType.replace('sell-', '')
@@ -4904,7 +5591,7 @@ class htx(Exchange, ImplicitAPI):
         request['type'] = sideStr + '-' + orderType
         clientOrderId = self.safe_string_2(paramsPostOnly, 'clientOrderId', 'client-order-id')  # must be 64 chars max and unique within 24 hours
         if clientOrderId is None:
-            broker = self.safe_dict(self.options, 'broker', {})
+            broker = self.options['broker']
             brokerId = self.safe_string(broker, 'id', '')
             request['client-order-id'] = brokerId + self.uuid()
         else:
@@ -4927,7 +5614,7 @@ class htx(Exchange, ImplicitAPI):
                 quoteAmount = self.amount_to_precision(symbol, cost)
             elif createMarketBuyOrderRequiresPrice:
                 if price is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                 else:
                     # despite that cost = amount * price is in quote currency and should have quote precision
                     # the exchange API requires the cost supplied in 'amount' to be of base precision
@@ -4946,7 +5633,15 @@ class htx(Exchange, ImplicitAPI):
         limitOrderTypes = self.safe_dict(options, 'limitOrderTypes', {})
         if orderType in limitOrderTypes:
             request['price'] = self.price_to_precision(symbol, price)
-        paramsOmitted = self.omit(paramsCost, ['triggerPrice', 'stopPrice', 'stop-price', 'clientOrderId', 'client-order-id', 'operator', 'timeInForce'])
+        paramsOmitted = self.omit(paramsCost, [
+            'triggerPrice',
+            'stopPrice',
+            'stop-price',
+            'clientOrderId',
+            'client-order-id',
+            'operator',
+            'timeInForce',
+        ])
         return self.extend(request, paramsOmitted)
 
     def create_contract_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
@@ -4954,28 +5649,30 @@ class htx(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        helper function to build request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.timeInForce]: supports 'IOC' and 'FOK'
-        :param float [params.trailingPercent]: *contract only* the percent to trail away from the current market price
-        :param float [params.trailingTriggerPrice]: *contract only* the price to trigger a trailing order, default uses the price argument
-        :param dict [params.takeProfit]: *takeProfit object in params, linear swap only* containing the triggerPrice at which the attached take profit order will be triggered
-        :param float [params.takeProfit.triggerPrice]: take profit trigger price
-        :param float [params.takeProfit.price]: take profit order price take profit orders
-        :param str [params.takeProfit.type]: market is the default, limit, optimal_5, optimal_10, optimal_20
-        :param dict [params.stopLoss]: *stopLoss object in params, linear swap only* containing the triggerPrice at which the attached stop loss order will be triggered
-        :param float [params.stopLoss.triggerPrice]: stop loss trigger price
-        :param float [params.stopLoss.price]: stop loss order price for stop loss orders
-        :param str [params.stopLoss.type]: market is the default, limit, optimal_5, optimal_10, optimal_20
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name htx#createContractOrderRequest
+        # @description helper function to build request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much you want to trade in units of the base currency
+        # @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @param {string} [params.timeInForce] supports 'IOC' and 'FOK'
+        # @param {float} [params.trailingPercent] *contract only* the percent to trail away from the current market price
+        # @param {float} [params.trailingTriggerPrice] *contract only* the price to trigger a trailing order, default uses the price argument
+        # @param {object} [params.takeProfit] *takeProfit object in params, linear swap only* containing the triggerPrice at which the attached take profit order will be triggered
+        # @param {float} [params.takeProfit.triggerPrice] take profit trigger price
+        # @param {float} [params.takeProfit.price] take profit order price take profit orders
+        # @param {string} [params.takeProfit.type] market is the default, limit, optimal_5, optimal_10, optimal_20
+        # @param {object} [params.stopLoss] *stopLoss object in params, linear swap only* containing the triggerPrice at which the attached stop loss order will be triggered
+        # @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
+        # @param {float} [params.stopLoss.price] stop loss order price for stop loss orders
+        # @param {string} [params.stopLoss.type] market is the default, limit, optimal_5, optimal_10, optimal_20
+        # @returns {object} request to be sent to the exchange
+        #
         market = self.market(symbol)
         request = {
             'contract_code': market['id'],
@@ -5100,25 +5797,38 @@ class htx(Exchange, ImplicitAPI):
                 if not isTrailingPercentOrder:
                     request['order_price_type'] = orderType
                 request['lever_rate'] = self.safe_integer_n(query, ['leverRate', 'lever_rate', 'leverage'], 1)
-        broker = self.safe_dict(self.options, 'broker', {})
+        broker = self.options['broker']
         brokerId = self.safe_string(broker, 'id')
         request['channel_code'] = brokerId
-        paramsOmitted = self.omit(query, ['reduceOnly', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'triggerType', 'leverRate', 'timeInForce', 'leverage', 'trailingPercent', 'trailingTriggerPrice', 'hedged'])
+        paramsOmitted = self.omit(query, [
+            'reduceOnly',
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'triggerType',
+            'leverRate',
+            'timeInForce',
+            'leverage',
+            'trailingPercent',
+            'trailingTriggerPrice',
+            'hedged',
+        ])
         return self.extend(request, paramsOmitted)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
 
-        https://huobiapi.github.io/docs/spot/v1/en/#place-a-new-order                       # spot, margin
-        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-an-order            # coin-m swap
-        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-trigger-order       # coin-m swap trigger
-        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19588768fe7  # usdt-m swap cross and isolated
-        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b933812c9  # usdt-m swap cross and isolated trigger and trailing orders
+        https://huobiapi.github.io/docs/spot/v1/en/#place-a-new-order                       // spot, margin
+        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-an-order            // coin-m swap
+        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-trigger-order       // coin-m swap trigger
+        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19588768fe7 // usdt-m swap cross and isolated
+        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b933812c9 // usdt-m swap cross and isolated trigger and trailing orders
         https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-set-a-take-profit-and-stop-loss-order-for-an-existing-position
         https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-set-a-take-profit-and-stop-loss-order-for-an-existing-position
-        https://huobiapi.github.io/docs/dm/v1/en/#place-an-order                            # coin-m futures
-        https://huobiapi.github.io/docs/dm/v1/en/#place-trigger-order                       # coin-m futures contract trigger
+        https://huobiapi.github.io/docs/dm/v1/en/#place-an-order                            // coin-m futures
+        https://huobiapi.github.io/docs/dm/v1/en/#place-trigger-order                       // coin-m futures contract trigger
 
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -5131,7 +5841,7 @@ class htx(Exchange, ImplicitAPI):
         :param float [params.stopLossPrice]: *contract only* the price a stop-loss order is triggered at
         :param float [params.takeProfitPrice]: *contract only* the price a take-profit order is triggered at
         :param str [params.operator]: *spot and margin only* gte or lte, trigger price condition
-        :param str [params.offset]: *contract only* 'both'(linear only), 'open', or 'close', required in hedge mode and for inverse markets
+        :param str [params.offset]: *contract only* 'both' (linear only), 'open', or 'close', required in hedge mode and for inverse markets
         :param bool [params.postOnly]: *contract only* True or False
         :param int [params.leverRate]: *contract only* required for all contract orders except tpsl, leverage greater than 20x requires prior approval of high-leverage agreement
         :param str [params.timeInForce]: supports 'IOC' and 'FOK'
@@ -5162,45 +5872,37 @@ class htx(Exchange, ImplicitAPI):
         isTrigger = triggerPrice is not None
         isStopLossTriggerOrder = stopLossTriggerPrice is not None
         isTakeProfitTriggerOrder = takeProfitTriggerPrice is not None
-        response = None
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             if isTrailingPercentOrder:
                 raise NotSupported(self.id + ' createOrder() does not support trailing orders for spot markets')
             spotRequest = await self.create_spot_order_request(symbol, type, side, amount, price, params)
-            response = await self.spotPrivatePostV1OrderOrdersPlace(spotRequest)
-        else:
-            contractRequest = self.create_contract_order_request(symbol, type, side, amount, price, params)
-            if self.safe_bool(market, 'linear', False):
-                if isTrigger or isStopLossTriggerOrder or isTakeProfitTriggerOrder or isTrailingPercentOrder:
-                    response = await self.contractPrivatePostV5AlgoOrder(contractRequest)
-                else:
-                    response = await self.contractPrivatePostV5TradeOrder(contractRequest)
-            elif self.safe_bool(market, 'inverse', False):
-                offset = self.safe_string(params, 'offset')
-                if offset is None:
-                    raise ArgumentsRequired(self.id + ' createOrder () requires an extra parameter params["offset"] to be set to "open" or "close" when placing orders in inverse markets')
-                if self.safe_bool(market, 'swap', False):
-                    if isTrigger:
-                        response = await self.contractPrivatePostSwapApiV1SwapTriggerOrder(contractRequest)
-                    elif isStopLossTriggerOrder or isTakeProfitTriggerOrder:
-                        response = await self.contractPrivatePostSwapApiV1SwapTpslOrder(contractRequest)
-                    elif isTrailingPercentOrder:
-                        response = await self.contractPrivatePostSwapApiV1SwapTrackOrder(contractRequest)
-                    else:
-                        response = await self.contractPrivatePostSwapApiV1SwapOrder(contractRequest)
-                elif self.safe_bool(market, 'future', False):
-                    if isTrigger:
-                        response = await self.contractPrivatePostApiV1ContractTriggerOrder(contractRequest)
-                    elif isStopLossTriggerOrder or isTakeProfitTriggerOrder:
-                        response = await self.contractPrivatePostApiV1ContractTpslOrder(contractRequest)
-                    elif isTrailingPercentOrder:
-                        response = await self.contractPrivatePostApiV1ContractTrackOrder(contractRequest)
-                    else:
-                        response = await self.contractPrivatePostApiV1ContractOrder(contractRequest)
-        #
-        # spot
-        #
-        #     {"status":"ok","data":"438398393065481"}
+            spotResponse = await self.spotPrivatePostV1OrderOrdersPlace(spotRequest)
+            #
+            #     {"status":"ok","data":"438398393065481"}
+            #
+            return self.safe_order({
+                'info': spotResponse,
+                'id': self.safe_string(spotResponse, 'data'),
+                'timestamp': None,
+                'datetime': None,
+                'lastTradeTimestamp': None,
+                'status': None,
+                'symbol': None,
+                'type': type,
+                'side': side,
+                'price': price,
+                'amount': amount,
+                'filled': None,
+                'remaining': None,
+                'cost': None,
+                'trades': None,
+                'fee': None,
+                'clientOrderId': None,
+                'average': None,
+            }, market)
+        contractRequest = self.create_contract_order_request(symbol, type, side, amount, price, params)
+        isTpsl = isStopLossTriggerOrder or isTakeProfitTriggerOrder
+        response = await self.create_contract_order_response(market, contractRequest, isTrigger, isTpsl, isTrailingPercentOrder, params)
         #
         # swap and future
         #
@@ -5254,29 +5956,8 @@ class htx(Exchange, ImplicitAPI):
         #     }
         #
         result = None
-        if self.safe_bool(market, 'spot', False):
-            return self.safe_order({
-                'info': response,
-                'id': self.safe_string(response, 'data'),
-                'timestamp': None,
-                'datetime': None,
-                'lastTradeTimestamp': None,
-                'status': None,
-                'symbol': None,
-                'type': type,
-                'side': side,
-                'price': price,
-                'amount': amount,
-                'filled': None,
-                'remaining': None,
-                'cost': None,
-                'trades': None,
-                'fee': None,
-                'clientOrderId': None,
-                'average': None,
-            }, market)
-        elif self.safe_bool(market, 'linear', False):
-            if isTrigger or isTrailingPercentOrder or isStopLossTriggerOrder or isTakeProfitTriggerOrder:
+        if market['linear']:
+            if isTrigger or isTrailingPercentOrder or isTpsl:
                 data = self.safe_list(response, 'data', [])
                 result = self.safe_dict(data, 0, {})
             else:
@@ -5300,6 +5981,33 @@ class htx(Exchange, ImplicitAPI):
         if result is None:
             raise NullResponse(self.id + ' parseOrder() returned empty response')
         return self.parse_order(self.extend({}, result), market)
+
+    async def create_contract_order_response(self, market: MarketInterface, contractRequest: dict, isTrigger: bool, isTpsl: bool, isTrailingPercentOrder: bool, params: dict = {}) -> dict:
+        if market['linear']:
+            if isTrigger or isTpsl or isTrailingPercentOrder:
+                return await self.contractPrivatePostV5AlgoOrder(contractRequest)
+            return await self.contractPrivatePostV5TradeOrder(contractRequest)
+        if market['inverse']:
+            offset = self.safe_string(params, 'offset')
+            if offset is None:
+                raise ArgumentsRequired(self.id + ' createOrder () requires an extra parameter params["offset"] to be set to "open" or "close" when placing orders in inverse markets')
+            if market['swap']:
+                if isTrigger:
+                    return await self.contractPrivatePostSwapApiV1SwapTriggerOrder(contractRequest)
+                elif isTpsl:
+                    return await self.contractPrivatePostSwapApiV1SwapTpslOrder(contractRequest)
+                elif isTrailingPercentOrder:
+                    return await self.contractPrivatePostSwapApiV1SwapTrackOrder(contractRequest)
+                return await self.contractPrivatePostSwapApiV1SwapOrder(contractRequest)
+            elif market['future']:
+                if isTrigger:
+                    return await self.contractPrivatePostApiV1ContractTriggerOrder(contractRequest)
+                elif isTpsl:
+                    return await self.contractPrivatePostApiV1ContractTpslOrder(contractRequest)
+                elif isTrailingPercentOrder:
+                    return await self.contractPrivatePostApiV1ContractTrackOrder(contractRequest)
+                return await self.contractPrivatePostApiV1ContractOrder(contractRequest)
+        return None
 
     async def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -5325,9 +6033,8 @@ class htx(Exchange, ImplicitAPI):
             marketId = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 symbol = marketId
-            else:
-                if symbol != marketId:
-                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
+            elif symbol != marketId:
+                raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
             amount = self.safe_number(rawOrder, 'amount')
@@ -5337,30 +6044,12 @@ class htx(Exchange, ImplicitAPI):
             if currentMarginMode is not None:
                 if marginMode is None:
                     marginMode = currentMarginMode
-                else:
-                    if marginMode != currentMarginMode:
-                        raise BadRequest(self.id + ' createOrders() requires all orders to have the same margin mode (isolated or cross)')
+                elif marginMode != currentMarginMode:
+                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same margin mode (isolated or cross)')
             market = self.market(symbol)
-            orderRequest = None
-            if self.safe_bool(market, 'spot', False):
-                orderRequest = await self.create_spot_order_request(marketId, type, side, amount, price, orderParams)
-            else:
-                orderRequest = self.create_contract_order_request(marketId, type, side, amount, price, orderParams)
-            orderRequest = self.omit(orderRequest, 'marginMode')
-            ordersRequests.append(orderRequest)
-        request = {}
-        response = None
-        if self.safe_bool(market, 'spot', False):
-            response = await self.privatePostOrderBatchOrders(ordersRequests)
-        else:
-            if self.safe_bool(market, 'linear', False):
-                response = await self.contractPrivatePostV5TradeBatchOrders(ordersRequests)
-            elif self.safe_bool(market, 'inverse', False):
-                request['orders_data'] = ordersRequests
-                if self.safe_bool(market, 'swap', False):
-                    response = await self.contractPrivatePostSwapApiV1SwapBatchorder(request)
-                elif self.safe_bool(market, 'future', False):
-                    response = await self.contractPrivatePostApiV1ContractBatchorder(request)
+            orderRequest = await self.create_spot_order_request(marketId, type, side, amount, price, orderParams) if (market['spot']) else self.create_contract_order_request(marketId, type, side, amount, price, orderParams)
+            ordersRequests.append(self.omit(orderRequest, 'marginMode'))
+        response = await self.create_orders_response(market, ordersRequests)
         #
         # spot
         #
@@ -5436,8 +6125,23 @@ class htx(Exchange, ImplicitAPI):
                 batchData = self.safe_dict(response, 'data', {})
                 success = self.safe_list(batchData, 'success', [])
                 errors = self.safe_list(batchData, 'errors', [])
-                result = self.array_concat(success, errors)
+                result = (success + errors)
         return self.parse_orders(result, market)
+
+    async def create_orders_response(self, market: Market, ordersRequests: list) -> dict:
+        if self.safe_bool(market, 'spot', False):
+            return await self.privatePostOrderBatchOrders(ordersRequests)
+        if self.safe_bool(market, 'linear', False):
+            return await self.contractPrivatePostV5TradeBatchOrders(ordersRequests)
+        if self.safe_bool(market, 'inverse', False):
+            request = {
+                'orders_data': ordersRequests,
+            }
+            if self.safe_bool(market, 'swap', False):
+                return await self.contractPrivatePostSwapApiV1SwapBatchorder(request)
+            elif self.safe_bool(market, 'future', False):
+                return await self.contractPrivatePostApiV1ContractBatchorder(request)
+        return None
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5464,34 +6168,40 @@ class htx(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('cancelOrder', market, paramsMarketType)
         isLinear = (subType == 'linear')
-        request = {
-            # spot -----------------------------------------------------------
-            # 'order-id': 'id',
-            # 'symbol': market['id'],
-            # 'client-order-id': clientOrderId,
-            # contracts ------------------------------------------------------
-            # 'order_id': id,
-            # 'client_order_id': clientOrderId,
-            # 'contract_code': market['id'],
-            # 'pair': 'BTC-USDT',
-            # 'contract_type': 'this_week', // swap, this_week, next_week, quarter, next_ quarter
-        }
         trigger = self.safe_bool_2(paramsSubType, 'stop', 'trigger')
         stopLossTakeProfit = self.safe_bool_n(paramsSubType, ['stopLossTakeProfit', 'stopLoss', 'takeProfit'])
         trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        response = await self.cancel_order_response(id, market, marketType, isLinear, trigger, stopLossTakeProfit, trailing, paramsSubType)
+        result = None
+        if isLinear:
+            if (trigger is True) or (stopLossTakeProfit is True) or (trailing):
+                data = self.safe_list(response, 'data', [])
+                result = self.safe_dict(data, 0, {})
+            else:
+                result = self.safe_dict(response, 'data', {})
+        else:
+            result = response
+        if result is None:
+            raise NullResponse(self.id + ' parseOrder() returned empty response')
+        return self.extend(self.parse_order(self.extend({}, result), market), {
+            'id': id,
+            'status': 'canceled',
+        })
+
+    async def cancel_order_response(self, id: str, market: Market, marketType: str, isLinear: bool, trigger: Bool, stopLossTakeProfit: Bool, trailing: bool, paramsSubType: dict) -> dict:
+        request = {}
         query = self.omit(paramsSubType, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit'])
-        response = None
         if marketType == 'spot':
             clientOrderId = self.safe_string_2(query, 'client-order-id', 'clientOrderId')
             if clientOrderId is None:
                 request['order-id'] = id
-                response = await self.spotPrivatePostV1OrderOrdersOrderIdSubmitcancel(self.extend(request, query))
+                return await self.spotPrivatePostV1OrderOrdersOrderIdSubmitcancel(self.extend(request, query))
             else:
                 request['client-order-id'] = clientOrderId
                 query = self.omit(query, ['client-order-id', 'clientOrderId'])
-                response = await self.spotPrivatePostV1OrderOrdersSubmitCancelClientOrder(self.extend(request, query))
+                return await self.spotPrivatePostV1OrderOrdersSubmitCancelClientOrder(self.extend(request, query))
         else:
-            if symbol is None:
+            if market is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
             clientOrderId = self.safe_string_n(query, ['client_order_id', 'clientOrderId', 'algo_client_order_id'])
             if not (isLinear and ((trigger is True) or (stopLossTakeProfit is True) or (trailing))):
@@ -5500,14 +6210,14 @@ class htx(Exchange, ImplicitAPI):
                 else:
                     request['client_order_id'] = clientOrderId
                     query = self.omit(query, ['client_order_id', 'clientOrderId'])
-            if self.safe_bool(market, 'future', False):
+            if market['future']:
                 request['symbol'] = self.safe_string(market, 'settleId')
             else:
-                request['contract_code'] = self.safe_string(market, 'id')
+                request['contract_code'] = market['id']
             if isLinear:
                 if (trigger is True) or (stopLossTakeProfit is True) or (trailing):
                     requestItem = {
-                        'contract_code': self.safe_string(market, 'id'),
+                        'contract_code': market['id'],
                     }
                     if clientOrderId is None:
                         requestItem['algo_id'] = id
@@ -5516,28 +6226,28 @@ class htx(Exchange, ImplicitAPI):
                         requestItem['algo_client_order_id'] = clientOrderId
                         query = self.omit(query, ['client_order_id', 'clientOrderId', 'algo_client_order_id'])
                     requestBody = [self.extend(requestItem, query)]
-                    response = await self.contractPrivatePostV5AlgoCancelOrders(requestBody)
+                    return await self.contractPrivatePostV5AlgoCancelOrders(requestBody)
                 else:
-                    response = await self.contractPrivatePostV5TradeCancelOrder(self.extend(request, query))
-            elif self.safe_bool(market, 'inverse', False):
-                if self.safe_bool(market, 'swap', False):
+                    return await self.contractPrivatePostV5TradeCancelOrder(self.extend(request, query))
+            elif market['inverse']:
+                if market['swap']:
                     if trigger is True:
-                        response = await self.contractPrivatePostSwapApiV1SwapTriggerCancel(self.extend(request, query))
+                        return await self.contractPrivatePostSwapApiV1SwapTriggerCancel(self.extend(request, query))
                     elif stopLossTakeProfit is True:
-                        response = await self.contractPrivatePostSwapApiV1SwapTpslCancel(self.extend(request, query))
+                        return await self.contractPrivatePostSwapApiV1SwapTpslCancel(self.extend(request, query))
                     elif trailing:
-                        response = await self.contractPrivatePostSwapApiV1SwapTrackCancel(self.extend(request, query))
+                        return await self.contractPrivatePostSwapApiV1SwapTrackCancel(self.extend(request, query))
                     else:
-                        response = await self.contractPrivatePostSwapApiV1SwapCancel(self.extend(request, query))
-                elif self.safe_bool(market, 'future', False):
+                        return await self.contractPrivatePostSwapApiV1SwapCancel(self.extend(request, query))
+                elif market['future']:
                     if trigger is True:
-                        response = await self.contractPrivatePostApiV1ContractTriggerCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractTriggerCancel(self.extend(request, query))
                     elif stopLossTakeProfit is True:
-                        response = await self.contractPrivatePostApiV1ContractTpslCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractTpslCancel(self.extend(request, query))
                     elif trailing:
-                        response = await self.contractPrivatePostApiV1ContractTrackCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractTrackCancel(self.extend(request, query))
                     else:
-                        response = await self.contractPrivatePostApiV1ContractCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractCancel(self.extend(request, query))
             else:
                 raise NotSupported(self.id + ' cancelOrder() does not support ' + marketType + ' markets')
         #
@@ -5587,21 +6297,7 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1737103890390
         #     }
         #
-        result = None
-        if isLinear:
-            if (trigger is True) or (stopLossTakeProfit is True) or (trailing):
-                data = self.safe_list(response, 'data', [])
-                result = self.safe_dict(data, 0, {})
-            else:
-                result = self.safe_dict(response, 'data', {})
-        else:
-            result = response
-        if result is None:
-            raise NullResponse(self.id + ' parseOrder() returned empty response')
-        return self.extend(self.parse_order(self.extend({}, result), market), {
-            'id': id,
-            'status': 'canceled',
-        })
+        return None
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -5622,20 +6318,17 @@ class htx(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrders', market, params)
-        request = {
-            # spot -----------------------------------------------------------
-            # 'order-ids': ids.join (','), // max 50
-            # 'client-order-ids': ids.join (','), // max 50
-            # contracts ------------------------------------------------------
-            # 'order_id': id, // comma separated, max 10
-            # 'client_order_id': clientOrderId, // comma separated, max 10
-            # 'contract_code': market['id'],
-            # 'symbol': market['settleId'],
-        }
         trigger = self.safe_bool_2(paramsMarketType, 'stop', 'trigger')
         stopLossTakeProfit = self.safe_bool(paramsMarketType, 'stopLossTakeProfit', False)
+        response = await self.cancel_orders_response(ids, market, marketType, trigger, stopLossTakeProfit, paramsMarketType)
+        if (self.safe_bool(market, 'linear', False)) and (trigger is not True) and not stopLossTakeProfit:
+            return self.parse_cancel_orders(response)
+        data = self.safe_dict(response, 'data')
+        return self.parse_cancel_orders(data)
+
+    async def cancel_orders_response(self, ids: list[str], market: Market, marketType: str, trigger: Bool, stopLossTakeProfit: bool, paramsMarketType: dict) -> dict:
+        request = {}
         query = self.omit(paramsMarketType, ['stop', 'stopLossTakeProfit', 'trigger'])
-        response = None
         if marketType == 'spot':
             clientOrderIds = self.safe_string_list(query, ['client-order-ids', 'clientOrderIds', 'client-order-id', 'clientOrderId'])
             if clientOrderIds is None:
@@ -5643,47 +6336,48 @@ class htx(Exchange, ImplicitAPI):
             else:
                 request['client-order-ids'] = clientOrderIds
                 query = self.omit(query, ['client-order-id', 'client-order-ids', 'clientOrderId', 'clientOrderIds'])
-            response = await self.spotPrivatePostV1OrderOrdersBatchcancel(self.extend(request, query))
+            return await self.spotPrivatePostV1OrderOrdersBatchcancel(self.extend(request, query))
         else:
-            if symbol is None:
+            if market is None:
                 raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument')
-            clientOrderIds = self.safe_value_2(query, 'client_order_id', 'clientOrderId')
-            clientOrderIds = self.safe_value_2(query, 'client_order_ids', 'clientOrderIds', clientOrderIds)
-            clientOrderIdsString = self.safe_string_n(query, ['client_order_ids', 'clientOrderIds', 'client_order_id', 'clientOrderId'])
-            query = self.omit(query, ['client_order_id', 'client_order_ids', 'clientOrderId', 'clientOrderIds'])
-            if not self.safe_bool(market, 'linear', False):
-                if clientOrderIds is None:
-                    request['order_id'] = ','.join(ids)
-                else:
+            clientOrderIdKeys = ['client_order_ids', 'clientOrderIds', 'client_order_id', 'clientOrderId']
+            clientOrderIds = self.safe_list_n(query, clientOrderIdKeys)
+            clientOrderIdsString = self.safe_string_n(query, clientOrderIdKeys)
+            query = self.omit(query, clientOrderIdKeys)
+            if not market['linear']:
+                if clientOrderIds is not None:
                     request['client_order_id'] = clientOrderIds
-            if self.safe_bool(market, 'future', False):
+                elif clientOrderIdsString is not None:
+                    request['client_order_id'] = clientOrderIdsString
+                else:
+                    request['order_id'] = ','.join(ids)
+            if market['future']:
                 request['symbol'] = self.safe_string(market, 'settleId')
             else:
-                request['contract_code'] = self.safe_string(market, 'id')
-            if self.safe_bool(market, 'linear', False):
-                if clientOrderIds is None:
-                    request['order_id'] = ids
+                request['contract_code'] = market['id']
+            if market['linear']:
+                if clientOrderIds is not None:
+                    request['client_order_id'] = clientOrderIds
+                elif clientOrderIdsString is not None:
+                    request['client_order_id'] = clientOrderIdsString.split(',')
                 else:
-                    if clientOrderIdsString is not None:
-                        request['client_order_id'] = clientOrderIdsString.split(',')
-                    else:
-                        request['client_order_id'] = clientOrderIds
-                response = await self.contractPrivatePostV5TradeCancelBatchOrders(self.extend(request, query))
-            elif self.safe_bool(market, 'inverse', False):
-                if self.safe_bool(market, 'swap', False):
+                    request['order_id'] = ids
+                return await self.contractPrivatePostV5TradeCancelBatchOrders(self.extend(request, query))
+            elif market['inverse']:
+                if market['swap']:
                     if trigger is True:
-                        response = await self.contractPrivatePostSwapApiV1SwapTriggerCancel(self.extend(request, query))
+                        return await self.contractPrivatePostSwapApiV1SwapTriggerCancel(self.extend(request, query))
                     elif stopLossTakeProfit:
-                        response = await self.contractPrivatePostSwapApiV1SwapTpslCancel(self.extend(request, query))
+                        return await self.contractPrivatePostSwapApiV1SwapTpslCancel(self.extend(request, query))
                     else:
-                        response = await self.contractPrivatePostSwapApiV1SwapCancel(self.extend(request, query))
-                elif self.safe_bool(market, 'future', False):
+                        return await self.contractPrivatePostSwapApiV1SwapCancel(self.extend(request, query))
+                elif market['future']:
                     if trigger is True:
-                        response = await self.contractPrivatePostApiV1ContractTriggerCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractTriggerCancel(self.extend(request, query))
                     elif stopLossTakeProfit:
-                        response = await self.contractPrivatePostApiV1ContractTpslCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractTpslCancel(self.extend(request, query))
                     else:
-                        response = await self.contractPrivatePostApiV1ContractCancel(self.extend(request, query))
+                        return await self.contractPrivatePostApiV1ContractCancel(self.extend(request, query))
             else:
                 raise NotSupported(self.id + ' cancelOrders() does not support ' + marketType + ' markets')
         #
@@ -5759,12 +6453,9 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1780822053167
         #     }
         #
-        if (self.safe_bool(market, 'linear', False)) and (trigger is not True) and not stopLossTakeProfit:
-            return self.parse_cancel_orders(response)
-        data = self.safe_dict(response, 'data')
-        return self.parse_cancel_orders(data)
+        return None
 
-    def parse_cancel_orders(self, orders: dict):
+    def parse_cancel_orders(self, orders: dict) -> list[Order]:
         #
         #    {
         #        "success": [
@@ -5857,7 +6548,7 @@ class htx(Exchange, ImplicitAPI):
 
         https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-195894f0cf6
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: *contract only* if the orders are trigger trigger orders or not
         :param boolean [params.stopLossTakeProfit]: *contract only* if the orders are stop-loss or take-profit orders
@@ -5870,21 +6561,7 @@ class htx(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
-        request = {
-            # spot -----------------------------------------------------------
-            # 'account-id': account['id'],
-            # 'symbol': market['id'], // a list of comma-separated symbols, all symbols by default
-            # 'types' 'string', buy-market, sell-market, buy-limit, sell-limit, buy-ioc, sell-ioc, buy-stop-limit, sell-stop-limit, buy-limit-fok, sell-limit-fok, buy-stop-limit-fok, sell-stop-limit-fok
-            # 'side': 'buy', // or 'sell'
-            # 'size': 100, // the number of orders to cancel 1-100
-            # contract -------------------------------------------------------
-            # 'symbol': market['settleId'], // required
-            # 'contract_code': market['id'],
-            # 'contract_type': 'this_week', // swap, this_week, next_week, quarter, next_ quarter
-            # 'direction': 'buy': // buy, sell
-            # 'offset': 'open', // open, close
-        }
-        response = None
+        request = {}
         if marketType == 'spot':
             if symbol is not None:
                 request['symbol'] = self.safe_string(market, 'id')
@@ -5932,27 +6609,13 @@ class htx(Exchange, ImplicitAPI):
                 #         "ts": 1780899655629
                 #     }
                 #
-            elif self.safe_bool(market, 'inverse', False):
-                if self.safe_bool(market, 'swap', False):
-                    if trigger is True:
-                        response = await self.contractPrivatePostSwapApiV1SwapTriggerCancelall(self.extend(request, paramsOmitted))
-                    elif stopLossTakeProfit:
-                        response = await self.contractPrivatePostSwapApiV1SwapTpslCancelall(self.extend(request, paramsOmitted))
-                    elif trailing:
-                        response = await self.contractPrivatePostSwapApiV1SwapTrackCancelall(self.extend(request, paramsOmitted))
-                    else:
-                        response = await self.contractPrivatePostSwapApiV1SwapCancelall(self.extend(request, paramsOmitted))
-                elif self.safe_bool(market, 'future', False):
-                    if trigger is True:
-                        response = await self.contractPrivatePostApiV1ContractTriggerCancelall(self.extend(request, paramsOmitted))
-                    elif stopLossTakeProfit:
-                        response = await self.contractPrivatePostApiV1ContractTpslCancelall(self.extend(request, paramsOmitted))
-                    elif trailing:
-                        response = await self.contractPrivatePostApiV1ContractTrackCancelall(self.extend(request, paramsOmitted))
-                    else:
-                        response = await self.contractPrivatePostApiV1ContractCancelall(self.extend(request, paramsOmitted))
-            else:
+                if (trigger is not True) and not trailing and not stopLossTakeProfit:
+                    return self.parse_cancel_orders(response)
+                return self.parse_cancel_orders(self.safe_dict(response, 'data'))
+            if not self.safe_bool(market, 'inverse', False):
                 raise NotSupported(self.id + ' cancelAllOrders() does not support ' + marketType + ' markets')
+            query = self.extend(request, paramsOmitted)
+            inverseResponse = await self.cancel_all_inverse_orders_response(market, trigger, stopLossTakeProfit, trailing, query)
             #
             #     {
             #         "status": "ok",
@@ -5963,12 +6626,29 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": "1683435723755"
             #     }
             #
-            if (self.safe_bool(market, 'linear', False)) and ((trigger is not True) and (not trailing) and not stopLossTakeProfit):
-                return self.parse_cancel_orders(response)
-            data = self.safe_dict(response, 'data')
+            data = self.safe_dict(inverseResponse, 'data')
             return self.parse_cancel_orders(data)
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_inverse_orders_response(self, market: Market, trigger: Bool, stopLossTakeProfit: bool, trailing: bool, query: dict) -> dict:
+        if self.safe_bool(market, 'swap', False):
+            if trigger is True:
+                return await self.contractPrivatePostSwapApiV1SwapTriggerCancelall(query)
+            elif stopLossTakeProfit:
+                return await self.contractPrivatePostSwapApiV1SwapTpslCancelall(query)
+            elif trailing:
+                return await self.contractPrivatePostSwapApiV1SwapTrackCancelall(query)
+            return await self.contractPrivatePostSwapApiV1SwapCancelall(query)
+        elif self.safe_bool(market, 'future', False):
+            if trigger is True:
+                return await self.contractPrivatePostApiV1ContractTriggerCancelall(query)
+            elif stopLossTakeProfit:
+                return await self.contractPrivatePostApiV1ContractTpslCancelall(query)
+            elif trailing:
+                return await self.contractPrivatePostApiV1ContractTrackCancelall(query)
+            return await self.contractPrivatePostApiV1ContractCancelall(query)
+        return None
+
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -5982,8 +6662,9 @@ class htx(Exchange, ImplicitAPI):
             await self.load_markets()
         if timeout is None:
             raise ExchangeError(self.id + ' cancelAllOrdersAfter() missing timeout')
+        timeoutSeconds = self.parse_to_int(timeout / 1000) if (timeout > 0) else 0
         request = {
-            'timeout': self.parse_to_int(timeout / 1000) if (timeout > 0) else 0,
+            'timeout': timeoutSeconds,
         }
         response = await self.v2PrivatePostAlgoOrdersCancelAllAfter(self.extend(request, params))
         #
@@ -5998,7 +6679,7 @@ class htx(Exchange, ImplicitAPI):
         #
         return response
 
-    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None):
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "currency": "usdt",
@@ -6026,7 +6707,6 @@ class htx(Exchange, ImplicitAPI):
 
     async def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
-
         https://www.htx.com/en-us/opend/newApiPages/?id=7ec50029-7773-11ed-9966-0242ac110003
 
         fetch a dictionary of addresses for a currency, indexed by network
@@ -6055,12 +6735,12 @@ class htx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        parsed = self.parse_deposit_addresses(data, [self.safe_string(currency, 'code', '')], False)
+        parsed = self.parse_deposit_addresses(data, [currency['code']], False)
         return self.index_by(parsed, 'network')
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.htx.com/en-us/opend/newApiPages/?id=7ec50029-7773-11ed-9966-0242ac110003
 
@@ -6073,7 +6753,7 @@ class htx(Exchange, ImplicitAPI):
         currency = self.currency(code)
         networkCode, paramsOmited = self.handle_network_code_and_params(params)
         indexedAddresses = await self.fetch_deposit_addresses_by_network(code, paramsOmited)
-        selectedNetworkCode = self.select_network_key_from_networks(self.safe_string(currency, 'code', ''), networkCode, indexedAddresses, True)
+        selectedNetworkCode = self.select_network_key_from_networks(currency['code'], networkCode, indexedAddresses, True)
         return self.safe_dict(indexedAddresses, selectedNetworkCode)
 
     async def fetch_withdraw_addresses(self, code: str, note: Str = None, networkCode: Str = None, params: dict = {}) -> list[DepositAddress]:
@@ -6099,7 +6779,7 @@ class htx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        allAddresses = self.parse_deposit_addresses(data, [self.safe_string(currency, 'code', '')], False)
+        allAddresses = self.parse_deposit_addresses(data, [currency['code']], False)
         addresses = []
         for i in range(0, len(allAddresses)):
             address = allAddresses[i]
@@ -6111,7 +6791,6 @@ class htx(Exchange, ImplicitAPI):
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://www.htx.com/en-us/opend/newApiPages/?id=7ec4f050-7773-11ed-9966-0242ac110003
 
         fetch all deposits made to an account
@@ -6130,7 +6809,7 @@ class htx(Exchange, ImplicitAPI):
         request = {
             'type': 'deposit',
             'direct': 'next',
-            'from': 0,  # From 'id' ... if you want to get results after a particular transaction id, pass the id in params.from
+            'from': 0,
         }
         if currency is not None:
             request['currency'] = currency['id']
@@ -6186,7 +6865,7 @@ class htx(Exchange, ImplicitAPI):
         request = {
             'type': 'withdraw',
             'direct': 'next',
-            'from': 0,  # From 'id' ... if you want to get results after a particular transaction id, pass the id in params.from
+            'from': 0,
         }
         if currency is not None:
             request['currency'] = currency['id']
@@ -6339,7 +7018,6 @@ class htx(Exchange, ImplicitAPI):
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
-
         https://www.htx.com/en-us/opend/newApiPages/?id=7ec4cc41-7773-11ed-9966-0242ac110003
 
         make a withdrawal
@@ -6356,7 +7034,7 @@ class htx(Exchange, ImplicitAPI):
         self.check_address(address, code, tagValue)
         currency = self.currency(code)
         request = {
-            'address': address,  # only supports existing addresses in your withdraw address list
+            'address': address,
             'currency': self.safe_string_lower(currency, 'id', ''),
         }
         if tagValue is not None:
@@ -6368,7 +7046,7 @@ class htx(Exchange, ImplicitAPI):
         if amountPrecision is None:
             amountPrecision = '0'
         amountValue = self.parse_number(amountPrecision)
-        withdrawOptions = self.safe_dict(self.options, 'withdraw', {})
+        withdrawOptions = self.options['withdraw']
         includeFee = self.safe_bool(withdrawOptions, 'includeFee', False)
         paramsFee = paramsNetwork
         if includeFee:
@@ -6381,7 +7059,7 @@ class htx(Exchange, ImplicitAPI):
                 targetNetwork = self.safe_dict(currency['networks'], networkCode, {})
                 fee = self.safe_number(targetNetwork, 'fee')
                 if fee is None:
-                    raise ArgumentsRequired(self.id + ' withdraw() function can not find withdraw fee for chosen network. You need to re-load markets with "exchange.loadMarkets(True)", or provide the "fee" parameter')
+                    raise ArgumentsRequired(self.id + ' withdraw() function can not find withdraw fee for chosen network. You need to re-load markets with "exchange.loadMarkets(true)", or provide the "fee" parameter')
             # fee needs to be deducted from whole amount
             feeString = self.currency_to_precision(code, fee, networkCode)
             amountString = self.number_to_string(amountValue)
@@ -6431,7 +7109,7 @@ class htx(Exchange, ImplicitAPI):
         #         "transfer_time": 1770357494000
         #     }
         #
-        accountsById = self.safe_dict(self.options, 'accountsById', {})
+        accountsById = self.options['accountsById']
         id = self.safe_string_2(transfer, 'transfer_id', 'data')
         currencyId = self.safe_string(transfer, 'currency')
         code = self.safe_currency_code(currencyId, currency)
@@ -6492,6 +7170,12 @@ class htx(Exchange, ImplicitAPI):
             'currency': currency['id'],
             'amount': self.parse_number(transferAmount),
         }
+        response = await self.transfer_response(fromAccount, toAccount, request, params)
+        if response is None:
+            raise NullResponse(self.id + ' parseTransfer() returned empty response')
+        return self.parse_transfer(response, currency)
+
+    async def transfer_response(self, fromAccount: str, toAccount: str, request: dict, params: dict = {}) -> dict:
         subType, paramsSubType = self.handle_sub_type_and_params('transfer', None, params)
         fromAccountId = self.convert_type_to_account(fromAccount)
         toAccountId = self.convert_type_to_account(toAccount)
@@ -6499,29 +7183,28 @@ class htx(Exchange, ImplicitAPI):
         toAccountIdStr = toAccountId
         toCross = toAccountIdStr == 'cross'
         fromCross = fromAccountIdStr == 'cross'
-        toIsolated = ((self.ids is not None) and self.in_array(toAccountIdStr, self.ids))
-        fromIsolated = ((self.ids is not None) and self.in_array(fromAccountIdStr, self.ids))
+        toIsolated = ((self.ids is not None) and (toAccountIdStr in self.ids))
+        fromIsolated = ((self.ids is not None) and (fromAccountIdStr in self.ids))
         fromSpot = fromAccountIdStr == 'pro'
         toSpot = toAccountIdStr == 'pro'
         if fromSpot and toSpot:
             raise BadRequest(self.id + ' transfer () cannot make a transfer between ' + fromAccount + ' and ' + toAccount)
         fromOrToFuturesAccount = (fromAccountIdStr == 'futures') or (toAccountIdStr == 'futures')
-        response = None
         if fromOrToFuturesAccount:
             type = fromAccountIdStr + '-to-' + toAccountIdStr
             type = self.safe_string(paramsSubType, 'type', type)
             request['type'] = type
-            response = await self.spotPrivatePostV1FuturesTransfer(self.extend(request, paramsSubType))
+            return await self.spotPrivatePostV1FuturesTransfer(self.extend(request, paramsSubType))
         elif fromSpot and toCross:
-            response = await self.privatePostCrossMarginTransferIn(self.extend(request, paramsSubType))
+            return await self.privatePostCrossMarginTransferIn(self.extend(request, paramsSubType))
         elif fromCross and toSpot:
-            response = await self.privatePostCrossMarginTransferOut(self.extend(request, paramsSubType))
+            return await self.privatePostCrossMarginTransferOut(self.extend(request, paramsSubType))
         elif fromSpot and toIsolated:
             request['symbol'] = toAccountId
-            response = await self.privatePostDwTransferInMargin(self.extend(request, paramsSubType))
+            return await self.privatePostDwTransferInMargin(self.extend(request, paramsSubType))
         elif fromIsolated and toSpot:
             request['symbol'] = fromAccountId
-            response = await self.privatePostDwTransferOutMargin(self.extend(request, paramsSubType))
+            return await self.privatePostDwTransferOutMargin(self.extend(request, paramsSubType))
         else:
             query = paramsSubType
             if subType == 'linear':
@@ -6539,19 +7222,7 @@ class htx(Exchange, ImplicitAPI):
                     request['margin-account'] = 'USDT'  # cross-margin
             request['from'] = 'spot' if fromSpot else fromAccountId
             request['to'] = 'spot' if toSpot else toAccountId
-            response = await self.v2PrivatePostAccountTransfer(self.extend(request, query))
-        #
-        #    {
-        #        "code": "200",
-        #        "data": "660150061",
-        #        "message": "Succeed",
-        #        "success": true,
-        #        "print-log": true
-        #    }
-        #
-        if response is None:
-            raise NullResponse(self.id + ' parseTransfer() returned empty response')
-        return self.parse_transfer(response, currency)
+            return await self.v2PrivatePostAccountTransfer(self.extend(request, query))
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
         """
@@ -6708,7 +7379,7 @@ class htx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate, linear swaps only
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -6718,24 +7389,23 @@ class htx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            if self.safe_bool(market, 'linear', False):
+            if market['linear']:
                 return await self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 100)
             return await self.fetch_paginated_call_cursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'current_page', 'page_index', 1, 50)
         request = {
             'contract_code': market['id'],
         }
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             if limit is not None:
                 request['limit'] = min(limit, 100)  # max 100
             if since is not None:
                 request['start_time'] = since
+        elif limit is not None:
+            request['page_size'] = limit
         else:
-            if limit is not None:
-                request['page_size'] = limit
-            else:
-                request['page_size'] = 50  # max
-        response = None
-        if self.safe_bool(market, 'inverse', False):
+            request['page_size'] = 50  # max
+        rates = []
+        if market['inverse']:
             response = await self.contractPublicGetSwapApiV1SwapHistoricalFundingRate(self.extend(request, paramsPaginate))
             #
             #     {
@@ -6759,7 +7429,24 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1781254828066
             #     }
             #
-        elif self.safe_bool(market, 'linear', False):
+            data = self.safe_dict(response, 'data', {})
+            cursor = self.safe_string(data, 'current_page')
+            result = self.safe_list(data, 'data', [])
+            for i in range(0, len(result)):
+                entry = self.extend(result[i], {
+                    'current_page': cursor,
+                })
+                marketId = self.safe_string(entry, 'contract_code')
+                symbolInner = self.safe_symbol(marketId)
+                timestamp = self.safe_integer(entry, 'funding_time')
+                rates.append({
+                    'info': entry,
+                    'symbol': symbolInner,
+                    'fundingRate': self.safe_number(entry, 'funding_rate'),
+                    'timestamp': timestamp,
+                    'datetime': self.iso8601(timestamp),
+                })
+        elif market['linear']:
             requestUntil, paramsUntil = self.handle_until_option('end_time', request, paramsPaginate)
             response = await self.contractPublicGetV5MarketFundingRateHistory(self.extend(requestUntil, paramsUntil))
             #
@@ -6777,11 +7464,6 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1781254621720
             #     }
             #
-        else:
-            raise NotSupported(self.id + ' fetchFundingRateHistory() supports inverse and linear swaps only')
-        data = self.safe_value(response, 'data')
-        rates = []
-        if self.safe_bool(market, 'linear', False):
             linearRates = self.safe_list(response, 'data', [])
             for i in range(0, len(linearRates)):
                 entry = linearRates[i]
@@ -6796,22 +7478,9 @@ class htx(Exchange, ImplicitAPI):
                     'datetime': self.iso8601(timestamp),
                 })
         else:
-            cursor = self.safe_string(data, 'current_page')
-            result = self.safe_list(data, 'data', [])
-            for i in range(0, len(result)):
-                entry = self.extend(result[i], {'current_page': cursor})
-                marketId = self.safe_string(entry, 'contract_code')
-                symbolInner = self.safe_symbol(marketId)
-                timestamp = self.safe_integer(entry, 'funding_time')
-                rates.append({
-                    'info': entry,
-                    'symbol': symbolInner,
-                    'fundingRate': self.safe_number(entry, 'funding_rate'),
-                    'timestamp': timestamp,
-                    'datetime': self.iso8601(timestamp),
-                })
+            raise NotSupported(self.id + ' fetchFundingRateHistory() supports inverse and linear swaps only')
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
@@ -6894,8 +7563,7 @@ class htx(Exchange, ImplicitAPI):
         request = {
             'contract_code': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'inverse', False):
+        if market['inverse']:
             response = await self.contractPublicGetSwapApiV1SwapFundingRate(self.extend(request, params))
             #
             #     {
@@ -6912,7 +7580,8 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1781254404101
             #     }
             #
-        elif self.safe_bool(market, 'linear', False):
+            return self.parse_funding_rate(self.safe_dict(response, 'data', {}), market)
+        elif market['linear']:
             response = await self.contractPublicGetV5MarketFundingRate(self.extend(request, params))
             #
             #     {
@@ -6931,15 +7600,9 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1781235318758
             #     }
             #
-        else:
-            raise NotSupported(self.id + ' fetchFundingRate() supports inverse and linear swaps only')
-        result = None
-        if self.safe_bool(market, 'linear', False):
             data = self.safe_list(response, 'data', [])
-            result = self.safe_dict(data, 0, {})
-        else:
-            result = self.safe_dict(response, 'data', {})
-        return self.parse_funding_rate(result, market)
+            return self.parse_funding_rate(self.safe_dict(data, 0, {}), market)
+        raise NotSupported(self.id + ' fetchFundingRate() supports inverse and linear swaps only')
 
     async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -6962,16 +7625,10 @@ class htx(Exchange, ImplicitAPI):
             market = self.market(firstSymbol)
             isLinear = market['linear']
             subType = 'linear' if (isLinear is True) else 'inverse'
-        request = {
-            # 'contract_code': market['id'],
-        }
-        response = None
-        if subType == 'linear':
-            raise NotSupported(self.id + ' fetchFundingRates() not support self market type')
-        elif subType == 'inverse':
-            response = await self.contractPublicGetSwapApiV1SwapBatchFundingRate(self.extend(request, paramsSubType))
-        else:
-            raise NotSupported(self.id + ' fetchFundingRates() not support self market type')
+        request = {}
+        if subType != 'inverse':
+            raise NotSupported(self.id + ' fetchFundingRates() not support this market type')
+        response = await self.contractPublicGetSwapApiV1SwapBatchFundingRate(self.extend(request, paramsSubType))
         #
         #     {
         #         "status": "ok",
@@ -7016,17 +7673,16 @@ class htx(Exchange, ImplicitAPI):
         if limit is not None:
             request['size'] = limit
         market = None
-        response = None
-        if marginModeOption == 'isolated':
+        isolated = (marginModeOption == 'isolated')
+        if isolated:
             if symbol is not None:
                 market = self.market(symbol)
                 request['symbol'] = market['id']
-            response = await self.privateGetMarginLoanOrders(self.extend(request, paramsMarginMode))
-        else:  # Cross
-            if code is not None:
-                currency = self.currency(code)
-                request['currency'] = currency['id']
-            response = await self.privateGetCrossMarginLoanOrders(self.extend(request, paramsMarginMode))
+        elif code is not None:
+            currency = self.currency(code)
+            request['currency'] = currency['id']
+        query = self.extend(request, paramsMarginMode)
+        response = await self.privateGetMarginLoanOrders(query) if (isolated) else await self.privateGetCrossMarginLoanOrders(query)
         #
         #    {
         #        "status":"ok",
@@ -7110,12 +7766,21 @@ class htx(Exchange, ImplicitAPI):
             'interestRate': self.safe_number(info, 'interest-rate'),
             'amountBorrowed': self.safe_number(info, 'loan-amount'),
             'marginMode': marginMode,
-            'timestamp': timestamp,  # Interest accrued time
+            'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
 
     def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
+
+    def resolve_hostname(self, type: Str, levelOneNestedPath: Str, levelTwoNestedPath: Str) -> str:
+        typeHosts = self.safe_dict(self.urls['hostnames'], type)
+        if typeHosts is None:
+            return self.safe_string(self.urls['hostnames'], type, '')
+        nestedHosts = self.safe_dict(typeHosts, levelOneNestedPath)
+        if nestedHosts is None:
+            return self.safe_string(typeHosts, levelOneNestedPath, '')
+        return self.safe_string(nestedHosts, levelTwoNestedPath, '')
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         signedHeaders = None
@@ -7151,9 +7816,11 @@ class htx(Exchange, ImplicitAPI):
                 auth = self.urlencode(sortedRequest, True)  # true is a go only requirement
                 # unfortunately, PHP demands double quotes for the escaped newline symbol
                 content = [method, self.hostname, url, auth]
-                payload = "\n".join(content)  # eslint-disable-line quotes
+                payload = '\n'.join(content)  # eslint-disable-line quotes
                 signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
-                auth += '&' + self.urlencode({'Signature': signature})
+                auth += '&' + self.urlencode({
+                    'Signature': signature,
+                })
                 url += '?' + auth
                 if method == 'POST':
                     bodyRequest = None
@@ -7169,12 +7836,11 @@ class htx(Exchange, ImplicitAPI):
                     signedHeaders = {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     }
-            else:
-                if len(query) > 0:
-                    url += '?' + self.urlencode(query)
+            elif len(query) > 0:
+                url += '?' + self.urlencode(query)
             baseApiUrl = self.safe_string(self.urls['api'], apiName)
             if baseApiUrl is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = self.implode_params(baseApiUrl, {
                 'hostname': self.hostname,
             }) + url
@@ -7185,12 +7851,7 @@ class htx(Exchange, ImplicitAPI):
             access = self.safe_string(api, 1)
             levelOneNestedPath = self.safe_string(api, 2)
             levelTwoNestedPath = self.safe_string(api, 3)
-            hostnames = self.safe_value(self.urls['hostnames'], type)
-            if not isinstance(hostnames, str):
-                hostnames = self.safe_value(hostnames, levelOneNestedPath)
-                if (not isinstance(hostnames, str)) and (levelTwoNestedPath is not None):
-                    hostnames = self.safe_value(hostnames, levelTwoNestedPath)
-            hostname = self.safe_string([hostnames], 0, '')
+            hostname = self.resolve_hostname(type, levelOneNestedPath, levelTwoNestedPath)
             url += self.implode_params(path, params)
             if access == 'public':
                 if len(query) > 0:
@@ -7198,19 +7859,23 @@ class htx(Exchange, ImplicitAPI):
             elif access == 'private':
                 self.check_required_credentials()
                 if method == 'POST':
-                    options = self.safe_dict(self.options, 'broker', {})
+                    options = self.options['broker']
                     id = self.safe_string(options, 'id', 'AA03022abc')
                     if not isArrayParams:
                         if (pathString.find('cancel') < 0) and (pathString.find('batch') < 0) and pathString.endswith('order'):
                             # swap order placement
                             channelCode = self.safe_string(query, 'channel_code')
                             if channelCode is None:
-                                query = self.extend(query, {'channel_code': id})
+                                query = self.extend(query, {
+                                    'channel_code': id,
+                                })
                         elif pathString.endswith('orders/place'):
                             # spot order placement
                             clientOrderId = self.safe_string(query, 'client-order-id')
                             if clientOrderId is None:
-                                query = self.extend(query, {'client-order-id': id + self.uuid()})
+                                query = self.extend(query, {
+                                    'client-order-id': id + self.uuid(),
+                                })
                 signMs = self.nonce()
                 timestamp = self.ymdhms(signMs, 'T')
                 request = {
@@ -7227,9 +7892,11 @@ class htx(Exchange, ImplicitAPI):
                 auth = self.urlencode(request, True).replace('%2c', '%2C')  # in c# it manually needs to be uppercased
                 # unfortunately, PHP demands double quotes for the escaped newline symbol
                 content2 = [method, hostname, url, auth]
-                payload = "\n".join(content2)  # eslint-disable-line quotes
+                payload = '\n'.join(content2)  # eslint-disable-line quotes
                 signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
-                auth += '&' + self.urlencode({'Signature': signature})
+                auth += '&' + self.urlencode({
+                    'Signature': signature,
+                })
                 url += '?' + auth
                 if method == 'POST':
                     bodyRequest = None
@@ -7252,15 +7919,20 @@ class htx(Exchange, ImplicitAPI):
             finalHostname = hostname  # java req
             baseApiUrl2 = self.safe_string(self.urls['api'], type)
             if baseApiUrl2 is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = self.implode_params(baseApiUrl2, {
                 'hostname': finalHostname,
             }) + url
         headersResolved = signedHeaders
         bodyResolved = signedBody
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         status = self.safe_string(response, 'status')
@@ -7296,11 +7968,11 @@ class htx(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
-        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b930b8bee                         # linear swaps
-        https://huobiapi.github.io/docs/dm/v1/en/#query-financial-records-via-multiple-fields-new                   # coin-m futures
-        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-financial-records-via-multiple-fields-new   # coin-m swaps
+        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b930b8bee                         // linear swaps
+        https://huobiapi.github.io/docs/dm/v1/en/#query-financial-records-via-multiple-fields-new                   // coin-m futures
+        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-financial-records-via-multiple-fields-new   // coin-m swaps
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch funding history for
@@ -7312,19 +7984,23 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        response = await self.fetch_funding_history_response(market, since, limit, params)
+        data = self.safe_list(response, 'data', [])
+        return self.parse_incomes(data, market, since, limit)
+
+    async def fetch_funding_history_response(self, market: MarketInterface, since: Int, limit: Int, params: dict = {}) -> dict:
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchFundingHistory', market, params)
         initialRequest = {
             'type': '30,31',
         }
         request, paramsUntil = self.handle_until_option('end_time', initialRequest, paramsMarketType)
         if since is not None:
-            if self.safe_bool(market, 'linear', False):
+            if market['linear']:
                 request['start_time'] = since
             else:
                 request['start_date'] = since
-        response = None
         if marketType == 'swap':
-            if self.safe_bool(market, 'linear', False):
+            if market['linear']:
                 marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchFundingHistory', paramsUntil, 'cross')
                 linearRequest = {
                     'margin_mode': marginMode,
@@ -7332,25 +8008,7 @@ class htx(Exchange, ImplicitAPI):
                 }
                 if limit is not None:
                     linearRequest['limit'] = limit
-                response = await self.contractPrivateGetV5AccountBills(self.extend(self.extend(request, linearRequest), paramsMarginMode))
-                #
-                #     {
-                #         "code": 200,
-                #         "message": "Success",
-                #         "data": [
-                #             {
-                #                 "id": "2194774775",
-                #                 "type": "30",
-                #                 "currency": "USDT",
-                #                 "amount": "0.000433432461821856",
-                #                 "contract_code": "BTC-USDT",
-                #                 "margin_mode": "cross",
-                #                 "created_time": "1780963213165"
-                #             },
-                #         ],
-                #         "ts": 1781772448836
-                #     }
-                #
+                return await self.contractPrivateGetV5AccountBills(self.extend(self.extend(request, linearRequest), paramsMarginMode))
             else:
                 request['contract'] = market['id']
                 #
@@ -7373,12 +8031,10 @@ class htx(Exchange, ImplicitAPI):
                 #         "ts": 1604312615051
                 #     }
                 #
-                response = await self.contractPrivatePostSwapApiV3SwapFinancialRecordExact(self.extend(request, paramsUntil))
+                return await self.contractPrivatePostSwapApiV3SwapFinancialRecordExact(self.extend(request, paramsUntil))
         else:
             request['symbol'] = market['id']
-            response = await self.contractPrivatePostApiV3ContractFinancialRecordExact(self.extend(request, paramsUntil))
-        data = self.safe_list(response, 'data', [])
-        return self.parse_incomes(data, market, since, limit)
+            return await self.contractPrivatePostApiV3ContractFinancialRecordExact(self.extend(request, paramsUntil))
 
     async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
@@ -7386,7 +8042,7 @@ class htx(Exchange, ImplicitAPI):
 
         https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1959439f997
         https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#switch-leverage
-        https://huobiapi.github.io/docs/dm/v1/en/#switch-leverage  # Coin-m futures
+        https://huobiapi.github.io/docs/dm/v1/en/#switch-leverage  // Coin-m futures
 
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
@@ -7399,57 +8055,30 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        response = await self.set_leverage_response(market, leverage, params)
+        if response is None:
+            raise NullResponse(self.id + ' setLeverage() returned empty response')
+        return response
+
+    async def set_leverage_response(self, market: MarketInterface, leverage: int, params: dict = {}) -> dict:
         marketType, query = self.handle_market_type_and_params('setLeverage', market, params)
         request = {
             'lever_rate': leverage,
         }
-        if marketType == 'future' and (self.safe_bool(market, 'inverse', False)):
+        if marketType == 'future' and (market['inverse']):
             request['symbol'] = market['settleId']
         else:
             request['contract_code'] = market['id']
-        response = None
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             marginMode = self.handle_margin_mode_and_params('setLeverage', params, 'cross')[0]
             request['margin_mode'] = marginMode
-            response = await self.contractPrivatePostV5PositionLever(self.extend(request, query))
-            #
-            #     {
-            #          "code": 200,
-            #          "message": "Success",
-            #          "data": {
-            #             "contract_code": "BTC-USDT",
-            #             "margin_mode": "cross",
-            #             "lever_rate": 10
-            #         },
-            #         "ts": 1781233510379
-            #     }
-            #
+            return await self.contractPrivatePostV5PositionLever(self.extend(request, query))
+        elif marketType == 'future':
+            return await self.contractPrivatePostApiV1ContractSwitchLeverRate(self.extend(request, query))
+        elif marketType == 'swap':
+            return await self.contractPrivatePostSwapApiV1SwapSwitchLeverRate(self.extend(request, query))
         else:
-            if marketType == 'future':
-                response = await self.contractPrivatePostApiV1ContractSwitchLeverRate(self.extend(request, query))
-            elif marketType == 'swap':
-                response = await self.contractPrivatePostSwapApiV1SwapSwitchLeverRate(self.extend(request, query))
-            else:
-                raise NotSupported(self.id + ' setLeverage() not support self market type')
-            #
-            # future
-            #     {
-            #       "status": "ok",
-            #       "data": { symbol: "BTC", lever_rate: 5 },
-            #       "ts": 1641184578678
-            #     }
-            #
-            # swap
-            #
-            #     {
-            #       "status": "ok",
-            #       "data": { contract_code: "BTC-USD", lever_rate: "5" },
-            #       "ts": "1641184652979"
-            #     }
-            #
-        if response is None:
-            raise NullResponse(self.id + ' setLeverage() returned empty response')
-        return response
+            raise NotSupported(self.id + ' setLeverage() not support this market type')
 
     def parse_income(self, income: dict, market: Market = None) -> dict:
         #
@@ -7574,7 +8203,7 @@ class htx(Exchange, ImplicitAPI):
         lastPrice = self.safe_string(position, 'last_price')
         faceValue = Precise.string_mul(contracts, contractSizeString)
         notional = None
-        if self.safe_bool(marketResolved, 'linear', False):
+        if marketResolved['linear']:
             notional = Precise.string_mul(faceValue, lastPrice)
         else:
             notional = Precise.string_div(faceValue, lastPrice)
@@ -7647,110 +8276,7 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
-        market = None
-        if symbolsNormalized is not None:
-            symbolsLength = len(symbolsNormalized)
-            if symbolsLength > 0:
-                first = self.safe_string(symbolsNormalized, 0)
-                market = self.market(first)
-        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositions', market, params, 'linear')
-        marketTypeOption, paramsMarketType = self.handle_market_type_and_params('fetchPositions', market, paramsSubType)
-        marketType = marketTypeOption
-        if marketTypeOption == 'spot':
-            marketType = 'future'
-        response = None
-        if subType == 'linear':
-            response = await self.contractPrivateGetV5TradePositionOpens(paramsMarketType)
-            #
-            #     {
-            #         "code": 200,
-            #         "message": "Success",
-            #         "data": [
-            #             {
-            #                 "contract_code": "BTC-USDT",
-            #                 "position_side": "long",
-            #                 "direction": "buy",
-            #                 "margin_mode": "cross",
-            #                 "open_avg_price": "63204.5",
-            #                 "volume": "1",
-            #                 "available": "1",
-            #                 "lever_rate": 20,
-            #                 "adl_risk_percent": 3,
-            #                 "liquidation_price": "-110163.844268282697306843",
-            #                 "margin": "3.158275",
-            #                 "initial_margin": "3.158275",
-            #                 "maintenance_margin": "0.2147627",
-            #                 "profit_unreal": "-0.039",
-            #                 "profit_rate": "-0.0123",
-            #                 "margin_rate": "0.0012",
-            #                 "mark_price": "63165.5",
-            #                 "last_price": "63163.3",
-            #                 "margin_currency": "USDT",
-            #                 "contract_type": "swap",
-            #                 "created_time": "1780903703234",
-            #                 "updated_time": "1780903703234"
-            #             }
-            #         ],
-            #         "ts": 1780903761300
-            #     }
-            #
-        else:
-            if marketType == 'future':
-                response = await self.contractPrivatePostApiV1ContractPositionInfo(paramsMarketType)
-            elif marketType == 'swap':
-                response = await self.contractPrivatePostSwapApiV1SwapPositionInfo(paramsMarketType)
-            else:
-                raise NotSupported(self.id + ' fetchPositions() not support self market type')
-            #
-            # future
-            #     {
-            #       "status": "ok",
-            #       "data": [
-            #         {
-            #           "symbol": "BTC",
-            #           "contract_code": "BTC220624",
-            #           "contract_type": "next_quarter",
-            #           "volume": "1.000000000000000000",
-            #           "available": "1.000000000000000000",
-            #           "frozen": "0E-18",
-            #           "cost_open": "49018.880000000009853343",
-            #           "cost_hold": "49018.880000000009853343",
-            #           "profit_unreal": "-8.62360608500000000000000000000000000000000000000E-7",
-            #           "profit_rate": "-0.000845439023678622",
-            #           "lever_rate": "2",
-            #           "position_margin": "0.001019583964880634",
-            #           "direction": "sell",
-            #           "profit": "-8.62360608500000000000000000000000000000000000000E-7",
-            #           "last_price": "49039.61"
-            #         }
-            #       ],
-            #       "ts": "1641109895199"
-            #     }
-            #
-            # swap
-            #     {
-            #       "status": "ok",
-            #       "data": [
-            #         {
-            #           "symbol": "BTC",
-            #           "contract_code": "BTC-USD",
-            #           "volume": "1.000000000000000000",
-            #           "available": "1.000000000000000000",
-            #           "frozen": "0E-18",
-            #           "cost_open": "47150.000000000012353300",
-            #           "cost_hold": "47150.000000000012353300",
-            #           "profit_unreal": "0E-54",
-            #           "profit_rate": "-7.86E-16",
-            #           "lever_rate": "3",
-            #           "position_margin": "0.000706963591375044",
-            #           "direction": "buy",
-            #           "profit": "0E-54",
-            #           "last_price": "47150"
-            #         }
-            #       ],
-            #       "ts": "1641109636572"
-            #     }
-            #
+        response = await self.fetch_positions_response('fetchPositions', symbolsNormalized, params)
         data = self.safe_list(response, 'data', [])
         timestamp = self.safe_integer(response, 'ts')
         result = []
@@ -7762,6 +8288,27 @@ class htx(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             }))
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
+
+    async def fetch_positions_response(self, methodName: str, symbolsNormalized: Strings, params: dict = {}) -> dict:
+        market = None
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
+            if symbolsLength > 0:
+                first = self.safe_string(symbolsNormalized, 0)
+                market = self.market(first)
+        subType, paramsSubType = self.handle_sub_type_and_params(methodName, market, params, 'linear')
+        marketTypeOption, paramsMarketType = self.handle_market_type_and_params(methodName, market, paramsSubType)
+        marketType = marketTypeOption
+        if marketTypeOption == 'spot':
+            marketType = 'future'
+        if subType == 'linear':
+            return await self.contractPrivateGetV5TradePositionOpens(paramsMarketType)
+        elif marketType == 'future':
+            return await self.contractPrivatePostApiV1ContractPositionInfo(paramsMarketType)
+        elif marketType == 'swap':
+            return await self.contractPrivatePostSwapApiV1SwapPositionInfo(paramsMarketType)
+        else:
+            raise NotSupported(self.id + ' ' + methodName + '() not support this market type')
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -7781,15 +8328,15 @@ class htx(Exchange, ImplicitAPI):
         marginModeOption, paramsMarginMode = self.handle_margin_mode_and_params('fetchPosition', params)
         marketType, query = self.handle_market_type_and_params('fetchPosition', market, paramsMarginMode)
         request = {}
-        if (self.safe_bool(market, 'future', False)) and (self.safe_bool(market, 'inverse', False)):
+        if (market['future']) and (market['inverse']):
             request['symbol'] = market['settleId']
         else:
-            if (not self.safe_bool(market, 'linear', False)) and ((marginModeOption is None) or (marginModeOption == 'cross')):
+            if (not market['linear']) and ((marginModeOption is None) or (marginModeOption == 'cross')):
                 request['margin_account'] = 'USDT'  # only allowed value
             request['contract_code'] = market['id']
-        response = None
-        if self.safe_bool(market, 'linear', False):
-            response = await self.contractPrivateGetV5TradePositionOpens(self.extend(request, query))
+        positionRequest = self.extend(request, query)
+        if market['linear']:
+            linearResponse = await self.contractPrivateGetV5TradePositionOpens(positionRequest)
             #
             #     {
             #         "code": 200,
@@ -7823,13 +8370,13 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1780903761300
             #     }
             #
+            positionRows = self.safe_list(linearResponse, 'data', [])
+            positionRow = self.safe_dict(positionRows, 0, {})
+            return self.parse_position(positionRow, market)
         else:
-            if marketType == 'future':
-                response = await self.contractPrivatePostApiV1ContractAccountPositionInfo(self.extend(request, query))
-            elif marketType == 'swap':
-                response = await self.contractPrivatePostSwapApiV1SwapAccountPositionInfo(self.extend(request, query))
-            else:
-                raise NotSupported(self.id + ' fetchPosition() not support self market type')
+            if (marketType != 'future') and (marketType != 'swap'):
+                raise NotSupported(self.id + ' fetchPosition() not support this market type')
+            response = await self.contractPrivatePostApiV1ContractAccountPositionInfo(positionRequest) if (marketType == 'future') else await self.contractPrivatePostSwapApiV1SwapAccountPositionInfo(positionRequest)
             #
             # future, swap
             #
@@ -7899,21 +8446,20 @@ class htx(Exchange, ImplicitAPI):
             #         "ts":"1645521118946"
             #     }
             #
-        data = self.safe_value(response, 'data')
-        if self.safe_bool(market, 'linear', False):
-            positionRows = self.safe_list(response, 'data', [])
-            positionRow = self.safe_dict(positionRows, 0, {})
-            return self.parse_position(positionRow, market)
+            return self.parse_account_position(response, market, marginModeOption)
+
+    def parse_account_position(self, response: dict, market: MarketInterface, marginModeOption: Str) -> Position:
         account = None
         if (marginModeOption is None) or (marginModeOption == 'cross'):
-            account = data
+            account = self.safe_dict(response, 'data')
         else:
-            account = self.safe_dict(data, 0)
+            accounts = self.safe_list(response, 'data')
+            account = self.safe_dict(accounts, 0)
         omitted = self.omit(account, ['positions'])
         positions = self.safe_list(account, 'positions', [])
         position = None
-        if (self.safe_bool(market, 'future', False)) and (self.safe_bool(market, 'inverse', False)):
-            marketId = self.safe_string(market, 'id')
+        if (market['future']) and (market['inverse']):
+            marketId = market['id']
             for i in range(0, len(positions)):
                 entry = positions[i]
                 if self.safe_string(entry, 'contract_code') == marketId:
@@ -7944,7 +8490,7 @@ class htx(Exchange, ImplicitAPI):
             'other-types': 'transfer',
             'rebate': 'rebate',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -7996,7 +8542,7 @@ class htx(Exchange, ImplicitAPI):
         :param int [limit]: max number of ledger entries to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -8007,13 +8553,6 @@ class htx(Exchange, ImplicitAPI):
         accountId = await self.fetch_account_id_by_type('spot', None, None, paramsPaginate)
         request = {
             'accountId': accountId,
-            # 'currency': code,
-            # 'transactTypes': 'all', // default all
-            # 'startTime': 1546272000000,
-            # 'endTime': 1546272000000,
-            # 'sort': asc, // asc, desc
-            # 'limit': 100, // range 1-500
-            # 'fromId': 323 // first record ID in this query for pagination
         }
         currency = None
         if code is not None:
@@ -8102,7 +8641,7 @@ class htx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_leverage_tiers(data, symbols, 'contract_code')
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
         currencyId = self.safe_string(info, 'trade_partition')
         marketId = self.safe_string(info, 'contract_code')
         tiers = []
@@ -8126,7 +8665,7 @@ class htx(Exchange, ImplicitAPI):
                 })
         return tiers
 
-    async def fetch_open_interest_history(self, symbol: str, timeframe: str = '1h', since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_open_interest_history(self, symbol: str, timeframe: str = '1h', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
         """
         Retrieves the open interest history of a currency
 
@@ -8161,85 +8700,26 @@ class htx(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['size'] = limit
-        response = None
-        if self.safe_bool(market, 'future', False):
-            request['contract_type'] = self.safe_string(market['info'], 'contract_type')
-            request['symbol'] = market['baseId']  # currency code on coin-m futures
-            # coin-m futures
-            response = await self.contractPublicGetApiV1ContractHisOpenInterest(self.extend(request, params))
-        elif self.safe_bool(market, 'linear', False):
-            request['contract_type'] = 'swap'
-            request['contract_code'] = market['id']
-            request['contract_code'] = market['id']
-            # USDT-M
-            response = await self.contractPublicGetLinearSwapApiV1SwapHisOpenInterest(self.extend(request, params))
-        else:
-            request['contract_code'] = market['id']
-            # coin-m swaps
-            response = await self.contractPublicGetSwapApiV1SwapHisOpenInterest(self.extend(request, params))
-        #
-        #  contractPublicGetlinearSwapApiV1SwapHisOpenInterest
-        #    {
-        #        "status": "ok",
-        #        "data": {
-        #            "symbol": "BTC",
-        #            "tick": [
-        #                {
-        #                    "volume": "4385.4350000000000000",
-        #                    "amount_type": "2",
-        #                    "ts": "1648220400000",
-        #                    "value": "194059884.1850000000000000"
-        #                },
-        #                ...
-        #            ],
-        #            "contract_code": "BTC-USDT",
-        #            "business_type": "swap",
-        #            "pair": "BTC-USDT",
-        #            "contract_type": "swap",
-        #            "trade_partition": "USDT"
-        #        },
-        #        "ts": "1648223733007"
-        #    }
-        #
-        #  contractPublicGetSwapApiV1SwapHisOpenInterest
-        #    {
-        #        "status": "ok",
-        #        "data": {
-        #            "symbol": "CRV",
-        #            "tick": [
-        #                {
-        #                    "volume": 19174.0000000000000000,
-        #                    "amount_type": 1,
-        #                    "ts": 1648224000000
-        #                },
-        #                ...
-        #            ],
-        #            "contract_code": "CRV-USD"
-        #        },
-        #        "ts": 1648226554260
-        #    }
-        #
-        #  contractPublicGetApiV1ContractHisOpenInterest
-        #    {
-        #         "status": "ok",
-        #         "data": {
-        #             "symbol": "BTC",
-        #             "contract_type": "this_week",
-        #             "tick": [
-        #                {
-        #                     "volume": "48419.0000000000000000",
-        #                     "amount_type": 1,
-        #                     "ts": 1648224000000
-        #                },
-        #                ...
-        #            ]
-        #        },
-        #        "ts": 1648227062944
-        #    }
-        #
+        response = await self.fetch_open_interest_history_response(market, request, params)
         data = self.safe_dict(response, 'data')
         tick = self.safe_list(data, 'tick', [])
         return self.parse_open_interests_history(tick, market, since, limit)
+
+    async def fetch_open_interest_history_response(self, market: MarketInterface, request: dict, params: dict = {}) -> dict:
+        if market['future']:
+            request['contract_type'] = self.safe_string(market['info'], 'contract_type')
+            request['symbol'] = market['baseId']  # currency code on coin-m futures
+            # coin-m futures
+            return await self.contractPublicGetApiV1ContractHisOpenInterest(self.extend(request, params))
+        elif market['linear']:
+            request['contract_type'] = 'swap'
+            request['contract_code'] = market['id']
+            # USDT-M
+            return await self.contractPublicGetLinearSwapApiV1SwapHisOpenInterest(self.extend(request, params))
+        else:
+            request['contract_code'] = market['id']
+            # coin-m swaps
+            return await self.contractPublicGetSwapApiV1SwapHisOpenInterest(self.extend(request, params))
 
     async def fetch_open_interests(self, symbols: Strings = None, params: dict = {}) -> OpenInterests:
         """
@@ -8264,7 +8744,6 @@ class htx(Exchange, ImplicitAPI):
         request = {}
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenInterests', market, params, 'linear')
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenInterests', market, paramsSubType)
-        response = None
         if marketType == 'future':
             response = await self.contractPublicGetApiV1ContractOpenInterest(self.extend(request, paramsMarketType))
             #
@@ -8285,6 +8764,8 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1664337928805
             #     }
             #
+            data = self.safe_list(response, 'data', [])
+            return self.parse_open_interests(data, symbolsNormalized)
         elif subType == 'inverse':
             response = await self.contractPublicGetSwapApiV1SwapOpenInterest(self.extend(request, paramsMarketType))
             #
@@ -8304,10 +8785,9 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1664337226028
             #     }
             #
-        else:
-            raise NotSupported(self.id + ' fetchOpenInterests() does not currently support linear markets')
-        data = self.safe_list(response, 'data', [])
-        return self.parse_open_interests(data, symbolsNormalized)
+            data = self.safe_list(response, 'data', [])
+            return self.parse_open_interests(data, symbolsNormalized)
+        raise NotSupported(self.id + ' fetchOpenInterests() does not currently support linear markets')
 
     async def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -8319,30 +8799,16 @@ class htx(Exchange, ImplicitAPI):
 
         :param str symbol: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
-        if self.safe_bool(market, 'option', False):
+        if market['option']:
             raise NotSupported(self.id + ' fetchOpenInterest() does not currently support option markets')
-        request = {
-            'contract_code': market['id'],
-        }
-        response = None
-        if self.safe_bool(market, 'future', False):
-            request['contract_type'] = self.safe_string(market['info'], 'contract_type')
-            request['symbol'] = market['baseId']
-            # COIN-M futures
-            response = await self.contractPublicGetApiV1ContractOpenInterest(self.extend(request, params))
-        elif self.safe_bool(market, 'linear', False):
-            # USDT-M swaps
-            response = await self.contractPublicGetV5MarketOpenInterest(self.extend(request, params))
-        else:
-            # COIN-M swaps
-            response = await self.contractPublicGetSwapApiV1SwapOpenInterest(self.extend(request, params))
+        response = await self.fetch_open_interest_response(market, params)
         #
         # USDT-M linear swap
         #
@@ -8399,7 +8865,7 @@ class htx(Exchange, ImplicitAPI):
         #     }
         #
         timestamp = self.safe_integer(response, 'ts')
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             result = self.safe_dict(response, 'data', {})
             return self.extend(self.parse_open_interest(result, market), {
                 'timestamp': timestamp,
@@ -8410,6 +8876,21 @@ class htx(Exchange, ImplicitAPI):
         openInterest['timestamp'] = timestamp
         openInterest['datetime'] = self.iso8601(timestamp)
         return openInterest
+
+    async def fetch_open_interest_response(self, market: MarketInterface, params: dict = {}) -> dict:
+        request = {
+            'contract_code': market['id'],
+        }
+        if market['future']:
+            request['contract_type'] = self.safe_string(market['info'], 'contract_type')
+            request['symbol'] = market['baseId']
+            # COIN-M futures
+            return await self.contractPublicGetApiV1ContractOpenInterest(self.extend(request, params))
+        if market['linear']:
+            # USDT-M swaps
+            return await self.contractPublicGetV5MarketOpenInterest(self.extend(request, params))
+        # COIN-M swaps
+        return await self.contractPublicGetSwapApiV1SwapOpenInterest(self.extend(request, params))
 
     def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
@@ -8465,8 +8946,8 @@ class htx(Exchange, ImplicitAPI):
         marketId = self.safe_string(interest, 'contract_code')
         return self.safe_open_interest({
             'symbol': self.safe_symbol(marketId, market),
-            'baseVolume': amount,  # deprecated
-            'quoteVolume': value,  # deprecated
+            'baseVolume': amount,
+            'quoteVolume': value,
             'openInterestAmount': amount,
             'openInterestValue': value,
             'timestamp': timestamp,
@@ -8677,26 +9158,19 @@ class htx(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchSettlementHistory() requires a symbol argument')
         market = self.market(symbol)
         request = {}
-        if self.safe_bool(market, 'future', False):
+        if market['future']:
             request['symbol'] = market['baseId']
         else:
             request['contract_code'] = market['id']
         if limit is not None:
-            if (self.safe_bool(market, 'linear', False)) and (self.safe_bool(market, 'swap', False)):
+            if (market['linear']) and (market['swap']):
                 request['limit'] = limit
             else:
                 request['page_size'] = limit
         if since is not None:
             request['start_time'] = since
         requestUntil, paramsUntil = self.handle_until_option('end_time', request, params)
-        response = None
-        if self.safe_bool(market, 'swap', False):
-            if self.safe_bool(market, 'linear', False):
-                response = await self.contractPublicGetV5MarketSettlementHistory(self.extend(requestUntil, paramsUntil))
-            else:
-                response = await self.contractPublicGetSwapApiV1SwapSettlementRecords(self.extend(requestUntil, paramsUntil))
-        else:
-            response = await self.contractPublicGetApiV1ContractSettlementRecords(self.extend(requestUntil, paramsUntil))
+        response = await self.fetch_settlement_history_response(market, self.extend(requestUntil, paramsUntil))
         #
         # coin-m swap
         #
@@ -8766,7 +9240,7 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": 1781853150623
         #     }
         #
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             dataLinear = self.safe_list(response, 'data', [])
             settlementsLinear = self.parse_settlements(dataLinear, market)
             return self.sort_by(settlementsLinear, 'timestamp')
@@ -8774,6 +9248,13 @@ class htx(Exchange, ImplicitAPI):
         settlementRecord = self.safe_list(data, 'settlement_record', [])
         settlements = self.parse_settlements(settlementRecord, market)
         return self.sort_by(settlements, 'timestamp')
+
+    async def fetch_settlement_history_response(self, market: MarketInterface, request: dict) -> dict:
+        if market['swap']:
+            if market['linear']:
+                return await self.contractPublicGetV5MarketSettlementHistory(request)
+            return await self.contractPublicGetSwapApiV1SwapSettlementRecords(request)
+        return await self.contractPublicGetApiV1ContractSettlementRecords(request)
 
     async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
         """
@@ -8827,7 +9308,7 @@ class htx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data')
         return self.parse_deposit_withdraw_fees(data, codes, 'currency')
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         #            {
         #              "currency": "sxp",
@@ -8947,7 +9428,7 @@ class htx(Exchange, ImplicitAPI):
         for i in range(0, len(settlements)):
             settlement = self.safe_dict(settlements, i)
             list = self.safe_list(settlement, 'list')
-            if self.safe_bool(market, 'linear', False):
+            if market['linear']:
                 result.append(self.parse_settlement(settlement, market))
             elif list is not None:
                 timestamp = self.safe_integer(settlement, 'settlement_time')
@@ -9028,74 +9509,33 @@ class htx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         tradeType = self.safe_integer_2(params, 'trade_type', 'tradeType', 0)
         request = {}
-        if not self.safe_bool(market, 'linear', False):
+        if not market['linear']:
             request['trade_type'] = tradeType
         paramsOmitted = self.omit(params, ['trade_type', 'tradeType'])
         if since is not None:
             request['start_time'] = since
         requestUntil, paramsUntil = self.handle_until_option('end_time', request, paramsOmitted)
-        response = None
-        if self.safe_bool(market, 'swap', False):
-            if self.safe_bool(market, 'linear', False):
-                requestUntil['contract_code'] = market['id']
-                if limit is not None:
-                    requestUntil['limit'] = limit
-                response = await self.contractPublicGetV5MarketLiquidationOrders(self.extend(requestUntil, paramsUntil))
-                #
-                #     {
-                #         "code": 200,
-                #         "message": "Success",
-                #         "data": [
-                #             {
-                #                 "id": "150153038758",
-                #                 "contract_code": "BTC-USDT",
-                #                 "liquidation_time": "1781849094165",
-                #                 "side": "buy",
-                #                 "position_side": "short",
-                #                 "volume": "2",
-                #                 "amount": "2",
-                #                 "bankrupt_price": "62978.5",
-                #                 "trade_turnover": "125.957"
-                #             }
-                #         ],
-                #         "ts": 1781854869221
-                #     }
-                #
-            else:
-                requestUntil['contract'] = market['id']
-                response = await self.contractPublicGetSwapApiV3SwapLiquidationOrders(self.extend(requestUntil, paramsUntil))
-        elif self.safe_bool(market, 'future', False):
-            requestUntil['symbol'] = market['id']
-            response = await self.contractPublicGetApiV3ContractLiquidationOrders(self.extend(requestUntil, paramsUntil))
-        else:
-            raise NotSupported(self.id + ' fetchLiquidations() does not support ' + self.safe_string(market, 'type', '') + ' orders')
-        #
-        #     {
-        #         "code": 200,
-        #         "msg": "",
-        #         "data": [
-        #             {
-        #                 "query_id": 452057,
-        #                 "contract_code": "BTC-USDT-211210",
-        #                 "symbol": "USDT",
-        #                 "direction": "sell",
-        #                 "offset": "close",
-        #                 "volume": 479.000000000000000000,
-        #                 "price": 51441.700000000000000000,
-        #                 "created_at": 1638593647864,
-        #                 "amount": 0.479000000000000000,
-        #                 "trade_turnover": 24640.574300000000000000,
-        #                 "business_type": "futures",
-        #                 "pair": "BTC-USDT"
-        #             }
-        #         ],
-        #         "ts": 1604312615051
-        #     }
-        #
+        response = await self.fetch_liquidations_response(market, limit, requestUntil, paramsUntil)
         data = self.safe_list(response, 'data', [])
         return self.parse_liquidations(data, market, since, limit)
 
-    def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
+    async def fetch_liquidations_response(self, market: MarketInterface, limit: Int, requestUntil: dict, paramsUntil: dict) -> dict:
+        if market['swap']:
+            if market['linear']:
+                requestUntil['contract_code'] = market['id']
+                if limit is not None:
+                    requestUntil['limit'] = limit
+                return await self.contractPublicGetV5MarketLiquidationOrders(self.extend(requestUntil, paramsUntil))
+            else:
+                requestUntil['contract'] = market['id']
+                return await self.contractPublicGetSwapApiV3SwapLiquidationOrders(self.extend(requestUntil, paramsUntil))
+        elif market['future']:
+            requestUntil['symbol'] = market['id']
+            return await self.contractPublicGetApiV3ContractLiquidationOrders(self.extend(requestUntil, paramsUntil))
+        else:
+            raise NotSupported(self.id + ' fetchLiquidations() does not support ' + self.safe_string(market, 'type', '') + ' orders')
+
+    def parse_liquidation(self, liquidation: dict | list, market: Market = None) -> Liquidation:
         #
         #     {
         #         "query_id": 452057,
@@ -9145,9 +9585,9 @@ class htx(Exchange, ImplicitAPI):
         """
         closes open positions for a contract market
 
-        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1958953a715    # USDT-M
-        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-lightning-close-order  # Coin-M swap
-        https://huobiapi.github.io/docs/dm/v1/en/#place-flash-close-order                      # Coin-M futures
+        https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1958953a715    // USDT-M
+        https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-lightning-close-order  // Coin-M swap
+        https://huobiapi.github.io/docs/dm/v1/en/#place-flash-close-order                      // Coin-M futures
 
         :param str symbol: unified CCXT market symbol
         :param str side: 'buy' or 'sell', the side of the closing order, opposite side as position side
@@ -9155,7 +9595,7 @@ class htx(Exchange, ImplicitAPI):
         :param str [params.clientOrderId]: client needs to provide unique API and have to maintain the API themselves afterwards. [1, 9223372036854775807]
         :param dict [params.marginMode]: 'cross' or 'isolated', required for linear markets
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param number [params.amount]: order quantity
         :param str [params.order_price_type]: 'lightning' by default, 'lightning_fok': lightning fok type, 'lightning_ioc': lightning ioc type 'market' by default, 'market': market order type, 'lightning_fok': lightning
         :param str [params.position_side]: linear swap supports 'long', 'short' and 'both', 'both' is the default
@@ -9165,7 +9605,7 @@ class htx(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         clientOrderId = self.safe_string(params, 'clientOrderId')
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' closePosition() symbol supports contract markets only')
         request = {
             'contract_code': market['id'],
@@ -9173,11 +9613,10 @@ class htx(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, 'clientOrderId') if (clientOrderId is not None) else params
         if clientOrderId is not None:
             request['client_order_id'] = clientOrderId
-        response = None
-        if self.safe_bool(market, 'linear', False):
+        if market['linear']:
             marginMode, paramsMarginMode = self.handle_margin_mode_and_params('closePosition', paramsOmitted, 'cross')
             request['margin_mode'] = marginMode
-            response = await self.contractPrivatePostV5TradePosition(self.extend(request, paramsMarginMode))
+            linearResponse = await self.contractPrivatePostV5TradePosition(self.extend(request, paramsMarginMode))
             #
             #     {
             #         "code": 200,
@@ -9189,21 +9628,17 @@ class htx(Exchange, ImplicitAPI):
             #         "ts": 1780901741840
             #     }
             #
-        else:
-            self.check_required_argument('closePosition', side, 'side')
-            amount = self.safe_string_2(paramsOmitted, 'volume', 'amount')
-            if amount is None:
-                raise ArgumentsRequired(self.id + ' closePosition () requires an extra argument params["amount"] for inverse markets')
-            request['volume'] = self.amount_to_precision(symbol, amount)
-            request['direction'] = side
-            paramsVolume = self.omit(paramsOmitted, ['volume', 'amount'])
-            if self.safe_bool(market, 'swap', False):
-                response = await self.contractPrivatePostSwapApiV1SwapLightningClosePosition(self.extend(request, paramsVolume))
-            else:  # future
-                response = await self.contractPrivatePostApiV1LightningClosePosition(self.extend(request, paramsVolume))
-        if self.safe_bool(market, 'linear', False):
-            data = self.safe_dict(response, 'data', {})
+            data = self.safe_dict(linearResponse, 'data', {})
             return self.parse_order(data, market)
+        self.check_required_argument('closePosition', side, 'side')
+        amount = self.safe_string_2(paramsOmitted, 'volume', 'amount')
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' closePosition () requires an extra argument params["amount"] for inverse markets')
+        request['volume'] = self.amount_to_precision(symbol, amount)
+        request['direction'] = side
+        paramsVolume = self.omit(paramsOmitted, ['volume', 'amount'])
+        query = self.extend(request, paramsVolume)
+        response = await self.contractPrivatePostSwapApiV1SwapLightningClosePosition(query) if (market['swap']) else await self.contractPrivatePostApiV1LightningClosePosition(query)
         if response is None:
             raise NullResponse(self.id + ' parseOrder() returned empty response')
         return self.parse_order(response, market)
@@ -9217,7 +9652,7 @@ class htx(Exchange, ImplicitAPI):
         :param bool hedged: set to True to for hedged mode, must be set separately for each market in isolated margin mode, only valid for linear markets
         :param str [symbol]: unified market symbol, required for isolated margin mode
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: "cross"(default) or "isolated"
+        :param str [params.marginMode]: "cross" (default) or "isolated"
         :returns dict: response from the exchange
         """
         if self.markets is None:
@@ -9231,7 +9666,7 @@ class htx(Exchange, ImplicitAPI):
         request = {
             'position_mode': posMode,
         }
-        if (market is not None) and (self.safe_bool(market, 'inverse', False)):
+        if (market is not None) and (market['inverse']):
             raise BadRequest(self.id + ' setPositionMode can only be used for linear markets')
         response = await self.contractPrivatePostV5PositionMode(self.extend(request, params))
         #
@@ -9261,136 +9696,85 @@ class htx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
-        market = None
-        if symbolsNormalized is not None:
-            symbolsLength = len(symbolsNormalized)
-            if symbolsLength > 0:
-                first = self.safe_string(symbolsNormalized, 0)
-                market = self.market(first)
-        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositionsADLRank', market, params, 'linear')
-        marketTypeOption, paramsMarketType = self.handle_market_type_and_params('fetchPositionsADLRank', market, paramsSubType)
-        marketType = marketTypeOption
-        if marketTypeOption == 'spot':
-            marketType = 'future'
-        response = None
-        if subType == 'linear':
-            response = await self.contractPrivateGetV5TradePositionOpens(paramsMarketType)
-            #
-            #     {
-            #         "code": 200,
-            #         "message": "Success",
-            #         "data": [
-            #             {
-            #                 "contract_code": "BTC-USDT",
-            #                 "position_side": "long",
-            #                 "direction": "buy",
-            #                 "margin_mode": "cross",
-            #                 "open_avg_price": "63204.5",
-            #                 "volume": "1",
-            #                 "available": "1",
-            #                 "lever_rate": 20,
-            #                 "adl_risk_percent": 3,
-            #                 "liquidation_price": "-110163.844268282697306843",
-            #                 "margin": "3.158275",
-            #                 "initial_margin": "3.158275",
-            #                 "maintenance_margin": "0.2147627",
-            #                 "profit_unreal": "-0.039",
-            #                 "profit_rate": "-0.0123",
-            #                 "margin_rate": "0.0012",
-            #                 "mark_price": "63165.5",
-            #                 "last_price": "63163.3",
-            #                 "margin_currency": "USDT",
-            #                 "contract_type": "swap",
-            #                 "created_time": "1780903703234",
-            #                 "updated_time": "1780903703234"
-            #             }
-            #         ],
-            #         "ts": 1780903761300
-            #     }
-            #
-        else:
-            if marketType == 'future':
-                response = await self.contractPrivatePostApiV1ContractPositionInfo(paramsMarketType)
-                #
-                #     {
-                #         "status": "ok",
-                #         "data": [
-                #             {
-                #                 "symbol": "BTC",
-                #                 "contract_code": "BTC-USDT-260123",
-                #                 "volume": 1.000000000000000000,
-                #                 "available": 1.000000000000000000,
-                #                 "frozen": 0E-18,
-                #                 "cost_open": 96203.100000000000000000,
-                #                 "cost_hold": 96203.100000000000000000,
-                #                 "profit_unreal": -0.199400000000000000,
-                #                 "profit_rate": -0.002072698281032524,
-                #                 "lever_rate": 1,
-                #                 "position_margin": 96.003700000000000000,
-                #                 "direction": "buy",
-                #                 "profit": -0.199400000000000000,
-                #                 "last_price": 96003.7,
-                #                 "margin_asset": "USDT",
-                #                 "margin_mode": "cross",
-                #                 "margin_account": "USDT",
-                #                 "contract_type": "next_week",
-                #                 "pair": "BTC-USDT",
-                #                 "business_type": "futures",
-                #                 "trade_partition": "USDT",
-                #                 "position_mode": "single_side",
-                #                 "store_time": "2026-01-15 23:45:21",
-                #                 "liquidation_price": null,
-                #                 "market_closing_slippage": null,
-                #                 "risk_rate": 249.265098252125343196,
-                #                 "new_risk_rate": 0.003995762920935011,
-                #                 "risk_rate_percent": 0.003995762920935011,
-                #                 "withdraw_available": null,
-                #                 "open_adl": 1,
-                #                 "adl_risk_percent": 2,
-                #                 "tp_trigger_price": null,
-                #                 "sl_trigger_price": null,
-                #                 "tp_order_id": null,
-                #                 "sl_order_id": null,
-                #                 "tp_trigger_type": null,
-                #                 "sl_trigger_type": null,
-                #                 "adjust_value": null
-                #             }
-                #         ],
-                #         "ts": 1768491964551
-                #     }
-                #
-            elif marketType == 'swap':
-                response = await self.contractPrivatePostSwapApiV1SwapPositionInfo(paramsMarketType)
-                #
-                #     {
-                #         "status": "ok"
-                #         "data": [
-                #             {
-                #                 "symbol": "THETA"
-                #                 "contract_code": "THETA-USD"
-                #                 "volume": 20
-                #                 "available": 20
-                #                 "frozen": 0
-                #                 "cost_open": 0.6048347107438017
-                #                 "cost_hold": 0.65931
-                #                 "profit_unreal": -10.5257562398811
-                #                 "profit_rate": 1.0158596753357925
-                #                 "lever_rate": 20
-                #                 "position_margin": 15.693659761456372
-                #                 "direction": "buy"
-                #                 "profit": 16.795657677889032
-                #                 "last_price": 0.6372
-                #                 "adl_risk_percent": "3"
-                #                 "liq_px": "112"
-                #                 "new_risk_rate": ""
-                #                 "trade_partition": ""
-                #             }
-                #         ]
-                #         "ts": 1603868312729
-                #     }
-                #
-            else:
-                raise NotSupported(self.id + ' fetchPositionsADLRank() not support self market type')
+        response = await self.fetch_positions_response('fetchPositionsADLRank', symbolsNormalized, params)
+        # future
+        #
+        #     {
+        #         "status": "ok",
+        #         "data": [
+        #             {
+        #                 "symbol": "BTC",
+        #                 "contract_code": "BTC-USDT-260123",
+        #                 "volume": 1.000000000000000000,
+        #                 "available": 1.000000000000000000,
+        #                 "frozen": 0E-18,
+        #                 "cost_open": 96203.100000000000000000,
+        #                 "cost_hold": 96203.100000000000000000,
+        #                 "profit_unreal": -0.199400000000000000,
+        #                 "profit_rate": -0.002072698281032524,
+        #                 "lever_rate": 1,
+        #                 "position_margin": 96.003700000000000000,
+        #                 "direction": "buy",
+        #                 "profit": -0.199400000000000000,
+        #                 "last_price": 96003.7,
+        #                 "margin_asset": "USDT",
+        #                 "margin_mode": "cross",
+        #                 "margin_account": "USDT",
+        #                 "contract_type": "next_week",
+        #                 "pair": "BTC-USDT",
+        #                 "business_type": "futures",
+        #                 "trade_partition": "USDT",
+        #                 "position_mode": "single_side",
+        #                 "store_time": "2026-01-15 23:45:21",
+        #                 "liquidation_price": null,
+        #                 "market_closing_slippage": null,
+        #                 "risk_rate": 249.265098252125343196,
+        #                 "new_risk_rate": 0.003995762920935011,
+        #                 "risk_rate_percent": 0.003995762920935011,
+        #                 "withdraw_available": null,
+        #                 "open_adl": 1,
+        #                 "adl_risk_percent": 2,
+        #                 "tp_trigger_price": null,
+        #                 "sl_trigger_price": null,
+        #                 "tp_order_id": null,
+        #                 "sl_order_id": null,
+        #                 "tp_trigger_type": null,
+        #                 "sl_trigger_type": null,
+        #                 "adjust_value": null
+        #             }
+        #         ],
+        #         "ts": 1768491964551
+        #     }
+        #
+        # swap
+        #
+        #     {
+        #         "status": "ok"
+        #         "data": [
+        #             {
+        #                 "symbol": "THETA"
+        #                 "contract_code": "THETA-USD"
+        #                 "volume": 20
+        #                 "available": 20
+        #                 "frozen": 0
+        #                 "cost_open": 0.6048347107438017
+        #                 "cost_hold": 0.65931
+        #                 "profit_unreal": -10.5257562398811
+        #                 "profit_rate": 1.0158596753357925
+        #                 "lever_rate": 20
+        #                 "position_margin": 15.693659761456372
+        #                 "direction": "buy"
+        #                 "profit": 16.795657677889032
+        #                 "last_price": 0.6372
+        #                 "adl_risk_percent": "3"
+        #                 "liq_px": "112"
+        #                 "new_risk_rate": ""
+        #                 "trade_partition": ""
+        #             }
+        #         ]
+        #         "ts": 1603868312729
+        #     }
+        #
         data = self.safe_list(response, 'data', [])
         return self.parse_adl_ranks(data, symbolsNormalized)
 

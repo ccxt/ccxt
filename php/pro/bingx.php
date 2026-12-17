@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\AuthenticationError;
 use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\AuthenticationError;
 use ccxt\NetworkError;
 use ccxt\Precise;
 use React\Async;
@@ -26,13 +26,13 @@ class bingx extends \ccxt\async\bingx {
                 'watchTrades' => true,
                 'watchTradesForSymbols' => false,
                 'watchOrderBook' => true,
-                'watchOrderBookForSymbols' => false, // no longer supported
+                'watchOrderBookForSymbols' => false,
                 'watchOHLCV' => true,
-                'watchOHLCVForSymbols' => false, // no longer supported
+                'watchOHLCVForSymbols' => false,
                 'watchOrders' => true,
                 'watchMyTrades' => true,
                 'watchTicker' => true,
-                'watchTickers' => false, // no longer supported
+                'watchTickers' => false,
                 'watchBalance' => true,
                 'watchPositions' => true,
                 'unWatchOHLCV' => true,
@@ -55,7 +55,7 @@ class bingx extends \ccxt\async\bingx {
                 ),
             ),
             'options' => array(
-                'listenKeyRefreshRate' => 3540000, // 1 hour (59 mins so we have 1 min to renew the token)
+                'listenKeyRefreshRate' => 3540000,
                 'ws' => array(
                     'gunzip' => true,
                 ),
@@ -88,32 +88,31 @@ class bingx extends \ccxt\async\bingx {
                     ),
                 ),
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => true, // needed to be true to keep track of used and free balance
-                    'awaitBalanceSnapshot' => true, // whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot' => true,
+                    'awaitBalanceSnapshot' => true,
                 ),
                 'watchPositions' => array(
                     'fetchPositionsSnapshot' => true,
                     'awaitPositionsSnapshot' => false,
                 ),
                 'watchOrderBook' => array(
-                    'depth' => 100, // 5, 10, 20, 50, 100
-                    // 'interval': 500, // 100, 200, 500, 1000
+                    'depth' => 100,
                 ),
                 'watchTrades' => array(
                     'ignoreDuplicates' => true,
                 ),
             ),
             'streaming' => array(
-                'keepAlive' => 1800000, // 30 minutes
+                'keepAlive' => 1800000,
             ),
         ));
     }
 
-    public function un_watch(string $messageHash, string $subMessageHash, string $subscribeHash, string $dataType, string $topic, array $market, string $methodName, $params = array()): PromiseInterface {
+    public function un_watch(string $messageHash, string $subMessageHash, string $subscribeHash, string $dataType, string $topic, ?array $market, string $methodName, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch(...))($messageHash, $subMessageHash, $subscribeHash, $dataType, $topic, $market, $methodName, $params);
     }
 
-    private function do_un_watch(string $messageHash, string $subMessageHash, string $subscribeHash, string $dataType, string $topic, array $market, string $methodName, $params = array()) {
+    private function do_un_watch(string $messageHash, string $subMessageHash, string $subscribeHash, string $dataType, string $topic, ?array $market, string $methodName, $params = array()) {
         $marketType = null;
         $subType = null;
         $url = null;
@@ -138,8 +137,8 @@ class bingx extends \ccxt\async\bingx {
         $subscription = array(
             'unsubscribe' => true,
             'id' => $id,
-            'subMessageHashes' => array( $subMessageHash ),
-            'messageHashes' => array( $messageHash ),
+            'subMessageHashes' => array($subMessageHash),
+            'messageHashes' => array($messageHash),
             'symbols' => $symbols,
             'topic' => $topic,
         );
@@ -148,7 +147,7 @@ class bingx extends \ccxt\async\bingx {
             $subscription['symbolsAndTimeframes'] = $symbolsAndTimeframes;
             $query = $this->omit($query, 'symbolsAndTimeframes');
         }
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $query), $subscribeHash, $subscription));
+        return Async\await($this->watch(($url), $messageHash, $this->extend($request, $query), $subscribeHash, $subscription));
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -157,15 +156,15 @@ class bingx extends \ccxt\async\bingx {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20Price%20Change
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20price%20changes
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%2024-Hour%20Price%20Change
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -177,7 +176,7 @@ class bingx extends \ccxt\async\bingx {
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
         }
-        $messageHash = $this->get_message_hash('ticker', $this->safe_string($market, 'symbol'));
+        $messageHash = $this->get_message_hash('ticker', $market['symbol']);
         $uuid = $this->uuid();
         $request = array(
             'id' => $uuid,
@@ -190,7 +189,7 @@ class bingx extends \ccxt\async\bingx {
             'unsubscribe' => false,
             'id' => $uuid,
         );
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsSubType), $messageHash, $subscription));
+        return Async\await($this->watch(($url), $messageHash, $this->extend($request, $paramsSubType), $messageHash, $subscription));
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -205,23 +204,23 @@ class bingx extends \ccxt\async\bingx {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20price%20changes
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%2024-Hour%20Price%20Change
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $dataType = $this->safe_string($market, 'id', '') . '@ticker';
-        $subMessageHash = $this->get_message_hash('ticker', $this->safe_string($market, 'symbol'));
+        $subMessageHash = $this->get_message_hash('ticker', $market['symbol']);
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'ticker';
         $methodName = 'unWatchTicker';
         return Async\await($this->un_watch($messageHash, $subMessageHash, $messageHash, $dataType, $topic, $market, $methodName, $params));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // swap
         //
@@ -359,9 +358,9 @@ class bingx extends \ccxt\async\bingx {
             return 100;
         }
         if ($marketType === 'swap' || $marketType === 'future') {
-            return $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100 ), $limit);
+            return $this->find_nearest_ceiling(array(5, 10, 20, 50, 100), $limit);
         } elseif ($marketType === 'spot') {
-            return $this->find_nearest_ceiling(array( 20, 100 ), $limit);
+            return $this->find_nearest_ceiling(array(20, 100), $limit);
         }
         return $limit;
     }
@@ -385,23 +384,23 @@ class bingx extends \ccxt\async\bingx {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20the%20Latest%20Trade%20Detail
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchTrades', $market, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchTrades', $market, $paramsMarketType, 'linear');
         $url = $this->safe_string($this->urls['api']['ws'], $marketType);
@@ -448,23 +447,23 @@ class bingx extends \ccxt\async\bingx {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20the%20Latest%20Trade%20Detail
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $subMessageHash = $this->get_message_hash('trade', $this->safe_string($market, 'symbol'));
+        $subMessageHash = $this->get_message_hash('trade', $market['symbol']);
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'trades';
         $methodName = 'unWatchTrades';
         return Async\await($this->un_watch($messageHash, $subMessageHash, $messageHash, $this->safe_string($market, 'id', '') . '@trade', $topic, $market, $methodName, $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         // spot: first snapshot
         //
@@ -558,17 +557,17 @@ class bingx extends \ccxt\async\bingx {
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade::' . $symbol;
+        $trades = null;
         if ($this->safe_dict($message, 'data') === null) {
             $trades = $this->parse_trades($dataList, $market);
         } else {
-            $trades = array( $this->parse_trade($this->safe_dict($message, 'data', array()), $market) );
+            $trades = array($this->parse_trade($this->safe_dict($message, 'data', array()), $market));
         }
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         for ($j = 0; $j < count($trades); $j++) {
             $stored->append($trades[$j]);
         }
@@ -587,10 +586,10 @@ class bingx extends \ccxt\async\bingx {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Partial%20Order%20Book%20Depth
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Limited%20Depth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -602,10 +601,10 @@ class bingx extends \ccxt\async\bingx {
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
         }
-        $options = $this->safe_dict($this->options, 'watchOrderBook', array());
+        $options = $this->options['watchOrderBook'];
         $depth = $this->safe_string($options, 'depth', '100');
         $subscriptionHash = $this->safe_string($market, 'id', '') . '@depth' . $depth;
-        $messageHash = $this->get_message_hash('orderbook', $this->safe_string($market, 'symbol'));
+        $messageHash = $this->get_message_hash('orderbook', $market['symbol']);
         $uuid = $this->uuid();
         $request = array(
             'id' => $uuid,
@@ -636,15 +635,15 @@ class bingx extends \ccxt\async\bingx {
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Partial%20Order%20Book%20Depth
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Limited%20Depth
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $options = $this->safe_dict($this->options, 'watchOrderBook', array());
+        $options = $this->options['watchOrderBook'];
         $depth = $this->safe_string($options, 'depth', '100');
         $subMessageHash = $this->safe_string($market, 'id', '') . '@depth' . $depth;
         $messageHash = 'unsubscribe::' . $subMessageHash;
@@ -653,13 +652,13 @@ class bingx extends \ccxt\async\bingx {
         return Async\await($this->un_watch($messageHash, $subMessageHash, $messageHash, $subMessageHash, $topic, $market, $methodName, $params));
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $price = $this->safe_float_2($delta, 0, 'p');
         $amount = $this->safe_float_2($delta, 1, 'a');
         $bookside->store($price, $amount);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // spot
         //
@@ -740,8 +739,7 @@ class bingx extends \ccxt\async\bingx {
         }
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             // const limit = [ 5, 10, 20, 50, 100 ]
             $subscriptionHash = $dataType;
             $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
@@ -751,9 +749,10 @@ class bingx extends \ccxt\async\bingx {
             $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
         }
         $orderbook = $this->orderbooks[$symbol];
+        $snapshot = null;
         $timestamp = $this->safe_integer_2($message, 'timestamp', 'ts');
         $timestamp = $this->safe_integer_2($data, 'timestamp', 'ts', $timestamp);
-        if ($this->safe_bool($market, 'inverse', false)) {
+        if ($market['inverse']) {
             $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks', 'p', 'a');
         } else {
             $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks', 0, 1);
@@ -803,7 +802,7 @@ class bingx extends \ccxt\async\bingx {
         );
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // spot:
         //
@@ -881,29 +880,32 @@ class bingx extends \ccxt\async\bingx {
         $market = $this->safe_market($marketId, null, null, $marketType);
         $candles = null;
         if ($isSwap) {
-            if ($this->safe_bool($market, 'inverse', false)) {
-                $candles = array( $this->safe_dict($message, 'data', array()) );
+            if ($market['inverse']) {
+                $candles = array($this->safe_dict($message, 'data', array()));
             } else {
                 $candles = $this->safe_list($message, 'data', array());
             }
         } else {
             $data = $this->safe_dict($message, 'data', array());
-            $candles = array( $this->safe_dict($data, 'K', array()) );
+            $candles = array($this->safe_dict($data, 'K', array()));
         }
         $symbol = $this->safe_string($market, 'symbol', '');
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
         $timeframeParts = explode('_', $dataType);
         $rawTimeframe = $this->safe_string($timeframeParts, 1);
         $marketOptions = $this->safe_dict($this->options, $marketType);
         $timeframes = $this->safe_dict($marketOptions, 'timeframes', array());
         $unifiedTimeframe = $this->find_timeframe($rawTimeframe, $timeframes);
-        if ($this->safe_value($this->ohlcvs[$symbol], $unifiedTimeframe) === null) {
-            $subscriptionHash = $dataType;
-            $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
+        if ($unifiedTimeframe === null) {
+            return;
+        }
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($unifiedTimeframe ?? '', $symbolOhlcvs))) {
+            $subscription = $this->safe_dict($client->subscriptions, $dataType);
             // subscription.limit is only set when watchOHLCV registers the subscription;
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
             $limit = $this->safe_integer($subscription, 'limit', $this->safe_integer($this->options, 'OHLCVLimit', 1000));
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
             $this->ohlcvs[$symbol][$unifiedTimeframe] = new ArrayCacheByTimestamp($limit);
         }
         $stored = $this->ohlcvs[$symbol][$unifiedTimeframe];
@@ -912,7 +914,7 @@ class bingx extends \ccxt\async\bingx {
             $parsed = $this->parse_ws_ohlcv($candle, $market);
             $stored->append($parsed);
         }
-        $resolveData = array( $symbol, $unifiedTimeframe, $stored );
+        $resolveData = array($symbol, $unifiedTimeframe, $stored);
         $messageHash = $this->get_message_hash('ohlcv', $symbol, $unifiedTimeframe);
         $client->resolve($resolveData, $messageHash);
         // resolve for "all"
@@ -928,13 +930,13 @@ class bingx extends \ccxt\async\bingx {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/K-line%20Streamst
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20K-Line%20Data
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Latest%20Trading%20Pair%20K-Line
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -960,7 +962,7 @@ class bingx extends \ccxt\async\bingx {
         $options = $this->safe_dict($this->options, $marketType, array());
         $timeframes = $this->safe_dict($options, 'timeframes', array());
         $rawTimeframe = $this->safe_string($timeframes, $timeframe, $timeframe);
-        $messageHash = $this->get_message_hash('ohlcv', $this->safe_string($market, 'symbol'), $timeframe);
+        $messageHash = $this->get_message_hash('ohlcv', $market['symbol'], $timeframe);
         $subscriptionHash = $this->safe_string($market, 'id', '') . '@kline_' . $rawTimeframe;
         $uuid = $this->uuid();
         $request = array(
@@ -991,13 +993,13 @@ class bingx extends \ccxt\async\bingx {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/K-line%20Streamst
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20K-Line%20Data
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Latest%20Trading%20Pair%20K-Line
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
@@ -1013,7 +1015,9 @@ class bingx extends \ccxt\async\bingx {
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'ohlcv';
         $methodName = 'unWatchOHLCV';
-        $symbolsAndTimeframes = array( array( $market['symbol'], $timeframe ) );
+        $symbolsAndTimeframes = array(
+            array($market['symbol'], $timeframe),
+        );
         $params['symbolsAndTimeframes'] = $symbolsAndTimeframes;
         return Async\await($this->un_watch($messageHash, $subMessageHash, $messageHash, $subMessageHash, $topic, $market, $methodName, $params));
     }
@@ -1024,17 +1028,17 @@ class bingx extends \ccxt\async\bingx {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Account%20Data/order%20update%20event
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Account%20Data/Order%20update%20push
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Account%20Data/Order%20update%20push
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders are made in
-         * @param {int} [$since] the earliest time in ms to watch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders are made in
+         * @param {int} [$since] the earliest time in ms to watch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1044,7 +1048,7 @@ class bingx extends \ccxt\async\bingx {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchOrders', $market, $params);
         list($subType) = $this->handle_sub_type_and_params('watchOrders', $market, $paramsMarketType, 'linear');
         $isSpot = ($type === 'spot');
@@ -1062,9 +1066,9 @@ class bingx extends \ccxt\async\bingx {
         }
         if ($market !== null) {
             if ($isSpot) {
-                $messageHash = $spotMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+                $messageHash = $spotMessageHash . ':' . $market['symbol'];
             } else {
-                $messageHash = $swapMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+                $messageHash = $swapMessageHash . ':' . $market['symbol'];
             }
         }
         $uuid = $this->uuid();
@@ -1106,17 +1110,17 @@ class bingx extends \ccxt\async\bingx {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Account%20Data/order%20update%20event
          * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Account%20Data/Order%20update%20push
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Account%20Data/Order%20update%20push
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market the $trades are made in
-         * @param {int} [$since] the earliest time in ms to watch $trades for
+         * @param {string} [$symbol] unified market symbol of the market the trades are made in
+         * @param {int} [$since] the earliest time in ms to watch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1126,7 +1130,7 @@ class bingx extends \ccxt\async\bingx {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
         list($subType) = $this->handle_sub_type_and_params('watchMyTrades', $market, $paramsMarketType, 'linear');
         $isSpot = ($type === 'spot');
@@ -1144,9 +1148,9 @@ class bingx extends \ccxt\async\bingx {
         }
         if ($market !== null) {
             if ($isSpot) {
-                $messageHash = $spotMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+                $messageHash = $spotMessageHash . ':' . $market['symbol'];
             } else {
-                $messageHash = $swapMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+                $messageHash = $swapMessageHash . ':' . $market['symbol'];
             }
         }
         $uuid = $this->uuid();
@@ -1195,7 +1199,7 @@ class bingx extends \ccxt\async\bingx {
          * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Account%20Data/Account%20balance%20and%20position%20update%20push
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1252,7 +1256,7 @@ class bingx extends \ccxt\async\bingx {
         return Async\await($this->watch($url, $messageHash, $request, $subscriptionHash, $subscription));
     }
 
-    public function set_balance_cache(Client $client, string $type, ?string $subType, string $subscriptionHash, array $params) {
+    public function set_balance_cache(Client $client, string $type, ?string $subType, string $subscriptionHash, array $params): void {
         if (is_array($client->subscriptions) && array_key_exists($subscriptionHash ?? '', $client->subscriptions)) {
             return;
         }
@@ -1268,12 +1272,15 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type, ?string $subType) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type, ?string $subType): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type, $subType);
     }
 
     private function do_load_balance_snapshot(Client $client, string $messageHash, string $type, ?string $subType) {
-        $response = Async\await($this->fetch_balance(array( 'type' => $type, 'subType' => $subType )));
+        $response = Async\await($this->fetch_balance(array(
+            'type' => $type,
+            'subType' => $subType,
+        )));
         $this->balance[$type] = $this->extend($response, $this->safe_dict($this->balance, $type, array()));
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
@@ -1293,7 +1300,7 @@ class bingx extends \ccxt\async\bingx {
          *
          * @see https://bingx-api.github.io/docs/#/en-us/swapV2/socket/account.html#Account%20balance%20and%20position%20update%20push
          *
-         * @param {string[]|null} [$symbols] list of unified $market $symbols
+         * @param {string[]|undefined} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of position structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1349,7 +1356,7 @@ class bingx extends \ccxt\async\bingx {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, string $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, string $type, ?array $symbols = null): void {
         if ($this->positions !== null) {
             return;
         }
@@ -1365,12 +1372,15 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_positions_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $type);
     }
 
     private function do_load_positions_snapshot(Client $client, string $messageHash, string $type) {
-        $positions = Async\await($this->fetch_positions(null, array( 'type' => $type, 'subType' => 'linear' )));
+        $positions = Async\await($this->fetch_positions(null, array(
+            'type' => $type,
+            'subType' => 'linear',
+        )));
         $this->positions = new ArrayCacheBySymbolBySide();
         $cache = $this->positions;
         for ($i = 0; $i < count($positions); $i++) {
@@ -1444,7 +1454,7 @@ class bingx extends \ccxt\async\bingx {
         ));
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         "e": "ACCOUNT_UPDATE",
@@ -1471,7 +1481,7 @@ class bingx extends \ccxt\async\bingx {
         }
         $cache = $this->positions;
         $data = $this->safe_dict($message, 'a', array());
-        if (!(is_array($data) && array_key_exists('P' ?? '', $data))) {
+        if (!(is_array($data) && array_key_exists('P', $data))) {
             return;
         }
         $rawPositions = $this->safe_list($data, 'P', array());
@@ -1525,7 +1535,7 @@ class bingx extends \ccxt\async\bingx {
         return true;
     }
 
-    public function keep_alive_listen_key($params = array()) {
+    public function keep_alive_listen_key($params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($params);
     }
 
@@ -1536,9 +1546,11 @@ class bingx extends \ccxt\async\bingx {
             return;
         }
         try {
-            Async\await($this->userAuthPrivatePutUserDataStream(array( 'listenKey' => $listenKey ))); // extend the expiry
+            Async\await($this->userAuthPrivatePutUserDataStream(array(
+                'listenKey' => $listenKey,
+            ))); // extend the expiry
         } catch (Exception $error) {
-            $types = array( 'spot', 'linear', 'inverse' );
+            $types = array('spot', 'linear', 'inverse');
             for ($i = 0; $i < count($types); $i++) {
                 $type = $types[$i];
                 $baseUrl = $this->safe_string($this->urls['api']['ws'], $type);
@@ -1547,7 +1559,7 @@ class bingx extends \ccxt\async\bingx {
                 }
                 $url = $baseUrl . '?listenKey=' . $listenKey;
                 $client = $this->client($url);
-                $messageHashes = is_array($client->futures) ? array_keys($client->futures) : array();
+                $messageHashes = $this->find_message_hashes($client, '');
                 for ($j = 0; $j < count($messageHashes); $j++) {
                     $messageHash = $messageHashes[$j];
                     $client->reject($error, $messageHash);
@@ -1562,7 +1574,7 @@ class bingx extends \ccxt\async\bingx {
         $this->delay($listenKeyRefreshRate, array($this, 'keep_alive_listen_key'), $params);
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1614,7 +1626,7 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -1629,7 +1641,7 @@ class bingx extends \ccxt\async\bingx {
         // Ping
         //
         try {
-            if (is_array($message) && array_key_exists('ping' ?? '', $message)) {
+            if (is_array($message) && array_key_exists('ping', $message)) {
                 $ping = $this->safe_string($message, 'ping');
                 $time = $this->safe_string($message, 'time');
                 Async\await($client->send(array(
@@ -1646,7 +1658,7 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "code": 0,
@@ -1730,25 +1742,26 @@ class bingx extends \ccxt\async\bingx {
         //        }
         //    }
         //
-        $isSpot = (is_array($message) && array_key_exists('dataType' ?? '', $message));
+        $isSpot = (is_array($message) && array_key_exists('dataType', $message));
         $data = $this->safe_dict_2($message, 'data', 'o', array());
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
         $stored = $this->orders;
+        $orderRows = $this->orders;
         $parsedOrder = $this->parse_order($this->extend(array(), $data));
         if (!$isSpot) {
             // The envelope T is the order update time; o.T is the trade time.
             $updateTimestamp = $this->safe_integer($message, 'T');
             if (($updateTimestamp !== null) && ($updateTimestamp > 0)) {
-                $orderId = $this->safe_string($parsedOrder, 'id');
+                $orderId = $parsedOrder['id'];
                 if ($orderId !== null) {
                     // Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     // Match both id and symbol: several cached orders can share a symbol.
-                    for ($i = 0; $i < count($stored); $i++) {
-                        $previousOrder = $stored[$i];
-                        if (($this->safe_string($previousOrder, 'id') === $orderId) && ($this->safe_string($previousOrder, 'symbol') === $this->safe_string($parsedOrder, 'symbol'))) {
+                    for ($i = 0; $i < count($orderRows); $i++) {
+                        $previousOrder = $orderRows[$i];
+                        if (($this->safe_string($previousOrder, 'id') === $orderId) && ($this->safe_string($previousOrder, 'symbol') === $parsedOrder['symbol'])) {
                             $previousTimestamp = $this->safe_integer($previousOrder, 'lastUpdateTimestamp');
                             if (($previousTimestamp !== null) && ($updateTimestamp < $previousTimestamp)) {
                                 return;
@@ -1772,7 +1785,7 @@ class bingx extends \ccxt\async\bingx {
         $client->resolve($stored, $messageHash . ':' . $symbol);
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         //
         //      {
@@ -1829,7 +1842,7 @@ class bingx extends \ccxt\async\bingx {
         //        }
         //    }
         //
-        $isSpot = (is_array($message) && array_key_exists('dataType' ?? '', $message));
+        $isSpot = (is_array($message) && array_key_exists('dataType', $message));
         $result = $this->safe_dict_2($message, 'data', 'o', array());
         $cachedTrades = $this->myTrades;
         if ($cachedTrades === null) {
@@ -1856,7 +1869,7 @@ class bingx extends \ccxt\async\bingx {
         $client->resolve($cachedTrades, $messageHash . ':' . $symbol);
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         // spot
         //     {
         //         "e":"ACCOUNT_UPDATE",
@@ -1925,18 +1938,19 @@ class bingx extends \ccxt\async\bingx {
         $client->resolve($this->balance[$type], $type . ':balance');
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    // plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'Ping') {
             $this->spawn(array($this, 'pong'), $client, array());
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if (!$this->handle_error_message($client, $message)) {
             return;
         }
         // public subscriptions
-        if (is_array($message) && array_key_exists('ping' ?? '', $message)) {
+        if (is_array($message) && array_key_exists('ping', $message)) {
             $this->spawn(array($this, 'pong'), $client, $message);
             return;
         }
@@ -2018,7 +2032,7 @@ class bingx extends \ccxt\async\bingx {
         return $message;
     }
 
-    public function handle_un_subscription(Client $client, array $subscription) {
+    public function handle_un_subscription(Client $client, array $subscription): void {
         $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
         for ($i = 0; $i < count($messageHashes); $i++) {

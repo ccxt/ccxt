@@ -31,50 +31,255 @@ function loadBaseline () {
     return baselineCache;
 }
 
-const DICT_NAMES = new Set ([ 'Dict', 'Dictionary' ]);
-const LIST_NAMES = new Set ([ 'List', 'Strings', 'Array', 'IndexType', 'ReadonlyArray' ]);
+const DICT_NAMES = new Set ([
+    'Dict', 'NullableDict', 'Dictionary', 'Record', 'NestedDictionary', 'ExchangeOptions',
+    'Market', 'MarketInterface', 'Currency', 'CurrencyInterface', 'Currencies',
+    'WsOrderBook', 'IndexedOrderBook', 'CountedOrderBook', 'OrderBook', 'OrderBookL3', 'OrderBooks',
+    'Balances', 'Balance', 'BalanceAccount', 'Account', 'PartialBalances',
+    'Order', 'Trade', 'Ticker', 'Tickers', 'Position', 'Transaction', 'TransferEntry', 'LedgerEntry',
+    'FundingRate', 'FundingRates', 'FundingRateHistory', 'FundingHistory',
+    'DepositAddress', 'DepositAddresses', 'DepositWithdrawFee', 'DepositWithdrawFees',
+    'Liquidation', 'Fee', 'FeeInterface', 'FeeString', 'FeeStringInterface', 'TradingFeeInterface', 'TradingFees',
+    'Status', 'MarginModification', 'MarginMode', 'MarginModes', 'MarginLoan',
+    'Leverage', 'Leverages', 'LeverageTier', 'LeverageTiers', 'OpenInterest', 'OpenInterests',
+    'BorrowInterest', 'CrossBorrowRate', 'CrossBorrowRates', 'IsolatedBorrowRate', 'IsolatedBorrowRates',
+    'Greeks', 'AllGreeks', 'Option', 'OptionChain', 'Conversion', 'LastPrice', 'LastPrices',
+    'LongShortRatio', 'PositionModeInfo', 'OrderRequest', 'WithdrawalResponse',
+    'PredictionEvent', 'PredictionMarket', 'PredictionOutcome', 'PredictionOutcomeHandle', 'PredictionOutcomeMarket',
+    'PredictionOrder', 'PredictionTrade', 'PredictionPosition', 'PredictionTicker', 'PredictionTickers',
+    'PredictionOrderBook', 'PredictionTradingFee', 'PredictionOpenInterest', 'PredictionSettlement', 'PredictionOrderRequest',
+]);
+const LIST_NAMES = new Set ([ 'List', 'NullableList', 'Strings', 'Array', 'IndexType', 'ReadonlyArray' ]);
+// Typed Exchange / Client maps lowered natively across Go, Java, C# and Rust by Typed IR
+const THIS_TYPED_MAP_FIELDS = new Set ([
+    'options', 'urls', 'exceptions', 'fees', 'userAgents', 'has', 'api', 'timeframes',
+    'precision', 'requiredCredentials', 'headers', 'commonCurrencies', 'features',
+    'httpExceptions', 'networkAliases', 'markets', 'markets_by_id', 'currencies', 'currencies_by_id',
+    'orderbooks', 'ohlcvs', 'trades', 'tickers', 'balance', 'bidsasks', 'positionsByType', 'fundingRates', 'clients',
+    'outcomes', 'outcomes_by_id', 'events', 'events_by_slug',
+]);
+const CLIENT_TYPED_MAP_FIELDS = new Set ([ 'subscriptions', 'futures', 'rejections' ]);
+const DICT_RETURNING_CALLS = new Set ([
+    'safeDict', 'safeDict2', 'safeDictN', 'extend', 'deepExtend', 'omit', 'indexBy', 'groupBy',
+    'safeMarketStructure', 'depositWithdrawFee', 'orderBook', 'indexedOrderBook', 'countedOrderBook',
+    'safeOrder', 'safeTrade', 'safeBalance', 'safeTicker', 'safePosition', 'safeMarket', 'safeCurrency',
+    'market', 'currency', 'outcome', 'safeOutcome', 'safeFundingRate', 'safeTransaction', 'safeTransfer', 'safeLedgerEntry',
+]);
+
+function unwrapType (typeNode) {
+    if (!typeNode) {
+        return undefined;
+    }
+    if (typeNode.type === 'TSTypeAnnotation') {
+        return unwrapType (typeNode.typeAnnotation);
+    }
+    if (typeNode.type === 'TSUnionType') {
+        const nonNull = typeNode.types.filter ((x) => x.type !== 'TSUndefinedKeyword' && x.type !== 'TSNullKeyword');
+        return nonNull.length === 1 ? unwrapType (nonNull[0]) : typeNode;
+    }
+    return typeNode;
+}
 
 function typeName (typeNode) {
-    if (typeNode && typeNode.type === 'TSTypeReference' && typeNode.typeName.type === 'Identifier') {
-        return typeNode.typeName.name;
+    const t = unwrapType (typeNode);
+    if (t && t.type === 'TSTypeReference' && t.typeName.type === 'Identifier') {
+        return t.typeName.name;
     }
     return undefined;
 }
 
 function isDictType (typeNode) {
-    return DICT_NAMES.has (typeName (typeNode));
+    const t = unwrapType (typeNode);
+    if (!t) {
+        return false;
+    }
+    if (t.type === 'TSTypeLiteral') {
+        return true;
+    }
+    return DICT_NAMES.has (typeName (t));
 }
 
 function isListType (typeNode) {
-    if (!typeNode) {
+    const t = unwrapType (typeNode);
+    if (!t) {
         return false;
     }
-    if (typeNode.type === 'TSArrayType' || typeNode.type === 'TSTupleType') {
+    if (t.type === 'TSArrayType' || t.type === 'TSTupleType') {
         return true;
     }
-    return LIST_NAMES.has (typeName (typeNode));
+    return LIST_NAMES.has (typeName (t));
 }
 
-// type annotation written at the declaration of a local variable or parameter, or undefined
-function declaredType (context, identifier) {
+function isThisTypedMap (node, propFilter = THIS_TYPED_MAP_FIELDS) {
+    return node && node.type === 'MemberExpression' && !node.computed
+        && node.object.type === 'ThisExpression' && node.property.type === 'Identifier'
+        && propFilter.has (node.property.name);
+}
+
+function isClientTypedMap (node) {
+    return node && node.type === 'MemberExpression' && !node.computed
+        && node.object.type === 'Identifier' && node.object.name === 'client'
+        && node.property.type === 'Identifier' && CLIENT_TYPED_MAP_FIELDS.has (node.property.name);
+}
+
+function isThisOhlcvsSymbol (node) {
+    return node && node.type === 'MemberExpression' && node.computed
+        && isThisTypedMap (node.object, new Set ([ 'ohlcvs' ]));
+}
+
+function isTypedBaseMap (node) {
+    return isThisTypedMap (node) || isClientTypedMap (node) || isThisOhlcvsSymbol (node);
+}
+
+function sameClassMethodReturnType (node, methodName, awaited) {
+    let p = node.parent;
+    while (p && p.type !== 'ClassBody') {
+        p = p.parent;
+    }
+    if (!p) {
+        return undefined;
+    }
+    for (const member of p.body) {
+        if (member.type === 'MethodDefinition' && !member.computed && member.key.type === 'Identifier' && member.key.name === methodName && member.value) {
+            if (member.value.async && !awaited) {
+                return undefined;
+            }
+            let rt = member.value.returnType;
+            if (rt && rt.type === 'TSTypeAnnotation') {
+                rt = rt.typeAnnotation;
+            }
+            if (awaited && rt && rt.type === 'TSTypeReference' && rt.typeName.type === 'Identifier' && rt.typeName.name === 'Promise' && rt.typeArguments && rt.typeArguments.params.length === 1) {
+                rt = rt.typeArguments.params[0];
+            }
+            return rt;
+        }
+    }
+    return undefined;
+}
+
+function isSingularDictParser (m) {
+    return /^parse[A-Z]\w*$/.test (m) && !m.endsWith ('s')
+        && !/^parse(Number|ToInt|ToNumeric|Json|Date|Timeframe|Precision)/.test (m)
+        && !/(Status|Type|Side|Mode|TimeInForce|SubType|TriggerDirection|AccountType|Network|CurrencyCode|Symbol)$/.test (m);
+}
+
+function inferredInitKind (expr, awaited = false) {
+    expr = unwrap (expr);
+    if (!expr) {
+        return undefined;
+    }
+    if (expr.type === 'AwaitExpression') {
+        return inferredInitKind (expr.argument, true);
+    }
+    if (expr.type === 'MemberExpression' && expr.computed) {
+        if (isThisTypedMap (expr.object, new Set ([ 'orderbooks', 'ohlcvs' ]))) {
+            return 'dict';
+        }
+    }
+    if (expr.type === 'CallExpression' && expr.callee.type === 'MemberExpression' && !expr.callee.computed && expr.callee.property.type === 'Identifier') {
+        const recv = expr.callee.object;
+        const m = expr.callee.property.name;
+        if (recv.type === 'ThisExpression' || recv.type === 'Super') {
+            if (DICT_RETURNING_CALLS.has (m) || isSingularDictParser (m)) {
+                return 'dict';
+            }
+            if (recv.type === 'ThisExpression') {
+                const rt = sameClassMethodReturnType (expr, m, awaited);
+                if (isDictType (rt)) {
+                    return 'dict';
+                }
+                if (isListType (rt)) {
+                    return 'list';
+                }
+            }
+        }
+    }
+    return undefined;
+}
+
+function inferredDestructuredKind (arrayPattern, index, initExpr) {
+    initExpr = unwrap (initExpr);
+    if (!initExpr) {
+        return undefined;
+    }
+    let awaited = false;
+    if (initExpr.type === 'AwaitExpression') {
+        awaited = true;
+        initExpr = unwrap (initExpr.argument);
+    }
+    if (!initExpr || initExpr.type !== 'CallExpression' || initExpr.callee.type !== 'MemberExpression' || initExpr.callee.computed || initExpr.callee.property.type !== 'Identifier') {
+        return undefined;
+    }
+    if (initExpr.callee.object.type !== 'ThisExpression') {
+        return undefined;
+    }
+    const m = initExpr.callee.property.name;
+    if (/^handle[A-Z]\w*AndParams\d*$|^handleParam\w+$|^handlePostOnly$/.test (m) && index === 1) {
+        return 'dict';
+    }
+    if (m === 'handleUntilOption' && (index === 0 || index === 1)) {
+        return 'dict';
+    }
+    const rt = sameClassMethodReturnType (initExpr, m, awaited);
+    const u = unwrapType (rt);
+    if (u && u.type === 'TSTupleType' && index < u.elementTypes.length) {
+        const el = u.elementTypes[index];
+        if (isDictType (el)) {
+            return 'dict';
+        }
+        if (isListType (el)) {
+            return 'list';
+        }
+    }
+    return undefined;
+}
+
+// type annotation written at the declaration of a local variable or parameter, or inferred typed kind
+function declaredKind (context, identifier) {
     const sourceCode = context.sourceCode || context.getSourceCode ();
     let scope = sourceCode.getScope ? sourceCode.getScope (identifier) : context.getScope ();
     while (scope) {
         const variable = scope.set.get (identifier.name);
         if (variable) {
             for (const def of variable.defs) {
-                let id = def.name;
-                if (def.type === 'Variable' && def.node.id === id && id.typeAnnotation) {
-                    return id.typeAnnotation.typeAnnotation;
+                const id = def.name;
+                if (def.type === 'Variable' && def.node.id === id) {
+                    if (id.typeAnnotation) {
+                        const t = id.typeAnnotation.typeAnnotation;
+                        if (isDictType (t)) {
+                            return 'dict';
+                        }
+                        if (isListType (t)) {
+                            return 'list';
+                        }
+                    }
+                    const k = inferredInitKind (def.node.init);
+                    if (k) {
+                        return k;
+                    }
+                }
+                if (def.type === 'Variable' && def.node.id && def.node.id.type === 'ArrayPattern') {
+                    const idx = def.node.id.elements.indexOf (id);
+                    if (idx >= 0) {
+                        const k = inferredDestructuredKind (def.node.id, idx, def.node.init);
+                        if (k) {
+                            return k;
+                        }
+                    }
                 }
                 if (def.type === 'Parameter') {
                     // `params: Dict = {}` parses as AssignmentPattern whose left is the identifier
+                    let t = undefined;
                     if (id.typeAnnotation) {
-                        return id.typeAnnotation.typeAnnotation;
+                        t = id.typeAnnotation.typeAnnotation;
+                    } else if (id.parent && id.parent.type === 'AssignmentPattern' && id.parent.left.typeAnnotation) {
+                        t = id.parent.left.typeAnnotation.typeAnnotation;
                     }
-                    const parent = id.parent;
-                    if (parent && parent.type === 'AssignmentPattern' && parent.left.typeAnnotation) {
-                        return parent.left.typeAnnotation.typeAnnotation;
+                    if (isDictType (t)) {
+                        return 'dict';
+                    }
+                    if (isListType (t)) {
+                        return 'list';
                     }
                 }
             }
@@ -86,15 +291,21 @@ function declaredType (context, identifier) {
 }
 
 function isDeclaredDict (context, node) {
-    return node.type === 'Identifier' && isDictType (declaredType (context, node));
+    if (isTypedBaseMap (node)) {
+        return true;
+    }
+    return node.type === 'Identifier' && declaredKind (context, node) === 'dict';
 }
 
 function isDeclaredDictOrList (context, node) {
+    if (isTypedBaseMap (node)) {
+        return true;
+    }
     if (node.type !== 'Identifier') {
         return false;
     }
-    const t = declaredType (context, node);
-    return isDictType (t) || isListType (t);
+    const k = declaredKind (context, node);
+    return k === 'dict' || k === 'list';
 }
 
 function unwrap (node) {
@@ -127,7 +338,9 @@ export default {
     },
     create (context) {
         const options = context.options[0] || {};
-        const ratchet = options.ratchet !== false;
+        const ratchet = options.ratchet !== undefined
+            ? options.ratchet !== false
+            : process.env.CCXT_SAFE_NO_BASELINE !== '1';
         const sourceCode = context.sourceCode || context.getSourceCode ();
         const findings = [];
 
@@ -142,6 +355,9 @@ export default {
             }
             const object = unwrap (target.object);
             if (object.type === 'MemberExpression' && object.computed) {
+                if (isThisOhlcvsSymbol (object)) {
+                    return;
+                }
                 add (target, 'nested');
                 return;
             }
@@ -168,6 +384,10 @@ export default {
             },
             UnaryExpression (node) {
                 if (node.operator === 'delete') {
+                    const arg = unwrap (node.argument);
+                    if (arg && arg.type === 'MemberExpression' && arg.computed && isTypedBaseMap (unwrap (arg.object))) {
+                        return;
+                    }
                     add (node, 'deleteOp');
                 }
             },

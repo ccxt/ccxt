@@ -134,12 +134,11 @@ class apex extends apex$1["default"] {
         const marketId = this.safeString(parts, 2);
         const market = this.safeMarket(marketId, undefined, undefined);
         const symbol = this.safeString(market, 'symbol', '');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const length = trades.length;
         for (let j = 0; j < length; j++) {
             const index = length - j - 1;
@@ -267,7 +266,7 @@ class apex extends apex$1["default"] {
         let url = this.safeString(this.options, 'wsPublicUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds().toString();
-            const wsEndpoint = this.safeString(this.urls['api']['ws'], 'public', '');
+            const wsEndpoint = this.urls['api']['ws']['public'];
             this.options['wsPublicUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
             url = this.safeString(this.options, 'wsPublicUrl', '');
         }
@@ -277,7 +276,7 @@ class apex extends apex$1["default"] {
         let url = this.safeString(this.options, 'wsPrivateUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds().toString();
-            const wsEndpoint = this.safeString(this.urls['api']['ws'], 'private', '');
+            const wsEndpoint = this.urls['api']['ws']['private'];
             this.options['wsPrivateUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
             url = this.safeString(this.options, 'wsPrivateUrl', '');
         }
@@ -341,7 +340,6 @@ class apex extends apex$1["default"] {
             orderbook['datetime'] = this.iso8601(timestamp);
         }
         const messageHash = 'orderbook' + ':' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve(orderbook, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -367,7 +365,7 @@ class apex extends apex$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const url = this.getWsPublicUrl();
         const messageHash = 'ticker:' + symbolValue;
         const marketId = this.safeString(market, 'id2', '');
@@ -436,10 +434,10 @@ class apex extends apex$1["default"] {
         const updateType = this.safeString(message, 'type', '');
         const data = this.safeDict(message, 'data', {});
         let parsed = this.parseTicker(data);
-        let symbol = this.safeString(parsed, 'symbol');
+        let symbol = parsed['symbol'];
         if ((updateType === 'snapshot')) {
             parsed = this.parseTicker(data);
-            symbol = this.safeString(parsed, 'symbol');
+            symbol = parsed['symbol'];
         }
         else if (updateType === 'delta') {
             const topicParts = topic.split('.');
@@ -458,9 +456,11 @@ class apex extends apex$1["default"] {
         const timestamp = this.safeIntegerProduct(message, 'ts', 0.001);
         parsed['timestamp'] = timestamp;
         parsed['datetime'] = this.iso8601(timestamp);
-        this.tickers[symbol] = parsed;
-        const messageHash = 'ticker:' + symbol;
-        client.resolve(this.tickers[symbol], messageHash);
+        if (symbol !== undefined) {
+            this.tickers[symbol] = parsed;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve(parsed, messageHash);
+        }
     }
     /**
      * @method
@@ -545,6 +545,9 @@ class apex extends apex$1["default"] {
         const topicLength = topicParts.length;
         const timeframeId = this.safeString(topicParts, 1);
         const timeframe = this.findTimeframe(timeframeId);
+        if (timeframe === undefined) {
+            return;
+        }
         const marketId = this.safeString(topicParts, topicLength - 1);
         const isSpot = client.url.indexOf('spot') > -1;
         let marketType = 'contract';
@@ -554,12 +557,10 @@ class apex extends apex$1["default"] {
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         const symbol = this.safeString(market, 'symbol', '');
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+        if (!(timeframe in this.ohlcvs[symbol])) {
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(this.safeInteger(this.options, 'OHLCVLimit', 1000));
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV(data[i]);
             stored.append(parsed);
@@ -718,7 +719,7 @@ class apex extends apex$1["default"] {
         const symbols = {};
         for (let i = 0; i < lists.length; i++) {
             const parsed = this.parseWsTrade(this.safeDict(lists, i, {}));
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             symbols[symbol] = true;
             trades.append(parsed);
         }
@@ -770,7 +771,7 @@ class apex extends apex$1["default"] {
         const symbols = {};
         for (let i = 0; i < lists.length; i++) {
             const parsed = this.parseOrder(this.safeDict(lists, i, {}));
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             symbols[symbol] = true;
             orders.append(parsed);
         }
@@ -879,8 +880,7 @@ class apex extends apex$1["default"] {
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool(client.subscriptions, messageHash) === undefined) {
             // auth sign
             const message = {
                 'op': 'login',
@@ -979,7 +979,7 @@ class apex extends apex$1["default"] {
             if (error instanceof errors.AuthenticationError) {
                 const messageHash = 'authenticated';
                 client.reject(error, messageHash);
-                if (messageHash in client.subscriptions) {
+                if (this.safeBool(client.subscriptions, messageHash) !== undefined) {
                     delete client.subscriptions[messageHash];
                 }
             }
@@ -1015,9 +1015,9 @@ class apex extends apex$1["default"] {
             'auth': this.handleAuthenticate,
             'ping': this.handlePing,
         };
-        const exacMethod = this.safeValue(methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call(this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call(this, client, message);
             return;
         }
         const keys = Object.keys(methods);
@@ -1102,13 +1102,14 @@ class apex extends apex$1["default"] {
         const code = this.safeInteger(message, 'retCode');
         const messageHash = 'authenticated';
         if (success || (code === 0)) {
-            const future = this.safeValue(client.futures, messageHash);
-            future.resolve(true);
+            if (messageHash in client.futures) {
+                client.reusableFuture(messageHash).resolve(true);
+            }
         }
         else {
             const error = new errors.AuthenticationError(this.id + ' ' + this.json(message));
             client.reject(error, messageHash);
-            if (messageHash in client.subscriptions) {
+            if (this.safeBool(client.subscriptions, messageHash) !== undefined) {
                 delete client.subscriptions[messageHash];
             }
         }

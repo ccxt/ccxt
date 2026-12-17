@@ -19,31 +19,82 @@ def test_filter_by():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    sample_array = [{
-    'foo': 'a',
-}, {
-    'foo': None,
-}, {
-    'foo': 'b',
-}, {
-    'foo': 'a',
-    'bar': 'b',
-}, {
-    'foo': 'c',
-}, {
-    'foo': 'd',
-}, {
-    'foo': 'b',
-}, {
-    'foo': 'c',
-}, {
-    'foo': 'c',
-}]
+    sample_array = [
+        {
+            'foo': 'a',
+        },
+        {
+            'foo': None,
+        },
+        {
+            'foo': 'b',
+        },
+        # { }, todo : bugs in py
+        {
+            'foo': 'a',
+            'bar': 'b',
+        },
+        {
+            'foo': 'c',
+        },
+        {
+            'foo': 'd',
+        },
+        {
+            'foo': 'b',
+        },
+        {
+            'foo': 'c',
+        },
+        {
+            'foo': 'c',
+        },
+    ]
     current_value = exchange.filter_by(sample_array, 'foo', 'a')
-    stored_value = [{
-    'foo': 'a',
-}, {
-    'foo': 'a',
-    'bar': 'b',
-}]
+    stored_value = [
+        {
+            'foo': 'a',
+        },
+        {
+            'foo': 'a',
+            'bar': 'b',
+        },
+    ]
     test_shared_methods.assert_deep_equal(exchange, None, 'testFilterBy', current_value, stored_value)
+    # Keep source order and duplicate rows when filtering a large symbol list.
+    symbols = [
+        'A',
+        'B',
+        'C',
+        'D',
+        'E',
+        'F',
+        'G',
+        'H',
+        'I',
+        'J',
+        'K',
+        'L',
+        'M',
+        'N',
+        'O',
+        'P',
+    ]
+    rows = []
+    expected = []
+    first = {
+        'symbol': 'P',
+    }
+    second = {
+        'symbol': 'A',
+    }
+    for i in range(0, 32):
+        rows.append(first)
+        rows.append({
+            'symbol': 'Q',
+        })
+        rows.append(second)
+        expected.append(first)
+        expected.append(second)
+    selected = exchange.filter_by_array(rows, 'symbol', symbols, False)
+    test_shared_methods.assert_deep_equal(exchange, None, 'testFilterByArray', selected, expected)

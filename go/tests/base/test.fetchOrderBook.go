@@ -7,24 +7,18 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchOrderBookBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchOrderBook"
+		outcome1 := <-exchange.(ccxt.IFetchOrderBook).FetchOrderBookAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		orderbook := ccxt.StructResultMap(outcome1.Value, ccxt.OrderBookToMap)
+		TestOrderBook(exchange, skippedProperties, method, orderbook, symbol)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchOrderBookBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchOrderBook"
-
-	r := <-exchange.(ccxt.IFetchOrderBook).FetchOrderBookAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var orderbook any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		orderbook = ccxt.StructBox(r.Value, ccxt.OrderBookToMap)
-	}
-	TestOrderBook(exchange, skippedProperties, method, orderbook, symbol)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

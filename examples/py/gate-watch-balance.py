@@ -10,14 +10,7 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
-import asyncio
 import ccxt.pro as ccxt  # noqa: E402
-
-
-'use strict'
-
-
-print('CCXT Version:', ccxt.version)  # eslint-disable-line import/no-named-as-default-member
 
 
 async def main():
@@ -34,7 +27,8 @@ async def main():
         except Exception as e:
             print(e)
             await exchange.sleep(1000)
-
     await exchange.close()
+
+print('CCXT Version:', ccxt.version)  # eslint-disable-line import/no-named-as-default-member
 
 main()
