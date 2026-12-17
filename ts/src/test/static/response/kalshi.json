@@ -712,6 +712,892 @@
                     "indexPrice": null,
                     "markPrice": null
                 }
+            },
+            {
+                "description": "bundled market, price per contract divided by the bundle size (live capture)",
+                "method": "fetchTicker",
+                "input": [
+                    "SHIB/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ask": "3.2075",
+                        "ask_size_fp": "2128.00",
+                        "asset_class": "Crypto",
+                        "bid": "3.2041",
+                        "bid_size_fp": "2128.00",
+                        "contract_size": "1000.000000",
+                        "exchange_index": 0,
+                        "fractional_trading_enabled": false,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.0001,
+                        "funding_invalid_premium_handling": "dampen",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXKSHIBPERP.webp",
+                        "leverage_estimate": 2.3715,
+                        "leverage_estimates": {
+                            "1000": 2.3534,
+                            "10000": 2.2842,
+                            "100000": 1.9822,
+                            "1000000": 1.1229
+                        },
+                        "liquidation_mark_price": {
+                            "price": "3.2054",
+                            "ts_ms": 1797509813347
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 3.9536,
+                            "10000": 3.7622,
+                            "100000": 3.0076,
+                            "1000000": 1.3916
+                        },
+                        "market_id": "e8bd7a88-db45-40d8-a2cb-2ea90ad2f003",
+                        "market_version": 1,
+                        "minimum_quantity": "1.00",
+                        "open_interest": "113093.00",
+                        "open_interest_notional_value_dollars": "362474.374300",
+                        "price": "3.2051",
+                        "reference_price": {
+                            "price": "3.2080",
+                            "ts_ms": 1797509813000
+                        },
+                        "reporting_contract_size": "10000000.000000",
+                        "schedule": null,
+                        "settlement_mark_price": {
+                            "price": "3.2066",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 2.3534,
+                            "10000": 2.2842,
+                            "100000": 1.9822,
+                            "1000000": 1.1229
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "42046.00",
+                        "taker_short_volume_24h": "62706.00",
+                        "tick_size": "0.0001",
+                        "ticker": "KXKSHIBPERP",
+                        "title": "1K kSHIB",
+                        "underlying_multiplier": "1000.000000",
+                        "underlying_ticker": "SHIBUSD_RTI",
+                        "volume": "39989189.00",
+                        "volume_24h": "104919.00",
+                        "volume_24h_notional_value_dollars": "323850.239100",
+                        "volume_notional_value_dollars": "186627402.272700"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "SHIB/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": 0.0000032041,
+                    "ask": 0.0000032075,
+                    "bidVolume": 2128,
+                    "askVolume": 2128,
+                    "last": 0.0000032051,
+                    "baseVolume": 104919000000,
+                    "quoteVolume": 323850.2391,
+                    "info": {
+                        "ask": "3.2075",
+                        "ask_size_fp": "2128.00",
+                        "asset_class": "Crypto",
+                        "bid": "3.2041",
+                        "bid_size_fp": "2128.00",
+                        "contract_size": "1000.000000",
+                        "exchange_index": 0,
+                        "fractional_trading_enabled": false,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.0001,
+                        "funding_invalid_premium_handling": "dampen",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXKSHIBPERP.webp",
+                        "leverage_estimate": 2.3715,
+                        "leverage_estimates": {
+                            "1000": 2.3534,
+                            "10000": 2.2842,
+                            "100000": 1.9822,
+                            "1000000": 1.1229
+                        },
+                        "liquidation_mark_price": {
+                            "price": "3.2054",
+                            "ts_ms": 1797509813347
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 3.9536,
+                            "10000": 3.7622,
+                            "100000": 3.0076,
+                            "1000000": 1.3916
+                        },
+                        "market_id": "e8bd7a88-db45-40d8-a2cb-2ea90ad2f003",
+                        "market_version": 1,
+                        "minimum_quantity": "1.00",
+                        "open_interest": "113093.00",
+                        "open_interest_notional_value_dollars": "362474.374300",
+                        "price": "3.2051",
+                        "reference_price": {
+                            "price": "3.2080",
+                            "ts_ms": 1797509813000
+                        },
+                        "reporting_contract_size": "10000000.000000",
+                        "schedule": null,
+                        "settlement_mark_price": {
+                            "price": "3.2066",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 2.3534,
+                            "10000": 2.2842,
+                            "100000": 1.9822,
+                            "1000000": 1.1229
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "42046.00",
+                        "taker_short_volume_24h": "62706.00",
+                        "tick_size": "0.0001",
+                        "ticker": "KXKSHIBPERP",
+                        "title": "1K kSHIB",
+                        "underlying_multiplier": "1000.000000",
+                        "underlying_ticker": "SHIBUSD_RTI",
+                        "volume": "39989189.00",
+                        "volume_24h": "104919.00",
+                        "volume_24h_notional_value_dollars": "323850.239100",
+                        "volume_notional_value_dollars": "186627402.272700"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": 0.0000032051,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": 0.00000308666913619,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            },
+            {
+                "description": "fractional stock market (live capture)",
+                "method": "fetchTicker",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ask": "6.5739",
+                        "ask_size_fp": "91.95",
+                        "asset_class": "Equities",
+                        "bid": "6.5719",
+                        "bid_size_fp": "91.92",
+                        "contract_size": "0.020000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "exclude",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-12/KXAAPLPERP.webp",
+                        "leverage_estimate": 4.9628,
+                        "leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "liquidation_mark_price": {
+                            "price": "6.5721",
+                            "ts_ms": 1797509813359
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "market_id": "01a1a27b-4e12-74e9-9f59-0a07638c098e",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "123151.23",
+                        "open_interest_notional_value_dollars": "809436.089421",
+                        "price": "6.5727",
+                        "reference_price": {
+                            "price": "6.5730",
+                            "ts_ms": 1797509813000
+                        },
+                        "reporting_contract_size": "100.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797544800,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "6.5714",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "358411.28",
+                        "taker_short_volume_24h": "170348.68",
+                        "tick_size": "0.0001",
+                        "ticker": "KXAAPLPERP",
+                        "title": "AAPL",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "AAPL",
+                        "volume": "45812134.47",
+                        "volume_24h": "529001.48",
+                        "volume_24h_notional_value_dollars": "3459383.825839",
+                        "volume_notional_value_dollars": "320675025.312640"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "AAPL/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": 328.595,
+                    "ask": 328.695,
+                    "bidVolume": 91.92,
+                    "askVolume": 91.95,
+                    "last": 328.635,
+                    "baseVolume": 10580.0296,
+                    "quoteVolume": 3459383.825839,
+                    "info": {
+                        "ask": "6.5739",
+                        "ask_size_fp": "91.95",
+                        "asset_class": "Equities",
+                        "bid": "6.5719",
+                        "bid_size_fp": "91.92",
+                        "contract_size": "0.020000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "exclude",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-12/KXAAPLPERP.webp",
+                        "leverage_estimate": 4.9628,
+                        "leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "liquidation_mark_price": {
+                            "price": "6.5721",
+                            "ts_ms": 1797509813359
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "market_id": "01a1a27b-4e12-74e9-9f59-0a07638c098e",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "123151.23",
+                        "open_interest_notional_value_dollars": "809436.089421",
+                        "price": "6.5727",
+                        "reference_price": {
+                            "price": "6.5730",
+                            "ts_ms": 1797509813000
+                        },
+                        "reporting_contract_size": "100.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797544800,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "6.5714",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "358411.28",
+                        "taker_short_volume_24h": "170348.68",
+                        "tick_size": "0.0001",
+                        "ticker": "KXAAPLPERP",
+                        "title": "AAPL",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "AAPL",
+                        "volume": "45812134.47",
+                        "volume_24h": "529001.48",
+                        "volume_24h_notional_value_dollars": "3459383.825839",
+                        "volume_notional_value_dollars": "320675025.312640"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": 328.635,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": 326.9729817995027,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            },
+            {
+                "description": "metal market (live capture)",
+                "method": "fetchTicker",
+                "input": [
+                    "COPPER/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ask": "5.4591",
+                        "ask_size_fp": "1092.27",
+                        "asset_class": "Metals",
+                        "bid": "5.4578",
+                        "bid_size_fp": "43.06",
+                        "contract_size": "1.000000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "dampen",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXCOPPERPERP.webp",
+                        "leverage_estimate": 8.5896,
+                        "leverage_estimates": {
+                            "1000": 8.5896,
+                            "10000": 8.5896,
+                            "100000": 8.5896,
+                            "1000000": 8.5609
+                        },
+                        "liquidation_mark_price": {
+                            "price": "5.4591",
+                            "ts_ms": 1797509814025
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 10.2191,
+                            "10000": 10.2191,
+                            "100000": 10.2191,
+                            "1000000": 10.1785
+                        },
+                        "market_id": "01a0fd94-454e-77b7-91db-e0e4e4f15369",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "34994.50",
+                        "open_interest_notional_value_dollars": "191090.966700",
+                        "price": "5.4606",
+                        "reference_price": {
+                            "price": "5.4600",
+                            "ts_ms": 1797509814000
+                        },
+                        "reporting_contract_size": "10000.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797631200,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "5.4574",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 8.5896,
+                            "10000": 8.5896,
+                            "100000": 8.5896,
+                            "1000000": 8.5609
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "41923.32",
+                        "taker_short_volume_24h": "34752.19",
+                        "tick_size": "0.0001",
+                        "ticker": "KXCOPPERPERP",
+                        "title": "Copper",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "Commodities.Index.COPPER/USD",
+                        "volume": "6085985.25",
+                        "volume_24h": "76675.80",
+                        "volume_24h_notional_value_dollars": "414334.792346",
+                        "volume_notional_value_dollars": "36984253.352295"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "COPPER/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": 5.4578,
+                    "ask": 5.4591,
+                    "bidVolume": 43.06,
+                    "askVolume": 1092.27,
+                    "last": 5.4606,
+                    "baseVolume": 76675.8,
+                    "quoteVolume": 414334.792346,
+                    "info": {
+                        "ask": "5.4591",
+                        "ask_size_fp": "1092.27",
+                        "asset_class": "Metals",
+                        "bid": "5.4578",
+                        "bid_size_fp": "43.06",
+                        "contract_size": "1.000000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "dampen",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXCOPPERPERP.webp",
+                        "leverage_estimate": 8.5896,
+                        "leverage_estimates": {
+                            "1000": 8.5896,
+                            "10000": 8.5896,
+                            "100000": 8.5896,
+                            "1000000": 8.5609
+                        },
+                        "liquidation_mark_price": {
+                            "price": "5.4591",
+                            "ts_ms": 1797509814025
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 10.2191,
+                            "10000": 10.2191,
+                            "100000": 10.2191,
+                            "1000000": 10.1785
+                        },
+                        "market_id": "01a0fd94-454e-77b7-91db-e0e4e4f15369",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "34994.50",
+                        "open_interest_notional_value_dollars": "191090.966700",
+                        "price": "5.4606",
+                        "reference_price": {
+                            "price": "5.4600",
+                            "ts_ms": 1797509814000
+                        },
+                        "reporting_contract_size": "10000.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797631200,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "5.4574",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 8.5896,
+                            "10000": 8.5896,
+                            "100000": 8.5896,
+                            "1000000": 8.5609
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "41923.32",
+                        "taker_short_volume_24h": "34752.19",
+                        "tick_size": "0.0001",
+                        "ticker": "KXCOPPERPERP",
+                        "title": "Copper",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "Commodities.Index.COPPER/USD",
+                        "volume": "6085985.25",
+                        "volume_24h": "76675.80",
+                        "volume_24h_notional_value_dollars": "414334.792346",
+                        "volume_notional_value_dollars": "36984253.352295"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": 5.4606,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": 5.40372310880356,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            },
+            {
+                "description": "ETF market (live capture)",
+                "method": "fetchTicker",
+                "input": [
+                    "SPY/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ask": "14.0876",
+                        "ask_size_fp": "2000.00",
+                        "asset_class": "Equities",
+                        "bid": "14.0860",
+                        "bid_size_fp": "607.27",
+                        "contract_size": "0.020000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "exclude",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-04/KXSPYPERP.webp",
+                        "leverage_estimate": 4.9628,
+                        "leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "liquidation_mark_price": {
+                            "price": "14.0874",
+                            "ts_ms": 1797509814000
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "market_id": "01a1a73b-c9ee-7972-81e3-66b505cc5524",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "187834.13",
+                        "open_interest_notional_value_dollars": "2646094.522962",
+                        "price": "14.0874",
+                        "reference_price": {
+                            "price": "14.1056",
+                            "ts_ms": 1797509814000
+                        },
+                        "reporting_contract_size": "100.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797544800,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "14.0874",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "354659.35",
+                        "taker_short_volume_24h": "355996.79",
+                        "tick_size": "0.0001",
+                        "ticker": "KXSPYPERP",
+                        "title": "SPY",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "SPY",
+                        "volume": "8861423.61",
+                        "volume_24h": "710656.79",
+                        "volume_24h_notional_value_dollars": "9855303.709244",
+                        "volume_notional_value_dollars": "126934010.823055"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "SPY/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": 704.3,
+                    "ask": 704.38,
+                    "bidVolume": 607.27,
+                    "askVolume": 2000,
+                    "last": 704.37,
+                    "baseVolume": 14213.1358,
+                    "quoteVolume": 9855303.709244,
+                    "info": {
+                        "ask": "14.0876",
+                        "ask_size_fp": "2000.00",
+                        "asset_class": "Equities",
+                        "bid": "14.0860",
+                        "bid_size_fp": "607.27",
+                        "contract_size": "0.020000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "exclude",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-04/KXSPYPERP.webp",
+                        "leverage_estimate": 4.9628,
+                        "leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "liquidation_mark_price": {
+                            "price": "14.0874",
+                            "ts_ms": 1797509814000
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "market_id": "01a1a73b-c9ee-7972-81e3-66b505cc5524",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "187834.13",
+                        "open_interest_notional_value_dollars": "2646094.522962",
+                        "price": "14.0874",
+                        "reference_price": {
+                            "price": "14.1056",
+                            "ts_ms": 1797509814000
+                        },
+                        "reporting_contract_size": "100.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797544800,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "14.0874",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 4.9628,
+                            "10000": 4.9628,
+                            "100000": 4.9628,
+                            "1000000": 4.9628
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "354659.35",
+                        "taker_short_volume_24h": "355996.79",
+                        "tick_size": "0.0001",
+                        "ticker": "KXSPYPERP",
+                        "title": "SPY",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "SPY",
+                        "volume": "8861423.61",
+                        "volume_24h": "710656.79",
+                        "volume_24h_notional_value_dollars": "9855303.709244",
+                        "volume_notional_value_dollars": "126934010.823055"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": 704.37,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": 693.3940439268863,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            },
+            {
+                "description": "a market that is not trading sends zero prices, reported as undefined (shape of a live capture)",
+                "method": "fetchTicker",
+                "input": [
+                    "US500/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ask": "0.0000",
+                        "ask_size_fp": "0.00",
+                        "asset_class": "Indices",
+                        "bid": "0.0000",
+                        "bid_size_fp": "0.00",
+                        "contract_size": "0.001000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "dampen",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-10-16/KXUS500PERP.png",
+                        "leverage_estimate": 12.3878,
+                        "leverage_estimates": {
+                            "1000": 12.3878,
+                            "10000": 12.3878,
+                            "100000": 12.3878,
+                            "1000000": 12.3878
+                        },
+                        "liquidation_mark_price": {
+                            "price": "12.4618",
+                            "ts_ms": 1797509813502
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 14.8207,
+                            "10000": 14.8207,
+                            "100000": 14.8207,
+                            "1000000": 14.8207
+                        },
+                        "market_id": "01a0fdae-d5b7-7985-8692-e07ae79d623f",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "0.00",
+                        "open_interest_notional_value_dollars": "0.000000",
+                        "price": "0.0000",
+                        "reference_price": {
+                            "price": "12.3039",
+                            "ts_ms": 1797456000000
+                        },
+                        "reporting_contract_size": "10.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797631200,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "12.4636",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 12.3878,
+                            "10000": 12.3878,
+                            "100000": 12.3878,
+                            "1000000": 12.3878
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "3160319.87",
+                        "taker_short_volume_24h": "3275836.02",
+                        "tick_size": "0.0001",
+                        "ticker": "KXUS500PERP",
+                        "title": "US500",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "MQ5CT",
+                        "volume": "203620587.58",
+                        "volume_24h": "0.00",
+                        "volume_24h_notional_value_dollars": "0.000000",
+                        "volume_notional_value_dollars": "2612662528.107697"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "US500/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": null,
+                    "ask": null,
+                    "bidVolume": 0,
+                    "askVolume": 0,
+                    "last": null,
+                    "baseVolume": 0,
+                    "quoteVolume": 0,
+                    "info": {
+                        "ask": "0.0000",
+                        "ask_size_fp": "0.00",
+                        "asset_class": "Indices",
+                        "bid": "0.0000",
+                        "bid_size_fp": "0.00",
+                        "contract_size": "0.001000",
+                        "exchange_index": 1,
+                        "fractional_trading_enabled": true,
+                        "funding_cap": 0.02,
+                        "funding_deadband": 0.00002,
+                        "funding_invalid_premium_handling": "dampen",
+                        "funding_limit_unit": "percentage",
+                        "halt_sources": [],
+                        "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-10-16/KXUS500PERP.png",
+                        "leverage_estimate": 12.3878,
+                        "leverage_estimates": {
+                            "1000": 12.3878,
+                            "10000": 12.3878,
+                            "100000": 12.3878,
+                            "1000000": 12.3878
+                        },
+                        "liquidation_mark_price": {
+                            "price": "12.4618",
+                            "ts_ms": 1797509813502
+                        },
+                        "long_leverage_estimates": {
+                            "1000": 14.8207,
+                            "10000": 14.8207,
+                            "100000": 14.8207,
+                            "1000000": 14.8207
+                        },
+                        "market_id": "01a0fdae-d5b7-7985-8692-e07ae79d623f",
+                        "market_version": 1,
+                        "minimum_quantity": "0.01",
+                        "open_interest": "0.00",
+                        "open_interest_notional_value_dollars": "0.000000",
+                        "price": "0.0000",
+                        "reference_price": {
+                            "price": "12.3039",
+                            "ts_ms": 1797456000000
+                        },
+                        "reporting_contract_size": "10.000000",
+                        "schedule": {
+                            "is_open": true,
+                            "is_pre_open": false,
+                            "next_close_ts": 1797631200,
+                            "next_open_ts": null,
+                            "next_pre_open_ts": null,
+                            "pre_open": null
+                        },
+                        "settlement_mark_price": {
+                            "price": "12.4636",
+                            "ts_ms": 1797509813370
+                        },
+                        "short_leverage_estimates": {
+                            "1000": 12.3878,
+                            "10000": 12.3878,
+                            "100000": 12.3878,
+                            "1000000": 12.3878
+                        },
+                        "status": "active",
+                        "taker_long_volume_24h": "3160319.87",
+                        "taker_short_volume_24h": "3275836.02",
+                        "tick_size": "0.0001",
+                        "ticker": "KXUS500PERP",
+                        "title": "US500",
+                        "underlying_multiplier": "1.000000",
+                        "underlying_ticker": "MQ5CT",
+                        "volume": "203620587.58",
+                        "volume_24h": "0.00",
+                        "volume_24h_notional_value_dollars": "0.000000",
+                        "volume_notional_value_dollars": "2612662528.107697"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": null,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": null,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
             }
         ],
         "fetchTickers": [
@@ -799,6 +1685,419 @@
                         "markPrice": null
                     }
                 }
+            },
+            {
+                "description": "all tickers when no symbols are given, rows of unknown markets dropped (live capture)",
+                "method": "fetchTickers",
+                "input": [],
+                "httpResponse": {
+                    "markets": [
+                        {
+                            "ask": "3.2075",
+                            "ask_size_fp": "2128.00",
+                            "asset_class": "Crypto",
+                            "bid": "3.2041",
+                            "bid_size_fp": "2128.00",
+                            "contract_size": "1000.000000",
+                            "exchange_index": 0,
+                            "fractional_trading_enabled": false,
+                            "funding_cap": 0.02,
+                            "funding_deadband": 0.0001,
+                            "funding_invalid_premium_handling": "dampen",
+                            "funding_limit_unit": "percentage",
+                            "halt_sources": [],
+                            "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXKSHIBPERP.webp",
+                            "leverage_estimate": 2.3715,
+                            "leverage_estimates": {
+                                "1000": 2.3534,
+                                "10000": 2.2842,
+                                "100000": 1.9822,
+                                "1000000": 1.1229
+                            },
+                            "liquidation_mark_price": {
+                                "price": "3.2054",
+                                "ts_ms": 1797509813347
+                            },
+                            "long_leverage_estimates": {
+                                "1000": 3.9536,
+                                "10000": 3.7622,
+                                "100000": 3.0076,
+                                "1000000": 1.3916
+                            },
+                            "market_id": "e8bd7a88-db45-40d8-a2cb-2ea90ad2f003",
+                            "market_version": 1,
+                            "minimum_quantity": "1.00",
+                            "open_interest": "113093.00",
+                            "open_interest_notional_value_dollars": "362474.374300",
+                            "price": "3.2051",
+                            "reference_price": {
+                                "price": "3.2080",
+                                "ts_ms": 1797509813000
+                            },
+                            "reporting_contract_size": "10000000.000000",
+                            "schedule": null,
+                            "settlement_mark_price": {
+                                "price": "3.2066",
+                                "ts_ms": 1797509813370
+                            },
+                            "short_leverage_estimates": {
+                                "1000": 2.3534,
+                                "10000": 2.2842,
+                                "100000": 1.9822,
+                                "1000000": 1.1229
+                            },
+                            "status": "active",
+                            "taker_long_volume_24h": "42046.00",
+                            "taker_short_volume_24h": "62706.00",
+                            "tick_size": "0.0001",
+                            "ticker": "KXKSHIBPERP",
+                            "title": "1K kSHIB",
+                            "underlying_multiplier": "1000.000000",
+                            "underlying_ticker": "SHIBUSD_RTI",
+                            "volume": "39989189.00",
+                            "volume_24h": "104919.00",
+                            "volume_24h_notional_value_dollars": "323850.239100",
+                            "volume_notional_value_dollars": "186627402.272700"
+                        },
+                        {
+                            "ask": "6.5739",
+                            "ask_size_fp": "91.95",
+                            "asset_class": "Equities",
+                            "bid": "6.5719",
+                            "bid_size_fp": "91.92",
+                            "contract_size": "0.020000",
+                            "exchange_index": 1,
+                            "fractional_trading_enabled": true,
+                            "funding_cap": 0.02,
+                            "funding_deadband": 0.00002,
+                            "funding_invalid_premium_handling": "exclude",
+                            "funding_limit_unit": "percentage",
+                            "halt_sources": [],
+                            "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-12/KXAAPLPERP.webp",
+                            "leverage_estimate": 4.9628,
+                            "leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "liquidation_mark_price": {
+                                "price": "6.5721",
+                                "ts_ms": 1797509813359
+                            },
+                            "long_leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "market_id": "01a1a27b-4e12-74e9-9f59-0a07638c098e",
+                            "market_version": 1,
+                            "minimum_quantity": "0.01",
+                            "open_interest": "123151.23",
+                            "open_interest_notional_value_dollars": "809436.089421",
+                            "price": "6.5727",
+                            "reference_price": {
+                                "price": "6.5730",
+                                "ts_ms": 1797509813000
+                            },
+                            "reporting_contract_size": "100.000000",
+                            "schedule": {
+                                "is_open": true,
+                                "is_pre_open": false,
+                                "next_close_ts": 1797544800,
+                                "next_open_ts": null,
+                                "next_pre_open_ts": null,
+                                "pre_open": null
+                            },
+                            "settlement_mark_price": {
+                                "price": "6.5714",
+                                "ts_ms": 1797509813370
+                            },
+                            "short_leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "status": "active",
+                            "taker_long_volume_24h": "358411.28",
+                            "taker_short_volume_24h": "170348.68",
+                            "tick_size": "0.0001",
+                            "ticker": "KXAAPLPERP",
+                            "title": "AAPL",
+                            "underlying_multiplier": "1.000000",
+                            "underlying_ticker": "AAPL",
+                            "volume": "45812134.47",
+                            "volume_24h": "529001.48",
+                            "volume_24h_notional_value_dollars": "3459383.825839",
+                            "volume_notional_value_dollars": "320675025.312640"
+                        },
+                        {
+                            "ask": "14.0876",
+                            "ask_size_fp": "2000.00",
+                            "asset_class": "Equities",
+                            "bid": "14.0860",
+                            "bid_size_fp": "607.27",
+                            "contract_size": "0.020000",
+                            "exchange_index": 1,
+                            "fractional_trading_enabled": true,
+                            "funding_cap": 0.02,
+                            "funding_deadband": 0.00002,
+                            "funding_invalid_premium_handling": "exclude",
+                            "funding_limit_unit": "percentage",
+                            "halt_sources": [],
+                            "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-04/KXSPYPERP.webp",
+                            "leverage_estimate": 4.9628,
+                            "leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "liquidation_mark_price": {
+                                "price": "14.0874",
+                                "ts_ms": 1797509814000
+                            },
+                            "long_leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "market_id": "01a1a73b-c9ee-7972-81e3-66b505cc5524",
+                            "market_version": 1,
+                            "minimum_quantity": "0.01",
+                            "open_interest": "187834.13",
+                            "open_interest_notional_value_dollars": "2646094.522962",
+                            "price": "14.0874",
+                            "reference_price": {
+                                "price": "14.1056",
+                                "ts_ms": 1797509814000
+                            },
+                            "reporting_contract_size": "100.000000",
+                            "schedule": {
+                                "is_open": true,
+                                "is_pre_open": false,
+                                "next_close_ts": 1797544800,
+                                "next_open_ts": null,
+                                "next_pre_open_ts": null,
+                                "pre_open": null
+                            },
+                            "settlement_mark_price": {
+                                "price": "14.0874",
+                                "ts_ms": 1797509813370
+                            },
+                            "short_leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "status": "active",
+                            "taker_long_volume_24h": "354659.35",
+                            "taker_short_volume_24h": "355996.79",
+                            "tick_size": "0.0001",
+                            "ticker": "KXNOTLISTEDPERP",
+                            "title": "SPY",
+                            "underlying_multiplier": "1.000000",
+                            "underlying_ticker": "SPY",
+                            "volume": "8861423.61",
+                            "volume_24h": "710656.79",
+                            "volume_24h_notional_value_dollars": "9855303.709244",
+                            "volume_notional_value_dollars": "126934010.823055"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "SHIB/USD:USD": {
+                        "symbol": "SHIB/USD:USD",
+                        "timestamp": null,
+                        "datetime": null,
+                        "bid": 0.0000032041,
+                        "ask": 0.0000032075,
+                        "bidVolume": 2128,
+                        "askVolume": 2128,
+                        "last": 0.0000032051,
+                        "baseVolume": 104919000000,
+                        "quoteVolume": 323850.2391,
+                        "info": {
+                            "ask": "3.2075",
+                            "ask_size_fp": "2128.00",
+                            "asset_class": "Crypto",
+                            "bid": "3.2041",
+                            "bid_size_fp": "2128.00",
+                            "contract_size": "1000.000000",
+                            "exchange_index": 0,
+                            "fractional_trading_enabled": false,
+                            "funding_cap": 0.02,
+                            "funding_deadband": 0.0001,
+                            "funding_invalid_premium_handling": "dampen",
+                            "funding_limit_unit": "percentage",
+                            "halt_sources": [],
+                            "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXKSHIBPERP.webp",
+                            "leverage_estimate": 2.3715,
+                            "leverage_estimates": {
+                                "1000": 2.3534,
+                                "10000": 2.2842,
+                                "100000": 1.9822,
+                                "1000000": 1.1229
+                            },
+                            "liquidation_mark_price": {
+                                "price": "3.2054",
+                                "ts_ms": 1797509813347
+                            },
+                            "long_leverage_estimates": {
+                                "1000": 3.9536,
+                                "10000": 3.7622,
+                                "100000": 3.0076,
+                                "1000000": 1.3916
+                            },
+                            "market_id": "e8bd7a88-db45-40d8-a2cb-2ea90ad2f003",
+                            "market_version": 1,
+                            "minimum_quantity": "1.00",
+                            "open_interest": "113093.00",
+                            "open_interest_notional_value_dollars": "362474.374300",
+                            "price": "3.2051",
+                            "reference_price": {
+                                "price": "3.2080",
+                                "ts_ms": 1797509813000
+                            },
+                            "reporting_contract_size": "10000000.000000",
+                            "schedule": null,
+                            "settlement_mark_price": {
+                                "price": "3.2066",
+                                "ts_ms": 1797509813370
+                            },
+                            "short_leverage_estimates": {
+                                "1000": 2.3534,
+                                "10000": 2.2842,
+                                "100000": 1.9822,
+                                "1000000": 1.1229
+                            },
+                            "status": "active",
+                            "taker_long_volume_24h": "42046.00",
+                            "taker_short_volume_24h": "62706.00",
+                            "tick_size": "0.0001",
+                            "ticker": "KXKSHIBPERP",
+                            "title": "1K kSHIB",
+                            "underlying_multiplier": "1000.000000",
+                            "underlying_ticker": "SHIBUSD_RTI",
+                            "volume": "39989189.00",
+                            "volume_24h": "104919.00",
+                            "volume_24h_notional_value_dollars": "323850.239100",
+                            "volume_notional_value_dollars": "186627402.272700"
+                        },
+                        "high": null,
+                        "low": null,
+                        "open": null,
+                        "close": 0.0000032051,
+                        "change": null,
+                        "percentage": null,
+                        "average": null,
+                        "vwap": 0.00000308666913619,
+                        "previousClose": null,
+                        "indexPrice": null,
+                        "markPrice": null
+                    },
+                    "AAPL/USD:USD": {
+                        "symbol": "AAPL/USD:USD",
+                        "timestamp": null,
+                        "datetime": null,
+                        "bid": 328.595,
+                        "ask": 328.695,
+                        "bidVolume": 91.92,
+                        "askVolume": 91.95,
+                        "last": 328.635,
+                        "baseVolume": 10580.0296,
+                        "quoteVolume": 3459383.825839,
+                        "info": {
+                            "ask": "6.5739",
+                            "ask_size_fp": "91.95",
+                            "asset_class": "Equities",
+                            "bid": "6.5719",
+                            "bid_size_fp": "91.92",
+                            "contract_size": "0.020000",
+                            "exchange_index": 1,
+                            "fractional_trading_enabled": true,
+                            "funding_cap": 0.02,
+                            "funding_deadband": 0.00002,
+                            "funding_invalid_premium_handling": "exclude",
+                            "funding_limit_unit": "percentage",
+                            "halt_sources": [],
+                            "image_url": "https://assets.kalshi.com/app_casual/margin_images/2026-11-12/KXAAPLPERP.webp",
+                            "leverage_estimate": 4.9628,
+                            "leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "liquidation_mark_price": {
+                                "price": "6.5721",
+                                "ts_ms": 1797509813359
+                            },
+                            "long_leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "market_id": "01a1a27b-4e12-74e9-9f59-0a07638c098e",
+                            "market_version": 1,
+                            "minimum_quantity": "0.01",
+                            "open_interest": "123151.23",
+                            "open_interest_notional_value_dollars": "809436.089421",
+                            "price": "6.5727",
+                            "reference_price": {
+                                "price": "6.5730",
+                                "ts_ms": 1797509813000
+                            },
+                            "reporting_contract_size": "100.000000",
+                            "schedule": {
+                                "is_open": true,
+                                "is_pre_open": false,
+                                "next_close_ts": 1797544800,
+                                "next_open_ts": null,
+                                "next_pre_open_ts": null,
+                                "pre_open": null
+                            },
+                            "settlement_mark_price": {
+                                "price": "6.5714",
+                                "ts_ms": 1797509813370
+                            },
+                            "short_leverage_estimates": {
+                                "1000": 4.9628,
+                                "10000": 4.9628,
+                                "100000": 4.9628,
+                                "1000000": 4.9628
+                            },
+                            "status": "active",
+                            "taker_long_volume_24h": "358411.28",
+                            "taker_short_volume_24h": "170348.68",
+                            "tick_size": "0.0001",
+                            "ticker": "KXAAPLPERP",
+                            "title": "AAPL",
+                            "underlying_multiplier": "1.000000",
+                            "underlying_ticker": "AAPL",
+                            "volume": "45812134.47",
+                            "volume_24h": "529001.48",
+                            "volume_24h_notional_value_dollars": "3459383.825839",
+                            "volume_notional_value_dollars": "320675025.312640"
+                        },
+                        "high": null,
+                        "low": null,
+                        "open": null,
+                        "close": 328.635,
+                        "change": null,
+                        "percentage": null,
+                        "average": null,
+                        "vwap": 326.9729817995027,
+                        "previousClose": null,
+                        "indexPrice": null,
+                        "markPrice": null
+                    }
+                }
             }
         ],
         "fetchOrderBook": [
@@ -859,6 +2158,101 @@
                     "datetime": null,
                     "nonce": null
                 }
+            },
+            {
+                "description": "bundled market, both sides sorted and prices converted (live capture)",
+                "method": "fetchOrderBook",
+                "input": [
+                    "SHIB/USD:USD",
+                    3
+                ],
+                "httpResponse": {
+                    "orderbook": {
+                        "asks": [
+                            [
+                                "3.2089",
+                                "3428.00"
+                            ],
+                            [
+                                "3.2085",
+                                "2128.00"
+                            ],
+                            [
+                                "3.2075",
+                                "2128.00"
+                            ]
+                        ],
+                        "bids": [
+                            [
+                                "3.2022",
+                                "3148.00"
+                            ],
+                            [
+                                "3.2031",
+                                "2128.00"
+                            ],
+                            [
+                                "3.2041",
+                                "2128.00"
+                            ]
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "SHIB/USD:USD",
+                    "bids": [
+                        [
+                            0.0000032041,
+                            2128
+                        ],
+                        [
+                            0.0000032031,
+                            2128
+                        ],
+                        [
+                            0.0000032022,
+                            3148
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            0.0000032075,
+                            2128
+                        ],
+                        [
+                            0.0000032085,
+                            2128
+                        ],
+                        [
+                            0.0000032089,
+                            3428
+                        ]
+                    ],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
+            },
+            {
+                "description": "empty book",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "orderbook": {
+                        "asks": [],
+                        "bids": []
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USD:USD",
+                    "bids": [],
+                    "asks": [],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
             }
         ],
         "fetchTrades": [
@@ -908,6 +2302,216 @@
                         },
                         "fees": [],
                         "cost": 8.9808
+                    }
+                ]
+            },
+            {
+                "description": "bundled market, taker side mapped and cost in USD (live capture)",
+                "method": "fetchTrades",
+                "input": [
+                    "SHIB/USD:USD",
+                    null,
+                    3
+                ],
+                "httpResponse": {
+                    "cursor": "EhIKEAcojF8Peaagd3cNf7cPwvcaDAjpnY_ZBhDouI-1Ag",
+                    "trades": [
+                        {
+                            "count": "789.00",
+                            "created_time": "2026-12-17T12:13:59.639204Z",
+                            "is_block_trade": false,
+                            "price": "3.2051",
+                            "taker_side": "ask",
+                            "ticker": "KXKSHIBPERP",
+                            "trade_id": "07288c5d-fe89-8265-420f-7ab37c010c91"
+                        },
+                        {
+                            "count": "1495.00",
+                            "created_time": "2026-12-17T12:13:59.63874Z",
+                            "is_block_trade": false,
+                            "price": "3.2051",
+                            "taker_side": "ask",
+                            "ticker": "KXKSHIBPERP",
+                            "trade_id": "07288c5d-fe89-86e1-f085-c514fdc0c041"
+                        },
+                        {
+                            "count": "47.00",
+                            "created_time": "2026-12-17T12:00:41.648273Z",
+                            "is_block_trade": false,
+                            "price": "3.2045",
+                            "taker_side": "bid",
+                            "ticker": "KXKSHIBPERP",
+                            "trade_id": "07288c5f-0f79-a6a0-7777-0d7fb70fc2f7"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "07288c5f-0f79-a6a0-7777-0d7fb70fc2f7",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "symbol": "SHIB/USD:USD",
+                        "timestamp": 1797508841648,
+                        "datetime": "2026-12-17T12:00:41.648Z",
+                        "side": "buy",
+                        "price": 0.0000032045,
+                        "amount": 47,
+                        "info": {
+                            "count": "47.00",
+                            "created_time": "2026-12-17T12:00:41.648273Z",
+                            "is_block_trade": false,
+                            "price": "3.2045",
+                            "taker_side": "bid",
+                            "ticker": "KXKSHIBPERP",
+                            "trade_id": "07288c5f-0f79-a6a0-7777-0d7fb70fc2f7"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "cost": 150.6115
+                    },
+                    {
+                        "id": "07288c5d-fe89-86e1-f085-c514fdc0c041",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "symbol": "SHIB/USD:USD",
+                        "timestamp": 1797509639638,
+                        "datetime": "2026-12-17T12:13:59.638Z",
+                        "side": "sell",
+                        "price": 0.0000032051,
+                        "amount": 1495,
+                        "info": {
+                            "count": "1495.00",
+                            "created_time": "2026-12-17T12:13:59.63874Z",
+                            "is_block_trade": false,
+                            "price": "3.2051",
+                            "taker_side": "ask",
+                            "ticker": "KXKSHIBPERP",
+                            "trade_id": "07288c5d-fe89-86e1-f085-c514fdc0c041"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "cost": 4791.6245
+                    },
+                    {
+                        "id": "07288c5d-fe89-8265-420f-7ab37c010c91",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "symbol": "SHIB/USD:USD",
+                        "timestamp": 1797509639639,
+                        "datetime": "2026-12-17T12:13:59.639Z",
+                        "side": "sell",
+                        "price": 0.0000032051,
+                        "amount": 789,
+                        "info": {
+                            "count": "789.00",
+                            "created_time": "2026-12-17T12:13:59.639204Z",
+                            "is_block_trade": false,
+                            "price": "3.2051",
+                            "taker_side": "ask",
+                            "ticker": "KXKSHIBPERP",
+                            "trade_id": "07288c5d-fe89-8265-420f-7ab37c010c91"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "cost": 2528.8239
+                    }
+                ]
+            },
+            {
+                "description": "fractional stock trades (live capture)",
+                "method": "fetchTrades",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "httpResponse": {
+                    "cursor": "EhIKEAcojFVdEYmtMKdigOXzT54aCwj3pI_ZBhCI364i",
+                    "trades": [
+                        {
+                            "count": "76.10",
+                            "created_time": "2026-12-17T12:15:53.193275Z",
+                            "is_block_trade": false,
+                            "price": "6.5727",
+                            "taker_side": "bid",
+                            "ticker": "KXAAPLPERP",
+                            "trade_id": "07288c55-7cd1-9d39-8be9-1dfac19b7ef2"
+                        },
+                        {
+                            "count": "0.01",
+                            "created_time": "2026-12-17T12:15:51.072069Z",
+                            "is_block_trade": false,
+                            "price": "6.5727",
+                            "taker_side": "bid",
+                            "ticker": "KXAAPLPERP",
+                            "trade_id": "07288c55-5d11-89ad-30a7-6280e5f34f9e"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "07288c55-5d11-89ad-30a7-6280e5f34f9e",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "symbol": "AAPL/USD:USD",
+                        "timestamp": 1797509751072,
+                        "datetime": "2026-12-17T12:15:51.072Z",
+                        "side": "buy",
+                        "price": 328.635,
+                        "amount": 0.01,
+                        "info": {
+                            "count": "0.01",
+                            "created_time": "2026-12-17T12:15:51.072069Z",
+                            "is_block_trade": false,
+                            "price": "6.5727",
+                            "taker_side": "bid",
+                            "ticker": "KXAAPLPERP",
+                            "trade_id": "07288c55-5d11-89ad-30a7-6280e5f34f9e"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "cost": 0.065727
+                    },
+                    {
+                        "id": "07288c55-7cd1-9d39-8be9-1dfac19b7ef2",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "symbol": "AAPL/USD:USD",
+                        "timestamp": 1797509753193,
+                        "datetime": "2026-12-17T12:15:53.193Z",
+                        "side": "buy",
+                        "price": 328.635,
+                        "amount": 76.1,
+                        "info": {
+                            "count": "76.10",
+                            "created_time": "2026-12-17T12:15:53.193275Z",
+                            "is_block_trade": false,
+                            "price": "6.5727",
+                            "taker_side": "bid",
+                            "ticker": "KXAAPLPERP",
+                            "trade_id": "07288c55-7cd1-9d39-8be9-1dfac19b7ef2"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "cost": 500.18247
                     }
                 ]
             }
@@ -1024,6 +2628,90 @@
                     "previousFundingDatetime": null,
                     "interval": "8h"
                 }
+            },
+            {
+                "description": "negative rate on a bundled market, mark price per unit (live capture)",
+                "method": "fetchFundingRate",
+                "input": [
+                    "SHIB/USD:USD"
+                ],
+                "httpResponse": {
+                    "computed_time": "2026-12-17T12:16:53.370709Z",
+                    "funding_rate": -0.0002573552883942,
+                    "mark_price": "3.2066",
+                    "market_ticker": "KXKSHIBPERP",
+                    "next_funding_time": "2026-12-17T13:00:00Z",
+                    "premium_index": "0",
+                    "premium_index_ts": "2026-12-17T12:16:50Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "computed_time": "2026-12-17T12:16:53.370709Z",
+                        "funding_rate": -0.0002573552883942,
+                        "mark_price": "3.2066",
+                        "market_ticker": "KXKSHIBPERP",
+                        "next_funding_time": "2026-12-17T13:00:00Z",
+                        "premium_index": "0",
+                        "premium_index_ts": "2026-12-17T12:16:50Z"
+                    },
+                    "symbol": "SHIB/USD:USD",
+                    "timestamp": 1797509813370,
+                    "datetime": "2026-12-17T12:16:53.370Z",
+                    "markPrice": 0.0000032066,
+                    "fundingRate": -0.0002573552883942,
+                    "fundingTimestamp": 1797512400000,
+                    "fundingDatetime": "2026-12-17T13:00:00.000Z",
+                    "indexPrice": null,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "8h"
+                }
+            },
+            {
+                "description": "zero rate on an FX market with daily funding (live capture)",
+                "method": "fetchFundingRate",
+                "input": [
+                    "USDJPY/USD:USD"
+                ],
+                "httpResponse": {
+                    "computed_time": "2026-12-17T12:16:53.370709Z",
+                    "funding_rate": 0,
+                    "mark_price": "1.6185",
+                    "market_ticker": "KXUSDJPYPERP",
+                    "next_funding_time": "2026-12-17T16:00:00Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "computed_time": "2026-12-17T12:16:53.370709Z",
+                        "funding_rate": 0,
+                        "mark_price": "1.6185",
+                        "market_ticker": "KXUSDJPYPERP",
+                        "next_funding_time": "2026-12-17T16:00:00Z"
+                    },
+                    "symbol": "USDJPY/USD:USD",
+                    "timestamp": 1797509813370,
+                    "datetime": "2026-12-17T12:16:53.370Z",
+                    "markPrice": 161.85,
+                    "fundingRate": 0,
+                    "fundingTimestamp": 1797523200000,
+                    "fundingDatetime": "2026-12-17T16:00:00.000Z",
+                    "indexPrice": null,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "24h"
+                }
             }
         ],
         "fetchFundingRateHistory": [
@@ -1071,6 +2759,149 @@
                         "fundingRate": 0.0055738849929878,
                         "timestamp": 1797454800000,
                         "datetime": "2026-12-16T21:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "daily periods of a stock market, sorted oldest first and limited (live capture)",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "AAPL/USD:USD",
+                    null,
+                    3
+                ],
+                "httpResponse": {
+                    "funding_rates": [
+                        {
+                            "funding_rate": 0.0000388195837137,
+                            "funding_time": "2026-12-16T21:00:00Z",
+                            "mark_price": "6.5345",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        {
+                            "funding_rate": 0.0000386550587027,
+                            "funding_time": "2026-12-15T21:00:00Z",
+                            "mark_price": "6.5614",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        {
+                            "funding_rate": 0.0000468359889447,
+                            "funding_time": "2026-12-14T21:00:00Z",
+                            "mark_price": "6.6629",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        {
+                            "funding_rate": 0,
+                            "funding_time": "2026-12-13T21:00:00Z",
+                            "mark_price": "6.7859",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        {
+                            "funding_rate": 0,
+                            "funding_time": "2026-12-12T21:00:00Z",
+                            "mark_price": "6.7859",
+                            "market_ticker": "KXAAPLPERP"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "funding_rate": 0.0000468359889447,
+                            "funding_time": "2026-12-14T21:00:00Z",
+                            "mark_price": "6.6629",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        "symbol": "AAPL/USD:USD",
+                        "fundingRate": 0.0000468359889447,
+                        "timestamp": 1797282000000,
+                        "datetime": "2026-12-14T21:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "funding_rate": 0.0000386550587027,
+                            "funding_time": "2026-12-15T21:00:00Z",
+                            "mark_price": "6.5614",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        "symbol": "AAPL/USD:USD",
+                        "fundingRate": 0.0000386550587027,
+                        "timestamp": 1797368400000,
+                        "datetime": "2026-12-15T21:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "funding_rate": 0.0000388195837137,
+                            "funding_time": "2026-12-16T21:00:00Z",
+                            "mark_price": "6.5345",
+                            "market_ticker": "KXAAPLPERP"
+                        },
+                        "symbol": "AAPL/USD:USD",
+                        "fundingRate": 0.0000388195837137,
+                        "timestamp": 1797454800000,
+                        "datetime": "2026-12-16T21:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "since filters older periods (live capture)",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "SHIB/USD:USD",
+                    1797454800000
+                ],
+                "httpResponse": {
+                    "funding_rates": [
+                        {
+                            "funding_rate": -0.0003397040880226,
+                            "funding_time": "2026-12-17T05:00:00Z",
+                            "mark_price": "3.1294",
+                            "market_ticker": "KXKSHIBPERP"
+                        },
+                        {
+                            "funding_rate": -0.0001775296809812,
+                            "funding_time": "2026-12-16T21:00:00Z",
+                            "mark_price": "3.0644",
+                            "market_ticker": "KXKSHIBPERP"
+                        },
+                        {
+                            "funding_rate": -0.0003588322670087,
+                            "funding_time": "2026-12-16T13:00:00Z",
+                            "mark_price": "3.1073",
+                            "market_ticker": "KXKSHIBPERP"
+                        },
+                        {
+                            "funding_rate": -0.0004704307790882,
+                            "funding_time": "2026-12-16T05:00:00Z",
+                            "mark_price": "3.1532",
+                            "market_ticker": "KXKSHIBPERP"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "funding_rate": -0.0001775296809812,
+                            "funding_time": "2026-12-16T21:00:00Z",
+                            "mark_price": "3.0644",
+                            "market_ticker": "KXKSHIBPERP"
+                        },
+                        "symbol": "SHIB/USD:USD",
+                        "fundingRate": -0.0001775296809812,
+                        "timestamp": 1797454800000,
+                        "datetime": "2026-12-16T21:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "funding_rate": -0.0003397040880226,
+                            "funding_time": "2026-12-17T05:00:00Z",
+                            "mark_price": "3.1294",
+                            "market_ticker": "KXKSHIBPERP"
+                        },
+                        "symbol": "SHIB/USD:USD",
+                        "fundingRate": -0.0003397040880226,
+                        "timestamp": 1797483600000,
+                        "datetime": "2026-12-17T05:00:00.000Z"
                     }
                 ]
             }
@@ -1285,6 +3116,497 @@
                     "takeProfitPrice": null,
                     "stopLossPrice": null
                 }
+            },
+            {
+                "description": "IOC canceled without fills has a Decrease reason on creation (shape of a demo capture)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "Decrease",
+                        "last_update_time": "2026-12-17T12:17:50.308224Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "Decrease",
+                        "last_update_time": "2026-12-17T12:17:50.308224Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797509870308,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": null,
+                    "amount": 0,
+                    "filled": 0,
+                    "remaining": 0,
+                    "status": "canceled",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "sell order filled on placement, fetched without a symbol (shape of a demo capture)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:17:50.308224Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.5791",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "ask",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:17:50.308224Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.5791",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "ask",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797509870308,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "sell",
+                    "price": 45791,
+                    "average": null,
+                    "amount": 1,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 4.5791,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "partially filled order canceled by the user stays canceled (constructed from the demo shape)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "Decrease",
+                        "last_update_time": "2026-12-17T12:20:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "Decrease",
+                        "last_update_time": "2026-12-17T12:20:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797510000000,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": null,
+                    "amount": 1,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "canceled",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 4.6084,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "partially filled order still resting is open (constructed from the demo shape)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "Trade",
+                        "last_update_time": "2026-12-17T12:20:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "2.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "Trade",
+                        "last_update_time": "2026-12-17T12:20:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "2.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797510000000,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": null,
+                    "amount": 3,
+                    "filled": 1,
+                    "remaining": 2,
+                    "status": "open",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 4.6084,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "resting order filled later by a trade is closed (constructed from the demo shape)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "3.00",
+                        "last_update_reason": "Trade",
+                        "last_update_time": "2026-12-17T12:20:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "3.00",
+                        "last_update_reason": "Trade",
+                        "last_update_time": "2026-12-17T12:20:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797510000000,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": null,
+                    "amount": 3,
+                    "filled": 3,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 13.8252,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "order with an expiration that expired unfilled (constructed from the demo shape)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "ExpiryCancel",
+                        "last_update_time": "2026-12-17T12:30:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001",
+                        "expiration_time": "2026-12-17T12:30:00Z"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "ExpiryCancel",
+                        "last_update_time": "2026-12-17T12:30:00.000000Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "4.6084",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001",
+                        "expiration_time": "2026-12-17T12:30:00Z"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797510600000,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": null,
+                    "amount": 0,
+                    "filled": 0,
+                    "remaining": 0,
+                    "status": "expired",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "order on a bundled market, price per unit (constructed from the demo shape)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "SHIB/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:17:50.308224Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "3.0886",
+                        "remaining_count": "5.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXKSHIBPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "created_time": "2026-12-17T12:17:50.308224Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:17:50.308224Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "3.0886",
+                        "remaining_count": "5.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXKSHIBPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "symbol": "SHIB/USD:USD",
+                    "timestamp": 1797509870308,
+                    "datetime": "2026-12-17T12:17:50.308Z",
+                    "lastUpdateTimestamp": 1797509870308,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 0.0000030886,
+                    "average": null,
+                    "amount": 5,
+                    "filled": 0,
+                    "remaining": 5,
+                    "status": "open",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
             }
         ],
         "fetchBalance": [
@@ -1356,6 +3678,55 @@
                     },
                     "total": {
                         "USD": 979.715
+                    }
+                }
+            },
+            {
+                "description": "a single cross subaccount without settled funds (shape of a demo capture)",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "subaccount_balances": [
+                        {
+                            "account_equity": "880.000000",
+                            "available_balance": "875.399900",
+                            "initial_margin": "0.0000",
+                            "maintenance_margin": "0.0000",
+                            "position_value": "0.000000",
+                            "resting_orders_margin": "4.6001",
+                            "subaccount": 0,
+                            "subaccount_type": "cross"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "subaccount_balances": [
+                            {
+                                "account_equity": "880.000000",
+                                "available_balance": "875.399900",
+                                "initial_margin": "0.0000",
+                                "maintenance_margin": "0.0000",
+                                "position_value": "0.000000",
+                                "resting_orders_margin": "4.6001",
+                                "subaccount": 0,
+                                "subaccount_type": "cross"
+                            }
+                        ]
+                    },
+                    "USD": {
+                        "free": 875.3999,
+                        "total": 880,
+                        "used": 4.6001
+                    },
+                    "free": {
+                        "USD": 875.3999
+                    },
+                    "used": {
+                        "USD": 4.6001
+                    },
+                    "total": {
+                        "USD": 880
                     }
                 }
             }
@@ -1452,6 +3823,228 @@
                         "positionMargin": null
                     }
                 ]
+            },
+            {
+                "description": "short position (shape of a demo capture)",
+                "method": "fetchPositions",
+                "input": [
+                    [
+                        "BTC/USD:USD"
+                    ]
+                ],
+                "httpResponse": {
+                    "positions": [
+                        {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXBTCPERP",
+                            "position": "-1.00",
+                            "roe": 0,
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        {
+                            "entry_price": "5.6195",
+                            "fees": "0.2850",
+                            "is_portfolio": false,
+                            "margin_used": "46.5717",
+                            "market_ticker": "KXAAPLPERP",
+                            "position": "42.25",
+                            "roe": -5.91496552627454,
+                            "subaccount": 432,
+                            "subaccount_type": "managed_isolated",
+                            "unrealized_pnl": "-2.7547"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USD:USD",
+                        "side": "short",
+                        "marginMode": "cross",
+                        "contracts": 1,
+                        "contractSize": 0.0001,
+                        "entryPrice": 46070,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "info": {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXBTCPERP",
+                            "position": "-1.00",
+                            "roe": 0,
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        "positionMargin": null
+                    }
+                ]
+            },
+            {
+                "description": "auto_rebalance and isolated subaccounts are isolated, swaps and cross are cross (constructed from the demo shape)",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": {
+                    "positions": [
+                        {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXBTCPERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 432,
+                            "subaccount_type": "auto_rebalance",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXAAPLPERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 433,
+                            "subaccount_type": "isolated",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXUSDJPYPERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 5,
+                            "subaccount_type": "swaps",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXUS500PERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "0.0000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USD:USD",
+                        "side": "long",
+                        "marginMode": "isolated",
+                        "contracts": 2,
+                        "contractSize": 0.0001,
+                        "entryPrice": 46070,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "info": {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXBTCPERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 432,
+                            "subaccount_type": "auto_rebalance",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        "positionMargin": null
+                    },
+                    {
+                        "symbol": "AAPL/USD:USD",
+                        "side": "long",
+                        "marginMode": "isolated",
+                        "contracts": 2,
+                        "contractSize": 0.02,
+                        "entryPrice": 230.35,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "info": {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXAAPLPERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 433,
+                            "subaccount_type": "isolated",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        "positionMargin": null
+                    },
+                    {
+                        "symbol": "USDJPY/USD:USD",
+                        "side": "long",
+                        "marginMode": "cross",
+                        "contracts": 2,
+                        "contractSize": 0.01,
+                        "entryPrice": 460.7,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "info": {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXUSDJPYPERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 5,
+                            "subaccount_type": "swaps",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        "positionMargin": null
+                    },
+                    {
+                        "symbol": "US500/USD:USD",
+                        "side": "long",
+                        "marginMode": "cross",
+                        "contracts": 2,
+                        "contractSize": 0.001,
+                        "entryPrice": 4607,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "info": {
+                            "entry_price": "4.6070",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.7076",
+                            "market_ticker": "KXUS500PERP",
+                            "position": "2.00",
+                            "roe": 0,
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "0.0000"
+                        },
+                        "positionMargin": null
+                    }
+                ]
+            },
+            {
+                "description": "no positions",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": {
+                    "positions": []
+                },
+                "parsedResponse": []
             }
         ],
         "createOrder": [
@@ -1521,6 +4114,251 @@
                     "takeProfitPrice": null,
                     "stopLossPrice": null
                 }
+            },
+            {
+                "description": "resting post-only order is open (shape of a demo capture)",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    32214,
+                    {
+                        "postOnly": true,
+                        "clientOrderId": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3"
+                    }
+                ],
+                "httpResponse": {
+                    "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                    "fill_count": "0.00",
+                    "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "remaining_count": "1.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                        "fill_count": "0.00",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "remaining_count": "1.00"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastUpdateTimestamp": null,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": "GTC",
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 32214,
+                    "average": null,
+                    "amount": 1,
+                    "filled": 0,
+                    "remaining": 1,
+                    "status": "open",
+                    "fee": null,
+                    "postOnly": true,
+                    "reduceOnly": false,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "IOC that filled nothing is canceled (shape of a demo capture)",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    2,
+                    46084,
+                    {
+                        "timeInForce": "IOC",
+                        "clientOrderId": "ea4c5840-3d11-47ae-a9d0-df956c974bac"
+                    }
+                ],
+                "httpResponse": {
+                    "client_order_id": "ea4c5840-3d11-47ae-a9d0-df956c974bac",
+                    "fill_count": "0.00",
+                    "order_id": "01a283ef-f1b0-78d3-bcc0-ff87e8126dba",
+                    "remaining_count": "0.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "ea4c5840-3d11-47ae-a9d0-df956c974bac",
+                        "fill_count": "0.00",
+                        "order_id": "01a283ef-f1b0-78d3-bcc0-ff87e8126dba",
+                        "remaining_count": "0.00"
+                    },
+                    "id": "01a283ef-f1b0-78d3-bcc0-ff87e8126dba",
+                    "clientOrderId": "ea4c5840-3d11-47ae-a9d0-df956c974bac",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastUpdateTimestamp": null,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": "IOC",
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": null,
+                    "amount": 2,
+                    "filled": 0,
+                    "remaining": 0,
+                    "status": "canceled",
+                    "fee": null,
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "IOC that filled part of the amount is canceled with the fill kept (constructed from the demo shape)",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    2,
+                    46084,
+                    {
+                        "timeInForce": "IOC",
+                        "clientOrderId": "ea4c5840-3d11-47ae-a9d0-df956c974bac"
+                    }
+                ],
+                "httpResponse": {
+                    "average_fee_paid": "0.0056",
+                    "average_fill_price": "4.6084",
+                    "client_order_id": "ea4c5840-3d11-47ae-a9d0-df956c974bac",
+                    "fill_count": "1.00",
+                    "order_id": "01a283ef-f1b0-78d3-bcc0-ff87e8126dba",
+                    "remaining_count": "0.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "average_fee_paid": "0.0056",
+                        "average_fill_price": "4.6084",
+                        "client_order_id": "ea4c5840-3d11-47ae-a9d0-df956c974bac",
+                        "fill_count": "1.00",
+                        "order_id": "01a283ef-f1b0-78d3-bcc0-ff87e8126dba",
+                        "remaining_count": "0.00"
+                    },
+                    "id": "01a283ef-f1b0-78d3-bcc0-ff87e8126dba",
+                    "clientOrderId": "ea4c5840-3d11-47ae-a9d0-df956c974bac",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastUpdateTimestamp": null,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": "IOC",
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46084,
+                    "average": 46084,
+                    "amount": 2,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "canceled",
+                    "fee": {
+                        "currency": "USD",
+                        "cost": 0.0056
+                    },
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "fees": [
+                        {
+                            "currency": "USD",
+                            "cost": 0.0056
+                        }
+                    ],
+                    "cost": 4.6084,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "reduce-only IOC sell that closes a position (shape of a demo capture)",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "sell",
+                    1,
+                    45791,
+                    {
+                        "timeInForce": "IOC",
+                        "reduceOnly": true,
+                        "clientOrderId": "919bbb5f-b710-466d-a68c-ad8d07cf9bd7"
+                    }
+                ],
+                "httpResponse": {
+                    "average_fee_paid": "0.0056",
+                    "average_fill_price": "4.6021",
+                    "client_order_id": "919bbb5f-b710-466d-a68c-ad8d07cf9bd7",
+                    "fill_count": "1.00",
+                    "order_id": "01a283e2-8c00-7700-a82f-1ba1b67b00f4",
+                    "remaining_count": "0.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "average_fee_paid": "0.0056",
+                        "average_fill_price": "4.6021",
+                        "client_order_id": "919bbb5f-b710-466d-a68c-ad8d07cf9bd7",
+                        "fill_count": "1.00",
+                        "order_id": "01a283e2-8c00-7700-a82f-1ba1b67b00f4",
+                        "remaining_count": "0.00"
+                    },
+                    "id": "01a283e2-8c00-7700-a82f-1ba1b67b00f4",
+                    "clientOrderId": "919bbb5f-b710-466d-a68c-ad8d07cf9bd7",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastUpdateTimestamp": null,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": "IOC",
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "sell",
+                    "price": 45791,
+                    "average": 46021,
+                    "amount": 1,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": {
+                        "currency": "USD",
+                        "cost": 0.0056
+                    },
+                    "postOnly": false,
+                    "reduceOnly": true,
+                    "fees": [
+                        {
+                            "currency": "USD",
+                            "cost": 0.0056
+                        }
+                    ],
+                    "cost": 4.6021,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
             }
         ],
         "cancelOrder": [
@@ -1543,6 +4381,49 @@
                     "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
                     "clientOrderId": null,
                     "symbol": "BTC/USD:USD",
+                    "status": "canceled",
+                    "fees": [],
+                    "timestamp": null,
+                    "datetime": null,
+                    "type": null,
+                    "side": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "price": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "trades": [],
+                    "reduceOnly": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "fee": null
+                }
+            },
+            {
+                "description": "cancel without a symbol leaves the symbol undefined (shape of a demo capture)",
+                "method": "cancelOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c"
+                ],
+                "httpResponse": {
+                    "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "reduced_by": "1.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "reduced_by": "1.00"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": null,
+                    "symbol": null,
                     "status": "canceled",
                     "fees": [],
                     "timestamp": null,

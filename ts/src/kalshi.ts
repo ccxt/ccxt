@@ -2,7 +2,8 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/kalshi.js';
 import { rsa } from './base/functions/rsa.js';
 import { Precise } from './base/Precise.js';
-import { ArgumentsRequired, BadRequest, BadSymbol, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound, OrderNotFillable, PermissionDenied } from './base/errors.js';
+import { ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from './base/functions/number.js';
+import { AccountSuspended, ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, DuplicateOrderId, InsufficientFunds, InvalidOrder, MarketClosed, NotSupported, OnMaintenance, OperationRejected, OrderNotFound, OrderNotFillable, PermissionDenied } from './base/errors.js';
 import type { Balances, Bool, Dict, Endpoint, FundingRate, FundingRateHistory, Int, int, List, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade } from './base/types.js';
 
 // ---------------------------------------------------------------------------
@@ -142,14 +143,37 @@ export default class kalshi extends Exchange {
             },
             'exceptions': {
                 'exact': {
+                    'authentication_error': AuthenticationError,
+                    'permission_denied': PermissionDenied,
+                    'bad_request': BadRequest,
+                    'invalid_parameters': BadRequest,
+                    'missing_parameters': BadRequest,
+                    'invalid_UUID': BadRequest,
+                    'subaccount_out_of_range': BadRequest,
                     'invalid_price': InvalidOrder,
                     'invalid_order_size': InvalidOrder,
                     'invalid_order': InvalidOrder,
+                    'invalid_amend_quantity_for_order': InvalidOrder,
+                    'exceeded_order_group_contracts_limit': InvalidOrder,
+                    'NOTIONAL_RISK_LIMIT_EXCEEDED': InvalidOrder,
+                    'pre_open_order_type_not_allowed': InvalidOrder,
+                    'pre_open_cross': InvalidOrder,
+                    'stop_loss_past_liquidation': InvalidOrder,
+                    'stop_loss_already_breached': InvalidOrder,
+                    'take_profit_already_breached': InvalidOrder,
+                    'market_version_mismatch': InvalidOrder,
+                    'order_already_exists': DuplicateOrderId,
                     'insufficient_balance': InsufficientFunds,
                     'insufficient_shard_balance': InsufficientFunds,
                     'fill_or_kill_insufficient_resting_volume': OrderNotFillable,
-                    'market_version_mismatch': InvalidOrder,
-                    'order_already_exists': InvalidOrder,
+                    'market_inactive': MarketClosed,
+                    'trading_is_paused': MarketClosed,
+                    'exchange_is_paused': OnMaintenance,
+                    'TRADING_BLOCKED': AccountSuspended,
+                    'DECREASE_POSITION_ONLY': OperationRejected,
+                    'stock_perps_insider_blocked': PermissionDenied,
+                    'stock_perps_application_required': PermissionDenied,
+                    'stock_perps_confirmation_required': PermissionDenied,
                     'market_not_found': BadSymbol,
                     'order_not_found': OrderNotFound,
                 },
@@ -412,7 +436,7 @@ export default class kalshi extends Exchange {
             'ask': this.parseNumber (Precise.stringDiv (this.omitZero (this.safeString (ticker, 'ask')), size)),
             'bidVolume': this.safeNumber (ticker, 'bid_size_fp'),
             'askVolume': this.safeNumber (ticker, 'ask_size_fp'),
-            'last': Precise.stringDiv (this.safeString (ticker, 'price'), size),
+            'last': Precise.stringDiv (this.omitZero (this.safeString (ticker, 'price')), size),
             'baseVolume': Precise.stringMul (this.safeString (ticker, 'volume_24h'), size),
             'quoteVolume': this.safeString (ticker, 'volume_24h_notional_value_dollars'),
             'info': ticker,
@@ -737,7 +761,7 @@ export default class kalshi extends Exchange {
         const isShort = Precise.stringLt (count, '0');
         const side = (isShort) ? 'short' : 'long';
         const subaccountType = this.safeString (position, 'subaccount_type');
-        const isIsolated = (subaccountType === 'isolated') || (subaccountType === 'managed_isolated');
+        const isIsolated = (subaccountType === 'isolated') || (subaccountType === 'managed_isolated') || (subaccountType === 'auto_rebalance');
         const marginMode = (isIsolated) ? 'isolated' : 'cross';
         return this.safePosition ({
             'symbol': resolved['symbol'],
@@ -799,13 +823,16 @@ export default class kalshi extends Exchange {
             throw new InvalidOrder (this.id + ' createOrder() invalid contract quantity for ' + symbol);
         }
         const unitPrice = this.priceToPrecision (symbol, price);
+        // the price of one contract is padded to the decimals of the tick, the API rejects "4.6" and accepts "4.6000"
+        const contractPrice = Precise.stringMul (unitPrice, this.safeString (market, 'contractSize'));
+        const priceDecimals = this.precisionFromString (this.safeString (market['info'], 'tick_size', '0.0001'));
         const bookSide = (side === 'buy') ? 'bid' : 'ask';
         const request: Dict = {
             'ticker': market['id'],
             'side': bookSide,
             'client_order_id': this.safeString2 (rest, 'clientOrderId', 'client_order_id', this.uuid ()),
             'count': count,
-            'price': Precise.stringMul (unitPrice, this.safeString (market, 'contractSize')),
+            'price': this.decimalToPrecision (contractPrice, ROUND, priceDecimals, DECIMAL_PLACES, PAD_WITH_ZERO),
             'time_in_force': timeInForce,
             'self_trade_prevention_type': this.safeString (rest, 'self_trade_prevention_type', 'taker_at_cross'),
             'post_only': postOnly,
@@ -843,7 +870,7 @@ export default class kalshi extends Exchange {
     /**
      * @method
      * @name kalshi#fetchOrder
-     * @description fetches a perpetual order by exchange order ID
+     * @description fetches a perpetual order by exchange order ID, the endpoint does not return the original amount, so an order with fills and no cancel reason is reported as closed, including a partly filled order canceled by a market halt or an order group
      * @see https://docs.kalshi.com/margin-rest/orders/get-order
      * @param {string} id exchange order ID
      * @param {string} [symbol] unified market symbol
@@ -1034,9 +1061,14 @@ export default class kalshi extends Exchange {
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], body, feedback);
-            // an unknown order id answers with the generic not_found code
-            if ((errorCode === 'not_found') && (url.indexOf ('/orders/') >= 0)) {
-                throw new OrderNotFound (feedback);
+            // an unknown order id or market ticker answers with the generic not_found code
+            if (errorCode === 'not_found') {
+                if (url.indexOf ('/orders/') >= 0) {
+                    throw new OrderNotFound (feedback);
+                }
+                if (url.indexOf ('/markets/') >= 0) {
+                    throw new BadSymbol (feedback);
+                }
             }
             if ((code === 400) || (code === 409)) {
                 throw new BadRequest (feedback);
