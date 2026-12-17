@@ -20,7 +20,7 @@ class foxbit extends Exchange {
             'version' => '1',
             'comment' => 'Foxbit Exchange',
             'certified' => false,
-            'pro' => false,
+            'pro' => true,
             'has' => array(
                 'CORS' => true,
                 'spot' => true,
