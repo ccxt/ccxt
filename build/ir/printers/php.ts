@@ -1000,6 +1000,8 @@ class PhpPrintContext {
             return `${this.printExpr(expr.left, level)} + ${this.printExpr(expr.right, level)}`;
 
         case 'strLen':
+            return `mb_strlen(${this.printExpr(expr.target, level)})`;
+
         case 'bytesLen':
             return `strlen(${this.printExpr(expr.target, level)})`;
 
