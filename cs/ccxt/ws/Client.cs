@@ -7,7 +7,6 @@ using System.Buffers;
 using System.Net.WebSockets;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.IO.Compression;
 using System.Net;
 
@@ -128,12 +127,6 @@ public partial class BaseExchange
         // ---- settle state ----
         // per-client lock guards this client's settle state without contending across connections.
         private readonly object settleLock = new object();
-
-        static WebSocketClient()
-        {
-            Task.Factory.StartNew(sendLoop, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        }
-#nullable enable
 
         // ---- settle api ----
         public Future getFuture(string messageHash)
@@ -297,7 +290,7 @@ public partial class BaseExchange
 
         public Future reusableFuture(object messageHash)
         {
-            return this.future(messageHash);  // only used in go
+            return this.future(messageHash);
         }
 
         public async System.Threading.Tasks.Task<T> reusableFuture<T>(object messageHash)
@@ -365,51 +358,22 @@ public partial class BaseExchange
                 }
                 if (future != null)
                 {
-                    var batch = activeDeferred;
-                    if (batch != null)
-                    {
-                        batch.Add(new DeferredSettlement { Client = this, Future = future, Value = content, IsReject = true });
-                    }
-                    else
-                    {
-                        future.reject(content);
-                    }
+                    this.rejectFuture(future, content);
                 }
             }
             else
             {
-                List<Future> settled = null;
-                lock (this.settleLock)
-                {
-                    if (this.futures.Count > 0)
-                    {
-                        settled = new List<Future>(this.futures.Values);
-                        this.futures.Clear();
-                    }
-                }
-                if (settled != null)
-                {
-                    var batch = activeDeferred;
-                    if (batch != null)
-                    {
-                        for (int i = 0; i < settled.Count; i++)
-                        {
-                            batch.Add(new DeferredSettlement { Client = this, Future = settled[i], Value = content, IsReject = true });
-                        }
-                    }
-                    else
-                    {
-                        for (int i = 0; i < settled.Count; i++)
-                        {
-                            settled[i].reject(content);
-                        }
-                    }
-                }
+                this.rejectAll(content, clearSubscriptions: false);
             }
         }
 
         // Reject every pending future and clear the consumer state.
         public void reset(object error)
+        {
+            this.rejectAll(error, clearSubscriptions: true);
+        }
+
+        private void rejectAll(object error, bool clearSubscriptions)
         {
             List<Future> settled = null;
             lock (this.settleLock)
@@ -419,25 +383,30 @@ public partial class BaseExchange
                     settled = new List<Future>(this.futures.Values);
                     this.futures.Clear();
                 }
-                this.subscriptions.Clear();
+                if (clearSubscriptions)
+                {
+                    this.subscriptions.Clear();
+                }
             }
             if (settled != null)
             {
-                var batch = activeDeferred;
-                if (batch != null)
+                foreach (var future in settled)
                 {
-                    for (int i = 0; i < settled.Count; i++)
-                    {
-                        batch.Add(new DeferredSettlement { Client = this, Future = settled[i], Value = error, IsReject = true });
-                    }
+                    this.rejectFuture(future, error);
                 }
-                else
-                {
-                    for (int i = 0; i < settled.Count; i++)
-                    {
-                        settled[i].reject(error);
-                    }
-                }
+            }
+        }
+
+        private void rejectFuture(Future future, object error)
+        {
+            var batch = activeDeferred;
+            if (batch != null)
+            {
+                batch.Add(new DeferredSettlement { Client = this, Future = future, Value = error, IsReject = true });
+            }
+            else
+            {
+                future.reject(error);
             }
         }
 
@@ -480,11 +449,7 @@ public partial class BaseExchange
             this.isConnected = true;
             // Awaiters can resume inline in SetResult: publish the ready state first.
             this.connected.SetResult(true);
-            // this.clearConnectionTimeout();
-            Task.Run(async () =>
-            {
-                PingLoop();
-            });
+            _ = Task.Run(PingLoop);
         }
 
         public Task connect(int backoffDelay = 0)
@@ -591,19 +556,7 @@ public partial class BaseExchange
                             var pingResult = this.ping(this);
                             if (pingResult != null)
                             {
-                                // if (this.verbose)
-                                // {
-                                //     Console.WriteLine("Sending ping: " + pingResult);
-                                // }
-                                if (pingResult is string)
-                                {
-                                    await this.send((string)pingResult);
-                                }
-                                else
-                                {
-                                    await this.send(pingResult);
-
-                                }
+                                await this.send(pingResult);
                             }
                         }
                     }
@@ -658,53 +611,28 @@ public partial class BaseExchange
         }
 
 
-        //  one sender thread drains every client's frames in post order, so a socket never
-        //  has two SendAsync calls in flight and callers only await their own reply
-        private static readonly BlockingCollection<SendOp> sendQueue = new BlockingCollection<SendOp>();
-
-        private static void sendLoop()
-        {
-            foreach (var op in sendQueue.GetConsumingEnumerable())
-            {
-                try
-                {
-                    if (op.webSocket.State == WebSocketState.Open)
-                    {
-                        op.webSocket.SendAsync(op.segment, op.type, op.end, op.cancellation).GetAwaiter().GetResult();
-                    }
-                    op.reply.TrySetResult(true);
-                }
-                catch (Exception e)
-                {
-                    op.reply.TrySetException(e);
-                }
-            }
-        }
-
-        private sealed class SendOp
-        {
-            public readonly ClientWebSocket webSocket;
-            public readonly ArraySegment<byte> segment;
-            public readonly WebSocketMessageType type;
-            public readonly bool end;
-            public readonly CancellationToken cancellation;
-            public readonly TaskCompletionSource<bool> reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public SendOp(ClientWebSocket webSocket, ArraySegment<byte> segment, WebSocketMessageType type, bool end, CancellationToken cancellation)
-            {
-                this.webSocket = webSocket;
-                this.segment = segment;
-                this.type = type;
-                this.end = end;
-                this.cancellation = cancellation;
-            }
-        }
+        // ClientWebSocket permits one send at a time. A slow socket must not block other clients.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientWebSocket, SemaphoreSlim> sendLocks = new();
 
         protected static Task sendAsyncWrapper(ClientWebSocket webSocket, ArraySegment<byte> ArraySegment, WebSocketMessageType WebSocketMessageType, bool endOnMessage, CancellationToken CancellationToken)
         {
-            var op = new SendOp(webSocket, ArraySegment, WebSocketMessageType, endOnMessage, CancellationToken);
-            sendQueue.Add(op);
-            return op.reply.Task;
+            async Task sendLocked()
+            {
+                var gate = sendLocks.GetValue(webSocket, _ => new SemaphoreSlim(1, 1));
+                await gate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (webSocket.State == WebSocketState.Open)
+                    {
+                        await webSocket.SendAsync(ArraySegment, WebSocketMessageType, endOnMessage, CancellationToken).ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }
+            return sendLocked();
         }
 
         public async Task send(object message)
@@ -735,27 +663,6 @@ public partial class BaseExchange
                                 true,
                                 CancellationToken.None);
         }
-
-        // private static async Task Sending(ClientWebSocket webSocket)
-        // {
-        //    try
-        //    {
-        //        while (webSocket.State == WebSocketState.Open)
-        //        {
-        //            string message = Console.ReadLine();
-
-        //            if (!string.IsNullOrEmpty(message))
-        //            {
-        //                var bytes = Encoding.UTF8.GetBytes(message);
-        //                await sendAsyncWrapper(webSocket, new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
-        //            }
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Console.WriteLine($"Sending error: {ex.Message}");
-        //    }
-        // }
 
         // any inbound frame proves the connection alive: .NET ClientWebSocket
         // neither surfaces incoming pong frames to user code nor exposes an API
