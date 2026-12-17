@@ -326,26 +326,17 @@ func (this *Delta) Describe() map[string]any {
 			"default": map[string]any{
 				"sandbox": true,
 				"createOrder": map[string]any{
-					"marginMode":   false,
-					"triggerPrice": true,
-					// todo implement
-					"triggerPriceType": map[string]any{
-						"last":  true,
-						"mark":  true,
-						"index": true,
-					},
-					"triggerDirection": false,
-					"stopLossPrice":    false,
-					"takeProfitPrice":  false,
-					"attachedStopLossTakeProfit": map[string]any{
-						"triggerPriceType": nil,
-						"price":            true,
-					},
-					// todo implementation
+					"marginMode":                 false,
+					"triggerPrice":               false,
+					"triggerPriceType":           nil,
+					"triggerDirection":           false,
+					"stopLossPrice":              false,
+					"takeProfitPrice":            false,
+					"attachedStopLossTakeProfit": nil,
 					"timeInForce": map[string]any{
-						"IOC": true,
-						"FOK": true,
-						"PO":  true,
+						"IOC": false,
+						"FOK": false,
+						"PO":  false,
 						"GTD": false,
 					},
 					"hedged":                 false,

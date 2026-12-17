@@ -6008,14 +6008,19 @@ func (this *Mexc) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 func (this *Mexc) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
+	// fetchFundingRate, fetchFundingRates
+	//
 	//     {
 	//         "symbol": "BTC_USDT",
-	//         "fundingRate": 0.000014,
-	//         "maxFundingRate": 0.003,
-	//         "minFundingRate": -0.003,
+	//         "fundingRate": 0.000074,
+	//         "maxFundingRate": 0.0018,
+	//         "minFundingRate": -0.0018,
 	//         "collectCycle": 8,
-	//         "nextSettleTime": 1643241600000,
-	//         "timestamp": 1643240373359
+	//         "nextSettleTime": 1797465600000,
+	//         "timestamp": 1797446612372,
+	//         "idxPrice": 42962,
+	//         "fairPrice": 42946.2,
+	//         "fundingType": 0
 	//     }
 	//
 	// watchFundingRate
@@ -6040,8 +6045,8 @@ func (this *Mexc) ParseFundingRate(contract map[string]any, optionalArgs ...any)
 	return FundingRateFromMap(map[string]any{
 		"info":                     contract,
 		"symbol":                   symbol,
-		"markPrice":                nil,
-		"indexPrice":               nil,
+		"markPrice":                this.SafeNumber(contract, "fairPrice"),
+		"indexPrice":               this.SafeNumber(contract, "idxPrice"),
 		"interestRate":             nil,
 		"estimatedSettlePrice":     nil,
 		"timestamp":                timestamp,
@@ -6124,12 +6129,15 @@ func (this *Mexc) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol 
 	//         "code": 0,
 	//         "data": {
 	//             "symbol": "BTC_USDT",
-	//             "fundingRate": 0.000014,
-	//             "maxFundingRate": 0.003,
-	//             "minFundingRate": -0.003,
+	//             "fundingRate": 0.000074,
+	//             "maxFundingRate": 0.0018,
+	//             "minFundingRate": -0.0018,
 	//             "collectCycle": 8,
-	//             "nextSettleTime": 1643241600000,
-	//             "timestamp": 1643240373359
+	//             "nextSettleTime": 1797465600000,
+	//             "timestamp": 1797446612372,
+	//             "idxPrice": 42962,
+	//             "fairPrice": 42946.2,
+	//             "fundingType": 0
 	//         }
 	//     }
 	//
