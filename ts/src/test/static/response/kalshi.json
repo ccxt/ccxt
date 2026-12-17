@@ -4,7 +4,7 @@
     "methods": {
         "fetchMarkets": [
             {
-                "description": "crypto swaps only, including a bundled underlying",
+                "description": "perpetuals by asset class, excluding dated and finalized contracts",
                 "method": "fetchMarkets",
                 "input": [],
                 "httpResponse": {
@@ -27,6 +27,102 @@
                             "underlying_ticker": "SHIBUSD_RTI",
                             "contract_size": "1000.000000",
                             "underlying_multiplier": "1000.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXAAPLPERP",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "AAPL",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXSPYPERP1",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "SPY",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXUS500PERP",
+                            "asset_class": "Indices",
+                            "underlying_ticker": "MQ5CT",
+                            "contract_size": "0.001000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXCOPPERPERP1",
+                            "asset_class": "Metals",
+                            "underlying_ticker": "Commodities.Index.COPPER/USD",
+                            "contract_size": "1.000000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXUSDJPYPERP",
+                            "asset_class": "FX",
+                            "underlying_ticker": "FX.USD/JPY",
+                            "contract_size": "0.010000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXSPYPERP2",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "SPY",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "finalized",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXMOCKPERP-SPLIT",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "MOCK",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXWTIFUTURE",
+                            "asset_class": "Energy",
+                            "underlying_ticker": "Commodities.Index.WTI1M/USD",
+                            "contract_size": "1.000000",
+                            "underlying_multiplier": "1.000000",
                             "tick_size": "0.0001",
                             "minimum_quantity": "0.01",
                             "fractional_trading_enabled": true,
@@ -116,7 +212,8 @@
                             "fractional_trading_enabled": false,
                             "status": "active",
                             "market_version": 1
-                        }
+                        },
+                        "product": "crypto"
                     },
                     {
                         "id": "KXKSHIBPERP",
@@ -181,7 +278,338 @@
                             "fractional_trading_enabled": true,
                             "status": "active",
                             "market_version": 1
-                        }
+                        },
+                        "product": "crypto"
+                    },
+                    {
+                        "id": "KXAAPLPERP",
+                        "lowercaseId": null,
+                        "symbol": "AAPL/USD:USD",
+                        "base": "AAPL",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "AAPL",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 0.02,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 0.005
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXAAPLPERP",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "AAPL",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        "product": "stock"
+                    },
+                    {
+                        "id": "KXSPYPERP1",
+                        "lowercaseId": null,
+                        "symbol": "SPY/USD:USD",
+                        "base": "SPY",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "SPY",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 0.02,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 0.005
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXSPYPERP1",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "SPY",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        "product": "etf"
+                    },
+                    {
+                        "id": "KXUS500PERP",
+                        "lowercaseId": null,
+                        "symbol": "US500/USD:USD",
+                        "base": "US500",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "US500",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 0.001,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 0.1
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXUS500PERP",
+                            "asset_class": "Indices",
+                            "underlying_ticker": "MQ5CT",
+                            "contract_size": "0.001000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        "product": "other"
+                    },
+                    {
+                        "id": "KXCOPPERPERP1",
+                        "lowercaseId": null,
+                        "symbol": "COPPER/USD:USD",
+                        "base": "COPPER",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "COPPER",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 1,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 0.0001
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXCOPPERPERP1",
+                            "asset_class": "Metals",
+                            "underlying_ticker": "Commodities.Index.COPPER/USD",
+                            "contract_size": "1.000000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        "product": "commodity"
+                    },
+                    {
+                        "id": "KXUSDJPYPERP",
+                        "lowercaseId": null,
+                        "symbol": "USDJPY/USD:USD",
+                        "base": "USDJPY",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "USDJPY",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 0.01,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 0.01
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXUSDJPYPERP",
+                            "asset_class": "FX",
+                            "underlying_ticker": "FX.USD/JPY",
+                            "contract_size": "0.010000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        "product": "forex"
                     }
                 ]
             }
@@ -238,11 +666,55 @@
                     "indexPrice": null,
                     "markPrice": null
                 }
+            },
+            {
+                "description": "USD-settled FX pair level",
+                "method": "fetchTicker",
+                "input": [
+                    "USDJPY/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ticker": "KXUSDJPYPERP",
+                        "price": "1.6200",
+                        "bid": "1.6199",
+                        "ask": "1.6201"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "USDJPY/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": 161.99,
+                    "ask": 162.01,
+                    "bidVolume": null,
+                    "askVolume": null,
+                    "last": 162,
+                    "baseVolume": null,
+                    "quoteVolume": null,
+                    "info": {
+                        "ticker": "KXUSDJPYPERP",
+                        "price": "1.6200",
+                        "bid": "1.6199",
+                        "ask": "1.6201"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": 162,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": null,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
             }
         ],
         "fetchTickers": [
             {
-                "description": "filter non-crypto markets and unrequested symbols",
+                "description": "filter unrequested symbols and unknown tickers",
                 "method": "fetchTickers",
                 "input": [
                     [
@@ -262,7 +734,16 @@
                             "volume_24h_notional_value_dollars": "1350.000000"
                         },
                         {
-                            "ticker": "KXAAPLPERP"
+                            "ticker": "KXAAPLPERP",
+                            "asset_class": "Equities",
+                            "underlying_ticker": "AAPL",
+                            "contract_size": "0.020000",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
                         },
                         {
                             "ticker": "KXKSHIBPERP",
@@ -275,6 +756,9 @@
                             "fractional_trading_enabled": true,
                             "status": "active",
                             "market_version": 1
+                        },
+                        {
+                            "ticker": "EVENT"
                         }
                     ]
                 },
@@ -465,6 +949,46 @@
                     "previousFundingTimestamp": null,
                     "previousFundingDatetime": null,
                     "interval": "8h"
+                }
+            },
+            {
+                "description": "daily funding for stock perpetuals",
+                "method": "fetchFundingRate",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "httpResponse": {
+                    "market_ticker": "KXAAPLPERP",
+                    "computed_time": "2026-12-17T01:07:20Z",
+                    "funding_rate": 0.00012,
+                    "mark_price": "6.5400",
+                    "next_funding_time": "2026-12-17T21:00:00Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "market_ticker": "KXAAPLPERP",
+                        "computed_time": "2026-12-17T01:07:20Z",
+                        "funding_rate": 0.00012,
+                        "mark_price": "6.5400",
+                        "next_funding_time": "2026-12-17T21:00:00Z"
+                    },
+                    "symbol": "AAPL/USD:USD",
+                    "timestamp": 1797469640000,
+                    "datetime": "2026-12-17T01:07:20.000Z",
+                    "markPrice": 327,
+                    "fundingRate": 0.00012,
+                    "fundingTimestamp": 1797541200000,
+                    "fundingDatetime": "2026-12-17T21:00:00.000Z",
+                    "indexPrice": null,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "24h"
                 }
             },
             {
