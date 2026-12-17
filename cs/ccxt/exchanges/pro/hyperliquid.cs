@@ -32,7 +32,12 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> wrapped = this.wrapAsPostAction(ordersRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string requestId = this.safeString(wrapped, "requestId");
-        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, requestId, request, requestId);
+        if ((requestId == null))
+        {
+            throw new ExchangeError((this.id + " missing WebSocket order request ID"));
+        }
+        string postHash = ("post:" + requestId);
+        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, postHash, request, postHash);
         IDictionary<string, object> responseOjb = this.safeDict(response, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(responseOjb, "data", new Dictionary<string, object>() {});
         List<object> statuses = this.safeList(data, "statuses", new List<object>() {});
@@ -116,7 +121,12 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> wrapped = this.wrapAsPostAction(postRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string requestId = this.safeString(wrapped, "requestId");
-        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, requestId, request, requestId);
+        if ((requestId == null))
+        {
+            throw new ExchangeError((this.id + " missing WebSocket order request ID"));
+        }
+        string postHash = ("post:" + requestId);
+        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, postHash, request, postHash);
         // response is the same as in this.editOrder
         IDictionary<string, object> responseObject = this.safeDict(response, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> dataObject = this.safeDict(responseObject, "data", new Dictionary<string, object>() {});
@@ -151,7 +161,12 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> wrapped = this.wrapAsPostAction(request);
         IDictionary<string, object> wsRequest = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string requestId = this.safeString(wrapped, "requestId");
-        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, requestId, wsRequest, requestId);
+        if ((requestId == null))
+        {
+            throw new ExchangeError((this.id + " missing WebSocket order request ID"));
+        }
+        string postHash = ("post:" + requestId);
+        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, postHash, wsRequest, postHash);
         IDictionary<string, object> responseObj = this.safeDict(response, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(responseObj, "data", new Dictionary<string, object>() {});
         List<object> statuses = this.safeList(data, "statuses", new List<object>() {});
@@ -1218,7 +1233,10 @@ public partial class hyperliquid : ccxt.hyperliquid
         string id = this.safeString(data, "id");
         IDictionary<string, object> response = this.safeDict(data, "response");
         IDictionary<string, object> payload = this.safeDict(response, "payload");
-        client.resolve(payload, id);
+        if ((id != null))
+        {
+            client.resolve(payload, ("post:" + id));
+        }
     }
 
     /**
@@ -1819,7 +1837,21 @@ public partial class hyperliquid : ccxt.hyperliquid
                 }
             }
             ExchangeError error = new ExchangeError(((this.id + " ") + ret_msg));
-            client.reject(error);
+            // An uncorrelated error is not proof that an in-flight order failed.
+            // Settle these futures with an unknown outcome rather than leave them hanging.
+            List<object> messageHashes = this.findMessageHashes(client, "");
+            for (int i = 0; i < (messageHashes).Count; i++)
+            {
+                string pendingHash = ((string)messageHashes[i]);
+                if (((pendingHash).IndexOf("post:") == 0L))
+                {
+                    client.reject(new RequestTimeout(((this.id + " order outcome unknown: ") + ret_msg)), pendingHash);
+                }
+                else
+                {
+                    client.reject(error, pendingHash);
+                }
+            }
             return true;
         }
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
@@ -1828,20 +1860,21 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             id = this.safeString(data, "id");
         }
+        string messageHash = ((((id == null))) ? null : ("post:" + id));
         IDictionary<string, object> response = this.safeDict(data, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> payload = this.safeDict(response, "payload", new Dictionary<string, object>() {});
         string status = this.safeString(payload, "status");
         if (((status != null) && (status != "ok")))
         {
             ExchangeError error = new ExchangeError(((this.id + " ") + this.json(payload)));
-            client.reject(error, id);
+            client.reject(error, messageHash);
             return true;
         }
         string type = this.safeString(payload, "type");
         if ((type == "error"))
         {
             ExchangeError error = new ExchangeError(((this.id + " ") + this.json(payload)));
-            client.reject(error, id);
+            client.reject(error, messageHash);
             return true;
         }
         try
@@ -1850,7 +1883,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         }
         catch (Exception e)
         {
-            client.reject(e, id);
+            client.reject(e, messageHash);
             return true;
         }
         return false;
