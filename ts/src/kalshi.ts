@@ -1,0 +1,742 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import Exchange from './abstract/kalshi.js';
+import { rsa } from './base/functions/rsa.js';
+import { Precise } from './base/Precise.js';
+import { ArgumentsRequired, BadRequest, BadSymbol, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound, OrderNotFillable } from './base/errors.js';
+import type { Balances, Bool, Dict, Endpoint, FundingRate, FundingRateHistory, Int, int, List, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade } from './base/types.js';
+
+// ---------------------------------------------------------------------------
+
+/**
+ * @class kalshi
+ * @augments Exchange
+ */
+export default class kalshi extends Exchange {
+    override describe (): Dict {
+        return this.deepExtend (super.describe (), {
+            'id': 'kalshi',
+            'name': 'Kalshi',
+            'countries': [ 'US' ],
+            'rateLimit': 200,
+            'certified': false,
+            'pro': false,
+            'has': {
+                'CORS': undefined,
+                'spot': false,
+                'margin': false,
+                'swap': true,
+                'future': false,
+                'option': false,
+                'cancelOrder': true,
+                'createMarketOrder': false,
+                'createOrder': true,
+                'fetchBalance': true,
+                'fetchCurrencies': false,
+                'fetchFundingRate': true,
+                'fetchFundingRateHistory': true,
+                'fetchMarkets': true,
+                'fetchOrder': true,
+                'fetchOrderBook': true,
+                'fetchPositions': true,
+                'fetchTicker': true,
+                'fetchTickers': true,
+                'fetchTrades': true,
+            },
+            'features': {
+                'swap': {
+                    'linear': {
+                        'sandbox': true,
+                        'createOrder': {
+                            'marginMode': false,
+                            'triggerPrice': false,
+                            'triggerPriceType': undefined,
+                            'triggerDirection': false,
+                            'stopLossPrice': false,
+                            'takeProfitPrice': false,
+                            'attachedStopLossTakeProfit': undefined,
+                            'timeInForce': {
+                                'GTC': true,
+                                'IOC': true,
+                                'FOK': true,
+                                'PO': true,
+                                'GTD': false,
+                            },
+                            'hedged': false,
+                            'trailing': false,
+                            'leverage': false,
+                            'marketBuyByCost': false,
+                            'marketBuyRequiresPrice': false,
+                            'selfTradePrevention': true,
+                            'iceberg': false,
+                        },
+                        'createOrders': undefined,
+                        'fetchMyTrades': undefined,
+                        'fetchOrder': {
+                            'marginMode': false,
+                            'trigger': false,
+                            'trailing': false,
+                            'symbolRequired': false,
+                        },
+                        'fetchOpenOrders': undefined,
+                        'fetchOrders': undefined,
+                        'fetchClosedOrders': undefined,
+                        'fetchOHLCV': undefined,
+                    },
+                },
+            },
+            'urls': {
+                'logo': 'https://github.com/user-attachments/assets/74fc2acb-58d0-4db0-b316-3124e7dc24db',
+                'www': 'https://kalshi.com',
+                'fees': 'https://kalshi.com/fee-schedule?product=perps',
+                'doc': [ 'https://docs.kalshi.com/margin' ],
+                'api': { 'rest': 'https://external-api.kalshi.com' },
+                'test': { 'rest': 'https://external-api.demo.kalshi.co' },
+            },
+            'api': {
+                'public': {
+                    'get': {
+                        'markets': { 'cost': 1 } as Endpoint<Dict>,
+                        'markets/{ticker}': { 'cost': 1 } as Endpoint<Dict>,
+                        'markets/{ticker}/orderbook': { 'cost': 1 } as Endpoint<Dict>,
+                        'trades': { 'cost': 1 } as Endpoint<Dict>,
+                        'funding_rates/estimate': { 'cost': 1 } as Endpoint<Dict>,
+                        'funding_rates/historical': { 'cost': 1 } as Endpoint<Dict>,
+                    },
+                },
+                'private': {
+                    'get': {
+                        'balance': { 'cost': 10 } as Endpoint<Dict>,
+                        'positions': { 'cost': 1 } as Endpoint<Dict>,
+                        'orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
+                    },
+                    'post': {
+                        'orders': { 'cost': 1 } as Endpoint<Dict>,
+                    },
+                    'delete': {
+                        'orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
+                    },
+                },
+            },
+            'requiredCredentials': {
+                'apiKey': true,
+                'secret': false,
+                'privateKey': true,
+            },
+            // Kalshi Prime base tier. Individual rates depend on trailing volume.
+            'fees': {
+                'trading': {
+                    'tierBased': true,
+                    'percentage': true,
+                    'taker': 0.0012,
+                    'maker': 0.0002,
+                },
+            },
+            'options': {
+                'defaultType': 'swap',
+                'timeInForce': {
+                    'GTC': 'good_till_canceled',
+                    'IOC': 'immediate_or_cancel',
+                    'FOK': 'fill_or_kill',
+                },
+            },
+            'exceptions': {
+                'exact': {
+                    'invalid_price': InvalidOrder,
+                    'invalid_order_size': InvalidOrder,
+                    'invalid_order': InvalidOrder,
+                    'insufficient_balance': InsufficientFunds,
+                    'fill_or_kill_insufficient_resting_volume': OrderNotFillable,
+                    'market_version_mismatch': InvalidOrder,
+                    'order_already_exists': InvalidOrder,
+                    'market_not_found': BadSymbol,
+                    'order_not_found': OrderNotFound,
+                },
+            },
+        });
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchMarkets
+     * @description retrieves USD-settled crypto perpetuals. Amounts are contracts and prices are USD per underlying asset.
+     * @see https://docs.kalshi.com/margin-rest/market/get-markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of market structures
+     */
+    override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
+        const response = await this.publicGetMarkets (params);
+        const markets = this.safeList (response, 'markets', []);
+        const result: Market[] = [];
+        for (let i = 0; i < markets.length; i++) {
+            const raw = markets[i];
+            if ((this.safeString (raw, 'asset_class') === 'Crypto') && (this.safeString (raw, 'expiration_ts') === undefined)) {
+                const market = this.parseMarket (raw);
+                if (market !== undefined) {
+                    result.push (market);
+                }
+            }
+        }
+        return result;
+    }
+
+    override parseMarket (market: Dict): Market {
+        const id = this.safeString (market, 'ticker');
+        const index = this.safeString (market, 'underlying_ticker', '');
+        // Use the price feed, not the exchange ticker (KXKSHIBPERP tracks bundles of SHIB).
+        const parts = index.split ('USD_RTI');
+        const length = parts.length;
+        let baseId = parts[0];
+        if (index === 'BRTI') {
+            baseId = 'BTC';
+        } else if ((length !== 2) || (parts[1] !== '') || (baseId === '')) {
+            return undefined;
+        }
+        const base = this.safeCurrencyCode (baseId);
+        const size = Precise.stringMul (this.safeString (market, 'contract_size'), this.safeString (market, 'underlying_multiplier'));
+        const tick = this.safeString (market, 'tick_size');
+        if ((base === undefined) || (id === undefined) || !Precise.stringGt (size, '0') || !Precise.stringGt (tick, '0')) {
+            return undefined;
+        }
+        const fractional = this.safeBool (market, 'fractional_trading_enabled', false);
+        const amountStep = fractional ? 0.01 : 1;
+        return this.safeMarketStructure ({
+            'id': id,
+            'symbol': base + '/USD:USD',
+            'base': base,
+            'quote': 'USD',
+            'settle': 'USD',
+            'baseId': baseId,
+            'quoteId': 'USD',
+            'settleId': 'USD',
+            'type': 'swap',
+            'spot': false,
+            'margin': false,
+            'swap': true,
+            'future': false,
+            'option': false,
+            'contract': true,
+            'linear': true,
+            'inverse': false,
+            'active': this.safeString (market, 'status') === 'active',
+            'subType': 'linear',
+            'taker': this.fees['trading']['taker'],
+            'maker': this.fees['trading']['maker'],
+            'contractSize': this.parseNumber (size),
+            'precision': {
+                'amount': amountStep,
+                'price': this.parseNumber (Precise.stringDiv (tick, size)),
+            },
+            'limits': {
+                'amount': { 'min': this.safeNumber (market, 'minimum_quantity'), 'max': undefined },
+                'price': { 'min': undefined, 'max': undefined },
+                'cost': { 'min': undefined, 'max': undefined },
+            },
+            'info': market,
+        });
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchTicker
+     * @description fetches the ticker for a perpetual
+     * @see https://docs.kalshi.com/margin-rest/market/get-market
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a ticker structure
+     */
+    override async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const response = await this.publicGetMarketsTicker (this.extend (params, { 'ticker': market['id'] }));
+        return this.parseTicker (this.safeDict (response, 'market', {}), market);
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchTickers
+     * @description fetches tickers for crypto perpetuals
+     * @see https://docs.kalshi.com/margin-rest/market/get-markets
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} tickers indexed by symbol
+     */
+    override async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        await this.loadMarkets ();
+        const response = await this.publicGetMarkets (params);
+        const markets = this.safeList (response, 'markets', []);
+        const result: Dict = {};
+        const requested = this.marketSymbols (symbols);
+        for (let i = 0; i < markets.length; i++) {
+            const raw = markets[i];
+            const id = this.safeString (raw, 'ticker', '');
+            if ((this.markets_by_id !== undefined) && (id in this.markets_by_id)) {
+                const market = this.market (id);
+                const symbol = market['symbol'];
+                if ((requested === undefined) || this.inArray (symbol, requested)) {
+                    result[symbol] = this.parseTicker (raw, market);
+                }
+            }
+        }
+        return result as Tickers;
+    }
+
+    override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
+        const resolved = this.safeMarket (this.safeString (ticker, 'ticker'), market);
+        const size = this.safeString (resolved, 'contractSize');
+        return this.safeTicker ({
+            'symbol': resolved['symbol'],
+            'timestamp': undefined,
+            'datetime': undefined,
+            'bid': this.parseNumber (Precise.stringDiv (this.omitZero (this.safeString (ticker, 'bid')), size)),
+            'ask': this.parseNumber (Precise.stringDiv (this.omitZero (this.safeString (ticker, 'ask')), size)),
+            'bidVolume': this.safeNumber (ticker, 'bid_size_fp'),
+            'askVolume': this.safeNumber (ticker, 'ask_size_fp'),
+            'last': Precise.stringDiv (this.safeString (ticker, 'price'), size),
+            'baseVolume': Precise.stringMul (this.safeString (ticker, 'volume_24h'), size),
+            'quoteVolume': this.safeString (ticker, 'volume_24h_notional_value_dollars'),
+            'info': ticker,
+        }, resolved);
+    }
+
+    parseContractLevels (levels: List, size: Str): List {
+        const result: List = [];
+        for (let i = 0; i < levels.length; i++) {
+            const level = levels[i];
+            result.push ([ Precise.stringDiv (this.safeString (level, 0), size), this.safeString (level, 1) ]);
+        }
+        return result;
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchOrderBook
+     * @description fetches a two-sided perpetual order book
+     * @see https://docs.kalshi.com/margin-rest/market/get-market-orderbook
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] maximum levels per side
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an order book structure
+     */
+    override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const request: Dict = { 'ticker': market['id'] };
+        if (limit !== undefined) {
+            request['depth'] = limit;
+        }
+        const response = await this.publicGetMarketsTickerOrderbook (this.extend (params, request));
+        const book = this.safeDict (response, 'orderbook', {});
+        const size = this.safeString (market, 'contractSize');
+        return this.parseOrderBook ({
+            'bids': this.parseContractLevels (this.safeList (book, 'bids', []), size),
+            'asks': this.parseContractLevels (this.safeList (book, 'asks', []), size),
+        }, market['symbol']);
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchTrades
+     * @description fetches recent public trades
+     * @see https://docs.kalshi.com/margin-rest/market/get-trades
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest timestamp in milliseconds
+     * @param {int} [limit] maximum trades to return
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of trade structures
+     */
+    override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const request: Dict = { 'ticker': market['id'] };
+        if (since !== undefined) {
+            request['min_ts'] = this.parseToInt (since / 1000);
+        }
+        if (limit !== undefined) {
+            request['limit'] = Math.min (limit, 1000);
+        }
+        const response = await this.publicGetTrades (this.extend (params, request));
+        return this.parseTrades (this.safeList (response, 'trades', []), market, since, limit);
+    }
+
+    parseBookSide (side: Str): Str {
+        const sides: Dict = { 'bid': 'buy', 'ask': 'sell' };
+        return this.safeString (sides, side);
+    }
+
+    override parseTrade (trade: Dict, market: Market = undefined): Trade {
+        const resolved = this.safeMarket (this.safeString (trade, 'ticker'), market);
+        const timestamp = this.parse8601 (this.safeString (trade, 'created_time'));
+        const side = this.parseBookSide (this.safeString (trade, 'taker_side'));
+        return this.safeTrade ({
+            'id': this.safeString (trade, 'trade_id'),
+            'order': undefined,
+            'type': undefined,
+            'takerOrMaker': undefined,
+            'symbol': resolved['symbol'],
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'side': side,
+            'price': Precise.stringDiv (this.safeString (trade, 'price'), this.safeString (resolved, 'contractSize')),
+            'amount': this.safeString (trade, 'count'),
+            'info': trade,
+        }, resolved);
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchFundingRate
+     * @description fetches the provisional rate for the current funding window
+     * @see https://docs.kalshi.com/margin-rest/funding/get-funding-rate-estimate
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a funding rate structure
+     */
+    override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const response = await this.publicGetFundingRatesEstimate (this.extend (params, { 'ticker': market['id'] }));
+        return this.parseFundingRate (response, market);
+    }
+
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
+        const resolved = this.safeMarket (this.safeString (contract, 'market_ticker'), market);
+        const timestamp = this.parse8601 (this.safeString (contract, 'computed_time'));
+        const next = this.safeString (contract, 'next_funding_time');
+        const fundingTimestamp = (next === '0001-01-01T00:00:00Z') ? undefined : this.parse8601 (next);
+        return {
+            'info': contract,
+            'symbol': resolved['symbol'],
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'markPrice': this.parseNumber (Precise.stringDiv (this.safeString (contract, 'mark_price'), this.safeString (resolved, 'contractSize'))),
+            'fundingRate': this.safeNumber (contract, 'funding_rate'),
+            'fundingTimestamp': fundingTimestamp,
+            'fundingDatetime': this.iso8601 (fundingTimestamp),
+            'indexPrice': undefined,
+            'interestRate': undefined,
+            'estimatedSettlePrice': undefined,
+            'nextFundingRate': undefined,
+            'nextFundingTimestamp': undefined,
+            'nextFundingDatetime': undefined,
+            'previousFundingRate': undefined,
+            'previousFundingTimestamp': undefined,
+            'previousFundingDatetime': undefined,
+            'interval': '8h',
+        } as FundingRate;
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchFundingRateHistory
+     * @description fetches settled funding rates in chronological order
+     * @see https://docs.kalshi.com/margin-rest/funding/get-historical-funding-rates
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest timestamp in milliseconds
+     * @param {int} [limit] maximum number of rates
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of historical funding rates
+     */
+    override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
+        await this.loadMarkets ();
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        const market = this.market (symbol);
+        const request: Dict = { 'ticker': market['id'] };
+        if (since !== undefined) {
+            request['start_ts'] = this.parseToInt (since / 1000);
+        }
+        const response = await this.publicGetFundingRatesHistorical (this.extend (params, request));
+        const rates = this.safeList (response, 'funding_rates', []);
+        const result: List = [];
+        for (let i = 0; i < rates.length; i++) {
+            const rate = rates[i];
+            const timestamp = this.parse8601 (this.safeString (rate, 'funding_time'));
+            result.push ({
+                'info': rate,
+                'symbol': market['symbol'],
+                'fundingRate': this.safeNumber (rate, 'funding_rate'),
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+            });
+        }
+        return this.filterBySymbolSinceLimit (this.sortBy (result, 'timestamp'), market['symbol'], since, limit) as FundingRateHistory[];
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchBalance
+     * @description fetches USD equity and available margin across accessible subaccounts
+     * @see https://docs.kalshi.com/margin-rest/portfolio/get-balance
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a balance structure
+     */
+    override async fetchBalance (params: Dict = {}): Promise<Balances> {
+        const response = await this.privateGetBalance (this.extend (params, { 'compute_available_balance': true }));
+        const balances = this.safeList (response, 'subaccount_balances', []);
+        let free: Str = '0';
+        let total: Str = '0';
+        for (let i = 0; i < balances.length; i++) {
+            const balance = balances[i];
+            total = Precise.stringAdd (total, this.safeString (balance, 'account_equity', '0'));
+            free = Precise.stringAdd (free, this.safeString (balance, 'available_balance', '0'));
+        }
+        return this.safeBalance ({
+            'info': response,
+            'USD': { 'free': free, 'total': total },
+        });
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchPositions
+     * @description fetches crypto perpetual positions, preserving separate subaccounts
+     * @see https://docs.kalshi.com/margin-rest/portfolio/get-positions
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.subaccount] restrict results to one subaccount
+     * @returns {object[]} an array of position structures
+     */
+    override async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
+        await this.loadMarkets ();
+        const response = await this.privateGetPositions (params);
+        const positions = this.safeList (response, 'positions', []);
+        const result: List = [];
+        for (let i = 0; i < positions.length; i++) {
+            const position = positions[i];
+            const id = this.safeString (position, 'market_ticker', '');
+            if ((this.markets_by_id !== undefined) && (id in this.markets_by_id)) {
+                result.push (position);
+            }
+        }
+        return this.parsePositions (result, symbols);
+    }
+
+    override parsePosition (position: Dict, market: Market = undefined): Position {
+        const resolved = this.safeMarket (this.safeString (position, 'market_ticker'), market);
+        const count = this.safeString (position, 'position');
+        const side = Precise.stringLt (count, '0') ? 'short' : 'long';
+        const subaccountType = this.safeString (position, 'subaccount_type');
+        const marginMode = (subaccountType === 'isolated') ? 'isolated' : 'cross';
+        return this.safePosition ({
+            'symbol': resolved['symbol'],
+            'side': side,
+            'marginMode': marginMode,
+            'contracts': this.parseNumber (Precise.stringAbs (count)),
+            'contractSize': resolved['contractSize'],
+            'entryPrice': this.parseNumber (Precise.stringDiv (this.safeString (position, 'entry_price'), this.safeString (resolved, 'contractSize'))),
+            'unrealizedPnl': this.safeNumber (position, 'unrealized_pnl'),
+            'percentage': this.safeNumber (position, 'roe'),
+            'info': position,
+        });
+    }
+
+    /**
+     * @method
+     * @name kalshi#createOrder
+     * @description submits a limit order, with the price in USD per underlying asset
+     * @see https://docs.kalshi.com/margin-rest/orders/create-order
+     * @param {string} symbol unified market symbol
+     * @param {string} type only limit orders are supported
+     * @param {string} side buy or sell
+     * @param {float} amount number of contracts
+     * @param {float} price limit price
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] unique client order identifier
+     * @param {string} [params.timeInForce] GTC, IOC, FOK or PO
+     * @param {boolean} [params.postOnly] only rest on the book
+     * @param {boolean} [params.reduceOnly] only reduce a position, requires IOC or FOK
+     * @returns {object} an order structure
+     */
+    override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        const conditional = [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount' ];
+        for (let i = 0; i < conditional.length; i++) {
+            if (conditional[i] in params) {
+                throw new NotSupported (this.id + ' createOrder() does not support ' + conditional[i]);
+            }
+        }
+        if (type !== 'limit') {
+            throw new NotSupported (this.id + ' createOrder() supports limit orders only');
+        }
+        if ((price === undefined) || (price <= 0) || (amount <= 0) || ((side !== 'buy') && (side !== 'sell'))) {
+            throw new InvalidOrder (this.id + ' createOrder() requires a valid side, positive price and amount');
+        }
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const [ postOnly, rest ] = this.handlePostOnly (false, this.safeBool (params, 'post_only', false), params);
+        const tif = this.safeStringUpper (rest, 'timeInForce', 'GTC');
+        const timeInForce = this.safeString (rest, 'time_in_force', this.safeString (this.options['timeInForce'], tif));
+        const immediate = (timeInForce === 'immediate_or_cancel') || (timeInForce === 'fill_or_kill');
+        const reduceOnly = this.safeBool2 (rest, 'reduceOnly', 'reduce_only', false);
+        if ((!immediate && (timeInForce !== 'good_till_canceled')) || (reduceOnly && !immediate) || (postOnly && immediate)) {
+            throw new InvalidOrder (this.id + ' createOrder() requires GTC, IOC or FOK, and reduceOnly requires IOC or FOK');
+        }
+        const count = this.amountToPrecision (symbol, amount);
+        const minimum = this.safeString (market['info'], 'minimum_quantity');
+        if (!Precise.stringEq (count, this.numberToString (amount)) || Precise.stringLt (count, minimum)) {
+            throw new InvalidOrder (this.id + ' createOrder() invalid contract quantity for ' + symbol);
+        }
+        const unitPrice = this.priceToPrecision (symbol, price);
+        const bookSide = (side === 'buy') ? 'bid' : 'ask';
+        const request: Dict = {
+            'ticker': market['id'],
+            'side': bookSide,
+            'client_order_id': this.safeString2 (rest, 'clientOrderId', 'client_order_id', this.uuid ()),
+            'count': count,
+            'price': Precise.stringMul (unitPrice, this.safeString (market, 'contractSize')),
+            'time_in_force': timeInForce,
+            'self_trade_prevention_type': this.safeString (rest, 'self_trade_prevention_type', 'taker_at_cross'),
+            'post_only': postOnly,
+            'reduce_only': reduceOnly,
+        };
+        const version = this.safeInteger (market['info'], 'market_version');
+        if (version !== undefined) {
+            request['market_version'] = version;
+        }
+        const extra = this.omit (rest, [ 'clientOrderId', 'timeInForce', 'postOnly', 'reduceOnly', 'market_id' ]);
+        const response = await this.privatePostOrders (this.extend (extra, request));
+        const order = this.parseOrder (this.extend (request, response), market);
+        order['info'] = response;
+        const timeInForces: Dict = {
+            'good_till_canceled': 'GTC',
+            'immediate_or_cancel': 'IOC',
+            'fill_or_kill': 'FOK',
+        };
+        order['timeInForce'] = this.safeString (timeInForces, timeInForce);
+        return order;
+    }
+
+    /**
+     * @method
+     * @name kalshi#fetchOrder
+     * @description fetches a perpetual order by exchange order ID
+     * @see https://docs.kalshi.com/margin-rest/orders/get-order
+     * @param {string} id exchange order ID
+     * @param {string} [symbol] unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an order structure
+     */
+    override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        await this.loadMarkets ();
+        const response = await this.privateGetOrdersOrderId (this.extend (params, { 'order_id': id }));
+        const order = this.safeDict (response, 'order', {});
+        const market = this.market (this.safeString (order, 'ticker', symbol));
+        return this.parseOrder (order, market);
+    }
+
+    override parseOrder (order: Dict, market: Market = undefined): Order {
+        const resolved = this.safeMarket (this.safeString (order, 'ticker'), market);
+        const size = this.safeString (resolved, 'contractSize');
+        const timestamp = this.parse8601 (this.safeString (order, 'created_time'));
+        const remaining = this.safeString (order, 'remaining_count');
+        const filled = this.safeString (order, 'fill_count');
+        const amount = this.safeString (order, 'count');
+        const reason = this.safeString (order, 'last_update_reason');
+        let status: Str = undefined;
+        if (Precise.stringGt (remaining, '0')) {
+            status = 'open';
+        } else if (Precise.stringEq (remaining, '0')) {
+            // An IOC may cancel an unfilled remainder. GetOrder does not include the original count.
+            const complete = (amount !== undefined) ? Precise.stringEq (filled, amount) : (reason === 'Trade');
+            if (complete) {
+                status = 'closed';
+            } else {
+                status = (reason === 'ExpiryCancel') ? 'expired' : 'canceled';
+            }
+        }
+        const side = this.parseBookSide (this.safeString (order, 'side'));
+        const feePerContract = this.safeString (order, 'average_fee_paid');
+        let fee: NullableDict = undefined;
+        if (feePerContract !== undefined) {
+            fee = {
+                'currency': 'USD',
+                'cost': this.parseNumber (Precise.stringMul (feePerContract, filled)),
+            };
+        }
+        return this.safeOrder ({
+            'info': order,
+            'id': this.safeString (order, 'order_id'),
+            'clientOrderId': this.safeString (order, 'client_order_id'),
+            'symbol': resolved['symbol'],
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'lastUpdateTimestamp': this.parse8601 (this.safeString (order, 'last_update_time')),
+            'lastTradeTimestamp': undefined,
+            'timeInForce': undefined,
+            'stopPrice': undefined,
+            'type': 'limit',
+            'side': side,
+            'price': Precise.stringDiv (this.safeString (order, 'price'), size),
+            'average': Precise.stringDiv (this.safeString (order, 'average_fill_price'), size),
+            'amount': amount,
+            'filled': filled,
+            'remaining': remaining,
+            'status': status,
+            'fee': fee,
+            'postOnly': this.safeBool (order, 'post_only'),
+            'reduceOnly': this.safeBool (order, 'reduce_only'),
+        }, resolved);
+    }
+
+    /**
+     * @method
+     * @name kalshi#cancelOrder
+     * @description cancels a resting perpetual order
+     * @see https://docs.kalshi.com/margin-rest/orders/cancel-order
+     * @param {string} id exchange order ID
+     * @param {string} [symbol] unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an order structure
+     */
+    override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        await this.loadMarkets ();
+        const market = (symbol === undefined) ? undefined : this.market (symbol);
+        const response = await this.privateDeleteOrdersOrderId (this.extend (params, { 'order_id': id }));
+        return this.safeOrder ({
+            'info': response,
+            'id': this.safeString (response, 'order_id', id),
+            'clientOrderId': this.safeString (response, 'client_order_id'),
+            'symbol': this.safeString (market, 'symbol'),
+            'status': 'canceled',
+        }, market);
+    }
+
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const endpoint = '/trade-api/v2/margin/' + this.implodeParams (path, params);
+        let url = this.safeString (this.urls['api'], 'rest', '') + endpoint;
+        const query = this.omit (params, this.extractParams (path));
+        let body: Str = undefined;
+        let headers: Dict = {};
+        if (api[0] === 'private') {
+            this.checkRequiredCredentials ();
+            const timestamp = this.milliseconds ().toString ();
+            // RSA-PSS covers the full path before appending any query parameters.
+            const key = this.privateKey.split ('\\n').join ('\n');
+            headers = {
+                'KALSHI-ACCESS-KEY': this.apiKey,
+                'KALSHI-ACCESS-TIMESTAMP': timestamp,
+                'KALSHI-ACCESS-SIGNATURE': rsa (timestamp + method + endpoint, key, sha256, 'pss'),
+            };
+        }
+        if (method === 'POST') {
+            headers['Content-Type'] = 'application/json';
+            body = this.json (query);
+        } else if (!this.isEmpty (query)) {
+            url += '?' + this.urlencode (query);
+        }
+        return { 'url': url, 'method': method, 'headers': headers, 'body': body };
+    }
+
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
+        if ((code >= 400) && (response !== undefined) && (response !== null)) {
+            const error = this.safeDict (response, 'error', {});
+            const errorCode = this.safeString (error, 'code', this.safeString (response, 'code'));
+            const feedback = this.id + ' ' + body;
+            this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+            if ((code === 400) || (code === 409)) {
+                throw new BadRequest (feedback);
+            }
+        }
+        return undefined;
+    }
+}
