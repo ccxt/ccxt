@@ -6,6 +6,7 @@
         "watchBidsAsks": [
             {
                 "description": "Spot best bid and ask over Protobuf",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT"
@@ -73,6 +74,7 @@
             },
             {
                 "description": "Spot 10ms bid and ask",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT"
@@ -143,6 +145,7 @@
             },
             {
                 "description": "Spot latest bid and ask from a batch",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT"
@@ -224,6 +227,7 @@
         "watchTrades": [
             {
                 "description": "Spot aggregate trade with a 64-bit trade ID over Protobuf",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT"
                 ],
@@ -342,6 +346,7 @@
             },
             {
                 "description": "Swap Protobuf batch with separate side, timestamp and 64-bit trade ID",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -396,6 +401,7 @@
             },
             {
                 "description": "Single swap trade over Protobuf",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -450,6 +456,7 @@
             },
             {
                 "description": "Spot 10ms trade",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     null,
@@ -511,6 +518,7 @@
         "watchOrderBook": [
             {
                 "description": "First spot update overlaps the snapshot and the next update removes a price level",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT"
                 ],
@@ -706,6 +714,7 @@
             },
             {
                 "description": "Merged and single swap Protobuf depth updates retain version ranges and order counts",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -863,6 +872,7 @@
             },
             {
                 "description": "Protobuf push.depth.step",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -913,6 +923,7 @@
             },
             {
                 "description": "Spot 5-level snapshots replace stale levels",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     null,
@@ -973,6 +984,7 @@
             },
             {
                 "description": "Spot 10-level snapshots",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     null,
@@ -1022,6 +1034,7 @@
             },
             {
                 "description": "Spot 20-level snapshots",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     null,
@@ -1073,6 +1086,7 @@
         "watchOHLCV": [
             {
                 "description": "Swap Protobuf interval enum and volume",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT",
                     "1m"
@@ -1112,6 +1126,7 @@
         "watchFundingRate": [
             {
                 "description": "Swap Protobuf funding rate and settlement time",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -1163,6 +1178,7 @@
         "watchTicker": [
             {
                 "description": "Swap Protobuf single ticker",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -1220,6 +1236,7 @@
             },
             {
                 "description": "Spot 10ms bid and ask",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     {
@@ -1281,6 +1298,7 @@
             },
             {
                 "description": "Spot latest bid and ask from a batch",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     {
@@ -1356,6 +1374,7 @@
             },
             {
                 "description": "Spot single MiniTicker in a fractional timezone",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT",
                     {
@@ -1422,6 +1441,7 @@
         "watchTickers": [
             {
                 "description": "Swap Protobuf ticker list does not map the price limits to bid and ask",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT:USDT"
@@ -1481,6 +1501,7 @@
             },
             {
                 "description": "Spot all-market MiniTickers using the default timezone",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [],
                 "url": "wss://wbs.bydfi.com/ws",
                 "messages": [
@@ -1541,6 +1562,7 @@
             },
             {
                 "description": "Spot filtered all-market MiniTickers",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT"
@@ -1610,6 +1632,7 @@
         "watchOrders": [
             {
                 "description": "Swap Protobuf order update with a 64-bit order ID",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -1784,6 +1807,7 @@
             },
             {
                 "description": "Protobuf push.personal.plan.order",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -1963,6 +1987,7 @@
             },
             {
                 "description": "Protobuf push.personal.stop.planorder",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -2138,6 +2163,7 @@
             },
             {
                 "description": "Protobuf push.personal.track.order",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT",
                     null,
@@ -2370,6 +2396,7 @@
             },
             {
                 "description": "Linked Protobuf stop.order updates the matching cached record",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -2502,6 +2529,7 @@
         "watchMyTrades": [
             {
                 "description": "Swap Protobuf private fill with maker fee",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -2573,6 +2601,7 @@
         "watchBalance": [
             {
                 "description": "Swap Protobuf asset update",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     {
                         "type": "swap"
@@ -2689,6 +2718,7 @@
             },
             {
                 "description": "Protobuf push.index.price",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USD:BTC"
                 ],
@@ -2798,6 +2828,7 @@
             },
             {
                 "description": "Protobuf push.fair.price",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -2882,6 +2913,7 @@
             },
             {
                 "description": "Protobuf push.contract",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [],
                 "url": "wss://futures.bydfi.com/edge?Trans-Protocol=Protobuf",
                 "options": {
@@ -2962,6 +2994,7 @@
             },
             {
                 "description": "Protobuf push.event.contract",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [],
                 "url": "wss://futures.bydfi.com/edge?Trans-Protocol=Protobuf",
                 "options": {
@@ -3110,6 +3143,7 @@
             },
             {
                 "description": "Protobuf push.personal.position",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT:USDT"
@@ -3374,6 +3408,7 @@
             },
             {
                 "description": "Linked Protobuf liquidate.risk updates the matching cached record",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT:USDT"
@@ -3799,6 +3834,7 @@
             },
             {
                 "description": "Protobuf combined private filters",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     [
                         "BTC/USDT:USDT"
@@ -4084,6 +4120,7 @@
             },
             {
                 "description": "Protobuf push.personal.stop.order",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.stop.order"
                 ],
@@ -4178,6 +4215,7 @@
             },
             {
                 "description": "Protobuf push.personal.liquidate.risk",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.liquidate.risk"
                 ],
@@ -4277,6 +4315,7 @@
             },
             {
                 "description": "Protobuf push.personal.risk.limit",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.risk.limit"
                 ],
@@ -4367,6 +4406,7 @@
             },
             {
                 "description": "Protobuf push.personal.order.chase",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.order.chase"
                 ],
@@ -4449,6 +4489,7 @@
             },
             {
                 "description": "Protobuf push.personal.leverage.mode",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.leverage.mode"
                 ],
@@ -4530,6 +4571,7 @@
             },
             {
                 "description": "Protobuf push.personal.position.mode",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.position.mode"
                 ],
@@ -4606,6 +4648,7 @@
             },
             {
                 "description": "Protobuf push.personal.position.closeall.fail",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.position.closeall.fail"
                 ],
@@ -4697,6 +4740,7 @@
             },
             {
                 "description": "Protobuf push.personal.reverse.position",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.reverse.position"
                 ],
@@ -4794,6 +4838,7 @@
             },
             {
                 "description": "Protobuf push.personal.bonus",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.bonus"
                 ],
@@ -4894,6 +4939,7 @@
             },
             {
                 "description": "Protobuf push.personal.generic.notify",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.generic.notify"
                 ],
@@ -5000,6 +5046,7 @@
             },
             {
                 "description": "Protobuf push.personal.event.contract.position",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.event.contract.position"
                 ],
@@ -5136,6 +5183,7 @@
             },
             {
                 "description": "Protobuf single contract risk limit",
+                "disabledPHP": "The PHP static test job does not load the Protobuf runtime required to decode binary WebSocket messages.",
                 "input": [
                     "push.personal.risk.limit"
                 ],

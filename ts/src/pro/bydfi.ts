@@ -1047,7 +1047,7 @@ export default class bydfi extends bydfiRest {
      * @ignore
      * @description the exchange streams a fixed depth, a requested limit is applied to the returned copy
      */
-    limitOrderBook (orderbook: OrderBook, limit: Int = undefined): OrderBook {
+    limitOrderBook (orderbook: WsOrderBook, limit: Int = undefined): WsOrderBook {
         if (limit === undefined) {
             return orderbook;
         }

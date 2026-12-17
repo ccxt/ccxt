@@ -1863,7 +1863,9 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 let items = crate::pro::order_book::BookSlot::cache_items(&book);
                 let deltas: Vec<Value> = items.iter().skip(idx as usize).cloned().collect();
                 let stored = Value::from(&book);
-                self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
+                // BYDFi replays full book updates, including the snapshot sequence number.
+                let handler = if self.id.as_str() == Some("bydfi") { "handle_book_deltas" } else { "handle_deltas" };
+                self.dispatch_to_derived(handler, &[stored.clone(), Value::from(deltas)]).await;
                 crate::pro::order_book::BookSlot::set_book_meta(&mut book, "cache", Value::from(Vec::<Value>::new()));
                 client_handle.resolve(stored, message_hash.as_str());
                 return;
