@@ -5,8 +5,10 @@ import foxbitRest from '../foxbit.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import { AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InvalidNonce, PermissionDenied, RateLimitExceeded } from '../base/errors.js';
-import type { Balances, Dict, Int, Market, MarketInterface, NullableDict, OHLCV, Order, OrderBook, Str, Ticker, Trade } from '../base/types.js';
+import type { Balances, Dict, Dictionary, Int, List, Market, MarketInterface, NullableDict, OHLCV, Order, OrderBook, Str, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -120,7 +122,7 @@ export default class foxbit extends foxbitRest {
      * @param {object} [subscription] the subscription state kept on the client
      * @returns {object} the resolved value of the subscription
      */
-    async watchPublic (channel: string, market: MarketInterface, messageHash: string, extra: Dict = {}, subscription: NullableDict = undefined): Promise<any> {
+    async watchPublic (channel: string, market: MarketInterface, messageHash: string, extra: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         const url = this.urls['api']['ws']['public'];
         const entry: Dict = this.extend (extra, {
             'channel': channel,
@@ -146,10 +148,10 @@ export default class foxbit extends foxbitRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const messageHash = 'ticker:' + market['symbol'];
-        return await this.watchPublic ('ticker', market, messageHash, params);
+        return await this.watchPublic ('ticker', market, messageHash, params) as Ticker;
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         const requestParams = this.safeDict (message, 'params', {});
         const marketId = this.safeString (requestParams, 'market_symbol');
         const market = this.safeMarket (marketId);
@@ -212,7 +214,7 @@ export default class foxbit extends foxbitRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const messageHash = 'trades:' + market['symbol'];
-        const trades = await this.watchPublic ('trades', market, messageHash, params);
+        const trades = await this.watchPublic ('trades', market, messageHash, params) as ArrayCache;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = trades.getLimit (market['symbol'], limit);
@@ -220,17 +222,16 @@ export default class foxbit extends foxbitRest {
         return this.filterBySinceLimit (trades, since, finalLimit, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         const requestParams = this.safeDict (message, 'params', {});
         const marketId = this.safeString (requestParams, 'market_symbol');
         const market = this.safeMarket (marketId);
         const symbol = market['symbol'];
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseWsTrade (data[i], market);
@@ -304,15 +305,19 @@ export default class foxbit extends foxbitRest {
         }
         const channel = 'orderbook-' + this.numberToString (interval);
         const messageHash = 'orderbook:' + market['symbol'];
-        const client = this.safeValue (this.clients, this.urls['api']['ws']['public']);
-        const subscriptions = (client === undefined) ? {} : client.subscriptions;
+        const url: string = this.urls['api']['ws']['public'];
+        let subscriptions: Dict = {};
+        if (url in this.clients) {
+            const client = this.client (url);
+            subscriptions = client.subscriptions;
+        }
         const active = this.safeDict (subscriptions, messageHash);
         const activeChannel = this.safeString (active, 'channel');
         if ((activeChannel !== undefined) && (activeChannel !== channel)) {
             throw new BadRequest (this.id + ' watchOrderBook() is already subscribed to ' + activeChannel + ' for ' + market['symbol'] + ', one interval per market on a connection');
         }
         if ((active === undefined) && (market['symbol'] in this.orderbooks)) {
-            const stored = this.orderbooks[market['symbol']];
+            const stored: WsOrderBook = this.orderbooks[market['symbol']];
             stored.reset ({});
             stored['nonce'] = undefined;
             stored.cache = [];
@@ -323,11 +328,11 @@ export default class foxbit extends foxbitRest {
         const subscription: Dict = {
             'channel': channel,
         };
-        const orderbook = await this.watchPublic (channel, market, messageHash, extra, subscription);
+        const orderbook = await this.watchPublic (channel, market, messageHash, extra, subscription) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         const requestParams = this.safeDict (message, 'params', {});
         const marketId = this.safeString (requestParams, 'market_symbol');
         const market = this.safeMarket (marketId);
@@ -337,30 +342,30 @@ export default class foxbit extends foxbitRest {
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ({});
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: WsOrderBook = this.orderbooks[symbol];
         const event = this.safeString (message, 'event');
         if (event === 'snapshot') {
-            const buffered = orderbook.cache;
+            const buffered: List = orderbook.cache;
             const bufferedLength = buffered.length;
-            const cached: any[] = [];
+            const cached: List = [];
             for (let i = 0; i < bufferedLength; i++) {
-                cached.push (buffered[i]);
+                cached.push (this.safeDict (buffered, i, {}));
             }
             this.handleOrderBookSnapshot (client, orderbook, data, symbol, requestParams, cached);
             return;
         }
-        if (orderbook['nonce'] === undefined) {
+        if (this.safeInteger (orderbook, 'nonce') === undefined) {
             orderbook.cache.push (data);
             const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
             const maxBufferedUpdates = this.safeInteger (bookOptions, 'maxBufferedUpdates', 1000);
-            const cache = orderbook.cache;
+            const cache: List = orderbook.cache;
             const cacheLength = cache.length;
             if (cacheLength > maxBufferedUpdates) {
                 const dropped = cacheLength - maxBufferedUpdates;
-                const kept: any[] = [];
+                const kept: List = [];
                 for (let i = 0; i < cacheLength; i++) {
                     if (i >= dropped) {
-                        kept.push (cache[i]);
+                        kept.push (this.safeDict (cache, i, {}));
                     }
                 }
                 orderbook.cache = kept;
@@ -384,15 +389,15 @@ export default class foxbit extends foxbitRest {
      * @param {object} requestParams the channel and the market of the orderbook subscription
      * @param {object[]} cached the updates buffered before the snapshot, past options.watchOrderBook.maxBufferedUpdates the oldest ones are dropped and the gap they leave asks for a new snapshot
      */
-    handleOrderBookSnapshot (client: Client, orderbook: any, data: Dict, symbol: string, requestParams: Dict, cached: any[]) {
+    handleOrderBookSnapshot (client: Client, orderbook: WsOrderBook, data: Dict, symbol: string, requestParams: Dict, cached: List): void {
         const messageHash = 'orderbook:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash);
         const emptySnapshots = this.safeInteger (subscription, 'emptySnapshots', 0);
         const untrustedSnapshots = this.safeInteger (subscription, 'untrustedSnapshots', 0);
         let deadEpochNonce = this.safeInteger (subscription, 'deadEpochNonce');
         const sequenceId = this.safeInteger (data, 'sequence_id');
-        const snapshotBids = this.safeList (data, 'bids', []) as any[];
-        const snapshotAsks = this.safeList (data, 'asks', []) as any[];
+        const snapshotBids: List = this.safeList (data, 'bids', []);
+        const snapshotAsks: List = this.safeList (data, 'asks', []);
         const bidsLength = snapshotBids.length;
         const asksLength = snapshotAsks.length;
         const notReady = (sequenceId === 0) && (bidsLength === 0) && (asksLength === 0);
@@ -400,15 +405,19 @@ export default class foxbit extends foxbitRest {
         const emptyRetries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
         const untrustedRetries = this.safeInteger (bookOptions, 'untrustedSnapshotRetries', 10);
         const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
-        const pending = this.orderBookUpdatesSinceRestart (cached);
+        const pending: List = this.orderBookUpdatesSinceRestart (cached);
         const pendingLength = pending.length;
         let newestBuffered: Int = undefined;
         if (pendingLength > 0) {
-            newestBuffered = this.safeInteger (pending[pendingLength - 1], 'last_sequence_id');
+            newestBuffered = this.safeInteger (this.safeDict (pending, pendingLength - 1, {}), 'last_sequence_id');
         }
         const aheadOfStream = !notReady && (sequenceId !== undefined) && (newestBuffered !== undefined) && (sequenceId > this.sum (newestBuffered, maxRegression));
-        if (aheadOfStream && ((deadEpochNonce === undefined) || (sequenceId > deadEpochNonce))) {
-            deadEpochNonce = sequenceId;
+        if (aheadOfStream) {
+            if (deadEpochNonce === undefined) {
+                deadEpochNonce = sequenceId;
+            } else if ((sequenceId !== undefined) && (sequenceId > deadEpochNonce)) {
+                deadEpochNonce = sequenceId;
+            }
         }
         const untrusted = aheadOfStream || (!notReady && !this.isOrderBookSnapshotTrusted (sequenceId, pending, deadEpochNonce));
         if ((subscription !== undefined) && untrusted && (untrustedSnapshots >= untrustedRetries)) {
@@ -416,9 +425,9 @@ export default class foxbit extends foxbitRest {
             return;
         }
         if ((subscription !== undefined) && ((notReady && (emptySnapshots < emptyRetries)) || untrusted)) {
-            const retained: any[] = [];
+            const retained: List = [];
             for (let i = 0; i < pendingLength; i++) {
-                retained.push (pending[i]);
+                retained.push (this.safeDict (pending, i, {}));
             }
             orderbook.cache = retained;
             let attempt = this.sum (emptySnapshots, 1);
@@ -444,13 +453,13 @@ export default class foxbit extends foxbitRest {
         snapshot['nonce'] = sequenceId;
         orderbook.reset (snapshot);
         orderbook.cache = [];
-        const leftover: any[] = [];
-        let resyncSeed: any = undefined;
+        const leftover: List = [];
+        let resyncSeed: NullableDict = undefined;
         let synced = true;
         for (let i = 0; i < pendingLength; i++) {
-            const update = pending[i];
+            const update = this.safeDict (pending, i, {});
             if (synced) {
-                const nonce = orderbook['nonce'];
+                const nonce = this.safeInteger (orderbook, 'nonce', 0);
                 const firstSequenceId = this.safeInteger (update, 'first_sequence_id');
                 const lastSequenceId = this.safeInteger (update, 'last_sequence_id');
                 const covered = (lastSequenceId === undefined) || (lastSequenceId <= nonce);
@@ -480,13 +489,13 @@ export default class foxbit extends foxbitRest {
             client.resolve (orderbook, messageHash);
             return;
         }
-        const merged: any[] = [];
+        const merged: List = [];
         if (resyncSeed !== undefined) {
             merged.push (resyncSeed);
         }
         const leftoverLength = leftover.length;
         for (let i = 0; i < leftoverLength; i++) {
-            merged.push (leftover[i]);
+            merged.push (this.safeDict (leftover, i, {}));
         }
         orderbook.cache = merged;
     }
@@ -499,18 +508,18 @@ export default class foxbit extends foxbitRest {
      * @param {object[]} updates the buffered orderbook updates
      * @returns {object[]} a new list with the updates from the last epoch reset on
      */
-    orderBookUpdatesSinceRestart (updates: any[]): any[] {
+    orderBookUpdatesSinceRestart (updates: List): List {
         const updatesLength = updates.length;
         let restartIndex = 0;
         for (let i = 0; i < updatesLength; i++) {
-            if (this.safeInteger (updates[i], 'first_sequence_id') === 1) {
+            if (this.safeInteger (this.safeDict (updates, i, {}), 'first_sequence_id') === 1) {
                 restartIndex = i;
             }
         }
-        const result: any[] = [];
+        const result: List = [];
         for (let i = 0; i < updatesLength; i++) {
             if (i >= restartIndex) {
-                result.push (updates[i]);
+                result.push (this.safeDict (updates, i, {}));
             }
         }
         return result;
@@ -526,14 +535,14 @@ export default class foxbit extends foxbitRest {
      * @param {int} [deadEpochNonce] the highest sequence id of the previous epoch, set when a reset was detected
      * @returns {boolean} true if the snapshot can be applied
      */
-    isOrderBookSnapshotTrusted (sequenceId: Int, pending: any[], deadEpochNonce: Int): boolean {
+    isOrderBookSnapshotTrusted (sequenceId: Int, pending: List, deadEpochNonce: Int): boolean {
         if ((deadEpochNonce === undefined) || (sequenceId === undefined)) {
             return true;
         }
         const pendingLength = pending.length;
         let newestBuffered = 0;
         if (pendingLength > 0) {
-            newestBuffered = this.safeInteger (pending[pendingLength - 1], 'last_sequence_id', 0);
+            newestBuffered = this.safeInteger (this.safeDict (pending, pendingLength - 1, {}), 'last_sequence_id', 0);
         }
         const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
         const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
@@ -555,7 +564,7 @@ export default class foxbit extends foxbitRest {
      * @param {string} messageHash the message hash of the orderbook
      * @param {int} attempt the number of the attempt, from 1
      */
-    scheduleOrderBookRetry (client: Client, requestParams: Dict, subscription: Dict, messageHash: string, attempt: number) {
+    scheduleOrderBookRetry (client: Client, requestParams: Dict, subscription: Dict, messageHash: string, attempt: number): void {
         const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
         const retries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
         const retryDelay = this.safeInteger (bookOptions, 'emptySnapshotRetryDelay', 1000);
@@ -584,7 +593,7 @@ export default class foxbit extends foxbitRest {
      * @param {string} messageHash the message hash of the orderbook
      * @param {string} message the message of the InvalidNonce the watch rejects with
      */
-    dropOrderBook (client: Client, orderbook: any, messageHash: string, message: string) {
+    dropOrderBook (client: Client, orderbook: WsOrderBook, messageHash: string, message: string): void {
         this.forgetSubscription (client, messageHash);
         orderbook.reset ({});
         orderbook['nonce'] = undefined;
@@ -603,13 +612,13 @@ export default class foxbit extends foxbitRest {
      * @param {object} [seed] the update that detected the problem, kept to be applied over the new snapshot
      * @param {boolean} epochReset true if the stream restarted or ran behind the book, so that a snapshot of the previous epoch is not accepted
      */
-    resyncOrderBook (client: Client, orderbook: any, requestParams: Dict, seed: any, epochReset: boolean) {
+    resyncOrderBook (client: Client, orderbook: WsOrderBook, requestParams: Dict, seed: NullableDict, epochReset: boolean): void {
         const symbol = this.safeSymbol (this.safeString (requestParams, 'market_symbol'));
         const messageHash = 'orderbook:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash);
         let resyncs = 0;
         if (subscription !== undefined) {
-            const nonce = orderbook['nonce'];
+            const nonce = this.safeInteger (orderbook, 'nonce');
             const deadEpochNonce = this.safeInteger (subscription, 'deadEpochNonce', 0);
             if (epochReset && (nonce !== undefined) && (nonce > deadEpochNonce)) {
                 subscription['deadEpochNonce'] = nonce;
@@ -627,7 +636,7 @@ export default class foxbit extends foxbitRest {
         }
         orderbook.reset ({});
         orderbook['nonce'] = undefined;
-        const seeded: any[] = [];
+        const seeded: List = [];
         if (seed !== undefined) {
             seeded.push (seed);
         }
@@ -639,8 +648,8 @@ export default class foxbit extends foxbitRest {
         }
     }
 
-    handleOrderBookDelta (client: Client, orderbook: any, delta: Dict, requestParams: Dict): boolean {
-        const nonce = orderbook['nonce'];
+    handleOrderBookDelta (client: Client, orderbook: WsOrderBook, delta: Dict, requestParams: Dict): boolean {
+        const nonce = this.safeInteger (orderbook, 'nonce', 0);
         const firstSequenceId = this.safeInteger (delta, 'first_sequence_id');
         const lastSequenceId = this.safeInteger (delta, 'last_sequence_id');
         if (firstSequenceId === 1) {
@@ -695,7 +704,7 @@ export default class foxbit extends foxbitRest {
      * @param {object} orderbook the stored orderbook
      * @param {object} delta the orderbook update
      */
-    applyOrderBookUpdate (orderbook: any, delta: Dict) {
+    applyOrderBookUpdate (orderbook: WsOrderBook, delta: Dict): void {
         this.handleDeltas (orderbook['asks'], this.safeList (delta, 'asks', []));
         this.handleDeltas (orderbook['bids'], this.safeList (delta, 'bids', []));
         orderbook['nonce'] = this.safeInteger (delta, 'last_sequence_id');
@@ -704,15 +713,15 @@ export default class foxbit extends foxbitRest {
         orderbook['datetime'] = this.iso8601 (timestamp);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const price = this.safeFloat (delta, 0);
         const amount = this.safeFloat (delta, 1);
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
-            this.handleDelta (bookside, this.safeList (deltas, i));
+            this.handleDelta (bookside, this.safeList (deltas, i, []));
         }
     }
 
@@ -726,8 +735,8 @@ export default class foxbit extends foxbitRest {
      * @param {string} retryId the id of this retry, stored on the subscription that scheduled it
      * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed, the connection that scheduled the retry is gone or a newer retry replaced this one
      */
-    async retryOrderBookSnapshot (url: string, requestParams: Dict, retryId: string) {
-        if (this.safeValue (this.clients, url) === undefined) {
+    async retryOrderBookSnapshot (url: string, requestParams: Dict, retryId: string): Promise<boolean> {
+        if (!(url in this.clients)) {
             return false;
         }
         const client = this.client (url);
@@ -737,9 +746,12 @@ export default class foxbit extends foxbitRest {
             return false;
         }
         const market = this.safeMarket (this.safeString (requestParams, 'market_symbol'));
-        const orderbook = this.safeValue (this.orderbooks, market['symbol']);
-        if ((orderbook !== undefined) && (orderbook['nonce'] !== undefined)) {
-            return true;
+        const symbol = market['symbol'];
+        if (symbol in this.orderbooks) {
+            const orderbook: WsOrderBook = this.orderbooks[symbol];
+            if (this.safeInteger (orderbook, 'nonce') !== undefined) {
+                return true;
+            }
         }
         return await this.resubscribeOrderBook (client, requestParams);
     }
@@ -753,7 +765,7 @@ export default class foxbit extends foxbitRest {
      * @param {object} requestParams the channel and the market of the orderbook subscription
      * @returns {boolean} true once the new snapshot arrived, false if the subscription failed
      */
-    async resubscribeOrderBook (client: Client, requestParams: Dict) {
+    async resubscribeOrderBook (client: Client, requestParams: Dict): Promise<boolean> {
         const messageHash = this.messageHashFromParams (requestParams);
         if (messageHash === undefined) {
             return false;
@@ -797,7 +809,7 @@ export default class foxbit extends foxbitRest {
             throw new BadRequest (this.id + ' watchOHLCV() does not support the ' + timeframe + ' timeframe');
         }
         const messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframe;
-        const ohlcv = await this.watchPublic ('candle-' + interval, market, messageHash, params);
+        const ohlcv = await this.watchPublic ('candle-' + interval, market, messageHash, params) as ArrayCacheByTimestamp;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = ohlcv.getLimit (market['symbol'], limit);
@@ -805,7 +817,7 @@ export default class foxbit extends foxbitRest {
         return this.filterBySinceLimit (ohlcv, since, finalLimit, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         const requestParams = this.safeDict (message, 'params', {});
         const marketId = this.safeString (requestParams, 'market_symbol');
         const market = this.safeMarket (marketId);
@@ -819,13 +831,15 @@ export default class foxbit extends foxbitRest {
         if (timeframe === undefined) {
             return;
         }
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
+        const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            symbolOhlcvs[timeframe] = new ArrayCacheByTimestamp (limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
+        const stored: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const candle = this.parseWsOHLCV (data[i], market);
@@ -834,7 +848,7 @@ export default class foxbit extends foxbitRest {
         client.resolve (stored, 'ohlcv:' + symbol + ':' + timeframe);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 0),
             this.safeNumber (ohlcv, 3),
@@ -854,14 +868,13 @@ export default class foxbit extends foxbitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the login confirmation sent by the exchange
      */
-    async authenticate (params = {}) {
+    async authenticate (params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         const url = this.urls['api']['ws']['private'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool (client.subscriptions, messageHash) === undefined) {
             const timestamp = this.milliseconds ();
             const signature = this.hmac (this.encode (this.numberToString (timestamp) + 'login'), this.encode (this.secret), sha256);
             const login: Dict = {
@@ -878,21 +891,21 @@ export default class foxbit extends foxbitRest {
         return await future;
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         const messageHash = 'authenticated';
         const data = this.safeDict (message, 'data', {});
         const succeeded = (this.safeString (message, 'event') === 'success') && this.safeBool (data, 'authenticated', false);
         if (succeeded) {
             client.subscriptions['loggedIn'] = true;
-            const future = this.safeValue (client.futures, messageHash);
-            if (future !== undefined) {
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
                 future.resolve (message);
             }
             return;
         }
         const errorMessage = this.safeString (data, 'message', 'login failed');
         const feedback = this.id + ' ' + errorMessage;
-        let exception = undefined;
+        let exception: unknown = undefined;
         try {
             this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorMessage, feedback);
             this.throwBroadlyMatchedException (this.exceptions['ws']['broad'], errorMessage, feedback);
@@ -916,7 +929,7 @@ export default class foxbit extends foxbitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    async watchPrivate (type: string, messageHash: string, params = {}): Promise<any> {
+    async watchPrivate (type: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         await this.authenticate ();
         const url = this.urls['api']['ws']['private'];
         const entry: Dict = {
@@ -950,7 +963,7 @@ export default class foxbit extends foxbitRest {
             this.options['balanceSnapshotId'] = this.sum (this.safeInteger (this.options, 'balanceSnapshotId', 0), 1);
             client.subscriptions['fetchBalanceSnapshot'] = false;
         }
-        return await this.watchPrivate ('BALANCE', 'balance', params);
+        return await this.watchPrivate ('BALANCE', 'balance', params) as Balances;
     }
 
     /**
@@ -960,15 +973,21 @@ export default class foxbit extends foxbitRest {
      * @description fetches the REST balance for the private connection and merges the updates received meanwhile over it
      * @param {object} client the private websocket client
      * @param {int} snapshotId the id of the balance subscription that asked for it, an answer of a previous one is discarded
-     * @returns {undefined}
+     * @returns {boolean} true if the snapshot was applied, false if it failed or a newer balance subscription replaced it
      */
-    async loadBalanceSnapshot (client: Client, snapshotId: Int) {
-        let response = undefined;
+    async loadBalanceSnapshot (client: Client, snapshotId: Int): Promise<boolean> {
         try {
-            response = await this.fetchBalance ();
+            const response = await this.fetchBalance ();
+            if (this.safeInteger (this.options, 'balanceSnapshotId') !== snapshotId) {
+                return false;
+            }
+            this.balance = this.safeBalance (this.extend (response, this.balance));
+            delete client.subscriptions['fetchBalanceSnapshot'];
+            client.resolve (this.balance, 'balance');
+            return true;
         } catch (e) {
             if (this.safeInteger (this.options, 'balanceSnapshotId') !== snapshotId) {
-                return;
+                return false;
             }
             delete client.subscriptions['fetchBalanceSnapshot'];
             if ('accounts:BALANCE' in client.subscriptions) {
@@ -977,23 +996,17 @@ export default class foxbit extends foxbitRest {
             if ('balance' in client.futures) {
                 client.reject (e, 'balance');
             }
-            return;
+            return false;
         }
-        if (this.safeInteger (this.options, 'balanceSnapshotId') !== snapshotId) {
-            return;
-        }
-        this.balance = this.safeBalance (this.extend (response, this.balance));
-        delete client.subscriptions['fetchBalanceSnapshot'];
-        client.resolve (this.balance, 'balance');
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         const data = this.safeDict (message, 'data', {});
         const code = this.safeCurrencyCode (this.safeString (data, 'currency_symbol'));
         if (code === undefined) {
             return;
         }
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (data, 'available');
         account['used'] = this.safeString (data, 'hold');
         const timestamp = this.safeInteger (data, 'ts');
@@ -1030,7 +1043,7 @@ export default class foxbit extends foxbitRest {
             unifiedSymbol = market['symbol'];
             messageHash = messageHash + ':' + unifiedSymbol;
         }
-        const orders = await this.watchPrivate ('ORDER', messageHash, params);
+        const orders = await this.watchPrivate ('ORDER', messageHash, params) as ArrayCacheBySymbolById;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = orders.getLimit (unifiedSymbol, limit);
@@ -1038,7 +1051,7 @@ export default class foxbit extends foxbitRest {
         return this.filterBySymbolSinceLimit (orders, unifiedSymbol, since, finalLimit, true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         const data = this.safeDict (message, 'data', {});
         const order = this.parseWsOrder (data);
         const id = this.safeString (order, 'id');
@@ -1195,7 +1208,7 @@ export default class foxbit extends foxbitRest {
             unifiedSymbol = market['symbol'];
             messageHash = messageHash + ':' + unifiedSymbol;
         }
-        const trades = await this.watchPrivate ('TRADE', messageHash, params);
+        const trades = await this.watchPrivate ('TRADE', messageHash, params) as ArrayCacheBySymbolById;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = trades.getLimit (unifiedSymbol, limit);
@@ -1203,7 +1216,7 @@ export default class foxbit extends foxbitRest {
         return this.filterBySymbolSinceLimit (trades, unifiedSymbol, since, finalLimit, true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         const data = this.safeDict (message, 'data', {});
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'myTradesLimit', 1000);
@@ -1216,7 +1229,7 @@ export default class foxbit extends foxbitRest {
         client.resolve (cachedTrades, 'myTrades:' + trade['symbol']);
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         const entry: Dict = {
             'channel': 'ping',
         };
@@ -1226,12 +1239,12 @@ export default class foxbit extends foxbitRest {
         };
     }
 
-    handlePong (client: Client, message: Dict) {
+    handlePong (client: Client, message: Dict): Dict {
         client.lastPong = this.milliseconds ();
         return message;
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): Dict {
         const requestParams = this.safeDict (message, 'params', {});
         const messageHash = this.messageHashFromParams (requestParams);
         if (messageHash !== undefined) {
@@ -1240,7 +1253,7 @@ export default class foxbit extends foxbitRest {
             client.subscriptions['confirmed'] = confirmed;
         }
         const isBalance = (this.safeString (requestParams, 'channel') === 'accounts') && (this.safeString (requestParams, 'type') === 'BALANCE');
-        if (isBalance && (this.safeValue (client.subscriptions, 'fetchBalanceSnapshot') === false)) {
+        if (isBalance && (this.safeBool (client.subscriptions, 'fetchBalanceSnapshot', true) === false)) {
             client.subscriptions['fetchBalanceSnapshot'] = true;
             this.spawn (this.loadBalanceSnapshot, client, this.safeInteger (this.options, 'balanceSnapshotId'));
         }
@@ -1285,23 +1298,22 @@ export default class foxbit extends foxbitRest {
      * @param {object} client the websocket client
      * @param {string} subscribeHash the subscribe hash of the subscription
      */
-    forgetSubscription (client: Client, subscribeHash: string) {
+    forgetSubscription (client: Client, subscribeHash: string): void {
         if (subscribeHash in client.subscriptions) {
             delete client.subscriptions[subscribeHash];
         }
         const confirmed = this.safeDict (client.subscriptions, 'confirmed', {});
         if (subscribeHash in confirmed) {
-            delete confirmed[subscribeHash];
-            client.subscriptions['confirmed'] = confirmed;
+            client.subscriptions['confirmed'] = this.omit (confirmed, subscribeHash);
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): void {
         const data = this.safeDict (message, 'data', {});
         const error = this.safeDict (message, 'error', {});
         const errorMessage = this.safeStringN (message, [ 'message', 'details' ], this.safeString2 (data, 'message', 'details', this.safeString (error, 'details')));
         const feedback = this.errorFeedback (message, errorMessage);
-        let exception = undefined;
+        let exception: unknown = undefined;
         try {
             this.throwExactlyMatchedException (this.exceptions['ws']['exact'], this.safeString (error, 'code'), feedback);
             this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorMessage, feedback);
@@ -1407,7 +1419,7 @@ export default class foxbit extends foxbitRest {
             return this.safeString (hashes, this.safeStringUpper (requestParams, 'type'));
         }
         const parts = channel.split ('-');
-        const name = this.safeString (parts, 0);
+        const name = this.safeString (parts, 0, '');
         const marketId = this.safeString (requestParams, 'market_symbol');
         if (marketId === undefined) {
             return undefined;
@@ -1422,7 +1434,7 @@ export default class foxbit extends foxbitRest {
         return name + ':' + symbol;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const type = this.safeString (message, 'type');
         const event = this.safeString (message, 'event');
         const requestParams = this.safeDict (message, 'params', {});
@@ -1449,8 +1461,9 @@ export default class foxbit extends foxbitRest {
                 'ORDER': this.handleOrder,
                 'TRADE': this.handleMyTrade,
             };
-            const accountMethod = this.safeValue (accountMethods, this.safeString (requestParams, 'type'));
-            if (accountMethod !== undefined) {
+            const accountType = this.safeString (requestParams, 'type');
+            if ((accountType !== undefined) && (accountType in accountMethods)) {
+                const accountMethod = accountMethods[accountType];
                 accountMethod.call (this, client, message);
             }
             return;
@@ -1463,8 +1476,8 @@ export default class foxbit extends foxbitRest {
             'orderbook': this.handleOrderBook,
             'candle': this.handleOHLCV,
         };
-        const method = this.safeValue (methods, name);
-        if (method !== undefined) {
+        if ((name !== undefined) && (name in methods)) {
+            const method = methods[name];
             method.call (this, client, message);
         }
     }
