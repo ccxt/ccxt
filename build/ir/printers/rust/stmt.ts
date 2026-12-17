@@ -892,9 +892,9 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
 function defaultInitForTy(ty: RustTy): string {
     if (isOptionalTy(ty)) return 'None';
     switch (ty) {
-    case 'Dict': return 'crate::value::Dict::default()';
-    case 'IndexMap': return 'indexmap::IndexMap::new()';
-    case 'List': return 'crate::value::List::default()';
+    case 'Dict': return 'Dict::default()';
+    case 'IndexMap': return 'IndexMap::new()';
+    case 'List': return 'List::default()';
     case 'VecValue': case 'VecString': return 'Vec::new()';
     case 'String': return 'String::new()';
     case 'i64': return '0i64';
@@ -908,7 +908,7 @@ function defaultInitForTy(ty: RustTy): string {
 // container out of a dynamic response without an inline variant switch.
 function localWrite(ctx: RustMethodContext, value: TypedExpr, ty: RustTy): string {
     if (value.ty === 'Value' && (ty === 'OptDict' || ty === 'OptList') && canMoveExpr(value, ctx)) {
-        return `crate::value::EndpointBody::from_body(${value.code})`;
+        return `EndpointBody::from_body(${value.code})`;
     }
     return coerce(value, ty, ctx);
 }
@@ -1111,7 +1111,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         // Reuse immutable empty fees and size the output for one trade per input.
         if (ctx.base && ctx.method.name === 'safeTrade' && rn === 'emptyFee' && ty === 'Dict'
             && stmt.init?.kind === 'dictLit' && stmt.init.entries.every(e => !e.spread && e.key.kind === 'strLit' && isNullLit(e.value))) {
-            lines.push(`${pad}static EMPTY_FEE: std::sync::LazyLock<crate::value::Dict> = std::sync::LazyLock::new(|| ${initExpr!.code});`,
+            lines.push(`${pad}static EMPTY_FEE: LazyLock<Dict> = LazyLock::new(|| ${initExpr!.code});`,
                 `${pad}let emptyFee = EMPTY_FEE.clone();`);
             return;
         }
@@ -1119,7 +1119,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             && stmt.init?.kind === 'arrayLit' && !stmt.init.elements.length && ctx.vars.has('tradesArray')) {
             lines.push(ty === 'VecValue'
                 ? `${pad}let mut result: Vec<Value> = Vec::with_capacity(tradesArray.len());`
-                : `${pad}let mut result: crate::value::List = std::sync::Arc::new(Vec::with_capacity(tradesArray.len()));`);
+                : `${pad}let mut result: List = Arc::new(Vec::with_capacity(tradesArray.len()));`);
             return;
         }
         const rhs = initExpr ? coerce(initExpr, ty, ctx) : defaultInitForTy(ty);
@@ -1188,7 +1188,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         if (canConsumeOwned) {
             const vecExpr = initExpr.ty === 'VecValue'
                 ? owned(ctx, initExpr)
-                : `std::sync::Arc::unwrap_or_clone(${coerce(initExpr, 'List', ctx)})`;
+                : `Arc::unwrap_or_clone(${coerce(initExpr, 'List', ctx)})`;
             lines.push(`${pad}let mut ${tmp} = (${vecExpr}).into_iter();`);
             for (let i = 0; i < stmt.targets.length; i++) {
                 const t = stmt.targets[i];
@@ -1208,7 +1208,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         } else if (initExpr.ty === 'VecValue') {
             lines.push(`${pad}let ${tmp}: Vec<Value> = ${owned(ctx, initExpr)};`);
         } else {
-            lines.push(`${pad}let ${tmp}: crate::value::List = ${coerce(initExpr, 'List', ctx)};`);
+            lines.push(`${pad}let ${tmp}: List = ${coerce(initExpr, 'List', ctx)};`);
         }
         for (let i = 0; i < stmt.targets.length; i++) {
             const t = stmt.targets[i];
@@ -1216,7 +1216,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             const targetTy = reassign ? lookupVarTy(ctx, t.name) : irTypeToRustTy(t.type);
             const elemVal: TypedExpr = targetTy === 'Value'
                 ? typed(`${tmp}.get(${i}usize).cloned().unwrap_or(Value::Null)`, 'Value')
-                : { code: `${tmp}.get(${i}usize).unwrap_or(&crate::value::NULL)`, ty: 'ValRef' };
+                : { code: `${tmp}.get(${i}usize).unwrap_or(&NULL)`, ty: 'ValRef' };
             bind(t.name, elemVal, targetTy);
         }
         return;
@@ -1241,7 +1241,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         } else if (initExpr.ty === 'IndexMap') {
             lines.push(`${pad}let ${tmp} = ${owned(ctx, initExpr)};`);
         } else {
-            lines.push(`${pad}let ${tmp}: crate::value::Dict = ${coerce(initExpr, 'Dict', ctx)};`);
+            lines.push(`${pad}let ${tmp}: Dict = ${coerce(initExpr, 'Dict', ctx)};`);
         }
         for (const t of stmt.targets) {
             const rn = rustIdent(t.name);
@@ -1257,8 +1257,8 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
                 )
                 : {
                     code: isOptMap
-                        ? `(if let Some(__d) = ${tmp} { __d.get(${kLit}).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL })`
-                        : `${tmp}.get(${kLit}).unwrap_or(&crate::value::NULL)`,
+                        ? `(if let Some(__d) = ${tmp} { __d.get(${kLit}).unwrap_or(&NULL) } else { &NULL })`
+                        : `${tmp}.get(${kLit}).unwrap_or(&NULL)`,
                     ty: 'ValRef',
                 };
             lines.push(`${pad}let mut ${rn}: ${rustTyToSyntax(ty)} = ${coerce(fieldVal, ty, ctx)};`);
@@ -1284,7 +1284,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             && call?.kind === 'methodCall' && call.receiver.kind === 'thisRef' && call.method === 'extend' && call.args.length === 2) {
             const [head, fields] = call.args;
             if (head.kind === 'varRef' && fields.kind === 'dictLit' && fields.entries.every(e => !e.spread && e.key.kind === 'strLit')) {
-                lines.push(`${pad}return crate::value::with_fields([`);
+                lines.push(`${pad}return with_fields([`);
                 for (const entry of fields.entries) {
                     if (!entry.spread && entry.key.kind === 'strLit') {
                         lines.push(`${pad}    (${escapeRustString(entry.key.value)}, ${coerce(printExpr(ctx, entry.value), 'Value', ctx)}),`);
@@ -1295,7 +1295,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
         }
         if (ctx.isDescribe) {
-            const valExpr = stmt.value ? coerce(printExpr(ctx, stmt.value), 'Dict', ctx) : 'crate::value::Dict::default()';
+            const valExpr = stmt.value ? coerce(printExpr(ctx, stmt.value), 'Dict', ctx) : 'Dict::default()';
             lines.push(`${pad}return ${valExpr};`);
             return;
         }
@@ -1348,7 +1348,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
             if (ctx.method.name === 'parsePredictionPositions') {
                 const rows = coerce(printExpr(ctx, stmt.value), 'List', ctx);
-                lines.push(`${pad}return (${rows}).iter().filter_map(|v| if let Value::Dict(d) = v { Some(std::sync::Arc::clone(d)) } else { None }).collect();`);
+                lines.push(`${pad}return (${rows}).iter().filter_map(|v| if let Value::Dict(d) = v { Some(Arc::clone(d)) } else { None }).collect();`);
                 return;
             }
             if (ctx.method.name === 'safeSymbol') {
@@ -1540,7 +1540,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
         }
         const tmpIter = freshTmp(ctx, '__iter');
-        lines.push(`${pad}let ${tmpIter}: crate::value::List = ${coerce(iterExpr, 'List', ctx)};`);
+        lines.push(`${pad}let ${tmpIter}: List = ${coerce(iterExpr, 'List', ctx)};`);
         emitValRefSliceLoop(`${tmpIter}.as_slice()`);
         restore();
         return;
@@ -1601,7 +1601,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             restore();
             return;
         }
-        lines.push(`${pad}let ${tmpDict}: crate::value::Dict = ${coerce(objExpr, 'Dict', ctx)};`);
+        lines.push(`${pad}let ${tmpDict}: Dict = ${coerce(objExpr, 'Dict', ctx)};`);
         emitKeysLoop(`${tmpDict}.keys()`, level);
         restore();
         return;
@@ -1695,8 +1695,8 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
             const typedTry = ctx.base && !everyNode(stmt.tryBody, node => node.kind !== 'breakStmt');
             ctx.inTryAsync = true;
-            lines.push(typedTry ? `${pad}let ${resTmp} = crate::runtime::call_typed(async {`
-                : `${pad}let ${resTmp} = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {`);
+            lines.push(typedTry ? `${pad}let ${resTmp} = call_typed(async {`
+                : `${pad}let ${resTmp} = FutureExt::catch_unwind(AssertUnwindSafe(async {`);
             printStmts(ctx, lines, stmt.tryBody, level + 1);
             lines.push(`${pad}    #[allow(unreachable_code)]`);
             lines.push(`${pad}    None::<${retSyntax}>`);
@@ -1710,7 +1710,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
                 const rn = rustIdent(errName);
                 lines.push(`${pad}} else if let Err(__payload) = ${resTmp} {`);
                 const payload = typedTry ? 'Box::new(__payload.to_string())' : '__payload';
-                lines.push(`${pad}    let ${rn} = crate::error::CaughtError::from_panic(${payload});`);
+                lines.push(`${pad}    let ${rn} = CaughtError::from_panic(${payload});`);
                 ctx.catchVar = errName;
                 printStmts(ctx, lines, stmt.catchBody, level + 1);
                 ctx.catchVar = prevCatch;
@@ -1721,7 +1721,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             const lbl = freshTmp(ctx, '__try_blk');
             ctx.inTrySync = true;
             ctx.tryLabel = lbl;
-            lines.push(`${pad}let ${resTmp}: Result<Option<${retSyntax}>, String> = ('${lbl}: {`);
+            lines.push(`${pad}let ${resTmp}: std::result::Result<Option<${retSyntax}>, String> = ('${lbl}: {`);
             printStmts(ctx, lines, stmt.tryBody, level + 1);
             lines.push(`${pad}    #[allow(unreachable_code)]`);
             lines.push(`${pad}    Ok(None)`);
@@ -1734,7 +1734,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
                 const errName = stmt.catchVar ?? '__err';
                 const rn = rustIdent(errName);
                 lines.push(`${pad}} else if let Err(__try_err) = ${resTmp} {`);
-                lines.push(`${pad}    let ${rn} = crate::error::CaughtError::from_panic(Box::new(__try_err));`);
+                lines.push(`${pad}    let ${rn} = CaughtError::from_panic(Box::new(__try_err));`);
                 ctx.catchVar = errName;
                 printStmts(ctx, lines, stmt.catchBody, level + 1);
                 ctx.catchVar = prevCatch;
@@ -1915,7 +1915,7 @@ function emitValueMutatePath(
         cur = `&mut ${rootTmp}`;
     } else if (rootKind === 'opt_dict') {
         rootTmp = freshTmp(ctx, '__rt');
-        lines.push(`${pad}    let mut ${rootTmp} = if let Some(__d) = ${rootExpr}.take() { Value::Dict(__d) } else { Value::Map(indexmap::IndexMap::new()) };`);
+        lines.push(`${pad}    let mut ${rootTmp} = if let Some(__d) = ${rootExpr}.take() { Value::Dict(__d) } else { Value::Map(IndexMap::new()) };`);
         cur = `&mut ${rootTmp}`;
     } else {
         cur = rootExpr;
@@ -1923,18 +1923,18 @@ function emitValueMutatePath(
     for (let i = 0; i < keyTmps.length - 1; i++) {
         const { strName } = keyTmps[i];
         const nextCur = freshTmp(ctx, '__m');
-        lines.push(`${pad}    if !matches!(${cur}, Value::Dict(_)) { *${cur} = Value::Map(indexmap::IndexMap::new()); }`);
-        lines.push(`${pad}    let ${nextCur}: &mut Value = if let Value::Dict(__d) = ${cur} { std::sync::Arc::make_mut(__d).entry(${strName}).or_insert(Value::Map(indexmap::IndexMap::new())) } else { unreachable!() };`);
+        lines.push(`${pad}    if !matches!(${cur}, Value::Dict(_)) { *${cur} = Value::Map(IndexMap::new()); }`);
+        lines.push(`${pad}    let ${nextCur}: &mut Value = if let Value::Dict(__d) = ${cur} { Arc::make_mut(__d).entry(${strName}).or_insert(Value::Map(IndexMap::new())) } else { unreachable!() };`);
         cur = nextCur;
     }
     const last = keyTmps[keyTmps.length - 1];
     lines.push(`${pad}    if let Value::Dict(__d) = ${cur} {`);
-    lines.push(`${pad}        if !crate::value::try_book_meta_write(&*__d, ${last.strName}.as_str(), &${vTmp}) {`);
-    lines.push(`${pad}            std::sync::Arc::make_mut(__d).insert(${last.strName}, ${vTmp});`);
+    lines.push(`${pad}        if !try_book_meta_write(&*__d, ${last.strName}.as_str(), &${vTmp}) {`);
+    lines.push(`${pad}            Arc::make_mut(__d).insert(${last.strName}, ${vTmp});`);
     lines.push(`${pad}        }`);
     lines.push(`${pad}    } else if let Value::Arr(__a) = ${cur} {`);
     lines.push(`${pad}        if let Some(__i) = ${last.intOptCode} {`);
-    lines.push(`${pad}            let __v = std::sync::Arc::make_mut(__a);`);
+    lines.push(`${pad}            let __v = Arc::make_mut(__a);`);
     lines.push(`${pad}            if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = ${vTmp}; }`);
     lines.push(`${pad}        }`);
     lines.push(`${pad}    }`);
@@ -1990,17 +1990,17 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 return;
             case 'book_map': {
                 const dCode = coerce(val, 'Dict', ctx);
-                lines.push(`${pad}{ let __d = ${dCode}; let mut __drop: Vec<String> = Vec::new(); for __k in self.${field.rustField}.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.${field.rustField}.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __b = crate::pro::order_book::Book::from_ref(__v); crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __k, __b); } }`);
+                lines.push(`${pad}{ let __d = ${dCode}; let mut __drop: Vec<String> = Vec::new(); for __k in self.${field.rustField}.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.${field.rustField}.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __b = Book::from_ref(__v); CacheStore::put(&mut self.${field.rustField}, __k, __b); } }`);
                 return;
             }
             case 'cache_map': {
                 const dCode = coerce(val, 'Dict', ctx);
-                lines.push(`${pad}{ let __d = ${dCode}; let mut __drop: Vec<String> = Vec::new(); for __k in self.${field.rustField}.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.${field.rustField}.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __c = crate::pro::cache::Cache::from_ref(__v); crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __k, __c); } }`);
+                lines.push(`${pad}{ let __d = ${dCode}; let mut __drop: Vec<String> = Vec::new(); for __k in self.${field.rustField}.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.${field.rustField}.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __c = Cache::from_ref(__v); CacheStore::put(&mut self.${field.rustField}, __k, __c); } }`);
                 return;
             }
             case 'cache_shelf': {
                 const dCode = coerce(val, 'Dict', ctx);
-                lines.push(`${pad}{ let __d = ${dCode}; let mut __drop: Vec<String> = Vec::new(); for __k in self.${field.rustField}.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.${field.rustField}.shift_remove(&__k); } for (__k, __v) in __d.iter() { if let Value::Dict(__inner) = __v { crate::pro::cache::CacheShelves::ensure(&mut self.${field.rustField}, __k); if let Some(__m) = self.${field.rustField}.get_mut(__k) { let mut __idrop: Vec<String> = Vec::new(); for __ik in __m.keys() { if !__inner.contains_key(__ik) { __idrop.push(__ik.clone()); } } for __ik in __idrop { __m.shift_remove(&__ik); } } for (__ik, __iv) in __inner.iter() { let __c = crate::pro::cache::Cache::from_ref(__iv); crate::pro::cache::CacheShelves::put2(&mut self.${field.rustField}, __k, __ik, __c); } } } }`);
+                lines.push(`${pad}{ let __d = ${dCode}; let mut __drop: Vec<String> = Vec::new(); for __k in self.${field.rustField}.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.${field.rustField}.shift_remove(&__k); } for (__k, __v) in __d.iter() { if let Value::Dict(__inner) = __v { CacheShelves::ensure(&mut self.${field.rustField}, __k); if let Some(__m) = self.${field.rustField}.get_mut(__k) { let mut __idrop: Vec<String> = Vec::new(); for __ik in __m.keys() { if !__inner.contains_key(__ik) { __idrop.push(__ik.clone()); } } for __ik in __idrop { __m.shift_remove(&__ik); } } for (__ik, __iv) in __inner.iter() { let __c = Cache::from_ref(__iv); CacheShelves::put2(&mut self.${field.rustField}, __k, __ik, __c); } } } }`);
                 return;
             }
             default:
@@ -2035,25 +2035,25 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 if (field.kind === 'book_map' && keys.length === 1) {
                     const k = printExpr(ctx, keys[0]);
                     const bVal = (val.ty === 'Book' || val.ty === 'OptBook') ? owned(ctx, val) : coerce(val, 'OptBook', ctx);
-                    lines.push(`${pad}{ let __key = ${toCacheKeyRef(k)}; let __book = ${bVal}; crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __key, __book); }`);
+                    lines.push(`${pad}{ let __key = ${toCacheKeyRef(k)}; let __book = ${bVal}; CacheStore::put(&mut self.${field.rustField}, __key, __book); }`);
                     return;
                 }
                 if (field.kind === 'cache_map' && keys.length === 1) {
                     const k = printExpr(ctx, keys[0]);
                     const cVal = (val.ty === 'Cache' || val.ty === 'OptCache') ? owned(ctx, val) : coerce(val, 'OptCache', ctx);
-                    lines.push(`${pad}{ let __key = ${toCacheKeyRef(k)}; let __cache = ${cVal}; crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __key, __cache); }`);
+                    lines.push(`${pad}{ let __key = ${toCacheKeyRef(k)}; let __cache = ${cVal}; CacheStore::put(&mut self.${field.rustField}, __key, __cache); }`);
                     return;
                 }
                 if (field.kind === 'cache_shelf' && keys.length === 1) {
                     const k = printExpr(ctx, keys[0]);
-                    lines.push(`${pad}crate::pro::cache::CacheShelves::ensure(&mut self.${field.rustField}, ${toCacheKeyRef(k)});`);
+                    lines.push(`${pad}CacheShelves::ensure(&mut self.${field.rustField}, ${toCacheKeyRef(k)});`);
                     return;
                 }
                 if (field.kind === 'cache_shelf' && keys.length === 2) {
                     const k0 = printExpr(ctx, keys[0]);
                     const k1 = printExpr(ctx, keys[1]);
                     const cVal = (val.ty === 'Cache' || val.ty === 'OptCache') ? owned(ctx, val) : coerce(val, 'OptCache', ctx);
-                    lines.push(`${pad}{ let __k0 = ${toCacheKeyRef(k0)}; let __k1 = ${toCacheKeyRef(k1)}; let __cache = ${cVal}; crate::pro::cache::CacheShelves::put2(&mut self.${field.rustField}, __k0, __k1, __cache); }`);
+                    lines.push(`${pad}{ let __k0 = ${toCacheKeyRef(k0)}; let __k1 = ${toCacheKeyRef(k1)}; let __cache = ${cVal}; CacheShelves::put2(&mut self.${field.rustField}, __k0, __k1, __cache); }`);
                     return;
                 }
                 if (field.kind === 'dict' && keys.length === 1) {
@@ -2062,7 +2062,7 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                         lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)}; self.set_shared_option(__key, __item); }`);
                         return;
                     }
-                    lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)}; std::sync::Arc::make_mut(&mut self.${field.rustField}).insert(__key, __item); }`);
+                    lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)}; Arc::make_mut(&mut self.${field.rustField}).insert(__key, __item); }`);
                     return;
                 }
                 if (field.kind === 'dict') {
@@ -2071,7 +2071,7 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                         const k0 = coerce(printExpr(ctx, keys[0]), 'String', ctx);
                         lines.push(`${pad}{ let __k0 = ${k0}; let mut ${tmp} = self.shared_options_dict();`);
                         emitValueMutatePath(ctx, lines, tmp, keys, coerce(val, 'Value', ctx), level + 1, 'dict');
-                        lines.push(`${pad}    if let Some(__v) = std::sync::Arc::make_mut(&mut ${tmp}).shift_remove(__k0.as_str()) { self.set_shared_option(__k0, __v); } }`);
+                        lines.push(`${pad}    if let Some(__v) = Arc::make_mut(&mut ${tmp}).shift_remove(__k0.as_str()) { self.set_shared_option(__k0, __v); } }`);
                         return;
                     }
                     emitValueMutatePath(ctx, lines, `self.${field.rustField}`, keys, coerce(val, 'Value', ctx), level, 'dict');
@@ -2126,12 +2126,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
             if (ctx.base && (rty === 'OptMarket' || rty === 'OptCurrency') && keys.length === 1) {
                 const key = coerce(printExpr(ctx, keys[0]), 'String', ctx);
                 const record = rty === 'OptMarket' ? 'Market' : 'Currency';
-                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value', ctx)}; if let Some(__row) = &mut ${rn} { if let Value::Dict(__d) = &mut __row.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } *__row = crate::types::${record}::from_value(std::mem::take(&mut __row.raw)); } }`);
+                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value', ctx)}; if let Some(__row) = &mut ${rn} { if let Value::Dict(__d) = &mut __row.raw { Arc::make_mut(__d).insert(__key, __item); } *__row = ${record}::from_value(std::mem::take(&mut __row.raw)); } }`);
                 return;
             }
             if ((rty === 'Currency' || rty === 'Market') && keys.length === 1) {
                 const key = coerce(printExpr(ctx, keys[0]), 'String', ctx);
-                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value', ctx)}; if let Value::Dict(__d) = &mut ${rn}.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } ${rn} = crate::types::${rty}::from_value(${rn}.raw); }`);
+                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value', ctx)}; if let Value::Dict(__d) = &mut ${rn}.raw { Arc::make_mut(__d).insert(__key, __item); } ${rn} = ${rty}::from_value(${rn}.raw); }`);
                 return;
             }
             // Direct OrderBook metadata write: `orderbook['nonce'] = val`, `orderbook['timestamp'] = val`, etc.
@@ -2154,12 +2154,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 // the container, e.g. result[k] = extend(result[k], patch).
                 const row = ctx.cacheRows.get(root.name);
                 const writeThrough = row ? ` (${row.cache}).put_hashmap(${row.symbol}, Some(__key.as_str()), __item.clone());` : '';
-                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)};${writeThrough} std::sync::Arc::make_mut(&mut ${rn}).insert(__key, __item); }`);
+                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)};${writeThrough} Arc::make_mut(&mut ${rn}).insert(__key, __item); }`);
                 return;
             }
             if (rty === 'OptDict' && keys.length === 1) {
                 const k = coerce(printExpr(ctx, keys[0]), 'String', ctx);
-                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)}; if let Some(__d) = &mut ${rn} { std::sync::Arc::make_mut(__d).insert(__key, __item); } }`);
+                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value', ctx)}; if let Some(__d) = &mut ${rn} { Arc::make_mut(__d).insert(__key, __item); } }`);
                 return;
             }
             // Direct single-index VecValue write
@@ -2171,13 +2171,13 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
             // Direct single-index List write
             if (rty === 'List' && keys.length === 1) {
                 const i = coerce(printExpr(ctx, keys[0]), 'i64', ctx);
-                lines.push(`${pad}{ let __i = ${i}; let __item = ${coerce(val, 'Value', ctx)}; let __v = std::sync::Arc::make_mut(&mut ${rn}); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }`);
+                lines.push(`${pad}{ let __i = ${i}; let __item = ${coerce(val, 'Value', ctx)}; let __v = Arc::make_mut(&mut ${rn}); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }`);
                 return;
             }
             // Nested numeric list updates, e.g. ohlcvs[candle][i_high].
             if (ctx.base && rty === 'List' && keys.length === 2) {
                 const [row, col] = keys.map(k => coerce(printExpr(ctx, k), 'i64', ctx));
-                lines.push(`${pad}{ let __i = ${row}; let __j = ${col}; let __item = ${coerce(val, 'Value', ctx)}; if let Some(Value::Arr(__row)) = std::sync::Arc::make_mut(&mut ${rn}).get_mut(__i as usize) { if let Some(__cell) = std::sync::Arc::make_mut(__row).get_mut(__j as usize) { *__cell = __item; } } }`);
+                lines.push(`${pad}{ let __i = ${row}; let __j = ${col}; let __item = ${coerce(val, 'Value', ctx)}; if let Some(Value::Arr(__row)) = Arc::make_mut(&mut ${rn}).get_mut(__i as usize) { if let Some(__cell) = Arc::make_mut(__row).get_mut(__j as usize) { *__cell = __item; } } }`);
                 return;
             }
             // Multi-level Dict / OptDict / Value path
@@ -2274,15 +2274,15 @@ function emitExprStmt(ctx: RustMethodContext, lines: string[], expr: IRExpr, lev
             return;
         }
         if (ty === 'List') {
-            lines.push(`${pad}std::sync::Arc::make_mut(&mut ${rn}).reverse();`);
+            lines.push(`${pad}Arc::make_mut(&mut ${rn}).reverse();`);
             return;
         }
         if (ty === 'OptList') {
-            lines.push(`${pad}if let Some(__a) = &mut ${rn} { std::sync::Arc::make_mut(__a).reverse(); }`);
+            lines.push(`${pad}if let Some(__a) = &mut ${rn} { Arc::make_mut(__a).reverse(); }`);
             return;
         }
         if (ty === 'Value') {
-            lines.push(`${pad}if let Value::Arr(__a) = &mut ${rn} { std::sync::Arc::make_mut(__a).reverse(); }`);
+            lines.push(`${pad}if let Value::Arr(__a) = &mut ${rn} { Arc::make_mut(__a).reverse(); }`);
             return;
         }
     }
@@ -2310,11 +2310,11 @@ function emitArrPush(ctx: RustMethodContext, lines: string[], target: IRExpr, it
         }
         const itemVal = coerce(itemExpr, 'Value', ctx);
         if (ty === 'List') {
-            lines.push(`${pad}std::sync::Arc::make_mut(&mut ${rn}).push(${itemVal});`);
+            lines.push(`${pad}Arc::make_mut(&mut ${rn}).push(${itemVal});`);
             return;
         }
         if (ty === 'OptList') {
-            lines.push(`${pad}if let Some(__a) = &mut ${rn} { std::sync::Arc::make_mut(__a).push(${itemVal}); }`);
+            lines.push(`${pad}if let Some(__a) = &mut ${rn} { Arc::make_mut(__a).push(${itemVal}); }`);
             return;
         }
         if (ty === 'VecValue') {
@@ -2322,7 +2322,7 @@ function emitArrPush(ctx: RustMethodContext, lines: string[], target: IRExpr, it
             return;
         }
         if (ty === 'Value') {
-            lines.push(`${pad}if let Value::Arr(__a) = &mut ${rn} { std::sync::Arc::make_mut(__a).push(${itemVal}); }`);
+            lines.push(`${pad}if let Value::Arr(__a) = &mut ${rn} { Arc::make_mut(__a).push(${itemVal}); }`);
             return;
         }
     }
@@ -2338,15 +2338,15 @@ function emitArrPush(ctx: RustMethodContext, lines: string[], target: IRExpr, it
         }
         const kStr = coerce(printExpr(ctx, lastKey), 'String', ctx);
         if (rty === 'IndexMap') {
-            lines.push(`${pad}{ let __v = ${itemVal}; let __ks = ${kStr}; if let Some(Value::Arr(__a)) = ${rn}.get_mut(&__ks) { std::sync::Arc::make_mut(__a).push(__v); } }`);
+            lines.push(`${pad}{ let __v = ${itemVal}; let __ks = ${kStr}; if let Some(Value::Arr(__a)) = ${rn}.get_mut(&__ks) { Arc::make_mut(__a).push(__v); } }`);
             return;
         }
         if (rty === 'Dict') {
-            lines.push(`${pad}{ let __v = ${itemVal}; let __ks = ${kStr}; if let Some(Value::Arr(__a)) = std::sync::Arc::make_mut(&mut ${rn}).get_mut(&__ks) { std::sync::Arc::make_mut(__a).push(__v); } }`);
+            lines.push(`${pad}{ let __v = ${itemVal}; let __ks = ${kStr}; if let Some(Value::Arr(__a)) = Arc::make_mut(&mut ${rn}).get_mut(&__ks) { Arc::make_mut(__a).push(__v); } }`);
             return;
         }
         if (rty === 'Value') {
-            lines.push(`${pad}{ let __v = ${itemVal}; let __ks = ${kStr}; if let Value::Dict(__d) = &mut ${rn} { if let Some(Value::Arr(__a)) = std::sync::Arc::make_mut(__d).get_mut(&__ks) { std::sync::Arc::make_mut(__a).push(__v); } } }`);
+            lines.push(`${pad}{ let __v = ${itemVal}; let __ks = ${kStr}; if let Value::Dict(__d) = &mut ${rn} { if let Some(Value::Arr(__a)) = Arc::make_mut(__d).get_mut(&__ks) { Arc::make_mut(__a).push(__v); } } }`);
             return;
         }
     }
@@ -2364,34 +2364,34 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
             return;
         }
         if (ty === 'Dict') {
-            lines.push(`${pad}std::sync::Arc::make_mut(&mut ${rn}).shift_remove(${toStrArg(kExpr)});`);
+            lines.push(`${pad}Arc::make_mut(&mut ${rn}).shift_remove(${toStrArg(kExpr)});`);
             return;
         }
         if (ty === 'OptDict') {
-            lines.push(`${pad}if let Some(__d) = &mut ${rn} { std::sync::Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
+            lines.push(`${pad}if let Some(__d) = &mut ${rn} { Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
             return;
         }
         if (ty === 'Value') {
-            lines.push(`${pad}if let Value::Dict(__d) = &mut ${rn} { std::sync::Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
+            lines.push(`${pad}if let Value::Dict(__d) = &mut ${rn} { Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
             return;
         }
     }
     if (target.kind === 'propGet' && target.target.kind === 'thisRef') {
         const field = exchangeField(ctx, target.prop, true);
         if (ctx.base && field?.kind === 'value') {
-            lines.push(`${pad}if let Value::Dict(__d) = &mut self.${field.rustField} { std::sync::Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
+            lines.push(`${pad}if let Value::Dict(__d) = &mut self.${field.rustField} { Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
             return;
         }
         if (field?.kind === 'dict') {
-            lines.push(`${pad}std::sync::Arc::make_mut(&mut self.${field.rustField}).shift_remove(${toStrArg(kExpr)});`);
+            lines.push(`${pad}Arc::make_mut(&mut self.${field.rustField}).shift_remove(${toStrArg(kExpr)});`);
             return;
         }
         if (field?.kind === 'book_map' || field?.kind === 'cache_map') {
-            lines.push(`${pad}crate::pro::cache::CacheStore::forget(&mut self.${field.rustField}, ${toCacheKeyRef(kExpr)});`);
+            lines.push(`${pad}CacheStore::forget(&mut self.${field.rustField}, ${toCacheKeyRef(kExpr)});`);
             return;
         }
         if (field?.kind === 'cache_shelf') {
-            lines.push(`${pad}crate::pro::cache::CacheShelves::forget(&mut self.${field.rustField}, ${toCacheKeyRef(kExpr)});`);
+            lines.push(`${pad}CacheShelves::forget(&mut self.${field.rustField}, ${toCacheKeyRef(kExpr)});`);
             return;
         }
     }
@@ -2399,7 +2399,7 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
         const field = EXCHANGE_FIELDS[target.target.prop];
         if (field?.kind === 'cache_shelf') {
             const sym = printExpr(ctx, target.key);
-            lines.push(`${pad}crate::pro::cache::CacheShelves::forget2(&mut self.${field.rustField}, ${toCacheKeyRef(sym)}, ${toCacheKeyRef(kExpr)});`);
+            lines.push(`${pad}CacheShelves::forget2(&mut self.${field.rustField}, ${toCacheKeyRef(sym)}, ${toCacheKeyRef(kExpr)});`);
             return;
         }
     }
@@ -2410,7 +2410,7 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
             lines.push(`${pad}${rustIdent(target.target.name)}.${rmFn}(${toOptStrArg(kExpr)});`);
             return;
         }
-        lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&(${coerce(recv, 'Value', ctx)})); __c.${rmFn}(${toOptStrArg(kExpr)}); }`);
+        lines.push(`${pad}{ let mut __c = ClientHandle::from_value(&(${coerce(recv, 'Value', ctx)})); __c.${rmFn}(${toOptStrArg(kExpr)}); }`);
         return;
     }
     if (ctx.base) throw new Error(`Unsupported base delete from ${target.kind} in ${ctx.method.name}`);

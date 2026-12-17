@@ -169,8 +169,8 @@ function methodMutatesParam(m: IRMethod, paramName: string): boolean {
 function defaultReturnForTy(ty: RustTy): string {
     if (isOptionalTy(ty)) return 'None';
     switch (ty) {
-    case 'Dict': return 'crate::value::Dict::default()';
-    case 'List': return 'crate::value::List::default()';
+    case 'Dict': return 'Dict::default()';
+    case 'List': return 'List::default()';
     case 'String': return 'String::new()';
     case 'Currency': case 'Market': return `${rustTyToSyntax(ty)}::default()`;
     case 'i64': return '0i64';
@@ -243,19 +243,36 @@ export class RustPrinter implements IRPrinter {
             lines.push('');
         }
         lines.push('#![allow(unused, non_snake_case, clippy::all)]');
-        lines.push('use crate::Value;');
-        lines.push('use crate::runtime::*;');
+        lines.push('use std::borrow::Cow;');
+        lines.push('use std::future::Future;');
+        lines.push('use std::ops::{Deref, DerefMut};');
+        lines.push('use std::panic::AssertUnwindSafe;');
+        lines.push('use std::pin::Pin;');
+        lines.push('use std::sync::{Arc, LazyLock};');
+        lines.push('use futures::FutureExt;');
+        lines.push('use indexmap::IndexMap;');
+        lines.push('use crate::{Config, ExchangeError, Params, Result};');
+        lines.push('use crate::error::CaughtError;');
+        lines.push('use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};');
         lines.push('use crate::exchange_generated::ExchangeBase;');
-        lines.push('use crate::exchange::ExchangeRuntime;');
-        lines.push('use crate::exchange::CallDynamicChecked;');
+        lines.push('use crate::exchange_stubs::enqueue_spawn_refs;');
+        if (this.isWs || this.isPrediction) {
+            lines.push('use crate::pro::cache::{Cache, CacheKey};');
+        } else {
+            lines.push('use crate::pro::cache::{ArrayCache, Cache, CacheKey};');
+        }
+        lines.push('use crate::pro::order_book::{Book, Side};');
+        lines.push('use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};');
+        lines.push('use crate::runtime::*;');
+        lines.push('use crate::types::*;');
+        lines.push('use crate::value::*;');
         if (this.isWs || this.isPrediction) {
             lines.push('use crate::pro::*;');
-            lines.push('use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};');
-            lines.push('use crate::pro::order_book::BookSlot;');
+            lines.push('use crate::types::OrderBook;');
         }
         if (this.isPrediction) {
+            lines.push('use crate::prediction_exchange::{PredictionExchange, PredictionRuntime};');
             lines.push('use crate::prediction_exchange_generated::PredictionBase;');
-            lines.push('use crate::prediction_exchange::PredictionRuntime;');
         }
         lines.push('');
 
@@ -263,9 +280,9 @@ export class RustPrinter implements IRPrinter {
         this.emitDerivedExchangeImpl(lines);
         this.emitExchangeBaseImpl(lines);
         if (this.isPrediction) {
-            lines.push(`impl crate::prediction_exchange_generated::PredictionBase for ${this.structName} {`);
-            lines.push('    fn pred(&self) -> &crate::prediction_exchange::PredictionExchange { &self.exchange }');
-            lines.push('    fn pred_mut(&mut self) -> &mut crate::prediction_exchange::PredictionExchange { &mut self.exchange }');
+            lines.push(`impl PredictionBase for ${this.structName} {`);
+            lines.push('    fn pred(&self) -> &PredictionExchange { &self.exchange }');
+            lines.push('    fn pred_mut(&mut self) -> &mut PredictionExchange { &mut self.exchange }');
             lines.push('}');
             lines.push('');
         }
@@ -366,20 +383,20 @@ export class RustPrinter implements IRPrinter {
         const parent = this.parentExchangeId;
         const field = parent ? 'parent' : 'exchange';
         const base = parent ? `crate::${this.parentIsWs ? 'pro' : 'exchanges'}::${parent}::${rustTypeName(parent)}`
-            : this.isPrediction ? 'crate::prediction_exchange::PredictionExchange' : 'crate::exchange::Exchange';
+            : this.isPrediction ? 'PredictionExchange' : 'Exchange';
         lines.push(`pub struct ${name} {`);
         lines.push(`    pub ${field}: ${base},`);
         lines.push('}');
         lines.push('');
         lines.push(`impl ${name} {`);
-        lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
-        lines.push('        let config: crate::Config = config.into();');
+        lines.push('    pub fn new(config: impl Into<Config>) -> Self {');
+        lines.push('        let config: Config = config.into();');
         lines.push(`        let mut s = Self { ${field}: ${base}::new(${parent ? 'config' : 'config.into_option()'}) };`);
         lines.push('        s.init();');
         lines.push('        s');
         lines.push('    }');
         lines.push('');
-        lines.push('    pub fn with_config(config: crate::Config) -> Self {');
+        lines.push('    pub fn with_config(config: Config) -> Self {');
         lines.push('        Self::new(config)');
         lines.push('    }');
         lines.push('');
@@ -387,7 +404,7 @@ export class RustPrinter implements IRPrinter {
         lines.push(`        let described = ${name}::describe(self);`);
         lines.push('        self.initialize_properties(described);');
         lines.push('        let user_config = [std::mem::take(&mut self.userConfig)];');
-        lines.push('        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);');
+        lines.push('        <Self as ExchangeBase>::after_construct(self, &user_config);');
         lines.push('        let [user_config] = user_config;');
         lines.push('        self.userConfig = user_config;');
         lines.push('    }');
@@ -402,8 +419,8 @@ export class RustPrinter implements IRPrinter {
         const name = this.structName;
         lines.push(`impl crate::exchange::DerivedExchange for ${name} {`);
         if (this.parentExchangeId) {
-            lines.push('    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }');
-            lines.push('    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }');
+            lines.push('    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }');
+            lines.push('    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }');
         }
         for (const m of this.cls.methods) {
             const snake = rustMethodIdent(m.name);
@@ -517,10 +534,10 @@ export class RustPrinter implements IRPrinter {
                     if (!assigned && !methodMutatesParam(m, p.name) && (ownedPty === 'Dict' || ownedPty === 'OptDict')) {
                         paramMap.set(p.name, 'OptDictRef');
                     } else if (ownedPty === 'Dict') {
-                        prologue.push(`let mut ${rn}: crate::value::Dict = crate::value::ExtendHead::into_dict_head(${rn});`);
+                        prologue.push(`let mut ${rn}: Dict = ExtendHead::into_dict_head(${rn});`);
                         paramMap.set(p.name, 'Dict');
                     } else if (ownedPty === 'OptDict') {
-                        prologue.push(`let mut ${rn}: Option<crate::value::Dict> = ${rn}.map(std::sync::Arc::clone);`);
+                        prologue.push(`let mut ${rn}: Option<Dict> = ${rn}.map(Arc::clone);`);
                         paramMap.set(p.name, 'OptDict');
                     } else {
                         prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(`Value::from(${rn})`, 'Value'), ownedPty)};`);
@@ -544,7 +561,7 @@ export class RustPrinter implements IRPrinter {
             case 'ref_hashmap':
                 headerParams.push(`${rn}: ${syntax}`);
                 if (used) {
-                    const dictExpr = `std::sync::Arc::new(${rn}.clone())`;
+                    const dictExpr = `Arc::new(${rn}.clone())`;
                     prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${ownedPty === 'Dict' ? dictExpr : coerce(typed(dictExpr, 'Dict'), ownedPty)};`);
                     paramMap.set(p.name, ownedPty);
                 }
@@ -552,7 +569,7 @@ export class RustPrinter implements IRPrinter {
             case 'opt_ref_hashmap':
                 headerParams.push(`${rn}: ${syntax}`);
                 if (used) {
-                    const optExpr = `if let Some(__h) = ${rn} { Some(std::sync::Arc::new(__h.clone())) } else { None }`;
+                    const optExpr = `if let Some(__h) = ${rn} { Some(Arc::new(__h.clone())) } else { None }`;
                     prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${ownedPty === 'OptDict' ? optExpr : coerce(typed(`(${optExpr})`, 'OptDict'), ownedPty)};`);
                     paramMap.set(p.name, ownedPty);
                 }
@@ -574,61 +591,61 @@ export class RustPrinter implements IRPrinter {
                 const strDefault = p.defaultValue?.kind === 'strLit' ? escapeRustString(p.defaultValue.value) : null;
                 if (slot.rustName === 'sign' && optIdx === 0) {
                     if (pty === 'ListRef') {
-                        prologue.push(`let ${rn}: &crate::value::List = crate::value::arg_list_borrow(optional_args, 0);`);
+                        prologue.push(`let ${rn}: &List = arg_list_borrow(optional_args, 0);`);
                         paramMap.set(p.name, 'ListRef');
                     } else if (ownedPty === 'List') {
-                        prologue.push(`let mut ${rn}: crate::value::List = crate::value::arg_list(optional_args, 0);`);
+                        prologue.push(`let mut ${rn}: List = arg_list(optional_args, 0);`);
                         paramMap.set(p.name, 'List');
                     } else if (ownedPty === 'String' && !assigned) {
-                        prologue.push(`let ${rn}: &str = crate::value::arg_ref(optional_args, 0).as_str().unwrap_or(${strDefault ?? '"public"'});`);
+                        prologue.push(`let ${rn}: &str = arg_ref(optional_args, 0).as_str().unwrap_or(${strDefault ?? '"public"'});`);
                         paramMap.set(p.name, 'StrRef');
                     } else {
-                        const valExpr = `{ let __a = crate::value::arg_val(optional_args, 0); if matches!(&__a, Value::Null) { Value::from(${strDefault ?? '"public"'}) } else { __a } }`;
+                        const valExpr = `{ let __a = arg_val(optional_args, 0); if matches!(&__a, Value::Null) { Value::from(${strDefault ?? '"public"'}) } else { __a } }`;
                         prologue.push(ownedPty === 'Value' ? `let mut ${rn} = ${valExpr};` : `let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${coerce(typed(valExpr, 'Value'), ownedPty)};`);
                         paramMap.set(p.name, ownedPty);
                     }
                 } else if (ownedPty === 'String' && strDefault !== null) {
                     if (!assigned) {
-                        prologue.push(`let ${rn}: &str = crate::value::arg_ref(optional_args, ${optIdx}).as_str().unwrap_or(${strDefault});`);
+                        prologue.push(`let ${rn}: &str = arg_ref(optional_args, ${optIdx}).as_str().unwrap_or(${strDefault});`);
                         paramMap.set(p.name, 'StrRef');
                     } else {
-                        prologue.push(`let mut ${rn}: String = crate::value::arg_ref(optional_args, ${optIdx}).as_str().unwrap_or(${strDefault}).to_string();`);
+                        prologue.push(`let mut ${rn}: String = arg_ref(optional_args, ${optIdx}).as_str().unwrap_or(${strDefault}).to_string();`);
                         paramMap.set(p.name, 'String');
                     }
                 } else if (slot.rustName === 'sign' && optIdx === 2 && ownedPty === 'Value') {
-                    prologue.push(`let mut ${rn} = crate::value::arg_val(optional_args, 2);`);
+                    prologue.push(`let mut ${rn} = arg_val(optional_args, 2);`);
                     if (!p.defaultValue || isNullLit(p.defaultValue)) {
                         prologue.push(`if matches!(&${rn}, Value::Null) { ${rn} = Value::Dict(Default::default()); }`);
                     }
                     paramMap.set(p.name, 'Value');
                 } else if (pty === 'ValRef') {
-                    prologue.push(`let ${rn}: &Value = crate::value::arg_ref(optional_args, ${optIdx});`);
+                    prologue.push(`let ${rn}: &Value = arg_ref(optional_args, ${optIdx});`);
                     paramMap.set(p.name, 'ValRef');
                 } else if (pty === 'DictRef') {
-                    prologue.push(`let ${rn}: &crate::value::Dict = crate::value::arg_dict_borrow(optional_args, ${optIdx});`);
+                    prologue.push(`let ${rn}: &Dict = arg_dict_borrow(optional_args, ${optIdx});`);
                     paramMap.set(p.name, 'DictRef');
                 } else if (pty === 'OptDictRef') {
-                    prologue.push(`let ${rn}: Option<&crate::value::Dict> = crate::value::arg_opt_dict_borrow(optional_args, ${optIdx});`);
+                    prologue.push(`let ${rn}: Option<&Dict> = arg_opt_dict_borrow(optional_args, ${optIdx});`);
                     paramMap.set(p.name, 'OptDictRef');
                 } else if (pty === 'ListRef') {
-                    prologue.push(`let ${rn}: &crate::value::List = crate::value::arg_list_borrow(optional_args, ${optIdx});`);
+                    prologue.push(`let ${rn}: &List = arg_list_borrow(optional_args, ${optIdx});`);
                     paramMap.set(p.name, 'ListRef');
                 } else if (pty === 'OptListRef') {
-                    prologue.push(`let ${rn}: Option<&crate::value::List> = crate::value::arg_opt_list_borrow(optional_args, ${optIdx});`);
+                    prologue.push(`let ${rn}: Option<&List> = arg_opt_list_borrow(optional_args, ${optIdx});`);
                     paramMap.set(p.name, 'OptListRef');
                 } else if (pty === 'StrRef') {
-                    prologue.push(`let __oa${optIdx} = crate::value::arg_ref(optional_args, ${optIdx}).as_text();`);
+                    prologue.push(`let __oa${optIdx} = arg_ref(optional_args, ${optIdx}).as_text();`);
                     prologue.push(`let ${rn}: &str = __oa${optIdx}.as_deref().unwrap_or("");`);
                     paramMap.set(p.name, 'StrRef');
                 } else if (pty === 'OptStrRef') {
-                    prologue.push(`let __oa${optIdx} = crate::value::arg_ref(optional_args, ${optIdx}).as_text();`);
+                    prologue.push(`let __oa${optIdx} = arg_ref(optional_args, ${optIdx}).as_text();`);
                     prologue.push(`let ${rn}: Option<&str> = __oa${optIdx}.as_deref();`);
                     paramMap.set(p.name, 'OptStrRef');
                 } else if (ownedPty === 'Value') {
-                    prologue.push(`let mut ${rn} = crate::value::arg_val(optional_args, ${optIdx});`);
+                    prologue.push(`let mut ${rn} = arg_val(optional_args, ${optIdx});`);
                     paramMap.set(p.name, 'Value');
                 } else if (ownedPty === 'OptI64') {
-                    prologue.push(`let mut ${rn}: Option<i64> = { let __v = crate::value::arg_ref(optional_args, ${optIdx}); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } };`);
+                    prologue.push(`let mut ${rn}: Option<i64> = { let __v = arg_ref(optional_args, ${optIdx}); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } };`);
                     paramMap.set(p.name, 'OptI64');
                 } else {
                     prologue.push(`let mut ${rn}: ${rustTyToSyntax(ownedPty)} = ${dynArgExtract(ownedPty, optIdx, false, 'optional_args')};`);
@@ -650,7 +667,7 @@ export class RustPrinter implements IRPrinter {
         }
         lines.push('    #[inline]');
         const slotFnName = fallible ? `__slot_try_${snake}` : `__slot_${snake}`;
-        const slotRetSyntax = fallible ? `Result<${slot.retType}, String>` : slot.retType;
+        const slotRetSyntax = fallible ? `std::result::Result<${slot.retType}, String>` : slot.retType;
         lines.push(`    fn ${slotFnName}(${selfRef}${paramsPart}) -> ${slotRetSyntax} {`);
         const ctx = this.makeCtx(m, false, false, slot.mutSelf, slot.slotRetTy, paramMap, fallible);
         for (const bind of prologue) lines.push(`        ${bind}`);
@@ -659,8 +676,8 @@ export class RustPrinter implements IRPrinter {
         if (!this.endsWithReturn(m.body)) {
             let defVal = defaultReturnForTy(slot.slotRetTy);
             if (!isOptionalTy(sig.retTy) && sig.retTy !== 'Void') {
-                if (slot.slotRetTy === 'OptDict') defVal = 'Some(crate::value::Dict::default())';
-                else if (slot.slotRetTy === 'OptList') defVal = 'Some(crate::value::List::default())';
+                if (slot.slotRetTy === 'OptDict') defVal = 'Some(Dict::default())';
+                else if (slot.slotRetTy === 'OptList') defVal = 'Some(List::default())';
                 else if (slot.slotRetTy === 'OptI64') defVal = 'Some(0i64)';
                 else if (slot.slotRetTy === 'OptBool') defVal = 'Some(false)';
             }
@@ -672,9 +689,9 @@ export class RustPrinter implements IRPrinter {
 
     private emitExchangeBaseImpl(lines: string[]): void {
         const name = this.structName;
-        lines.push(`impl crate::exchange_generated::ExchangeBase for ${name} {`);
-        lines.push(`    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])`);
-        lines.push(`        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>`);
+        lines.push(`impl ExchangeBase for ${name} {`);
+        lines.push(`    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])`);
+        lines.push(`        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>`);
         lines.push('    {');
         // Select the asynchronous operation before constructing its future.
         // One large async match reserves the largest venue method's frame at
@@ -690,9 +707,9 @@ export class RustPrinter implements IRPrinter {
                 const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
                 const dynArgs = specs.map((s, idx) => s.fromDynArg(idx));
                 const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
-                body = `crate::types::IntoRaw::into_raw(${call})`;
+                body = `IntoRaw::into_raw(${call})`;
             } else if (snake === 'handle_delta') {
-                body = '{ self.handle_delta(&mut crate::pro::order_book::Side::of(crate::value::arg_val(args, 0)), crate::value::arg_ref(args, 1)); crate::Value::Null }';
+                body = '{ self.handle_delta(&mut Side::of(arg_val(args, 0)), arg_ref(args, 1)); Value::Null }';
             } else {
                 const sig = this.ownMethodSigs.get(m.name)!;
                 body = this.emitDynNonUnifiedCall(sig, snake, m.isAsync, false, false);
@@ -703,7 +720,7 @@ export class RustPrinter implements IRPrinter {
         if (asyncArms.length) lines.push('        match method {', ...asyncArms, '            _ => {}', '        }');
         lines.push('        Box::pin(async move {', '            match method {', ...syncArms);
         if (this.parentExchangeId) {
-            lines.push('                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,');
+            lines.push('                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,');
         } else if (this.isPrediction) {
             lines.push('                _ => self.call_dynamic_prediction_base(method, args).await,');
         } else {
@@ -713,7 +730,7 @@ export class RustPrinter implements IRPrinter {
         lines.push('        })');
         lines.push('    }');
         if (this.ownMethods.has('handleDelta')) {
-            lines.push('    fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, delta: &Value) {');
+            lines.push('    fn handle_delta(&self, bookside: &mut Side, delta: &Value) {');
             lines.push(`        ${name}::handle_delta(self, bookside, delta);`);
             lines.push('    }');
         }
@@ -725,14 +742,14 @@ export class RustPrinter implements IRPrinter {
         const name = this.structName;
         const field = this.parentExchangeId ? 'self.parent' : 'self.exchange';
         const indirect = this.parentExchangeId || this.isPrediction;
-        const deref = indirect ? `std::ops::Deref::deref(&${field})` : `&${field}`;
-        const derefMut = indirect ? `std::ops::DerefMut::deref_mut(&mut ${field})` : `&mut ${field}`;
-        lines.push(`impl std::ops::Deref for ${name} {`);
-        lines.push('    type Target = crate::exchange::Exchange;');
+        const deref = indirect ? `Deref::deref(&${field})` : `&${field}`;
+        const derefMut = indirect ? `DerefMut::deref_mut(&mut ${field})` : `&mut ${field}`;
+        lines.push(`impl Deref for ${name} {`);
+        lines.push('    type Target = Exchange;');
         lines.push(`    fn deref(&self) -> &Self::Target { ${deref} }`);
         lines.push('}');
         lines.push('');
-        lines.push(`impl std::ops::DerefMut for ${name} {`);
+        lines.push(`impl DerefMut for ${name} {`);
         lines.push(`    fn deref_mut(&mut self) -> &mut Self::Target { ${derefMut} }`);
         lines.push('}');
         lines.push('');
@@ -752,16 +769,16 @@ export class RustPrinter implements IRPrinter {
     }
 
     private emitDispatchWsHandler(lines: string[]): void {
-        lines.push('    pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {');
+        lines.push('    pub fn dispatch_ws_handler(&mut self, __name: &impl CacheKey, args: &[&Value]) {');
         lines.push('        let __n = match __name.strict() { Some(s) => s, None => return };');
         lines.push('        match __n {');
         for (const m of this.cls.methods) {
             if (m.name === 'describe') continue;
             const snake = rustMethodIdent(m.name);
             if (m.isAsync) {
-                lines.push(`            "${snake}" => crate::exchange_stubs::enqueue_spawn_refs("${snake}", args),`);
+                lines.push(`            "${snake}" => enqueue_spawn_refs("${snake}", args),`);
             } else if (snake === 'handle_delta') {
-                lines.push(`            "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(crate::value::arg_val_ref(args, 0)), crate::value::arg_ref_ref(args, 1)); },`);
+                lines.push(`            "handle_delta" => { self.handle_delta(&mut Side::of(arg_val_ref(args, 0)), arg_ref_ref(args, 1)); },`);
             } else {
                 const sig = this.ownMethodSigs.get(m.name)!;
                 lines.push(`            "${snake}" => ${this.emitDynNonUnifiedCall(sig, snake, false, true, true)},`);
@@ -780,21 +797,21 @@ export class RustPrinter implements IRPrinter {
         for (let i = 0; i < sig.paramTys.length; i++) {
             const pty = sig.paramTys[i];
             if (pty === 'OptStrRef') {
-                bindings.push(`let __da${i} = crate::value::arg_ref${sfx}(args, ${i}).as_text();`);
+                bindings.push(`let __da${i} = arg_ref${sfx}(args, ${i}).as_text();`);
                 dynArgs.push(`__da${i}.as_deref()`);
             } else if (pty === 'StrRef') {
-                bindings.push(`let __da${i} = crate::value::arg_ref${sfx}(args, ${i}).as_text();`);
+                bindings.push(`let __da${i} = arg_ref${sfx}(args, ${i}).as_text();`);
                 dynArgs.push(`__da${i}.as_deref().unwrap_or("")`);
             } else if (pty === 'ValRef') {
-                dynArgs.push(`crate::value::arg_ref${sfx}(args, ${i})`);
+                dynArgs.push(`arg_ref${sfx}(args, ${i})`);
             } else if (pty === 'DictRef') {
-                dynArgs.push(`crate::value::arg_dict_borrow${sfx}(args, ${i})`);
+                dynArgs.push(`arg_dict_borrow${sfx}(args, ${i})`);
             } else if (pty === 'OptDictRef') {
-                dynArgs.push(`crate::value::arg_opt_dict_borrow${sfx}(args, ${i})`);
+                dynArgs.push(`arg_opt_dict_borrow${sfx}(args, ${i})`);
             } else if (pty === 'ListRef') {
-                dynArgs.push(`crate::value::arg_list_borrow${sfx}(args, ${i})`);
+                dynArgs.push(`arg_list_borrow${sfx}(args, ${i})`);
             } else if (pty === 'OptListRef') {
-                dynArgs.push(`crate::value::arg_opt_list_borrow${sfx}(args, ${i})`);
+                dynArgs.push(`arg_opt_list_borrow${sfx}(args, ${i})`);
             } else if (pty === 'MarketRef') {
                 bindings.push(`let __da${i} = ${dynArgExtract('Market', i, copiedRef)};`);
                 dynArgs.push(`&__da${i}`);
@@ -818,7 +835,7 @@ export class RustPrinter implements IRPrinter {
         if (discardRet) {
             return `{ ${bindings.join(' ')}${bindings.length ? ' ' : ''}${call}; }`;
         }
-        const ret = sig.retTy === 'Void' ? `${call}; crate::Value::Null` : coerce(typed(call, sig.retTy), 'Value');
+        const ret = sig.retTy === 'Void' ? `${call}; Value::Null` : coerce(typed(call, sig.retTy), 'Value');
         return bindings.length > 0 || sig.retTy === 'Void' ? `{ ${bindings.join(' ')}${bindings.length ? ' ' : ''}${ret} }` : ret;
     }
 
@@ -832,7 +849,7 @@ export class RustPrinter implements IRPrinter {
 
         if (isDescribe) {
             const ctx = this.makeCtx(m, false, true, false, 'Dict', new Map());
-            lines.push('    pub fn describe(&self) -> crate::value::Dict {');
+            lines.push('    pub fn describe(&self) -> Dict {');
             printStmts(ctx, lines, m.body, 2);
             lines.push('    }');
             lines.push('');
@@ -850,16 +867,16 @@ export class RustPrinter implements IRPrinter {
             }
             const ctx = this.makeCtx(m, true, false, mutatesThis, 'Value', paramMap);
             const receiver = mutatesThis ? '&mut self' : '&self';
-            lines.push(`    pub ${asyncKw}fn ${snake}(${receiver}${paramsSig ? ', ' + paramsSig : ''}) -> crate::Result<${retInner}> {`);
+            lines.push(`    pub ${asyncKw}fn ${snake}(${receiver}${paramsSig ? ', ' + paramsSig : ''}) -> Result<${retInner}> {`);
             for (const s of specs) {
                 if (s.prologueBind) {
                     lines.push(`        ${s.prologueBind}`);
                 }
             }
             if (m.isAsync) {
-                lines.push('        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {');
+                lines.push('        Ok(FromRaw::from_raw(call_typed(async move {');
             } else {
-                lines.push('        Ok(crate::types::FromRaw::from_raw(futures::FutureExt::now_or_never(crate::runtime::call_typed(async move {');
+                lines.push('        Ok(FromRaw::from_raw(FutureExt::now_or_never(call_typed(async move {');
             }
             this.emitParamDefaults(ctx, lines, m, 3);
             printStmts(ctx, lines, m.body, 3);
@@ -881,7 +898,7 @@ export class RustPrinter implements IRPrinter {
             const p1 = m.params[1]?.name ?? 'delta';
             const paramMap = new Map<string, RustTy>([[p0, 'SideRef'], [p1, 'ValRef']]);
             const ctx = this.makeCtx(m, false, false, false, 'Void', paramMap);
-            lines.push(`    pub fn handle_delta(&self, ${rustIdent(p0)}: &mut crate::pro::order_book::Side, ${rustIdent(p1)}: &Value) {`);
+            lines.push(`    pub fn handle_delta(&self, ${rustIdent(p0)}: &mut Side, ${rustIdent(p1)}: &Value) {`);
             printStmts(ctx, lines, m.body, 2);
             lines.push('    }');
             lines.push('');
@@ -912,7 +929,7 @@ export class RustPrinter implements IRPrinter {
             }
             if (fallibleSlot) {
                 const trySlotCall = `Self::__slot_try_${snake}(self${traitArgs.length ? ', ' + traitArgs.join(', ') : ''})`;
-                const tryRet = `Result<${sig.retTy === 'Void' ? '()' : rustTyToSyntax(sig.retTy)}, String>`;
+                const tryRet = `std::result::Result<${sig.retTy === 'Void' ? '()' : rustTyToSyntax(sig.retTy)}, String>`;
                 const mapped = sig.retTy === 'Void'
                     ? `${trySlotCall}.map(|_| ())`
                     : sig.retTy === slot.slotRetTy
