@@ -58,18 +58,17 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         (promises).add(this.publicGetAssetPairs(parameters));
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (promises).add(this.loadTimeDifference(new HashMap<String, Object>()));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> assetsResponse = this.safeDict(responses, 0L, (Map<String, Object>) null);
         //
         //     {
@@ -175,59 +174,59 @@ public class Kraken extends KrakenApi {
             if (!(Boolean.TRUE.equals(isSynthetic))) {
                 symbol = (((base + "/") + quote));
             }
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("id", id);
+            _m1.put("wsId", this.safeString(market, "wsname"));
+            _m1.put("symbol", symbol);
+            _m1.put("base", base);
+            _m1.put("quote", quote);
+            _m1.put("settle", null);
+            _m1.put("baseId", baseId);
+            _m1.put("quoteId", quoteId);
+            _m1.put("settleId", null);
+            _m1.put("altname", this.safeString(market, "altname"));
+            _m1.put("type", "spot");
+            _m1.put("spot", spot);
+            _m1.put("margin", (((leverageBuyLength) != null && ((leverageBuyLength).longValue() > (0L)))));
+            _m1.put("swap", false);
+            _m1.put("future", false);
+            _m1.put("option", false);
+            _m1.put("active", isActive);
+            _m1.put("contract", false);
+            _m1.put("linear", null);
+            _m1.put("inverse", null);
+            _m1.put("taker", taker);
+            _m1.put("maker", maker);
+            _m1.put("contractSize", null);
+            _m1.put("expiry", null);
+            _m1.put("expiryDatetime", null);
+            _m1.put("strike", null);
+            _m1.put("optionType", null);
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("amount", precisionAmount);
+            _m2.put("price", precisionPrice);
+            _m1.put("precision", _m2);
             Map<String, Object> _m3 = new HashMap<String, Object>();
-            _m3.put("id", id);
-            _m3.put("wsId", this.safeString(market, "wsname"));
-            _m3.put("symbol", symbol);
-            _m3.put("base", base);
-            _m3.put("quote", quote);
-            _m3.put("settle", null);
-            _m3.put("baseId", baseId);
-            _m3.put("quoteId", quoteId);
-            _m3.put("settleId", null);
-            _m3.put("altname", this.safeString(market, "altname"));
-            _m3.put("type", "spot");
-            _m3.put("spot", spot);
-            _m3.put("margin", (((leverageBuyLength) != null && ((leverageBuyLength).longValue() > (0L)))));
-            _m3.put("swap", false);
-            _m3.put("future", false);
-            _m3.put("option", false);
-            _m3.put("active", isActive);
-            _m3.put("contract", false);
-            _m3.put("linear", null);
-            _m3.put("inverse", null);
-            _m3.put("taker", taker);
-            _m3.put("maker", maker);
-            _m3.put("contractSize", null);
-            _m3.put("expiry", null);
-            _m3.put("expiryDatetime", null);
-            _m3.put("strike", null);
-            _m3.put("optionType", null);
             Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("amount", precisionAmount);
-            _m4.put("price", precisionPrice);
-            _m3.put("precision", _m4);
+            _m4.put("min", this.parseNumber("1"));
+            _m4.put("max", this.safeNumber(leverageBuy, (java.util.Objects.requireNonNullElse(leverageBuyLength, 0L).longValue() - 1L), 1L));
+            _m3.put("leverage", _m4);
             Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("min", this.safeNumber(market, "ordermin", null));
+            _m5.put("max", null);
+            _m3.put("amount", _m5);
             Map<String, Object> _m6 = new HashMap<String, Object>();
-            _m6.put("min", this.parseNumber("1"));
-            _m6.put("max", this.safeNumber(leverageBuy, (java.util.Objects.requireNonNullElse(leverageBuyLength, 0L).longValue() - 1L), 1L));
-            _m5.put("leverage", _m6);
+            _m6.put("min", null);
+            _m6.put("max", null);
+            _m3.put("price", _m6);
             Map<String, Object> _m7 = new HashMap<String, Object>();
-            _m7.put("min", this.safeNumber(market, "ordermin", null));
+            _m7.put("min", this.safeNumber(market, "costmin", null));
             _m7.put("max", null);
-            _m5.put("amount", _m7);
-            Map<String, Object> _m8 = new HashMap<String, Object>();
-            _m8.put("min", null);
-            _m8.put("max", null);
-            _m5.put("price", _m8);
-            Map<String, Object> _m9 = new HashMap<String, Object>();
-            _m9.put("min", this.safeNumber(market, "costmin", null));
-            _m9.put("max", null);
-            _m5.put("cost", _m9);
-            _m3.put("limits", _m5);
-            _m3.put("created", null);
-            _m3.put("info", market);
-            (result).add(_m3);
+            _m3.put("cost", _m7);
+            _m1.put("limits", _m3);
+            _m1.put("created", null);
+            _m1.put("info", market);
+            (result).add(_m1);
         }
         (this.options).put("marketsByAltname", this.indexBy(result, "altname"));
         return result;
@@ -275,10 +274,10 @@ public class Kraken extends KrakenApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetAssets(parameters)).join();
         //
@@ -718,7 +717,7 @@ public class Kraken extends KrakenApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -846,7 +845,7 @@ public class Kraken extends KrakenApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -893,8 +892,8 @@ public class Kraken extends KrakenApi {
         return this.parseLedger(items, currency, since, limit, new HashMap<String, Object>());
     }
 
-    public CompletableFuture<List<Object>> fetchLedgerEntriesByIds(List<String> ids, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerEntriesByIdsCore(ids, code, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<LedgerEntry>> fetchLedgerEntriesByIds(List<String> ids, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerEntriesByIdsCore(ids, code, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerEntriesByIdsCore(List<String> ids, String code, Map<String, Object> parameters) {
@@ -935,7 +934,7 @@ public class Kraken extends KrakenApi {
 
     private Object fetchLedgerEntryCore(String id, String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> items = (this.fetchLedgerEntriesByIds(new ArrayList<String>(Arrays.asList(id)), code, parameters)).join();
+        List<Object> items = (List<Object>) (Object) ((this.fetchLedgerEntriesByIds(new ArrayList<String>(Arrays.asList(id)), code, parameters)).join());
         Map<String, Object> entry = this.safeDict(items, 0L, (Map<String, Object>) null);
         return entry;
     }
@@ -1098,7 +1097,7 @@ public class Kraken extends KrakenApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1286,10 +1285,10 @@ public class Kraken extends KrakenApi {
         request.put("type", side);
         request.put("ordertype", type);
         request.put("volume", this.amountToPrecision(symbol, amount));
-        List<Object> orderRequest = this.orderRequest("createOrder", symbol, type, request, amount, price, parameters);
-        String flags = this.safeString(((orderRequest) == null || (0) < 0 || (0) >= (orderRequest).size() ? null : (orderRequest).get(0)), "oflags", "");
+        Pair<Map<String, Object>, Map<String, Object>> orderRequest = this.orderRequest("createOrder", symbol, type, request, amount, price, parameters);
+        String flags = this.safeString(((orderRequest) == null ? null : (orderRequest).first()), "oflags", "");
         Boolean isUsingCost = (((long) ((flags) == null ? -1 : (flags).indexOf("viqc"))) > ((-(1L))));
-        Map<String, Object> response = (this.privatePostAddOrder(this.extend(((orderRequest) == null || (0) < 0 || (0) >= (orderRequest).size() ? null : (orderRequest).get(0)), ((orderRequest) == null || (1) < 0 || (1) >= (orderRequest).size() ? null : (orderRequest).get(1))))).join();
+        Map<String, Object> response = (this.privatePostAddOrder(this.extend(((orderRequest) == null ? null : (orderRequest).first()), ((orderRequest) == null ? null : (orderRequest).second())))).join();
         //
         //     {
         //         "error": [],
@@ -1317,7 +1316,7 @@ public class Kraken extends KrakenApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -1349,8 +1348,8 @@ public class Kraken extends KrakenApi {
             req.put("type", side);
             req.put("ordertype", type);
             req.put("volume", parsedAmount);
-            List<Object> orderRequest = this.orderRequest("createOrders", marketId, type, req, amount, price, orderParams);
-            (ordersRequests).add(((orderRequest) == null || (0) < 0 || (0) >= (orderRequest).size() ? null : (orderRequest).get(0)));
+            Pair<Map<String, Object>, Map<String, Object>> orderRequest = this.orderRequest("createOrders", marketId, type, req, amount, price, orderParams);
+            (ordersRequests).add(((orderRequest) == null ? null : (orderRequest).first()));
         }
         this.marketSymbols(orderSymbols, null, false, true, true);
         Map<String, Object> response = (Map<String, Object>) null;
@@ -1771,7 +1770,7 @@ public class Kraken extends KrakenApi {
         return this.safeOrder(_m2, marketResolved);
     }
 
-    public List<Object> orderRequest(String method, String symbol, String type, Map<String, Object> request, Object amount, Object price, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> orderRequest(String method, String symbol, String type, Map<String, Object> request, Object amount, Object price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String clientOrderId = this.safeString(parameters, "clientOrderId");
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId")));
@@ -1901,7 +1900,7 @@ public class Kraken extends KrakenApi {
             (request).put("oflags", flags);
         }
         Map<String, Object> paramsOmitted3 = this.omit(paramsPostOnly, new ArrayList<String>(Arrays.asList("timeInForce", "reduceOnly", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent", "offset")));
-        return new ArrayList<Object>(Arrays.asList(request, paramsOmitted3));
+        return new Pair<>(request, paramsOmitted3);
     }
 
     /**
@@ -2076,7 +2075,7 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2170,10 +2169,10 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} a list of [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrdersByIds(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByIdsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByIdsCore(ids, symbol, parameters));
     }
 
-    private Object fetchOrdersByIdsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private List<Order> fetchOrdersByIdsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2193,7 +2192,7 @@ public class Kraken extends KrakenApi {
             Map<String, Object> order = this.parseOrder(this.extend(_m1, item), (Map<String, Object>) null);
             (orders).add(order);
         }
-        return orders;
+        return (List<Order>) (Object) (orders);
     }
 
     /**
@@ -2210,7 +2209,7 @@ public class Kraken extends KrakenApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2313,10 +2312,10 @@ public class Kraken extends KrakenApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestOrderCancellation(Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(request));
     }
 
-    private Object requestOrderCancellationCore(Map<String, Object> request) {
+    private Map<String, Object> requestOrderCancellationCore(Map<String, Object> request) {
         try {
             //
             //    {
@@ -2349,10 +2348,10 @@ public class Kraken extends KrakenApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orders", ids);
@@ -2367,7 +2366,7 @@ public class Kraken extends KrakenApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
@@ -2380,10 +2379,10 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2399,7 +2398,7 @@ public class Kraken extends KrakenApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
@@ -2412,10 +2411,10 @@ public class Kraken extends KrakenApi {
      * @returns {object} the api result
      */
     public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
     }
 
-    private Object cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((timeout) == null)) {
             throw new ExchangeError((this.id + " cancelAllOrdersAfter() missing timeout"));
@@ -2459,7 +2458,7 @@ public class Kraken extends KrakenApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2552,7 +2551,7 @@ public class Kraken extends KrakenApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2787,7 +2786,7 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2838,10 +2837,10 @@ public class Kraken extends KrakenApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // https://www.kraken.com/en-us/features/api#get-server-time
         Map<String, Object> response = (this.publicGetTime(parameters)).join();
@@ -2873,7 +2872,7 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2992,10 +2991,10 @@ public class Kraken extends KrakenApi {
      * @returns {object} of deposit methods
      */
     public CompletableFuture<List<Object>> fetchDepositMethods(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositMethodsCore(code, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchDepositMethodsCore(code, parameters));
     }
 
-    private Object fetchDepositMethodsCore(String code, Map<String, Object> parameters) {
+    private List<Object> fetchDepositMethodsCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -3181,7 +3180,7 @@ public class Kraken extends KrakenApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -3314,8 +3313,8 @@ public class Kraken extends KrakenApi {
      * @param {dict} [params] Exchange specific parameters
      * @returns a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<Map<String, Object>> transferOut(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferOutCore(code, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<TransferEntry> transferOut(String code, Double amount, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.transferOutCore(code, amount, parameters)).thenApply(TransferEntry::new);
     }
 
     private Object transferOutCore(String code, Double amount, Map<String, Object> parameters) {

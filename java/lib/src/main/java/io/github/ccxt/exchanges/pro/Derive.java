@@ -498,7 +498,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -549,10 +549,10 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
     }
 
     public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private Boolean authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
@@ -583,7 +583,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
             Map<String, Object> message = this.extend(request, parameters);
             this.<Object>watch(url, messageHash, message, messageHash, message);
         }
-        return (future).getFuture().join();
+        return (Boolean) ((future).getFuture().join());
     }
 
     public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> message, Map<String, Object> subscription) {
@@ -617,7 +617,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -625,9 +625,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.handleDeriveSubaccountId("watchOrders", parameters);
-        Long subaccountId = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("watchOrders", parameters);
+        Long subaccountId = _arr0.first();
+        Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".orders");
         String messageHash = topic;
@@ -753,9 +753,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.handleDeriveSubaccountId("unWatchOrders", parameters);
-        Long subaccountId = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("unWatchOrders", parameters);
+        Long subaccountId = _arr0.first();
+        Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".orders");
         String messageHash = ("unwatch" + topic);
@@ -783,7 +783,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -791,9 +791,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.handleDeriveSubaccountId("watchMyTrades", parameters);
-        Long subaccountId = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("watchMyTrades", parameters);
+        Long subaccountId = _arr0.first();
+        Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".trades");
         String messageHash = topic;
@@ -861,9 +861,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.handleDeriveSubaccountId("unWatchMyTrades", parameters);
-        Long subaccountId = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("unWatchMyTrades", parameters);
+        Long subaccountId = _arr0.first();
+        Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".trades");
         String messageHash = ("unwatch" + topic);
@@ -900,9 +900,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
         Boolean fetchSnapshot = _arr0.first();
         Map<String, Object> paramsSnapshot = _arr0.second();
-        List<Object> _arr1 = this.handleDeriveSubaccountId("watchBalance", paramsSnapshot);
-        Long subaccountId = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Long, Map<String, Object>> _arr1 = this.handleDeriveSubaccountId("watchBalance", paramsSnapshot);
+        Long subaccountId = _arr1.first();
+        Map<String, Object> paramsDeriveSubaccountId = _arr1.second();
         if (((this.balance) == null)) {
             Map<String, Object> emptyBalances = new HashMap<String, Object>();
             this.balance = emptyBalances;
@@ -949,7 +949,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -961,9 +961,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchPositions", "fetchPositionsSnapshot", true);
         Boolean fetchSnapshot = _arr0.first();
         Map<String, Object> paramsSnapshot = _arr0.second();
-        List<Object> _arr1 = this.handleDeriveSubaccountId("watchPositions", paramsSnapshot);
-        Long subaccountId = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Long, Map<String, Object>> _arr1 = this.handleDeriveSubaccountId("watchPositions", paramsSnapshot);
+        Long subaccountId = _arr1.first();
+        Map<String, Object> paramsDeriveSubaccountId = _arr1.second();
         if (this.isEmpty(this.positionsByType)) {
             Map<String, Object> emptySnapshots = new HashMap<String, Object>();
             (this.options).put("loadedPositionsSnapshots", emptySnapshots);

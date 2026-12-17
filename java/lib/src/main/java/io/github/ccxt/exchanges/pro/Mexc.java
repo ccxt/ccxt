@@ -283,7 +283,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
             } else {
                 ticker = this.parseTicker(this.safeDict(data, i, new HashMap<String, Object>()), null);
             }
-            String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
+            String symbol = (String) (((ticker) == null ? null : (ticker).get((Object) ("symbol"))));
             if (((symbol) != null)) {
                 (this.tickers).put(symbol, ticker);
             }
@@ -562,7 +562,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -586,10 +586,10 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
     }
 
     public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp> subscribeOHLCV(Map<String, Object> market, String messageHash, String timeframeId, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeOHLCVCore(market, messageHash, timeframeId, parameters)).thenApply(res -> (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) res);
+        return BaseExchange.supplyAsync(() -> this.subscribeOHLCVCore(market, messageHash, timeframeId, parameters));
     }
 
-    private Object subscribeOHLCVCore(Map<String, Object> market, String messageHash, String timeframeId, Map<String, Object> parameters) {
+    private io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp subscribeOHLCVCore(Map<String, Object> market, String messageHash, String timeframeId, Map<String, Object> parameters) {
         String marketId = this.safeString(market, "id", "");
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
             String spotTimeframeId = (((((timeframeId) != null))) ? (timeframeId) : (""));
@@ -702,7 +702,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
         (client).resolve(stored, messageHash);
     }
 
-    public List<Object> parseWsOHLCV(Map<String, Object> ohlcv, Map<String, Object> market) {
+    public List<Object> parseWsOHLCV(Object ohlcv, Map<String, Object> market) {
         //
         // spot
         //
@@ -995,7 +995,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1118,7 +1118,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1320,7 +1320,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2092,10 +2092,10 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
     }
 
     public CompletableFuture<String> authenticate(String subscriptionHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(subscriptionHash, parameters)).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(subscriptionHash, parameters));
     }
 
-    private Object authenticateCore(String subscriptionHash, Map<String, Object> parameters) {
+    private String authenticateCore(String subscriptionHash, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // we only need one listenKey since ccxt shares connections
         String listenKey = this.safeString(this.options, "listenKey");

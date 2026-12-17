@@ -111,10 +111,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {string} the live session token
      */
     public CompletableFuture<String> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private String authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.ibkrIsAuthenticated())) {
             return this.safeString(this.options, "liveSessionToken");
@@ -179,10 +179,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object} the iserver/auth/status response
      */
     public CompletableFuture<Map<String, Object>> ibkrGatewaySignIn(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrGatewaySignInCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.ibkrGatewaySignInCore(parameters));
     }
 
-    private Object ibkrGatewaySignInCore(Map<String, Object> parameters) {
+    private Map<String, Object> ibkrGatewaySignInCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(parameters)).join();
         //
@@ -255,10 +255,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object} the last iserver/auth/status response
      */
     public CompletableFuture<Map<String, Object>> ibkrGatewayRegainSession(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrGatewayRegainSessionCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.ibkrGatewayRegainSessionCore(parameters));
     }
 
-    private Object ibkrGatewayRegainSessionCore(Map<String, Object> parameters) {
+    private Map<String, Object> ibkrGatewayRegainSessionCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Object initRequest = ((this.options) == null ? null : (this.options).get("signInInitRequest"));
         (this.webapiPostV1ApiIserverAuthSsodhInit(initRequest)).join();
@@ -490,11 +490,11 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @param {string} [params.accountId] the account id to use
      * @returns {Array} the account id and the params without accountId
      */
-    public CompletableFuture<List<Object>> loadAccountId(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadAccountIdCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<Pair<String, Map<String, Object>>> loadAccountId(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.loadAccountIdCore(parameters));
     }
 
-    private Object loadAccountIdCore(Map<String, Object> parameters) {
+    private Pair<String, Map<String, Object>> loadAccountIdCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "loadAccountId", "accountId", null);
         String accountIdFromParams = _arr0.first();
@@ -507,7 +507,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         if (((accountId) == null)) {
             throw new ArgumentsRequired((this.id + " requires an accountId in params[\"accountId\"] or options[\"accountId\"], fetchAccounts() returned no accounts"));
         }
-        return new ArrayList<Object>(Arrays.asList(accountId, query));
+        return new Pair<>(accountId, query);
     }
 
     /**
@@ -530,9 +530,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
     private Object fetchBalanceCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> accountQuery = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> accountQuery = _arr0.second();
         Map<String, Object> accountParams = this.extend(new HashMap<String, Object>(), accountQuery);
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(accountParams, "fetchBalance", "positions", true);
         Boolean withPositions = _arr1.first();
@@ -548,7 +548,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 (this.loadMarkets(false, new HashMap<String, Object>())).join();
             }
         }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         (promises).add(this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query)));
         if (Boolean.TRUE.equals(withPositions)) {
             (promises).add(this.webapiGetV1ApiPortfolio2AccountIdPositions(request));
@@ -556,8 +556,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         if (Boolean.TRUE.equals(withOpenOrders)) {
             (promises).add(this.fetchLiveOrdersRaw(new HashMap<String, Object>()));
         }
-        List<CompletableFuture<?>> _pf3 = (promises).stream().map(_pi4 -> (_pi4 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi4).getFuture() : (CompletableFuture<?>) _pi4)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf3.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(_pf3.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> response = this.safeDict(results, 0L, new HashMap<String, Object>());
         //
         //     {
@@ -780,14 +779,14 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         List<Object> types = (List<Object>) (Object) (this.safeList(options, "types", new ArrayList<Object>()));
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
         if (this.inArray("stock", types)) {
             (promises).add(this.fetchStockMarkets(parameters));
@@ -808,8 +807,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         if (this.inArray("bond", types)) {
             (promises).add(this.fetchBondMarkets(parameters));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> markets = this.arraysConcat(results);
         return this.ibkrDisambiguateContractSymbols(markets);
     }
@@ -863,10 +861,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     public CompletableFuture<List<Object>> fetchSecWithDetails(Map<String, Object> plainEntries) {
-        return BaseExchange.supplyAsync(() -> this.fetchSecWithDetailsCore(plainEntries)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSecWithDetailsCore(plainEntries));
     }
 
-    private Object fetchSecWithDetailsCore(Map<String, Object> plainEntries) {
+    private List<Object> fetchSecWithDetailsCore(Map<String, Object> plainEntries) {
         List<String> detailIds = new ArrayList<String>((plainEntries).keySet());
         List<Object> entries = new ArrayList<Object>();
         Long numDetails = Long.valueOf((long) (detailIds).size());
@@ -874,7 +872,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             return entries;
         }
         Long chunkSize = 330L;
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         List<String> chunk = (List<String>) (Object) (new ArrayList<Object>());
         for (int k = 0; k < java.util.Objects.requireNonNullElse(numDetails, 0L).intValue(); k++) {
             String detailId = this.safeString(detailIds, k, "");
@@ -887,8 +885,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 chunk = (List<String>) (Object) (new ArrayList<Object>());
             }
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         //
         //     {
         //         "secdef": [
@@ -916,23 +913,22 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchForexMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchForexMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchForexMarketsCore(parameters));
     }
 
-    private Object fetchForexMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchForexMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         List<Object> forexCurrencies = (List<Object>) (Object) (this.safeList(options, "forexCurrencies", new ArrayList<Object>()));
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (forexCurrencies).size()); i++) {
             String fxCurrency = this.safeString(forexCurrencies, i, "");
             Map<String, Object> pairsRequest = new HashMap<String, Object>();
             pairsRequest.put("currency", fxCurrency);
             (promises).add(this.marketsEndpointCall(this.extend(pairsRequest, parameters), "webapiGetV1ApiIserverCurrencyPairs", new HashMap<String, Object>()));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> fxResults = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> fxResults = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i2 = 0; i2 < (int) ((long) (fxResults).size()); i2++) {
             Object pairsResponse = ((fxResults) == null || (i2) < 0 || (i2) >= (fxResults).size() ? null : (fxResults).get(i2));
             String fxCurrency2 = this.safeString(forexCurrencies, i2);
@@ -946,19 +942,19 @@ public class Interactivebrokers extends InteractivebrokersApi {
             }
         }
         List<Object> detailMarkets = (this.fetchSecWithDetails(entries)).join();
-        return this.parseMarkets(detailMarkets);
+        return (List<MarketInterface>) (Object) (this.parseMarkets(detailMarkets));
     }
 
     public CompletableFuture<List<MarketInterface>> fetchCryptoMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCryptoMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCryptoMarketsCore(parameters));
     }
 
-    private Object fetchCryptoMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchCryptoMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         List<Object> cryptoSpotSymbols = (List<Object>) (Object) (this.safeList(options, "cryptoSpotSymbols", new ArrayList<Object>()));
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (cryptoSpotSymbols).size()); i++) {
             String cryptoSymbol = this.safeString(cryptoSpotSymbols, i, "");
             Map<String, Object> searchRequest = new HashMap<String, Object>();
@@ -966,8 +962,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             searchRequest.put("secType", "CRYPTO");
             (promises).add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new ArrayList<Object>()));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<String> neededSecTypes = new ArrayList<String>(Arrays.asList("CRYPTO"));
         for (int i2 = 0; i2 < (int) ((long) (results).size()); i2++) {
             List<Object> result = (List<Object>) (Object) (this.safeList(results, i2, new ArrayList<Object>()));
@@ -986,7 +981,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             }
         }
         List<Object> detailMarkets = (this.fetchSecWithDetails(entries)).join();
-        return this.parseMarkets(detailMarkets);
+        return (List<MarketInterface>) (Object) (this.parseMarkets(detailMarkets));
     }
 
     /**
@@ -998,10 +993,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
      */
     public CompletableFuture<List<String>> fetchCoinbaseDerivativesSymbols() {
-        return BaseExchange.supplyAsync(() -> this.fetchCoinbaseDerivativesSymbolsCore()).thenApply(res -> (List<String>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCoinbaseDerivativesSymbolsCore());
     }
 
-    private Object fetchCoinbaseDerivativesSymbolsCore() {
+    private List<String> fetchCoinbaseDerivativesSymbolsCore() {
         List<String> scanTypes = new ArrayList<String>(Arrays.asList("MOST_ACTIVE", "NOT_YET_TRADED_TODAY"));
         List<String> result = (List<String>) (Object) (new ArrayList<Object>());
         // the scans are run one by one, the scanner rejects concurrent requests
@@ -1057,7 +1052,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<MarketInterface>> fetchFuturesAndSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFuturesAndSwapMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFuturesAndSwapMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFuturesAndSwapMarketsCore(Map<String, Object> parameters) {
@@ -1147,23 +1142,22 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<MarketInterface>> fetchCfdMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCfdMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCfdMarketsCore(parameters));
     }
 
-    private Object fetchCfdMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchCfdMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         List<Object> cfdExchanges = (List<Object>) (Object) (this.safeList(options, "cfdExchanges", new ArrayList<Object>()));
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (cfdExchanges).size()); i++) {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("exchange", this.safeString(cfdExchanges, i, ""));
             request.put("assetClass", "CFD");
             (promises).add(this.marketsEndpointCall(request, "webapiGetV1ApiTrsrvAllConids", new ArrayList<Object>()));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i2 = 0; i2 < (int) ((long) (responses).size()); i2++) {
             List<Object> cfds = (List<Object>) (Object) (this.safeList(responses, i2, new ArrayList<Object>()));
             for (int j = 0; j < (int) ((long) (cfds).size()); j++) {
@@ -1185,7 +1179,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 }
             }
         }
-        return this.parseMarkets(result);
+        return (List<MarketInterface>) (Object) (this.parseMarkets(result));
     }
 
     /**
@@ -1200,7 +1194,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<MarketInterface>> fetchBondMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBondMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchBondMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchBondMarketsCore(Map<String, Object> parameters) {
@@ -1209,15 +1203,14 @@ public class Interactivebrokers extends InteractivebrokersApi {
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         List<Object> bondSymbols = (List<Object>) (Object) (this.safeList(options, "bondSymbols", new ArrayList<Object>()));
         Map<String, Object> bondFilters = this.safeDict(options, "bondFilters", new HashMap<String, Object>());
-        List<Object> searchPromises = new ArrayList<Object>();
+        List<CompletableFuture<?>> searchPromises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (bondSymbols).size()); i++) {
             Map<String, Object> searchRequest = new HashMap<String, Object>();
             searchRequest.put("symbol", this.safeString(bondSymbols, i, ""));
             searchRequest.put("secType", "BOND");
             (searchPromises).add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new ArrayList<Object>()));
         }
-        List<CompletableFuture<?>> _pf0 = (searchPromises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> searchResults = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> searchResults = (CompletableFuture.allOf(searchPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(searchPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
         List<String> filterIds = new ArrayList<String>((bondFilters).keySet());
         List<Object> filterParts = new ArrayList<Object>();
@@ -1227,7 +1220,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (filterParts).add(((filterId + ":") + filterValue));
         }
         Long filterPartsLength = Long.valueOf((long) (filterParts).size());
-        List<Object> contractPromises = new ArrayList<Object>();
+        List<CompletableFuture<?>> contractPromises = new ArrayList<CompletableFuture<?>>();
         for (int i3 = 0; i3 < (int) ((long) (searchResults).size()); i3++) {
             List<Object> searchResult = (List<Object>) (Object) (this.safeList(searchResults, i3, new ArrayList<Object>()));
             for (int j = 0; j < (int) ((long) (searchResult).size()); j++) {
@@ -1243,8 +1236,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 }
             }
         }
-        List<CompletableFuture<?>> _pf3 = (contractPromises).stream().map(_pi4 -> (_pi4 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi4).getFuture() : (CompletableFuture<?>) _pi4)).collect(Collectors.toList());
-        List<Object> contractResults = (CompletableFuture.allOf(_pf3.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(_pf3.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> contractResults = (CompletableFuture.allOf(contractPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(contractPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         //
         //  [
         //    {
@@ -1523,10 +1515,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 String listingExchange = this.safeString(this.safeDict(market, "info", new HashMap<String, Object>()), "exchange", "SMART");
                 String base = ((marketBase + "-") + marketId);
                 symbol = ((((base + ".") + listingExchange) + "/") + marketQuote);
-                Map<String, Object> _m6 = new HashMap<String, Object>();
-                _m6.put("symbol", symbol);
-                _m6.put("base", base);
-                market = this.extend(market, _m6);
+                Map<String, Object> _m2 = new HashMap<String, Object>();
+                _m2.put("symbol", symbol);
+                _m2.put("base", base);
+                market = this.extend(market, _m2);
             }
             (seen).put(symbol, true);
             (result).add(market);
@@ -1535,10 +1527,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchStockMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStockMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchStockMarketsCore(parameters));
     }
 
-    private Object fetchStockMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchStockMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
@@ -1562,7 +1554,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             }
         }
         List<Object> markets = (this.fetchSecWithDetails(entries)).join();
-        return this.parseMarkets(markets);
+        return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
     }
 
     public CompletableFuture<Object> marketsEndpointCall(Map<String, Object> request, String ep, Object defaultValue) {
@@ -2177,10 +2169,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} the raw snapshot items
      */
     public CompletableFuture<List<Object>> ibkrFetchSnapshot(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrFetchSnapshotCore(symbols, fields, readyFields, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.ibkrFetchSnapshotCore(symbols, fields, readyFields, parameters));
     }
 
-    private Object ibkrFetchSnapshotCore(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> parameters) {
+    private List<Object> ibkrFetchSnapshotCore(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<String> conids = (List<String>) (Object) (new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
@@ -2529,7 +2521,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -2621,7 +2613,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
      */
     public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchAccountsCore(Map<String, Object> parameters) {
@@ -2684,10 +2676,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object} the raw response from the exchange
      */
     public CompletableFuture<Map<String, Object>> fetchServiceAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchServiceAccountsCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchServiceAccountsCore(parameters));
     }
 
-    private Object fetchServiceAccountsCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchServiceAccountsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.webapiGetV1ApiIserverAccounts(parameters)).join();
         //
@@ -2778,10 +2770,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} the raw response from the exchange
      */
     public CompletableFuture<List<Object>> fetchPortfolioAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPortfolioAccountsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchPortfolioAccountsCore(parameters));
     }
 
-    private Object fetchPortfolioAccountsCore(Map<String, Object> parameters) {
+    private List<Object> fetchPortfolioAccountsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts"));
@@ -2842,10 +2834,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object} the raw response from the exchange
      */
     public CompletableFuture<Map<String, Object>> switchToAccount(String accountId, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.switchToAccountCore(accountId, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.switchToAccountCore(accountId, parameters));
     }
 
-    private Object switchToAccountCore(String accountId, Map<String, Object> parameters) {
+    private Map<String, Object> switchToAccountCore(String accountId, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((accountId) == null)) {
             throw new ArgumentsRequired((this.id + " switchToAccount() requires an accountId argument"));
@@ -2898,9 +2890,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsWithoutAccoundId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> paramsWithoutAccoundId = _arr0.second();
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
         (orderRequest).put("acctId", accountId);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2915,18 +2907,18 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     public CompletableFuture<Map<String, Object>> createTestOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createTestOrderCore(symbol, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createTestOrderCore(symbol, type, side, amount, price, parameters));
     }
 
-    private Object createTestOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    private Map<String, Object> createTestOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsWithoutAccoundId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> paramsWithoutAccoundId = _arr0.second();
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
         (orderRequest).put("acctId", accountId);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3044,10 +3036,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object} the accepted order entry
      */
     public CompletableFuture<Map<String, Object>> ibkrHandleOrderReplies(Object response, String methodName) {
-        return BaseExchange.supplyAsync(() -> this.ibkrHandleOrderRepliesCore(response, methodName)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.ibkrHandleOrderRepliesCore(response, methodName));
     }
 
-    private Object ibkrHandleOrderRepliesCore(Object response, String methodName) {
+    private Map<String, Object> ibkrHandleOrderRepliesCore(Object response, String methodName) {
         Object options = ((this.options) == null ? null : (this.options).get("createOrder"));
         Boolean autoConfirm = this.safeBool(options, "autoConfirmOrderReplies", true);
         Long maxReplies = this.safeInteger(options, "maxReplies", 10L);
@@ -3125,9 +3117,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, query);
         (orderRequest).put("acctId", accountId);
         (orderRequest).put("accountId", accountId);
@@ -3167,9 +3159,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("accountId", accountId);
         request.put("orderId", id);
@@ -3212,10 +3204,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     public CompletableFuture<Map<String, Object>> ibkrFetchOrderStatus(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrFetchOrderStatusCore(id, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.ibkrFetchOrderStatusCore(id, parameters));
     }
 
-    private Object ibkrFetchOrderStatusCore(String id, Map<String, Object> parameters) {
+    private Map<String, Object> ibkrFetchOrderStatusCore(String id, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
@@ -3254,7 +3246,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3286,10 +3278,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchOrdersByStatusFilter("open", symbol, since, limit, parameters)).join();
     }
@@ -3308,10 +3300,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchOrdersByStatusFilter("closed", symbol, since, limit, parameters)).join();
     }
@@ -3330,10 +3322,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchOrdersByStatusFilter("canceled", symbol, since, limit, parameters)).join();
     }
@@ -3352,7 +3344,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3390,7 +3382,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrdersByStatusFilter(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusFilterCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusFilterCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersByStatusFilterCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3419,10 +3411,10 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} the raw orders
      */
     public CompletableFuture<List<Object>> fetchLiveOrdersRaw(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLiveOrdersRawCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchLiveOrdersRawCore(parameters));
     }
 
-    private Object fetchLiveOrdersRawCore(Map<String, Object> parameters) {
+    private List<Object> fetchLiveOrdersRawCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -3622,7 +3614,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3700,7 +3692,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTradesFromTransactions(Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesFromTransactionsCore(market, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesFromTransactionsCore(market, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesFromTransactionsCore(Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
@@ -3709,9 +3701,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"));
         }
         Object options = ((this.options) == null ? null : (this.options).get("fetchMyTrades"));
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> accountQuery = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> accountQuery = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionAndParams(accountQuery, "fetchMyTrades", "currency", this.safeString(options, "transactionsCurrency", "USD")));
         Object currency = (_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0));
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
@@ -3890,7 +3882,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -3899,9 +3891,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("accountId", accountId);
         List<Object> response = (this.webapiGetV1ApiPortfolio2AccountIdPositions(this.extend(request, query))).join();
@@ -3942,7 +3934,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsForSymbolCore(String symbol, Map<String, Object> parameters) {
@@ -3952,9 +3944,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = (this.loadAccountId(parameters)).join();
-        String accountId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        String accountId = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("accountId", accountId);
         request.put("conid", ((market) == null ? null : (market).get("id")));

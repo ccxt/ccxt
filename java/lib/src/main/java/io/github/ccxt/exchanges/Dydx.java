@@ -49,10 +49,10 @@ public class Dydx extends DydxApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.indexerGetTime(parameters)).join();
         //
@@ -182,10 +182,10 @@ public class Dydx extends DydxApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         Map<String, Object> response = (this.indexerGetPerpetualMarkets(this.extend(request, parameters))).join();
@@ -271,7 +271,7 @@ public class Dydx extends DydxApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -340,7 +340,7 @@ public class Dydx extends DydxApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -408,7 +408,7 @@ public class Dydx extends DydxApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -461,7 +461,7 @@ public class Dydx extends DydxApi {
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
-    public List<Object> handlePublicAddress(String methodName, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> handlePublicAddress(String methodName, Map<String, Object> parameters) {
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, methodName, "user", null);
         String userAux = _arr0.first();
         Map<String, Object> paramsUser = _arr0.second();
@@ -469,10 +469,10 @@ public class Dydx extends DydxApi {
         String user = _arr1.first();
         Map<String, Object> paramsAddress = _arr1.second();
         if ((((((user) != null))) && ((!java.util.Objects.equals(user, ""))))) {
-            return new ArrayList<Object>(Arrays.asList(user, paramsAddress));
+            return new Pair<>(user, paramsAddress);
         }
         if ((((((this.walletAddress) != null))) && ((!java.util.Objects.equals(this.walletAddress, ""))))) {
-            return new ArrayList<Object>(Arrays.asList(this.walletAddress, paramsAddress));
+            return new Pair<>(this.walletAddress, paramsAddress);
         }
         throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the walletAddress set"));
     }
@@ -601,14 +601,14 @@ public class Dydx extends DydxApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = this.handlePublicAddress("fetchOrders", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsPublicAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOrders", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsPublicAddress = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOrders", "subAccountNumber", "0");
         String subAccountNumber = _arr1.first();
         Map<String, Object> paramsSubAccountNumber = _arr1.second();
@@ -671,10 +671,10 @@ public class Dydx extends DydxApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "OPEN");
@@ -695,10 +695,10 @@ public class Dydx extends DydxApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "FILLED");
@@ -794,14 +794,14 @@ public class Dydx extends DydxApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = this.handlePublicAddress("fetchPositions", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsPublicAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchPositions", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsPublicAddress = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsPublicAddress, "fetchPositions", "subAccountNumber", "0");
         String subAccountNumber = _arr1.first();
         Map<String, Object> paramsSubAccountNumber = _arr1.second();
@@ -914,10 +914,10 @@ public class Dydx extends DydxApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchDydxAccount() {
-        return BaseExchange.supplyAsync(() -> this.fetchDydxAccountCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchDydxAccountCore());
     }
 
-    private Object fetchDydxAccountCore() {
+    private Map<String, Object> fetchDydxAccountCore() {
         // required in js
         (this.loadDydxProtos()).join();
         Map<String, Object> dydxAccount = this.safeDict(this.options, "dydxAccount", (Map<String, Object>) null);
@@ -969,7 +969,7 @@ public class Dydx extends DydxApi {
         return r;
     }
 
-    public List<Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
@@ -986,7 +986,7 @@ public class Dydx extends DydxApi {
         String orderSide = (side).toUpperCase();
         Long subaccountId = 0L;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createOrder", "subAccountId", subaccountId));
-        Long subaccountIdOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long subaccountIdOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsSubAccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String triggerPrice = this.safeString2(paramsSubAccountId, "triggerPrice", "stopPrice");
         String stopLossPrice = this.safeString(paramsSubAccountId, "stopLossPrice", triggerPrice);
@@ -1060,9 +1060,9 @@ public class Dydx extends DydxApi {
         Double goodTillBlockTime = null;
         Long goodTillBlockTimeInSeconds = 2592000L;
         // default is 30 days
-        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsSubAccountId, "createOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds));
-        Long goodTillBlockTimeInSecondsOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsGoodTillBlockTimeInSeconds = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsSubAccountId, "createOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds));
+        Long goodTillBlockTimeInSecondsOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
+        Map<String, Object> paramsGoodTillBlockTimeInSeconds = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
         if (Boolean.TRUE.equals(isShortTerm)) {
             if (((goodTillBlock) == null)) {
                 // short term order
@@ -1081,28 +1081,28 @@ public class Dydx extends DydxApi {
         Long defaultClientOrderId = Long.valueOf(this.randNumber(9));
         Long clientOrderId = this.safeInteger(paramsGoodTillBlockTimeInSeconds, "clientOrderId", defaultClientOrderId);
         Map<String, Object> orderPayload = new HashMap<String, Object>();
-        Map<String, Object> _m2 = new HashMap<String, Object>();
-        Map<String, Object> _m3 = new HashMap<String, Object>();
         Map<String, Object> _m4 = new HashMap<String, Object>();
-        _m4.put("owner", this.getWalletAddress());
-        _m4.put("number", subaccountIdOption);
-        _m3.put("subaccountId", _m4);
-        _m3.put("clientId", clientOrderId);
-        _m3.put("orderFlags", orderFlag);
-        _m3.put("clobPairId", ((marketInfo) == null ? null : (marketInfo).get("clobPairId")));
-        _m2.put("orderId", _m3);
-        _m2.put("side", sideNumber);
-        _m2.put("quantums", this.toDydxLong(quantums));
-        _m2.put("subticks", this.toDydxLong(subticks));
-        _m2.put("goodTilBlock", goodTillBlock);
-        _m2.put("goodTilBlockTime", goodTillBlockTime);
-        _m2.put("timeInForce", timeInForceNumber);
-        _m2.put("reduceOnly", reduceOnly);
-        _m2.put("clientMetadata", clientMetadata);
-        _m2.put("conditionType", conditionalType);
-        _m2.put("conditionalOrderTriggerSubticks", this.toDydxLong(conditionalOrderTriggerSubticks));
-        _m2.put("orderRouterAddress", this.safeString(this.options, "routerAddress", "dydx165sfn2k3vucvq7gklauy2r3agyjw4c3m60ascn"));
-        orderPayload.put("order", _m2);
+        Map<String, Object> _m5 = new HashMap<String, Object>();
+        Map<String, Object> _m6 = new HashMap<String, Object>();
+        _m6.put("owner", this.getWalletAddress());
+        _m6.put("number", subaccountIdOption);
+        _m5.put("subaccountId", _m6);
+        _m5.put("clientId", clientOrderId);
+        _m5.put("orderFlags", orderFlag);
+        _m5.put("clobPairId", ((marketInfo) == null ? null : (marketInfo).get("clobPairId")));
+        _m4.put("orderId", _m5);
+        _m4.put("side", sideNumber);
+        _m4.put("quantums", this.toDydxLong(quantums));
+        _m4.put("subticks", this.toDydxLong(subticks));
+        _m4.put("goodTilBlock", goodTillBlock);
+        _m4.put("goodTilBlockTime", goodTillBlockTime);
+        _m4.put("timeInForce", timeInForceNumber);
+        _m4.put("reduceOnly", reduceOnly);
+        _m4.put("clientMetadata", clientMetadata);
+        _m4.put("conditionType", conditionalType);
+        _m4.put("conditionalOrderTriggerSubticks", this.toDydxLong(conditionalOrderTriggerSubticks));
+        _m4.put("orderRouterAddress", this.safeString(this.options, "routerAddress", "dydx165sfn2k3vucvq7gklauy2r3agyjw4c3m60ascn"));
+        orderPayload.put("order", _m4);
         Map<String, Object> signingPayload = new HashMap<String, Object>();
         signingPayload.put("typeUrl", "/dydxprotocol.clob.MsgPlaceOrder");
         signingPayload.put("value", orderPayload);
@@ -1120,7 +1120,7 @@ public class Dydx extends DydxApi {
         }
         Long clobPairIdValue = (((((clobPairId) == null))) ? (Long.valueOf(0L)) : (clobPairId));
         String orderId = this.createOrderIdFromParts(walletAddress, subaccountIdValue, clientOrderIdValue, orderFlagValue, clobPairIdValue);
-        return new ArrayList<Object>(Arrays.asList(orderId, this.extend(signingPayload, paramsOmitted)));
+        return new Pair<>(orderId, this.extend(signingPayload, paramsOmitted));
     }
 
     public String createOrderIdFromParts(String address, Object subAccountNumber, Object clientOrderId, Object orderFlags, Object clobPairId) {
@@ -1133,10 +1133,10 @@ public class Dydx extends DydxApi {
     }
 
     public CompletableFuture<Long> fetchLatestBlockHeight(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLatestBlockHeightCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchLatestBlockHeightCore(parameters));
     }
 
-    private Object fetchLatestBlockHeightCore(Map<String, Object> parameters) {
+    private Long fetchLatestBlockHeightCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.nodeRpcGetAbciInfo(parameters)).join();
         //
@@ -1200,9 +1200,9 @@ public class Dydx extends DydxApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("latestBlockHeight", lastBlockHeight);
         Map<String, Object> newParams = this.extend(parameters, _m0);
-        List<Object> _arr1 = this.createOrderRequest(symbol, type, side, amount, price, newParams);
-        String orderId = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> orderRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.createOrderRequest(symbol, type, side, amount, price, newParams);
+        String orderId = _arr1.first();
+        Map<String, Object> orderRequest = _arr1.second();
         String chainName = this.safeString(this.options, "chainName");
         String privateKey = this.safeString(credentials, "privateKey", "");
         String signedTx = this.signDydxTx(privateKey, orderRequest, "", chainName, account, (List<Object>) null, (Map<String, Object>) null);
@@ -1278,13 +1278,13 @@ public class Dydx extends DydxApi {
         Long goodTillBlockTimeInSeconds = 2592000L;
         // default is 30 days
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(paramsOmitted, "cancelOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds));
-        Long goodTillBlockTimeInSecondsOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long goodTillBlockTimeInSecondsOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGoodTillBlockTimeInSeconds = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long goodTillBlockTime = null;
         Long defaultOrderFlags = Long.valueOf((((Boolean.TRUE.equals(isTrigger))) ? (32L) : (64L)));
         Long orderFlags = this.safeInteger(paramsGoodTillBlockTimeInSeconds, "orderFlags", defaultOrderFlags);
-        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, "cancelOrder", "subAccountId", 0L));
-        Long subAccountIdOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, "cancelOrder", "subAccountId", 0L));
+        Long subAccountIdOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
         if (((((!java.util.Objects.equals(orderFlags, 0L)) && (!java.util.Objects.equals(orderFlags, 64L)))) && (!java.util.Objects.equals(orderFlags, 32L)))) {
             throw new InvalidOrder((this.id + " invalid orderFlags, allowed values are (0, 64, 32)."));
         }
@@ -1304,15 +1304,15 @@ public class Dydx extends DydxApi {
         Map<String, Object> account = (this.fetchDydxAccount()).join();
         Map<String, Object> marketInfo = this.safeDict(market, "info", new HashMap<String, Object>());
         Map<String, Object> cancelPayload = new HashMap<String, Object>();
-        Map<String, Object> _m2 = new HashMap<String, Object>();
-        Map<String, Object> _m3 = new HashMap<String, Object>();
-        _m3.put("owner", this.getWalletAddress());
-        _m3.put("number", subAccountIdOption);
-        _m2.put("subaccountId", _m3);
-        _m2.put("clientId", clientOrderId);
-        _m2.put("orderFlags", orderFlags);
-        _m2.put("clobPairId", ((marketInfo) == null ? null : (marketInfo).get("clobPairId")));
-        cancelPayload.put("orderId", _m2);
+        Map<String, Object> _m4 = new HashMap<String, Object>();
+        Map<String, Object> _m5 = new HashMap<String, Object>();
+        _m5.put("owner", this.getWalletAddress());
+        _m5.put("number", subAccountIdOption);
+        _m4.put("subaccountId", _m5);
+        _m4.put("clientId", clientOrderId);
+        _m4.put("orderFlags", orderFlags);
+        _m4.put("clobPairId", ((marketInfo) == null ? null : (marketInfo).get("clobPairId")));
+        cancelPayload.put("orderId", _m4);
         cancelPayload.put("goodTilBlock", goodTillBlock);
         cancelPayload.put("goodTilBlockTime", goodTillBlockTime);
         Map<String, Object> signingPayload = new HashMap<String, Object>();
@@ -1339,9 +1339,9 @@ public class Dydx extends DydxApi {
         // }
         //
         Map<String, Object> result = this.safeDict(response, "result", (Map<String, Object>) null);
-        Map<String, Object> _m4 = new HashMap<String, Object>();
-        _m4.put("info", result);
-        return this.safeOrder(_m4, null);
+        Map<String, Object> _m6 = new HashMap<String, Object>();
+        _m6.put("info", result);
+        return this.safeOrder(_m6, null);
     }
 
     /**
@@ -1356,10 +1356,10 @@ public class Dydx extends DydxApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1370,7 +1370,7 @@ public class Dydx extends DydxApi {
             throw new NotSupported((this.id + " cancelOrders only support clientOrderIds."));
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "cancelOrders", "subAccountId", 0L));
-        Long subAccountIdOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long subAccountIdOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsSubAccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long goodTillBlock = this.safeInteger(paramsSubAccountId, "goodTillBlock");
         if (((goodTillBlock) == null)) {
@@ -1384,10 +1384,10 @@ public class Dydx extends DydxApi {
         cancelOrders.put("clientIds", clientOrderIds);
         cancelOrders.put("clobPairId", ((marketInfo) == null ? null : (marketInfo).get("clobPairId")));
         Map<String, Object> cancelPayload = new HashMap<String, Object>();
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("owner", this.getWalletAddress());
-        _m1.put("number", subAccountIdOption);
-        cancelPayload.put("subaccountId", _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("owner", this.getWalletAddress());
+        _m2.put("number", subAccountIdOption);
+        cancelPayload.put("subaccountId", _m2);
         cancelPayload.put("shortTermCancels", new ArrayList<Object>(Arrays.asList(cancelOrders)));
         cancelPayload.put("goodTilBlock", goodTillBlock);
         Map<String, Object> signingPayload = new HashMap<String, Object>();
@@ -1414,9 +1414,9 @@ public class Dydx extends DydxApi {
         // }
         //
         Map<String, Object> result = this.safeDict(response, "result", (Map<String, Object>) null);
-        Map<String, Object> _m2 = new HashMap<String, Object>();
-        _m2.put("info", result);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m2, null)));
+        Map<String, Object> _m3 = new HashMap<String, Object>();
+        _m3.put("info", result);
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m3, null)));
     }
 
     /**
@@ -1539,7 +1539,7 @@ public class Dydx extends DydxApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1556,10 +1556,10 @@ public class Dydx extends DydxApi {
     }
 
     public CompletableFuture<Map<String, Object>> estimateTxFee(Map<String, Object> message, String memo, Map<String, Object> account) {
-        return BaseExchange.supplyAsync(() -> this.estimateTxFeeCore(message, memo, account)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.estimateTxFeeCore(message, memo, account));
     }
 
-    private Object estimateTxFeeCore(Map<String, Object> message, String memo, Map<String, Object> account) {
+    private Map<String, Object> estimateTxFeeCore(Map<String, Object> message, String memo, Map<String, Object> account) {
         String txBytes = this.encodeDydxTxForSimulation(message, memo, this.safeString(account, "sequence"), this.safeDict(account, "pub_key", new HashMap<String, Object>()));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("txBytes", txBytes);
@@ -1774,7 +1774,7 @@ public class Dydx extends DydxApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1931,7 +1931,7 @@ public class Dydx extends DydxApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1962,7 +1962,7 @@ public class Dydx extends DydxApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1993,7 +1993,7 @@ public class Dydx extends DydxApi {
      * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2013,14 +2013,14 @@ public class Dydx extends DydxApi {
     }
 
     public CompletableFuture<List<Object>> fetchTransactionsHelper(String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(methodName, code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(methodName, code, since, limit, parameters));
     }
 
-    private Object fetchTransactionsHelperCore(String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchTransactionsHelperCore(String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = this.handlePublicAddress(methodName, parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsPublicAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress(methodName, parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsPublicAddress = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsPublicAddress, methodName, "subAccountNumber", "0");
         String subAccountNumber = _arr1.first();
         Map<String, Object> paramsSubAccountNumber = _arr1.second();
@@ -2065,14 +2065,14 @@ public class Dydx extends DydxApi {
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
     public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchAccountsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> _arr0 = this.handlePublicAddress("fetchAccounts", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsPublicAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchAccounts", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsPublicAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("address", userAddress);
         Map<String, Object> response = (this.indexerGetAddressesAddress(this.extend(request, paramsPublicAddress))).join();
@@ -2153,11 +2153,11 @@ public class Dydx extends DydxApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = this.handlePublicAddress("fetchBalance", parameters);
-        String userAddress = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsPublicAddress = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchBalance", parameters);
+        String userAddress = _arr0.first();
+        Map<String, Object> paramsPublicAddress = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPublicAddress, "fetchBalance", "subaccountNumber", 0L));
-        Long subaccountNumber = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long subaccountNumber = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsSubaccountNumber = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("address", userAddress);
