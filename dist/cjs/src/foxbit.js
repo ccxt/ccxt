@@ -26,7 +26,7 @@ class foxbit extends foxbit$1["default"] {
             'version': '1',
             'comment': 'Foxbit Exchange',
             'certified': false,
-            'pro': false,
+            'pro': true,
             'has': {
                 'CORS': true,
                 'spot': true,

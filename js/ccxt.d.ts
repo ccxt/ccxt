@@ -149,6 +149,7 @@ import deribitPro from './src/pro/deribit.js';
 import derivePro from './src/pro/derive.js';
 import dydxPro from './src/pro/dydx.js';
 import extendedPro from './src/pro/extended.js';
+import foxbitPro from './src/pro/foxbit.js';
 import gatePro from './src/pro/gate.js';
 import gateeuPro from './src/pro/gateeu.js';
 import geminiPro from './src/pro/gemini.js';
@@ -343,6 +344,7 @@ declare const pro: {
     derive: typeof derivePro;
     dydx: typeof dydxPro;
     extended: typeof extendedPro;
+    foxbit: typeof foxbitPro;
     gate: typeof gatePro;
     gateeu: typeof gateeuPro;
     gemini: typeof geminiPro;
@@ -441,6 +443,7 @@ declare const ccxt: {
         derive: typeof derivePro;
         dydx: typeof dydxPro;
         extended: typeof extendedPro;
+        foxbit: typeof foxbitPro;
         gate: typeof gatePro;
         gateeu: typeof gateeuPro;
         gemini: typeof geminiPro;
