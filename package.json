@@ -18,14 +18,14 @@
     },
     "./pro/*": {
       "import": {
-        "types": "./js/src/pro/*.d.ts",
-        "default": "./js/src/pro/*.js"
+        "types": "./js/src/pro/*",
+        "default": "./js/src/pro/*"
       }
     },
     "./prediction/*": {
       "import": {
-        "types": "./js/src/prediction/*.d.ts",
-        "default": "./js/src/prediction/*.js"
+        "types": "./js/src/prediction/*",
+        "default": "./js/src/prediction/*"
       }
     },
     "./abstract/*": null,
@@ -34,8 +34,8 @@
     "./pro/test/*": null,
     "./*": {
       "import": {
-        "types": "./js/src/*.d.ts",
-        "default": "./js/src/*.js"
+        "types": "./js/src/*",
+        "default": "./js/src/*"
       }
     },
     "./package.json": "./package.json"

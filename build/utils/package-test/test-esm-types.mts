@@ -1,9 +1,9 @@
 import ccxt, { Exchange, Ticker } from 'ccxt';
-import BinancePro from 'ccxt/pro/binance';
-import BinanceRest from 'ccxt/binance';
-import Polymarket from 'ccxt/prediction/polymarket';
-import { Exchange as BaseExchange } from 'ccxt/base/Exchange';
-import type { Ticker as BaseTicker, PredictionTicker } from 'ccxt/base/types';
+import BinancePro from 'ccxt/pro/binance.js';
+import BinanceRest from 'ccxt/binance.js';
+import Polymarket from 'ccxt/prediction/polymarket.js';
+import { Exchange as BaseExchange } from 'ccxt/base/Exchange.js';
+import type { Ticker as BaseTicker, PredictionTicker } from 'ccxt/base/types.js';
 
 // Verify the default export has exchange classes
 const binance = new ccxt.binance();
@@ -27,10 +27,10 @@ const polyFetchTickerFn: (outcome: string) => Promise<PredictionTicker> = (outco
 
 // Verify dynamic subpath imports preserve full types
 async function checkDynamicSubpathTypes(): Promise<void> {
-    const { default: DynBinancePro } = await import('ccxt/pro/binance');
-    const { default: DynBinanceRest } = await import('ccxt/binance');
-    const { default: DynPolymarket } = await import('ccxt/prediction/polymarket');
-    const { Exchange: DynExchange } = await import('ccxt/base/Exchange');
+    const { default: DynBinancePro } = await import('ccxt/pro/binance.js');
+    const { default: DynBinanceRest } = await import('ccxt/binance.js');
+    const { default: DynPolymarket } = await import('ccxt/prediction/polymarket.js');
+    const { Exchange: DynExchange } = await import('ccxt/base/Exchange.js');
 
     const dynPro = new DynBinancePro();
     const dynRest = new DynBinanceRest();

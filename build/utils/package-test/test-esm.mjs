@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import ccxt from 'ccxt';
-import BinancePro from 'ccxt/pro/binance';
-import BinanceRest from 'ccxt/binance';
-import Polymarket from 'ccxt/prediction/polymarket';
-import { Exchange, BaseExchange } from 'ccxt/base/Exchange';
-import { ExchangeError, NetworkError } from 'ccxt/base/errors';
+import BinancePro from 'ccxt/pro/binance.js';
+import BinanceRest from 'ccxt/binance.js';
+import Polymarket from 'ccxt/prediction/polymarket.js';
+import { Exchange, BaseExchange } from 'ccxt/base/Exchange.js';
+import { ExchangeError, NetworkError } from 'ccxt/base/errors.js';
 
 console.log('[ESM] Version', ccxt.version);
 console.log('[ESM] number of exchanges:', Object.keys(ccxt.exchanges).length);
@@ -28,11 +28,11 @@ assert.equal(typeof NetworkError, 'function');
 
 let blockedErr;
 try {
-    await import('ccxt/abstract/binance');
+    await import('ccxt/abstract/binance.js');
 } catch (err) {
     blockedErr = err;
 }
-assert.ok(blockedErr, 'expected ccxt/abstract/binance import to fail');
+assert.ok(blockedErr, 'expected ccxt/abstract/binance.js import to fail');
 assert.equal(blockedErr.code, 'ERR_PACKAGE_PATH_NOT_EXPORTED');
 
 console.log('[ESM] Subpath exports and internal exclusions OK');
